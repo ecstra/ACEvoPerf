@@ -4,7 +4,11 @@
 #include "acevo/dstorage/stats.h"
 #include "acevo/engine/flags.h"
 #include "acevo/telemetry/timeline.h"
+#include "acevo/telemetry/load_sampler.h"
+#include "acevo/telemetry/streaming_trace.h"
+#include "acevo/render/texture_writes.h"
 #include "acevo/overlay/overlay.h"
+#include <unordered_map>
 
 // ---------------------------------------------------------------------------
 // Real DirectStorage runtime
@@ -21,10 +25,66 @@ static PFN_DStorageSetConfiguration1 g_realSetConfiguration1 = nullptr;
 static PFN_DStorageCreateCompressionCodec g_realCreateCodec = nullptr;
 static CRITICAL_SECTION g_realCs;
 static bool g_realTried = false;
+static bool g_usingBundledCore = false;
 
 void InitDStorageProxy()
 {
     InitializeCriticalSection(&g_realCs);
+}
+
+// dstorage_orig.dll is only a forwarder, roughly two hundred kilobytes that find dstoragecore.dll
+// and jump into it. The core is the runtime, and the forwarder looks for it by bare name in the
+// game executable's folder, where the game keeps its own 1.2.3 copy. Two things follow from that.
+// Windows treats a module's base name as its identity, so whoever loads a dstoragecore.dll first
+// owns the name and every later load of any path gets that same module back, and this game loads
+// its own during start-up, before it ever calls one of our exports. So there is no ordering the
+// proxy can win.
+//
+// The way out is to stop competing for the name. Our copy ships as acevo_dstoragecore.dll, which
+// nothing else asks for, and the proxy calls its entry points itself. That is all the forwarder
+// was doing: DStorageGetFactory resolves DStorageGetFactoryCore and tail jumps to it with the same
+// arguments, SetConfiguration1 and CreateCompressionCodec likewise, and the plain SetConfiguration
+// widens the older struct by one field first. Nothing is lost by going straight to the core, and
+// the game's own runtime can sit loaded next to ours without either one noticing.
+static bool LoadBundledCore()
+{
+    if (!g_cfg.bundledRuntime) {
+        Log("[runtime] bundled_runtime=0, using the game's own DirectStorage runtime");
+        return false;
+    }
+
+    std::wstring path = g_dir + L"acevo_dstoragecore.dll";
+    HMODULE core = LoadLibraryW(path.c_str());
+    if (!core) {
+        Log("[runtime] cannot load %ls (error %lu), falling back to the game's own runtime. Copy "
+            "acevo_dstoragecore.dll from the mod zip next to the exe to get the newer one.",
+            path.c_str(), GetLastError());
+        return false;
+    }
+
+    auto getFactory = (PFN_DStorageGetFactory)GetProcAddress(core, "DStorageGetFactoryCore");
+    auto setConfig = (PFN_DStorageSetConfiguration1)GetProcAddress(core, "DStorageSetConfigurationCore");
+    auto createCodec = (PFN_DStorageCreateCompressionCodec)GetProcAddress(core, "DStorageCreateCompressionCodecCore");
+    if (!getFactory || !setConfig || !createCodec) {
+        Log("[runtime] %ls does not offer the core entry points, falling back to the game's own runtime", path.c_str());
+        FreeLibrary(core);
+        return false;
+    }
+
+    g_real = core;
+    g_usingBundledCore = true;
+    g_realGetFactory = getFactory;
+    g_realSetConfiguration1 = setConfig;
+    g_realCreateCodec = createCodec;
+    g_realSetConfiguration = nullptr;   // the core takes the wider struct only, see the export below
+
+    const UINT32* sdk = (const UINT32*)GetProcAddress(core, "DStorageSDKVersion");
+    UINT32 v = sdk ? *sdk : 0;
+    Log("[runtime] DirectStorage 1.%u.%u in use, from %ls", v / 100, v % 100, path.c_str());
+    if (v < DSTORAGE_SDK_VERSION)
+        Log("[runtime] that is older than the 1.%u.%u this mod ships with, so that file is stale",
+            (UINT32)DSTORAGE_SDK_VERSION / 100, (UINT32)DSTORAGE_SDK_VERSION % 100);
+    return true;
 }
 
 static bool EnsureReal()
@@ -32,6 +92,7 @@ static bool EnsureReal()
     EnterCriticalSection(&g_realCs);
     if (!g_realTried) {
         g_realTried = true;
+        if (LoadBundledCore()) { LeaveCriticalSection(&g_realCs); return true; }
         std::wstring path = g_dir + L"dstorage_orig.dll";
         g_real = LoadLibraryW(path.c_str());
         if (!g_real) {
@@ -55,6 +116,54 @@ static bool EnsureReal()
 }
 
 // ---------------------------------------------------------------------------
+// Streaming trace rows for requests that read a file
+// ---------------------------------------------------------------------------
+
+// Every tile upload with where it comes from and where it lands, and every read into memory that
+// repeats an earlier read exactly. A Nurburgring load reads about 1.08 GB of whole package entries
+// a second time, the same with the mod passive, and these rows name which ones.
+struct ReadKey {
+    IDStorageFile* file;
+    UINT64 offset;
+    UINT32 size;
+    bool operator==(const ReadKey& other) const { return file == other.file && offset == other.offset && size == other.size; }
+};
+
+struct ReadKeyHash {
+    size_t operator()(const ReadKey& k) const
+    {
+        return std::hash<UINT64>()(k.offset ^ ((UINT64)(uintptr_t)k.file << 1) ^ ((UINT64)k.size << 40));
+    }
+};
+
+static SRWLOCK g_readsLock = SRWLOCK_INIT;
+static std::unordered_map<ReadKey, uint32_t, ReadKeyHash> g_reads;
+static std::atomic<uint64_t> g_repeatedReads{0}, g_repeatedBytes{0};
+
+static void TraceFileRequest(const DSTORAGE_REQUEST* request)
+{
+    const DSTORAGE_SOURCE_FILE& source = request->Source.File;
+
+    if (request->Options.DestinationType == DSTORAGE_REQUEST_DESTINATION_TILES) {
+        const DSTORAGE_DESTINATION_TILES& tiles = request->Destination.Tiles;
+        NoteStreamedResource(tiles.Resource);
+        TraceRow("req", "%p,%u,%u,%llu,%u", (void*)tiles.Resource, tiles.TiledRegionStartCoordinate.Subresource,
+            tiles.TileRegionSize.NumTiles, (unsigned long long)source.Offset, source.Size);
+        return;
+    }
+    if (request->Options.DestinationType != DSTORAGE_REQUEST_DESTINATION_MEMORY) return;
+
+    AcquireSRWLockExclusive(&g_readsLock);
+    uint32_t seen = ++g_reads[ReadKey{ source.Source, source.Offset, source.Size }];
+    ReleaseSRWLockExclusive(&g_readsLock);
+    if (seen < 2) return;
+
+    g_repeatedReads++;
+    g_repeatedBytes += source.Size;
+    TraceRow("reread", "%p,%llu,%u,%u", (void*)source.Source, (unsigned long long)source.Offset, source.Size, seen);
+}
+
+// ---------------------------------------------------------------------------
 // IDStorageQueue proxy (statistics + error reporting)
 // ---------------------------------------------------------------------------
 struct QueueStats {
@@ -72,6 +181,8 @@ struct QueueProxy : IDStorageQueue2 {
     std::atomic<LONG> ref{1};
     std::string name;
     QueueStats st;
+    std::atomic<bool> toldAboutQueue3{false};
+    std::atomic<bool> toldAboutUnwrapped{false};
 
     QueueProxy(IDStorageQueue* q, const char* n) : real(q), name(n ? n : "(unnamed)")
     {
@@ -101,6 +212,9 @@ struct QueueProxy : IDStorageQueue2 {
             (unsigned long long)st.byDest[3].load(), (unsigned long long)st.byDest[4].load(),
             (unsigned long long)st.fromMemory.load(), (unsigned long long)st.compressed.load(), (unsigned long long)st.gdeflate.load(),
             (unsigned long long)st.submits.load());
+        if (g_cfg.streamingTrace && st.byDest[DSTORAGE_REQUEST_DESTINATION_MEMORY].load())
+            Log("[stats] queue '%s': %llu reads repeated an earlier read of the same file, offset and size, %.1f MB",
+                name.c_str(), (unsigned long long)g_repeatedReads.load(), g_repeatedBytes.load() / 1048576.0);
         st.lastReportTick = now; st.lastRequests = r; st.lastBytes = b;
     }
 
@@ -112,6 +226,20 @@ struct QueueProxy : IDStorageQueue2 {
             (real1 && riid == __uuidof(IDStorageQueue1)) || (real2 && riid == __uuidof(IDStorageQueue2))) {
             *ppv = static_cast<IDStorageQueue2*>(this); AddRef(); return S_OK;
         }
+        // 1.3 added IDStorageQueue3, and the proxy does not implement it. Handing the real queue
+        // over would put the game directly on the runtime, past the overlay's file redirection and
+        // past the statistics, so it is declined the way a pre 1.3 runtime declines it. The game is
+        // built against 1.2 and never asks. This is here so that a later build cannot quietly slip
+        // past the proxy the moment the runtime underneath it gets newer.
+        if (riid == __uuidof(IDStorageQueue3)) {
+            if (!toldAboutQueue3.exchange(true))
+                Log("queue '%s': the game asked for IDStorageQueue3 and was declined, it keeps using the 1.2 "
+                    "interface. Nothing is broken, but the mod should grow an EnqueueRequests of its own.", name.c_str());
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+        if (!toldAboutUnwrapped.exchange(true))
+            Log("queue '%s': handing the real queue over for an interface the proxy does not wrap", name.c_str());
         return real->QueryInterface(riid, ppv);
     }
     ULONG STDMETHODCALLTYPE AddRef() override { return (ULONG)++ref; }
@@ -141,6 +269,7 @@ struct QueueProxy : IDStorageQueue2 {
                 else
                     Log("[req] '%s' FILE off=%llu size=%u ->%s uncomp=%u comp=%u name=%s", name.c_str(), (unsigned long long)request->Source.File.Offset, request->Source.File.Size, DestName(dt), request->UncompressedSize, (unsigned)request->Options.CompressionFormat, request->Name ? request->Name : "");
             }
+            if (g_cfg.streamingTrace && request->Options.SourceType == DSTORAGE_REQUEST_SOURCE_FILE) TraceFileRequest(request);
             DSTORAGE_REQUEST redirected;
             if (OverlayRedirect(request, &redirected)) { real->EnqueueRequest(&redirected); return; }
         }
@@ -219,7 +348,7 @@ struct FactoryProxy : IDStorageFactory {
             hr = real->CreateQueue(desc, riid, ppv);
             Log("  retry with original capacity %u -> hr=0x%08X", origCap, (unsigned)hr);
         }
-        if (SUCCEEDED(hr) && ppv && *ppv && (g_cfg.stats || g_cfg.logRequests) &&
+        if (SUCCEEDED(hr) && ppv && *ppv && (g_cfg.stats || g_cfg.logRequests || g_cfg.streamingTrace) &&
             (riid == __uuidof(IDStorageQueue) || riid == __uuidof(IDStorageQueue1) || riid == __uuidof(IDStorageQueue2))) {
             IDStorageQueue* q = nullptr;
             if (SUCCEEDED(((IUnknown*)*ppv)->QueryInterface(__uuidof(IDStorageQueue), (void**)&q))) {
@@ -232,7 +361,7 @@ struct FactoryProxy : IDStorageFactory {
     HRESULT STDMETHODCALLTYPE OpenFile(const WCHAR* path, REFIID riid, void** ppv) override
     {
         HRESULT hr = real->OpenFile(path, riid, ppv);
-        Log("OpenFile '%ls' -> hr=0x%08X", path ? path : L"", (unsigned)hr);
+        Log("OpenFile '%ls' -> hr=0x%08X file=%p", path ? path : L"", (unsigned)hr, (ppv && SUCCEEDED(hr)) ? *ppv : nullptr);
         return hr;
     }
     HRESULT STDMETHODCALLTYPE CreateStatusArray(UINT32 capacity, PCSTR name, REFIID riid, void** ppv) override
@@ -261,6 +390,28 @@ IDStorageFactory* RealDStorageFactory()
     return g_factory ? g_factory->real : nullptr;
 }
 
+// Which runtime actually came up, for the path that still goes through the Microsoft forwarder.
+// Worth reading back rather than assuming: a newer forwarder paired with an older core works and
+// reports no error at all, it just quietly runs the old code, so the only honest answer comes from
+// the module that really got loaded. The bundled core path names its own file when it loads it.
+static void ReportRuntimeInUse()
+{
+    if (g_usingBundledCore) return;
+
+    HMODULE core = GetModuleHandleW(L"dstoragecore.dll");
+    if (!core) { Log("[runtime] no dstoragecore.dll is loaded, the DirectStorage runtime did not come up"); return; }
+
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(core, path, MAX_PATH);
+    const UINT32* sdk = (const UINT32*)GetProcAddress(core, "DStorageSDKVersion");
+    UINT32 v = sdk ? *sdk : 0;
+
+    Log("[runtime] DirectStorage 1.%u.%u in use, from %ls", v / 100, v % 100, path);
+    if (v < DSTORAGE_SDK_VERSION)
+        Log("[runtime] that is older than the 1.%u.%u this mod ships, so the game's own runtime is being used. "
+            "It works, it is just the old one.", (UINT32)DSTORAGE_SDK_VERSION / 100, (UINT32)DSTORAGE_SDK_VERSION % 100);
+}
+
 static void ApplyDStorageConfiguration()
 {
     if (g_configApplied) return;
@@ -279,6 +430,7 @@ static void ApplyDStorageConfiguration()
     else if (g_realSetConfiguration) hr = g_realSetConfiguration((DSTORAGE_CONFIGURATION*)&c);
     Log("DStorageSetConfiguration1: submitThreads=%u cpuDecompThreads=%d forceMappingLayer=%d disableBypassIO=%d disableTelemetry=%d disableGpuDecomp=%d forceFileBuffering=%d -> hr=0x%08X",
         c.NumSubmitThreads, c.NumBuiltInCpuDecompressionThreads, c.ForceMappingLayer, c.DisableBypassIO, c.DisableTelemetry, c.DisableGpuDecompression, c.ForceFileBuffering, (unsigned)hr);
+    ReportRuntimeInUse();   // the first call into the forwarder is what loads the core
 }
 
 // ---------------------------------------------------------------------------
@@ -289,7 +441,7 @@ extern "C" HRESULT WINAPI DStorageGetFactory(REFIID riid, void** ppv)
     if (!EnsureReal() || !g_realGetFactory) return E_FAIL;
     ApplyDStorageConfiguration();
     static bool lateApplied = false;
-    if (!lateApplied) { lateApplied = true; ApplyFlags("late"); StartTimeline(); }
+    if (!lateApplied) { lateApplied = true; ApplyFlags("late"); StartTimeline(); StartLoadSampler(); }
     if (riid != __uuidof(IDStorageFactory)) {
         HRESULT hr = g_realGetFactory(riid, ppv);
         Log("DStorageGetFactory(non-IDStorageFactory riid) -> hr=0x%08X", (unsigned)hr);
@@ -315,7 +467,26 @@ extern "C" HRESULT WINAPI DStorageGetFactory(REFIID riid, void** ppv)
 
 extern "C" HRESULT WINAPI DStorageSetConfiguration(DSTORAGE_CONFIGURATION const* configuration)
 {
-    if (!EnsureReal() || !g_realSetConfiguration) return E_FAIL;
+    if (!EnsureReal()) return E_FAIL;
+
+    // The core offers one entry point and it takes the wider struct, so when the proxy is talking
+    // to the core directly the older one is widened here, the same way the Microsoft forwarder
+    // does it: copy the seven fields across and leave ForceFileBuffering off.
+    if (!g_realSetConfiguration) {
+        if (!g_realSetConfiguration1 || !configuration) return E_FAIL;
+        DSTORAGE_CONFIGURATION1 c = {};
+        c.NumSubmitThreads = configuration->NumSubmitThreads;
+        c.NumBuiltInCpuDecompressionThreads = configuration->NumBuiltInCpuDecompressionThreads;
+        c.ForceMappingLayer = configuration->ForceMappingLayer;
+        c.DisableBypassIO = configuration->DisableBypassIO;
+        c.DisableTelemetry = configuration->DisableTelemetry;
+        c.DisableGpuDecompressionMetacommand = configuration->DisableGpuDecompressionMetacommand;
+        c.DisableGpuDecompression = configuration->DisableGpuDecompression;
+        c.ForceFileBuffering = FALSE;
+        Log("game called DStorageSetConfiguration (widened to the 1.1 struct for the core)");
+        return g_realSetConfiguration1(&c);
+    }
+
     Log("game called DStorageSetConfiguration (forwarded unchanged)");
     return g_realSetConfiguration(configuration);
 }

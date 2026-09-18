@@ -6,10 +6,11 @@
 // folder per concern. DllMain only wires them:
 //   core/       log, ini config, import table and vtable patching
 //   dstorage/   the forwarded exports, factory and queue proxies, counters
-//   engine/     gflags written into the exe, process priority and timers
+//   engine/     gflags written into the exe, process priority and timers, texture streamer hooks
 //   render/     DXGI factory and swap chain hooks, per frame timing
-//   telemetry/  per second CSV
+//   telemetry/  per second CSV, streaming trace
 //   overlay/    loose files that shadow package entries
+//   ui/         the responsive UI and its parts, the shared Cohtml hooks, the developer UI probe
 //
 // Everything is configured by acevo_perf.ini next to this DLL and logged to
 // acevo_perf.log. No game files other than the replaced dstorage.dll are touched.
@@ -20,9 +21,16 @@
 #include "acevo/engine/flags.h"
 #include "acevo/engine/process.h"
 #include "acevo/engine/exceptions.h"
+#include "acevo/engine/session_leak_fix.h"
+#include "acevo/engine/streamer.h"
 #include "acevo/render/frame_stats.h"
 #include "acevo/render/dxgi_hooks.h"
 #include "acevo/overlay/overlay.h"
+#include "acevo/telemetry/load_sampler.h"
+#include "acevo/telemetry/memory_census.h"
+#include "acevo/ui/cohtml_hooks.h"
+#include "acevo/ui/responsive_ui.h"
+#include "acevo/ui/ui_probe.h"
 
 static void OnAttach(HMODULE h)
 {
@@ -53,8 +61,14 @@ static void OnAttach(HMODULE h)
         g_cfg.dxgiEnabled, g_cfg.frameStats, g_cfg.timeline, g_cfg.frames, g_cfg.hitchMs);
     Log("command line: %ls", GetCommandLineW());
 
+    InstallMemoryCensus();
     ApplyProcessTweaks();
     ApplyFlags("early");
+    InstallStreamerHooks();
+    InstallSessionLeakFix();
+    InstallResponsiveUi();
+    InstallUiProbe();
+    InstallCohtmlHooks();
     InstallDxgiHooks();
     InstallThrowLog();
     overlay::Install();
@@ -66,6 +80,8 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID)
         DisableThreadLibraryCalls(hinst);
         OnAttach((HMODULE)hinst);
     } else if (reason == DLL_PROCESS_DETACH) {
+        StopLoadSampler();
+        StreamerDetach();
         LogClose();
     }
     return TRUE;
