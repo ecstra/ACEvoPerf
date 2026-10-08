@@ -27,7 +27,6 @@ Made on an RTX 3060 Laptop GPU with 6 GB. Players have also reported it working 
 - Crashes at startup and on car or track changes
 - Missing icons in the vehicle hub and menus
 - Mushy road, tyre and ground textures
-- Cards with more than 6 GB left with video memory unused (experimental)
 - Your own car going blurry in races with AI
 - Blurry trackside big screens
 - Laggy menus
@@ -56,6 +55,8 @@ For the sharpest textures, set texture quality to Ultra in the game's graphics s
 
 After a game update, copy the files in again. If you changed `acevo_perf.ini`, keep your copy when Windows asks about it.
 
+If you update from 0.3 and keep your own `acevo_perf.ini`, delete its `enable_pso_cache` line. It caused glass looking fences, glowing cars and missing headlights.
+
 ## Uninstall
 
 1. Close the game.
@@ -64,18 +65,31 @@ After a game update, copy the files in again. If you changed `acevo_perf.ini`, k
 
 ## Settings
 
-Everything is in `acevo_perf.ini` in the game folder, one line per setting with a short note. Any fix can be turned off there. Changes apply the next time you start the game.
+Everything is in `acevo_perf.ini` in the game folder, one line per setting with a short note. Any fix can be turned off there. Settings under `[experimental]` are still being tried and are off by default. Changes apply the next time you start the game.
 
 ## Problems
 
 If the game won't start or runs worse with the mod, uninstall it. To report a problem, post on the [Overtake page](https://www.overtake.gg/downloads/acevoperf.86467/) or [open an issue](https://github.com/ecstra/ACEvoPerf/issues), and attach `acevo_perf.log` from the game folder.
+
+## Known issues
+
+- Custom tracks are not supported yet. Joining a session with custom track mods installed may crash.
+
+## Game issues
+
+These are the game's own and happen without the mod too.
+
+- With DLSS on, the picture can slide slightly left and right while the camera moves, more in VR.
+- Returning to the pits or restarting a session freezes for about a second.
+- Grass and trees pop in at set distances.
+- The heaviest menu pages can still hitch for a moment as they open.
 
 ## How it works
 
 The game loads Microsoft's DirectStorage from `dstorage.dll` in its folder to read its files. The mod's `dstorage.dll` takes that spot, passes everything on to the real DirectStorage and fixes these problems while the game runs.
 
 - **Crashes and missing icons:** the game sets aside a large block of video memory just for loading, which leaves smaller cards short. The mod sets aside only what loading needs.
-- **Mushy textures:** the game decides how much memory textures get while the previous track is still loaded, so they get too little. The mod sets it once at launch, from the video memory Windows gives the game and your screen resolution, so bigger cards get more.
+- **Mushy textures:** the game decides how much memory textures get while the previous track is still loaded, so they get too little. The mod sets it once at launch, sized for your card.
 - **Blurry cars in races:** once texture memory is full, the game ranks textures by the car that needs them least and loads new detail only when all of it fits. The mod ranks them by the car that needs them most and loads what fits.
 - **Big screens:** the screens fall back to very low detail copies of their video. The mod hides those copies, so the sharp one always shows.
 - **Menus:** the menus redo far more work than they need to on every hover and page change, and in a session they only update every third frame. The mod cuts the extra work and updates them every frame.
