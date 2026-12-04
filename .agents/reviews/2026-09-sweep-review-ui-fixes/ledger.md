@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-ui-fixes
 kind: review
 description: the four shipped cohtml patches in the full review of main, a marking window that skips invalidation and a row of load bearing assumptions written down nowhere, nineteen findings in all, merged into 0.4 on 2026-10-08
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/responsive-ui.md, reviews/INDEX.md]
+links: [house-rules.md, docs/systems/responsive-ui.md, reviews/INDEX.md]
 branch: sweep/review-ui-fixes
 status: closed
 editor: ecstra

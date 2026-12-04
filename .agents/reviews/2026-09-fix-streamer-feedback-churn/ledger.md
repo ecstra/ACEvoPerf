@@ -3,7 +3,7 @@ name: 2026-09-fix-streamer-feedback-churn
 kind: review
 description: the review of the texture streamer reload fix branch, two findings, both about state keyed by an address the engine reuses
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, docs/research/texture-streamer-flip-2026-09-13.md]
+links: [house-rules.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, docs/research/texture-streamer-flip-2026-09-13.md]
 branch: fix/streamer-feedback-churn
 status: closed
 editor: ecstra

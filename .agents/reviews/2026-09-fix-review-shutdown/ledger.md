@@ -3,7 +3,7 @@ name: 2026-09-fix-review-shutdown
 kind: review
 description: the teardown angle of the full review of main, the log lock a terminated thread can still own when DllMain logs, four findings, one breaks, found by three reviewers independently, and one handed over from the Cohtml build guard angle, plus twenty from the hunters and verifiers across two batches, merged into 0.4 on 2026-09-24
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md, reviews/INDEX.md]
+links: [house-rules.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md, reviews/INDEX.md]
 branch: fix/review-shutdown
 status: closed
 editor: ecstra

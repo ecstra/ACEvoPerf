@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-render
 kind: review
 description: the render angle of the full review of main, the auto sizes landing on the wrong card and the settings that silently take other fixes down with them, twelve findings plus forty from the hunters and verifiers across four batches, three of them breaks, merged into 0.4 on 2026-09-20
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/directstorage-streaming.md, reviews/INDEX.md, decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, bugs/BUG-034-an-integrated-gpu-with-a-large-uma-carve-out-is-read-as-a-card-that-size.md]
+links: [house-rules.md, docs/systems/directstorage-streaming.md, reviews/INDEX.md, decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, bugs/BUG-034-an-integrated-gpu-with-a-large-uma-carve-out-is-read-as-a-card-that-size.md]
 branch: sweep/review-render
 status: closed
 editor: ecstra

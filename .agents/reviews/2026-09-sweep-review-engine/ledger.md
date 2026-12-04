@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-engine
 kind: review
 description: the engine hooks angle of the full review of main, one null pointer that retires all three streamer fixes and a flag writer that can inherit the wrong storage, seven findings, plus forty from the hunters and verifiers across four batches, merged into 0.4 on 2026-09-29
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/directstorage-streaming.md, docs/systems/engine-flags.md, reviews/INDEX.md]
+links: [house-rules.md, docs/systems/directstorage-streaming.md, docs/systems/engine-flags.md, reviews/INDEX.md]
 branch: sweep/review-engine
 status: closed
 editor: ecstra

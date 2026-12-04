@@ -3,7 +3,7 @@ name: BUG-034-an-integrated-gpu-with-a-large-uma-carve-out-is-read-as-a-card-tha
 kind: bug
 description: the auto sizes rank adapters by dedicated video memory with no way to tell an integrated GPU from a discrete one before a D3D12 device exists, so an APU whose BIOS carve out is 4 or 8 GB is sized like a card of that size and can outrank a smaller real card beside it
 updated: 2026-12-04
-links: [decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, reviews/2026-09-sweep-review-render/ledger.md, docs/systems/directstorage-streaming.md, BUG-003-crash-on-startup-with-low-vram, decisions/DEC-027-the-tile-pool-goes-back-to-the-table-and-the-budget-rule-is-experimental.md]
+links: [decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, reviews/2026-09-sweep-review-render/ledger.md, docs/systems/directstorage-streaming.md, bugs/BUG-003-menu-icons-stop-rendering.md, decisions/DEC-027-the-tile-pool-goes-back-to-the-table-and-the-budget-rule-is-experimental.md]
 area: render
 status: open
 severity: bug
@@ -47,7 +47,7 @@ renders on, once the swap chain exists, and logs a warning naming both cards and
 to set by hand. That catches the hybrid half of this. It does not catch a machine whose only GPU
 is an APU with a large carve out, where there is no disagreement to find.
 
-## Notes
+## Evidence
 
 Raised by the hunter sub agent on the first batch of the render review, 2026-09-20, from the code
 and from DXGI's documented behaviour for UMA carve outs. No such machine appears in any session

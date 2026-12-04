@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-ui-probe
 kind: review
 description: the UI probe angle of the full review of main, an instrument that can fault while it holds a game thread suspended and that pays its cost in the frames it exists to explain, nine findings, all fixed, merged into 0.4 on 2026-10-08
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/ops/telemetry.md, reviews/INDEX.md]
+links: [house-rules.md, docs/ops/telemetry.md, reviews/INDEX.md]
 branch: sweep/review-ui-probe
 status: closed
 editor: ecstra

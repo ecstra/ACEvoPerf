@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-tools
 kind: review
 description: the tooling angle of the full review of main, a package extract that can write outside its output folder and a row of parsers that produce a wrong file at exit 0, eighteen findings and two added by other angles' sub agents, one breaks, all fixed, merged into 0.4 on 2026-10-08
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/ops/tools.md, docs/ops/build-and-release.md, reviews/INDEX.md]
+links: [house-rules.md, docs/ops/tools.md, docs/ops/build-and-release.md, reviews/INDEX.md]
 branch: sweep/review-tools
 status: closed
 editor: ecstra

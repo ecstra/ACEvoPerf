@@ -3,7 +3,7 @@ name: 2026-09-fix-review-session-leak-safety
 kind: review
 description: the session leak fix angle of the full review of main, the hand rolled shared_ptr surgery and what it does not guard against, six findings, three breaks, plus fifty one from the hunters and verifiers across three batches, merged into 0.4 on 2026-09-24
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/session-leak-fix.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, reviews/INDEX.md, decisions/DEC-023-the-session-free-stays-immediate.md]
+links: [house-rules.md, docs/systems/session-leak-fix.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, reviews/INDEX.md, decisions/DEC-023-the-session-free-stays-immediate.md]
 branch: fix/review-session-leak-safety
 status: closed
 editor: ecstra

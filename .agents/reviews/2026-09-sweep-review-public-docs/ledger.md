@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-public-docs
 kind: review
 description: the player facing angle of the full review of main, an uninstall that can leave the game unable to start and settings whose comments do not say what they turn off, sixteen findings, one breaks, all fixed, merged into 0.4 on 2026-10-08
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/ops/public-docs.md, docs/ops/build-and-release.md, reviews/INDEX.md]
+links: [house-rules.md, docs/ops/public-docs.md, docs/ops/build-and-release.md, reviews/INDEX.md]
 branch: sweep/review-public-docs
 status: closed
 editor: ecstra

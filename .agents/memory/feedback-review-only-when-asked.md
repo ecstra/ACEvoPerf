@@ -3,7 +3,7 @@ name: feedback-review-only-when-asked
 kind: memory
 description: a code review runs only when the owner names one, closing a branch does not imply it, and review findings are fixed without the hunter and verifier loop
 updated: 2026-12-04
-links: [house-rules.md, spec-reviews]
+links: [house-rules.md]
 type: feedback
 author: ecstra
 editor: ecstra

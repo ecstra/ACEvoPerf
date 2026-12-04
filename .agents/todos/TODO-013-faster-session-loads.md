@@ -227,18 +227,15 @@ is a second target that owes nothing to the job queue lock, needs no game code p
 has two named contributors between them worth more than the tail is long. This todo stays open
 until that tail is either taken or measured to be unreachable.
 
-## Steps
-
-1. The sampler build is back on, and it is the only honest next step. Bring the sampler from
-   commit `a119e8c` back for the Resource Manager Workers, sample one Nurburgring load, and
-   name what those 43 ms per resource are. The queue statistics ruled the drive out, they say
-   nothing about what the workers do with the bytes once they have them.
-2. Only then decide whether the mod has a lever at all. The honest prior after the numbers
-   above is that it may not, and that this closes the way BUG-012 and BUG-014 did, as the
-   engine's own cost on every card.
-
 Not the decipher either. The 4 GB of XOR per load was the other suspect and it does not fit:
 it is memory bandwidth work spread over eleven workers, and the CPU never saturates.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | The sampler build is back on, and it is the only honest next step. Bring the sampler from commit `a119e8c` back for the Resource Manager Workers, sample one Nurburgring load, and name what those 43 ms per resource are. The queue statistics ruled the drive out, they say nothing about what the workers do with the bytes once they have them. | | owner | pending |
+| 2 | Only then decide whether the mod has a lever at all. The honest prior after the numbers above is that it may not, and that this closes the way BUG-012 and BUG-014 did, as the engine's own cost on every card. | | owner | pending |
 
 ## The spin loop was patched and it made things worse, 2026-09-12
 

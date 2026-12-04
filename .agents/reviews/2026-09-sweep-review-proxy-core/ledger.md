@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-proxy-core
 kind: review
 description: the proxy and core angle of the full review of main, an off switch that takes the override layer with it and a row of ini values used without validation, fifteen findings plus forty three from the hunters and verifiers across five batches, one breaks, merged into 0.4 on 2026-09-23
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/foundation/proxy-architecture.md, reviews/INDEX.md]
+links: [house-rules.md, docs/foundation/proxy-architecture.md, reviews/INDEX.md]
 branch: sweep/review-proxy-core
 status: closed
 editor: ecstra

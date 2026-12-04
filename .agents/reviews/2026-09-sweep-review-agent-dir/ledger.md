@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-agent-dir
 kind: review
 description: the agent directory angle of the full review of main, knowledge docs describing code that changed underneath them and tracker files that break their own specs, twenty four findings and one added by another angle's verifier, 24 fixed and 1 wontfix, merged into 0.4 on 2026-10-08
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, conventions, spec-bugs, spec-todos, reviews/INDEX.md]
+links: [house-rules.md, reviews/INDEX.md]
 branch: sweep/review-agent-dir
 status: closed
 editor: ecstra

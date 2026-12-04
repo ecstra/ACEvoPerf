@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-overlay
 kind: review
 description: the package override layer angle of the full review of main, an unlocked lazy build of a 64 MB table reached from a hook in every module, eleven findings, one breaks, plus twenty three from batch 1's hunter and five verifier passes, seventeen from batch 2's hunter and three, and eighteen from batch 3's hunter and three verifier passes, merged into 0.4 on 2026-09-24
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/package-override-layer.md, reviews/INDEX.md]
+links: [house-rules.md, docs/systems/package-override-layer.md, reviews/INDEX.md]
 branch: sweep/review-overlay
 status: closed
 editor: ecstra

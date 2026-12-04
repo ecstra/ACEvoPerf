@@ -3,7 +3,7 @@ name: 2026-09-sweep-review-telemetry
 kind: review
 description: the telemetry angle of the full review of main, hooks left installed in every module when the census cannot open its file and a sampler that picks the wrong threads after its first refresh, ten findings and two added by other angles' sub agents, plus sixty six from the hunters, verifiers and runs across four batches, merged into 0.4 on 2026-09-29
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/ops/telemetry.md, reviews/INDEX.md]
+links: [house-rules.md, docs/ops/telemetry.md, reviews/INDEX.md]
 branch: sweep/review-telemetry
 status: closed
 editor: ecstra

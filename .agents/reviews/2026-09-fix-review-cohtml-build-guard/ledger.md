@@ -3,7 +3,7 @@ name: 2026-09-fix-review-cohtml-build-guard
 kind: review
 description: the Cohtml angle of the full review of main, the vtable calls that ignore the build check every byte patch honours, seven findings, one breaks
 updated: 2026-12-04
-links: [spec-reviews, house-rules.md, docs/systems/responsive-ui.md, reviews/INDEX.md]
+links: [house-rules.md, docs/systems/responsive-ui.md, reviews/INDEX.md]
 branch: fix/review-cohtml-build-guard
 status: closed
 editor: ecstra
