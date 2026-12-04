@@ -5,7 +5,7 @@ description: public kspkg tools read a 32 MB table of contents, 0.9.0 uses 64 MB
 updated: 2026-12-04
 links: [docs/systems/content-package.md]
 type: reference
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

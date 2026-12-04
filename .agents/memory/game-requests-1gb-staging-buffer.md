@@ -5,7 +5,7 @@ description: the game asks DirectStorage for a 1024 MB staging buffer and the ru
 updated: 2026-12-04
 links: [decisions/DEC-003-staging-buffer-128mb.md, docs/systems/directstorage-streaming.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

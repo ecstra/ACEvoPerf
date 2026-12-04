@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/session-leak-fix.md, bugs/BUG
 branch: fix/review-session-leak-safety
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the session leak fix

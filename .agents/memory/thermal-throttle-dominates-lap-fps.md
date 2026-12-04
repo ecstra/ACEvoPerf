@@ -5,7 +5,7 @@ description: the reference laptop's GPU throttles within two minutes of driving,
 updated: 2026-12-04
 links: [bugs/BUG-002-fps-drop-entering-new-track-sections.md, docs/research/lap-2026-09-05-nordschleife.md, docs/research/frame-time-mod-against-passive-2026-09-13.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

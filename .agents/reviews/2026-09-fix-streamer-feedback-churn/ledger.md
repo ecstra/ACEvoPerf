@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, decisions/DEC-017-streamer-reload-fix-refu
 branch: fix/streamer-feedback-churn
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of fix/streamer-feedback-churn

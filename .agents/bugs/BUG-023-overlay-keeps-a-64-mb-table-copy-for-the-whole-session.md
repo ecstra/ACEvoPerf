@@ -9,7 +9,7 @@ severity: debt
 area: streaming
 reported: 2026-09-14
 parent: memory-creep-2026-09-14
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

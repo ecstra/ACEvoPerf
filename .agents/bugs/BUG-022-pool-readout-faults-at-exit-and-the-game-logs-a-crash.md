@@ -9,7 +9,7 @@ severity: bug
 area: stability
 reported: 2026-09-13
 parent: BUG-020-overloaded-streaming-blurs-textures-until-they-get-tiles
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

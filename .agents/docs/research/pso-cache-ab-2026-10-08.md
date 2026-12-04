@@ -4,7 +4,7 @@ kind: doc
 description: three launches on the reference machine measuring what the game's pipeline cache buys, about 4 to 5 s off a track or menu load once the cache file exists and one fewer stutter cluster leaving the pits, nothing while driving, and about 5 s extra on the run that builds the file
 updated: 2026-12-04
 links: [bugs/BUG-039-the-pso-cache-draws-some-materials-wrong.md, decisions/DEC-024-the-pso-cache-stays-off.md, docs/systems/engine-flags.md, docs/ops/telemetry.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

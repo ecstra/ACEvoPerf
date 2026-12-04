@@ -4,7 +4,7 @@ kind: doc
 description: the Python tools in tools/ and what each command does
 updated: 2026-12-04
 links: [docs/systems/content-package.md, docs/systems/settings-files.md, docs/ops/telemetry.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

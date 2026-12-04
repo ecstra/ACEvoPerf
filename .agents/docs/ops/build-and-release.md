@@ -4,7 +4,7 @@ kind: doc
 description: how to build, install, uninstall, package and publish the mod, the first releases cut on 2026-09-06, Overtake as the front door and GitHub as the mirror
 updated: 2026-12-04
 links: [docs/ops/public-docs.md, todos/TODO-004-release-packaging.md, docs/foundation/proxy-architecture.md, decisions/DEC-013-overtake-front-door-github-mirror.md, decisions/DEC-015-bundled-directstorage-core-loaded-first.md, docs/research/directstorage-1-3-2026-09-12.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

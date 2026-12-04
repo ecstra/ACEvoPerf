@@ -4,7 +4,7 @@ kind: doc
 description: the engine's gflags, which ones matter, and how the mod sets them
 updated: 2026-12-04
 links: [decisions/DEC-002-flags-by-memory-write.md, decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, memory/release-build-ignores-gflags-cli.md, docs/foundation/proxy-architecture.md, docs/research/mesh-level-of-detail-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

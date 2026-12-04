@@ -4,7 +4,7 @@ kind: doc
 description: what the proxy DLL does, in load order, and where each piece lives in the source
 updated: 2026-12-04
 links: [decisions/DEC-001-dstorage-proxy-as-loader.md, decisions/DEC-015-bundled-directstorage-core-loaded-first.md, docs/systems/directstorage-streaming.md, docs/systems/engine-flags.md, docs/ops/telemetry.md, docs/systems/responsive-ui.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

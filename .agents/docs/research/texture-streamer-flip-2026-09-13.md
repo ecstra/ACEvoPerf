@@ -4,7 +4,7 @@ kind: doc
 description: the tile churn is the texture streamer measuring detail against the mip it has loaded and reading the answer as if against the full texture, confirmed live, fixed from the mod behind an off by default switch, with the pool found full in normal play, 33.6 MB/s of repeat traffic while driving at the Red Bull Ring and 3.5 GB of repeated file reads a session
 updated: 2026-12-04
 links: [todos/TODO-018-look-properly-at-the-streaming-layer.md, todos/TODO-019-tile-upload-dedupe-done-properly.md, todos/TODO-021-the-engine-reads-the-same-data-twice.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, docs/research/tile-pool-reshuffle-2026-09-12.md, docs/systems/directstorage-streaming.md, docs/ops/telemetry.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, todos/TODO-017-tier-2-variable-rate-shading.md, docs/research/mesh-level-of-detail-2026-09-14.md, docs/research/texture-streamer-camera-cuts-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

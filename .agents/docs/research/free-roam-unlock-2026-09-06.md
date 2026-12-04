@@ -4,7 +4,7 @@ kind: doc
 description: the Free Roam mode hidden in 0.9.0 was found behind a password gate, switched on for an afternoon and driven, then dropped because the package stops at the Nürburgring complex, the mechanics and the content picture for whoever comes back to it
 updated: 2026-12-04
 links: [decisions/DEC-011-no-free-roam-mod.md, todos/TODO-012-unlock-the-free-roam-mode.md, docs/systems/engine-flags.md, docs/systems/package-override-layer.md, docs/systems/content-package.md, docs/research/moddability.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

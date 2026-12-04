@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/directstorage-streaming.md, r
 branch: sweep/review-render
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the render layer

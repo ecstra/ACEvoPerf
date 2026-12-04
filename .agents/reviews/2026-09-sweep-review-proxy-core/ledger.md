@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/foundation/proxy-architecture.md, rev
 branch: sweep/review-proxy-core
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the DirectStorage proxy and the core

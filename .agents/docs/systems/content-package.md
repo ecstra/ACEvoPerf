@@ -4,7 +4,7 @@ kind: doc
 description: the content.kspkg layout, table of contents, hash and cipher, as read by tools/kspkg.py
 updated: 2026-12-04
 links: [docs/ops/tools.md, memory/community-tools-assume-32mb-toc.md, docs/research/moddability.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

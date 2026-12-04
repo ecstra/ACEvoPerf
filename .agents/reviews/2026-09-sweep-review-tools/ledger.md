@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/ops/tools.md, docs/ops/build-and-rele
 branch: sweep/review-tools
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the Python tools, the build and the release scripts

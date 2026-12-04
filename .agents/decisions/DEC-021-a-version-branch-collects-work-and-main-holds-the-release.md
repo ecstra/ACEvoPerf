@@ -8,7 +8,7 @@ date: 2026-09-20
 area: release
 status: superseded
 superseded-by: DEC-026-work-merges-into-main-after-0-4
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, bugs/BUG-022-pool-readout-faults-at-exit-a
 branch: fix/review-shutdown
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the teardown path

@@ -5,7 +5,7 @@ description: the machines players report the mod working on and where each repor
 updated: 2026-12-04
 type: project
 links: [docs/ops/public-docs.md, decisions/DEC-013-overtake-front-door-github-mirror.md, bugs/BUG-015-night-headlights-do-not-light-trees-with-the-pso-cache.md, bugs/BUG-039-the-pso-cache-draws-some-materials-wrong.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

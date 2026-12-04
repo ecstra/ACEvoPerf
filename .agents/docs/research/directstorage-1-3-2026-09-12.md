@@ -4,7 +4,7 @@ kind: doc
 description: the DirectStorage runtime taken from 1.2.3 to 1.3.0, the forwarder and core split, the attempt that shipped and silently did nothing, what the changelog really offers this game, why merging the texture requests is impossible, and BypassIO measured to be live and to not matter
 updated: 2026-12-04
 links: [decisions/DEC-015-bundled-directstorage-core-loaded-first.md, memory/dstorage-dll-is-only-a-forwarder.md, docs/systems/directstorage-streaming.md, docs/foundation/proxy-architecture.md, todos/TODO-014-proxy-implements-enqueuerequests-if-the-game-asks.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

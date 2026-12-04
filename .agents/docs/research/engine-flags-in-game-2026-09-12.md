@@ -4,7 +4,7 @@ kind: doc
 description: three parked runs measuring the never used engine flags that bear on frame rate, global illumination costs 3.2 percent and 416 MB of video memory and neither half is reachable without switching it off, the probe count is a dead knob, log_pso_on_creation emits nothing in the release build
 updated: 2026-12-04
 links: [docs/systems/engine-flags.md, todos/TODO-016-run-the-four-untouched-in-game-engine-flags.md, docs/research/optimisation-deepdive-2026-09-12.md, bugs/BUG-015-night-headlights-do-not-light-trees-with-the-pso-cache.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

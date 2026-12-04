@@ -8,7 +8,7 @@ date: 2026-10-08
 area: streaming
 status: superseded
 superseded-by: DEC-027-the-tile-pool-goes-back-to-the-table-and-the-budget-rule-is-experimental
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

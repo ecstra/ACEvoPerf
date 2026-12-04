@@ -4,7 +4,7 @@ kind: doc
 description: a controlled pair on the undervolted reference card puts the mod's frame time cost at 3.8 percent parked and 8 percent on a lap against the mod fully passive, and most of it is mesh detail the canonical 1433 MB mesh budget loads, which a 366 MB budget gets back unseen but by starving the mesh streamer, frozen on the GP and churning 2 GB a lap at the Red Bull Ring, so no budget size fixes it
 updated: 2026-12-04
 links: [docs/research/mesh-level-of-detail-2026-09-14.md, todos/TODO-022-frame-time-with-and-without-the-mod.md, docs/research/texture-streamer-flip-2026-09-13.md, decisions/DEC-005-fixed-pool-sizes-by-default.md, decisions/DEC-009-pool-and-staging-sizes-by-card.md, decisions/DEC-014-reflex-ships-on-boost-ships-off.md, bugs/BUG-007-blurry-road-and-textures.md, docs/systems/directstorage-streaming.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/package-override-layer.md, re
 branch: sweep/review-overlay
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the package override layer

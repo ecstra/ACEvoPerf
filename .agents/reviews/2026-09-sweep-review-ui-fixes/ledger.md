@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/responsive-ui.md, reviews/IND
 branch: sweep/review-ui-fixes
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the four shipped cohtml patches

@@ -4,7 +4,7 @@ kind: doc
 description: BUG-014's deep dive with no new run, the menu and HUD lag split into five separate costs, the controls page freeze as navigation scans in script, interaction as one Cohtml task that grows with the page, the pit menu and its pages updated one frame in three, document loads with stylesheets parsed again and vehicle setup built twice, and a light HUD, with what the mod's newer capabilities reach, twelve ranked fixes and one decisive developer build
 updated: 2026-12-04
 links: [bugs/BUG-014-ui-pages-lag-on-open-switch-and-interaction.md, bugs/BUG-024-pit-menu-pages-update-the-ui-one-frame-in-three.md, bugs/BUG-025-controls-page-scans-the-page-once-per-new-row.md, bugs/BUG-026-vehicle-setup-asks-for-the-setup-twice-per-open.md, bugs/BUG-027-ui-stylesheets-are-read-and-parsed-again-on-every-page-load.md, todos/TODO-027-the-ui-developer-build-and-one-session.md, decisions/DEC-019-ui-lag-work-reopened.md, docs/research/ui-lag-hunt-2026-09-06.md, docs/research/one-percent-lows-2026-09-14.md, docs/systems/package-override-layer.md, bugs/BUG-017-trackside-big-screens-blurry.md, todos/TODO-011-ui-overhaul-through-injected-scripts.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

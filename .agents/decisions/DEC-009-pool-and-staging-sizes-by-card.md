@@ -8,7 +8,7 @@ date: 2026-09-06
 area: streaming
 status: superseded
 superseded-by: DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

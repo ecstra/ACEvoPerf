@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/ops/telemetry.md, reviews/INDEX.md]
 branch: sweep/review-ui-probe
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the UI probe

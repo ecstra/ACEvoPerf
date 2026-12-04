@@ -4,7 +4,7 @@ kind: doc
 description: how the game streams through DirectStorage, how its texture streamer decides and how VRAM pools are sized
 updated: 2026-12-04
 links: [docs/foundation/proxy-architecture.md, decisions/DEC-003-staging-buffer-128mb.md, decisions/DEC-009-pool-and-staging-sizes-by-card.md, decisions/DEC-022-every-card-gets-a-size-and-the-pick-is-checked-after.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, docs/research/texture-streamer-flip-2026-09-13.md, docs/research/texture-streamer-overload-2026-09-13.md, memory/game-requests-1gb-staging-buffer.md, docs/systems/content-package.md, docs/research/memory-creep-2026-09-14.md, docs/research/mesh-level-of-detail-2026-09-14.md, docs/research/texture-streamer-camera-cuts-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

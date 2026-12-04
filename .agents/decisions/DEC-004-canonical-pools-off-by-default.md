@@ -8,7 +8,7 @@ date: 2026-09-05
 area: streaming
 status: superseded
 superseded-by: DEC-005-fixed-pool-sizes-by-default
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

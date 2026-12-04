@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/directstorage-streaming.md, d
 branch: sweep/review-engine
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the engine hooks

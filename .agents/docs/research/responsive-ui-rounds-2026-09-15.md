@@ -4,7 +4,7 @@ kind: doc
 description: the UI lane's fix rounds of 2026-09-14 and 2026-09-15, seven probe laps from the first measured build to the shipped responsive UI, what each lap showed, the numbers before and after every fix, the probe's own stalls, and what page opens still cost
 updated: 2026-12-04
 links: [docs/systems/responsive-ui.md, docs/research/ui-lag-deepdive-2026-09-14.md, docs/research/ui-lag-hunt-2026-09-06.md, bugs/BUG-014-ui-pages-lag-on-open-switch-and-interaction.md, bugs/BUG-024-pit-menu-pages-update-the-ui-one-frame-in-three.md, bugs/BUG-025-controls-page-scans-the-page-once-per-new-row.md, bugs/BUG-026-vehicle-setup-asks-for-the-setup-twice-per-open.md, bugs/BUG-027-ui-stylesheets-are-read-and-parsed-again-on-every-page-load.md, bugs/BUG-028-page-opens-still-hold-frames-of-100-to-200-ms.md, todos/TODO-027-the-ui-developer-build-and-one-session.md, decisions/DEC-019-ui-lag-work-reopened.md, decisions/DEC-020-responsive-ui-is-one-switch-on-by-default.md, docs/ops/telemetry.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

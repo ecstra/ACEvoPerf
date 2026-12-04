@@ -8,7 +8,7 @@ date: 2026-09-12
 area: streaming
 status: standing
 superseded-by:
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

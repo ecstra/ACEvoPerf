@@ -5,7 +5,7 @@ description: the game's crash logger catches every access violation first, even 
 updated: 2026-12-04
 links: [docs/ops/telemetry.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md, docs/research/responsive-ui-rounds-2026-09-15.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

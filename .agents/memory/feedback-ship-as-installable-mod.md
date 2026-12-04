@@ -5,7 +5,7 @@ description: the owner wants the result installable by anyone, not a one machine
 updated: 2026-12-04
 links: [todos/TODO-004-release-packaging.md]
 type: feedback
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

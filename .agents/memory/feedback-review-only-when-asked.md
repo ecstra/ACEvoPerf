@@ -5,7 +5,7 @@ description: a code review runs only when the owner names one, closing a branch 
 updated: 2026-12-04
 links: [house-rules.md, spec-reviews]
 type: feedback
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

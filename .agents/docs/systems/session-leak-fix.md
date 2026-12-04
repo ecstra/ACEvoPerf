@@ -4,7 +4,7 @@ kind: doc
 description: the switch that frees the practice and menu sessions the game keeps in memory for the rest of the process, the reference cycle it breaks, the one call it patches in the exe, its log lines and what it has been run on
 updated: 2026-12-04
 links: [bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, docs/research/session-leak-census-2026-09-16.md, docs/ops/telemetry.md, docs/research/memory-creep-2026-09-14.md, decisions/DEC-023-the-session-free-stays-immediate.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

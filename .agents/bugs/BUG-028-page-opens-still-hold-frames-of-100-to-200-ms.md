@@ -9,7 +9,7 @@ severity: nit
 area: ui
 reported: 2026-09-15
 parent: BUG-014-ui-pages-lag-on-open-switch-and-interaction
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

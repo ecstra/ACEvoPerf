@@ -5,7 +5,7 @@ description: 0.9.0's ghostcar_enabled flag records every finished lap, saves the
 updated: 2026-12-04
 links: [docs/research/ghost-car-2026-09-06.md, decisions/DEC-012-no-ghost-car-mod.md, docs/systems/engine-flags.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

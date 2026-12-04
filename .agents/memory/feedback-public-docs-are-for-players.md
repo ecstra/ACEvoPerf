@@ -5,7 +5,7 @@ description: the owner called the readme and the changelog AI slop on 2026-09-15
 updated: 2026-12-04
 links: [docs/ops/public-docs.md, docs/ops/build-and-release.md, memory/feedback-ship-as-installable-mod.md]
 type: feedback
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -4,7 +4,7 @@ kind: doc
 description: eighteen agents across eight angles hunting optimisation outside streaming and VRAM, then every kill re-verified by hand, 24 killed for good and 9 sent back to unresolved of which the DLSS one then closed, the engine is well built and the live leads both sit on one serial chain at the end of a session load, the dynamic track preset and a duplicated tyre build
 updated: 2026-12-04
 links: [docs/research/moddability.md, docs/systems/directstorage-streaming.md, docs/research/one-percent-low-hunt-2026-09-05.md, bugs/BUG-012-pit-lane-return-freezes-over-a-second.md, bugs/BUG-009-one-percent-lows-far-below-average.md, bugs/BUG-019-car-physics-rebuilds-every-tyre-model-five-times.md, todos/TODO-013-faster-session-loads.md, docs/research/one-percent-lows-2026-09-14.md, docs/research/ui-lag-deepdive-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

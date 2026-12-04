@@ -9,7 +9,7 @@ severity: bug
 area: ui
 reported: 2026-09-06
 parent:
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -8,7 +8,7 @@ date: 2026-09-06
 area: ui
 status: superseded
 superseded-by: DEC-019-ui-lag-work-reopened
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

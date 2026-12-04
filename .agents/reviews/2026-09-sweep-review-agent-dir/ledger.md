@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, conventions, spec-bugs, spec-todos, review
 branch: sweep/review-agent-dir
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the agent directory

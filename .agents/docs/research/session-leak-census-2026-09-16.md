@@ -4,7 +4,7 @@ kind: doc
 description: TODO-023's census run, seven identical Red Bull Ring visits with two full memory dumps, the game's live heap growing about 57 MB a visit without levelling off, named from the dumps and the exe as every session left whole in memory by a cycle, the game mode a local server connection owns holding that connection in a list of strong pointers, with the heap slack, the VRAM side flat and the mesh budget never reached
 updated: 2026-12-04
 links: [bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, todos/TODO-023-name-what-the-game-keeps-across-identical-loads.md, docs/research/memory-creep-2026-09-14.md, docs/ops/telemetry.md, todos/TODO-022-frame-time-with-and-without-the-mod.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

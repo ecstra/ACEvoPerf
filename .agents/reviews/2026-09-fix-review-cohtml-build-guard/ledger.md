@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/systems/responsive-ui.md, reviews/IND
 branch: fix/review-cohtml-build-guard
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the Cohtml hooks and the responsive UI

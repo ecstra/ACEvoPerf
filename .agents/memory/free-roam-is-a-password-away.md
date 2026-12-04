@@ -5,7 +5,7 @@ description: 0.9.0 ships the Free Roam mode complete in code and gated by a plai
 updated: 2026-12-04
 links: [docs/research/free-roam-unlock-2026-09-06.md, decisions/DEC-011-no-free-roam-mod.md, docs/systems/engine-flags.md, docs/systems/package-override-layer.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

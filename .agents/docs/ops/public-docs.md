@@ -4,7 +4,7 @@ kind: doc
 description: how the readme, the changelog, the readme in the zip and the release notes are written, for players who have never seen the code, and how the next version is tracked, set on 2026-09-15 after the owner called the old ones AI slop
 updated: 2026-12-04
 links: [docs/ops/build-and-release.md, memory/feedback-public-docs-are-for-players.md, memory/feedback-ship-as-installable-mod.md, todos/TODO-020-cut-0-3-2-after-the-three-open-investigations.md, memory/reported-working-configurations.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

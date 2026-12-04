@@ -4,7 +4,7 @@ kind: doc
 description: how Assetto Corsa EVO 0.9.0 is built and what a mod can realistically change
 updated: 2026-12-04
 links: [docs/systems/content-package.md, docs/systems/engine-flags.md, docs/systems/settings-files.md, docs/systems/directstorage-streaming.md, docs/research/one-percent-lows-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

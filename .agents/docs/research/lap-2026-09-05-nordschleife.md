@@ -4,7 +4,7 @@ kind: doc
 description: what one full Nordschleife lap with telemetry showed about frame rate, streaming, VRAM, CPU and GPU
 updated: 2026-12-04
 links: [docs/ops/telemetry.md, bugs/BUG-001-texture-low-mip-shown-before-streaming.md, bugs/BUG-002-fps-drop-entering-new-track-sections.md, todos/TODO-005-lap-two-experiments.md, memory/thermal-throttle-dominates-lap-fps.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

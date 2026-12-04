@@ -7,7 +7,7 @@ links: [bugs/BUG-020-overloaded-streaming-blurs-textures-until-they-get-tiles.md
 date: 2026-09-13
 area: streaming
 status: standing
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

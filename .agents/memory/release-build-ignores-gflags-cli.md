@@ -5,7 +5,7 @@ description: the release build only parses a whitelist of single dash switches, 
 updated: 2026-12-04
 links: [decisions/DEC-002-flags-by-memory-write.md, docs/systems/engine-flags.md, docs/research/mesh-level-of-detail-2026-09-14.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -9,7 +9,7 @@ severity: bug
 area: ui
 reported: 2026-09-15
 parent: BUG-009-one-percent-lows-far-below-average
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

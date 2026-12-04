@@ -4,7 +4,7 @@ kind: doc
 description: the responsive UI, the one switch that keeps the game's menus smooth and the HUD from uneven driving frame times, its parts, where each lives, what each patches and how it checks the build first, and the shared Cohtml hooks it and the UI probe stand on
 updated: 2026-12-04
 links: [reviews/2026-09-fix-review-cohtml-build-guard/ledger.md, docs/research/responsive-ui-rounds-2026-09-15.md, docs/research/ui-lag-deepdive-2026-09-14.md, bugs/BUG-014-ui-pages-lag-on-open-switch-and-interaction.md, bugs/BUG-024-pit-menu-pages-update-the-ui-one-frame-in-three.md, bugs/BUG-009-one-percent-lows-far-below-average.md, todos/TODO-025-the-ui-view-rotation-test.md, bugs/BUG-025-controls-page-scans-the-page-once-per-new-row.md, bugs/BUG-026-vehicle-setup-asks-for-the-setup-twice-per-open.md, decisions/DEC-020-responsive-ui-is-one-switch-on-by-default.md, docs/systems/package-override-layer.md, docs/ops/telemetry.md, docs/foundation/proxy-architecture.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

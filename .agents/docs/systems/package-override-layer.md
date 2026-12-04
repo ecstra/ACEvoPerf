@@ -4,7 +4,7 @@ kind: doc
 description: how loose files under acevo_mods replace or add entries of content.kspkg at run time
 updated: 2026-12-04
 links: [docs/systems/content-package.md, docs/systems/directstorage-streaming.md, docs/foundation/proxy-architecture.md, todos/TODO-007-package-override-layer.md, todos/TODO-009-overlay-serves-copies-so-loose-files-stay-editable.md, bugs/BUG-017-trackside-big-screens-blurry.md, bugs/BUG-023-overlay-keeps-a-64-mb-table-copy-for-the-whole-session.md, docs/systems/responsive-ui.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

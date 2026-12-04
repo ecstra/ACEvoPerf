@@ -8,7 +8,7 @@ area: streaming
 status: fixed
 severity: bug
 reported: 2026-09-12
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

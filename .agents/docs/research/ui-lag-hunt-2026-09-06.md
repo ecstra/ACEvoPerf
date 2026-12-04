@@ -4,7 +4,7 @@ kind: doc
 description: one morning of instrumented runs into the menu and settings page lag, every lever the DLL had was tried and measured, the engine's surface and the measurements, with several readings of where the cost sits corrected by the deep dive of 2026-09-14
 updated: 2026-12-04
 links: [bugs/BUG-014-ui-pages-lag-on-open-switch-and-interaction.md, decisions/DEC-010-no-ui-changes-ship.md, todos/TODO-011-ui-overhaul-through-injected-scripts.md, docs/ops/telemetry.md, docs/research/moddability.md, docs/research/ui-lag-deepdive-2026-09-14.md, decisions/DEC-019-ui-lag-work-reopened.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

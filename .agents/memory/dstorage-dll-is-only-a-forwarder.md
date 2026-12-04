@@ -5,7 +5,7 @@ description: dstorage.dll only forwards to dstoragecore.dll, which holds the run
 updated: 2026-12-04
 links: [decisions/DEC-015-bundled-directstorage-core-loaded-first.md, decisions/DEC-007-drag-and-drop-install-with-bundled-runtime.md, docs/ops/build-and-release.md, docs/research/directstorage-1-3-2026-09-12.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

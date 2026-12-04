@@ -4,7 +4,7 @@ kind: doc
 description: the log and CSV files the mod writes, their columns, and the external GPU sampler
 updated: 2026-12-04
 links: [docs/foundation/proxy-architecture.md, docs/ops/tools.md, docs/research/lap-2026-09-05-nordschleife.md, docs/research/one-percent-low-hunt-2026-09-05.md, docs/research/tile-pool-reshuffle-2026-09-12.md, docs/research/memory-creep-2026-09-14.md, docs/research/texture-streamer-camera-cuts-2026-09-14.md, docs/systems/responsive-ui.md, docs/research/responsive-ui-rounds-2026-09-15.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md, bugs/BUG-029-the-hud-restyles-most-of-its-page-while-driving.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, todos/TODO-023-name-what-the-game-keeps-across-identical-loads.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

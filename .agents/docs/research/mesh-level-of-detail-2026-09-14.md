@@ -4,7 +4,7 @@ kind: doc
 description: TODO-022's deep dive with no new run, how the engine sizes the mesh budget, how the mesh streamer loads and how the renderer picks the level it draws, showing the 1433 MB budget's frame cost is the detail the meshes are authored with and not an engine fault, plus the launch option that makes the engine log its own mesh streamer and a plan for the untested last 1 percent
 updated: 2026-12-04
 links: [todos/TODO-022-frame-time-with-and-without-the-mod.md, docs/research/frame-time-mod-against-passive-2026-09-13.md, docs/systems/directstorage-streaming.md, docs/systems/engine-flags.md, bugs/BUG-006-distant-objects-pop-in.md, bugs/BUG-007-blurry-road-and-textures.md, bugs/BUG-010-texture-pool-shrinks-on-race-load-and-restart.md, decisions/DEC-005-fixed-pool-sizes-by-default.md, decisions/DEC-014-reflex-ships-on-boost-ships-off.md, todos/TODO-023-name-what-the-game-keeps-across-identical-loads.md, memory/release-build-ignores-gflags-cli.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

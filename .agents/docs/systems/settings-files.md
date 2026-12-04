@@ -4,7 +4,7 @@ kind: doc
 description: where the game keeps user data and how the binary settings files are structured
 updated: 2026-12-04
 links: [docs/ops/tools.md, bugs/BUG-006-distant-objects-pop-in.md, bugs/BUG-007-blurry-road-and-textures.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

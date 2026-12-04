@@ -4,7 +4,7 @@ kind: doc
 description: BUG-021's deep dive with no new run, a camera cut forces a texture streamer pass that loads for the new shot before it drops the old one, starts at most 128 loads and none while any other resource job is unfinished, then waits a full second, which is the car's blur and at 1024 MB three passes of scenery blur, with the shipped fixes changing none of it and a follow up pass as the correction
 updated: 2026-12-04
 links: [bugs/BUG-021-textures-blur-after-camera-cuts-at-the-red-bull-ring.md, todos/TODO-024-a-follow-up-streamer-pass-after-a-camera-cut.md, docs/research/texture-streamer-flip-2026-09-13.md, docs/research/texture-streamer-overload-2026-09-13.md, docs/systems/directstorage-streaming.md, docs/ops/telemetry.md, decisions/DEC-009-pool-and-staging-sizes-by-card.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, todos/TODO-019-tile-upload-dedupe-done-properly.md, bugs/BUG-009-one-percent-lows-far-below-average.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

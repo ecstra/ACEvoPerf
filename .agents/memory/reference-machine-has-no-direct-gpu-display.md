@@ -5,7 +5,7 @@ description: the reference machine presented through its integrated AMD GPU unti
 updated: 2026-12-04
 links: [bugs/BUG-009-one-percent-lows-far-below-average.md, todos/TODO-010-resume-the-one-percent-low-hunt.md, memory/thermal-throttle-dominates-lap-fps.md, docs/research/one-percent-lows-2026-09-14.md, docs/research/mod-cost-2026-10-16.md]
 type: project
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

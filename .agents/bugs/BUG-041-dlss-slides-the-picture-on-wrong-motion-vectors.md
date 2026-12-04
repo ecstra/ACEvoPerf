@@ -9,7 +9,7 @@ status: wontfix
 severity: bug
 reported: 2026-10-08
 parent:
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

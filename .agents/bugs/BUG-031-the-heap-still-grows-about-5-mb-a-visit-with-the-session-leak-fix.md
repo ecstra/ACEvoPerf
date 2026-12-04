@@ -9,7 +9,7 @@ severity: nit
 area: stability
 reported: 2026-09-16
 parent: BUG-016-vram-overhead-grows-across-scene-loads
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

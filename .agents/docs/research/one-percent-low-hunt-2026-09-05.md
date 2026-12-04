@@ -4,7 +4,7 @@ kind: doc
 description: nineteen instrumented laps into the gap between the average and the 1 percent low, what each one measured, what was ruled out and what remains
 updated: 2026-12-04
 links: [bugs/BUG-009-one-percent-lows-far-below-average.md, bugs/BUG-013-one-percent-lows-drop-after-window-or-input-switch.md, todos/TODO-010-resume-the-one-percent-low-hunt.md, docs/research/lap-2026-09-05-nordschleife.md, docs/ops/telemetry.md, docs/research/one-percent-lows-2026-09-14.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

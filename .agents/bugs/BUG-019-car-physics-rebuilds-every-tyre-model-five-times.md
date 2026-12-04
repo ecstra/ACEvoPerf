@@ -9,7 +9,7 @@ severity: bug
 area: streaming
 reported: 2026-09-12
 parent: optimisation-deepdive-2026-09-12
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

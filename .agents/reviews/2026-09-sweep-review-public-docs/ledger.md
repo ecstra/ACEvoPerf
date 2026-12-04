@@ -7,7 +7,7 @@ links: [spec-reviews, house-rules.md, docs/ops/public-docs.md, docs/ops/build-an
 branch: sweep/review-public-docs
 status: closed
 editor: ecstra
-author: Gautam S
+author: ecstra
 ---
 
 # Review of the player facing documents and the shipped release

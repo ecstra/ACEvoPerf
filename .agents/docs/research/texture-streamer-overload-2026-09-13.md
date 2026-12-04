@@ -4,7 +4,7 @@ kind: doc
 description: a census of every kick in a thirty car race shows the texture streamer ranking each texture by its least important request and loading only whole steps, both fixed from the mod and seen fixed in game, with what is left being a 1 GB pool that holds the player's car and driver at the top rank and ranks AI cars like trackside props, left that way on the owner's call
 updated: 2026-12-04
 links: [bugs/BUG-020-overloaded-streaming-blurs-textures-until-they-get-tiles.md, decisions/DEC-018-a-full-texture-pool-keeps-the-players-car-first.md, docs/research/texture-streamer-flip-2026-09-13.md, docs/systems/directstorage-streaming.md, docs/ops/telemetry.md, decisions/DEC-017-streamer-reload-fix-refuses-the-drop.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, bugs/BUG-022-pool-readout-faults-at-exit-and-the-game-logs-a-crash.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

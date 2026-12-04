@@ -8,7 +8,7 @@ date: 2026-09-05
 area: render
 status: superseded
 superseded-by: DEC-008-frame-latency-left-to-the-game
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

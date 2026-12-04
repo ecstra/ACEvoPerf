@@ -4,7 +4,7 @@ kind: doc
 description: BUG-016's deep dive with no new run, the census read again with VRAM taken out shows a one time heap fill with the first track and then about 110 MB a track the game really keeps, the heap's own free count overstates, no heap lever from a DLL is worth shipping, the VRAM overhead spike is placement the next load reuses, and page file space is the only cost found
 updated: 2026-12-04
 links: [bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, todos/TODO-023-name-what-the-game-keeps-across-identical-loads.md, bugs/BUG-023-overlay-keeps-a-64-mb-table-copy-for-the-whole-session.md, bugs/BUG-019-car-physics-rebuilds-every-tyre-model-five-times.md, docs/systems/directstorage-streaming.md, docs/ops/telemetry.md, decisions/DEC-003-staging-buffer-128mb.md, decisions/DEC-005-fixed-pool-sizes-by-default.md, docs/systems/package-override-layer.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

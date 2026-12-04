@@ -4,7 +4,7 @@ kind: doc
 description: the first measurement of the parked tile churn, 22 MB/s and about 4 percent of frame time, with the probe and the dedupe built that day, several of whose conclusions the 2026-09-13 round overturned, the cause being the texture streamer's feedback flip and not the pool
 updated: 2026-12-04
 links: [docs/research/texture-streamer-flip-2026-09-13.md, docs/systems/directstorage-streaming.md, docs/systems/content-package.md, bugs/BUG-001-texture-low-mip-shown-before-streaming.md, bugs/BUG-007-blurry-road-and-textures.md, bugs/BUG-010-texture-pool-shrinks-on-race-load-and-restart.md, bugs/BUG-016-vram-overhead-grows-across-scene-loads.md, todos/TODO-017-tier-2-variable-rate-shading.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

@@ -8,7 +8,7 @@ status: wontfix
 severity: bug
 area: render
 reported: 2026-09-18
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 

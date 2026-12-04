@@ -4,7 +4,7 @@ kind: doc
 description: BUG-009's deep dive with no new run, the slowest frames are the present path through the integrated GPU coupled to the previous frame's GPU end, spread out renderer code, and a phase locked ripple from the game updating one UI view per frame in rotation, not a lock or a job, with Reflex already evening the long short alternation, no processor shortage, and two runs that need no build, its integrated GPU reading overturned on 2026-09-15 by a desktop with the same gap
 updated: 2026-12-04
 links: [bugs/BUG-009-one-percent-lows-far-below-average.md, todos/TODO-010-resume-the-one-percent-low-hunt.md, todos/TODO-025-the-ui-view-rotation-test.md, todos/TODO-026-one-lean-etw-trace-of-the-slow-frames.md, docs/research/one-percent-low-hunt-2026-09-05.md, docs/research/optimisation-deepdive-2026-09-12.md, docs/research/reflex-2026-09-12.md, decisions/DEC-014-reflex-ships-on-boost-ships-off.md, docs/research/ui-lag-deepdive-2026-09-14.md, docs/ops/telemetry.md, memory/reference-machine-has-no-direct-gpu-display.md]
-author: Gautam S
+author: ecstra
 editor: ecstra
 ---
 
