@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """telemetry_report.py - summarise one game session recorded by ACEvoPerf.
 
-Reads from a session folder (see .agent/docs/ops/telemetry.md):
+Reads from a session folder (see .agents/docs/ops/telemetry.md):
   acevo_perf_timeline.csv, acevo_perf_frames.csv, acevo_perf.log, gpu.csv (nvidia-smi sampler)
   and the game log (log-*.txt). All files are optional except the timeline.
 

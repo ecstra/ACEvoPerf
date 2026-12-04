@@ -1,0 +1,13 @@
+# Agent Setup's own lint for the see tool's code, run by the post write hook and the gates, the same as the brain tool's.
+# The tool runs on Python 3.9, so no rule may ask for a newer syntax.
+target-version = "py39"
+# The tool's messages run long, and a long line beats one split mid sentence.
+line-length = 320
+
+[lint]
+select = ["F", "E9", "TID251", "RET505"]
+# the hook runs on every write, and an import added one edit before its use is not dead yet
+unfixable = ["F401"]
+
+[lint.flake8-tidy-imports.banned-api]
+"__future__.annotations".msg = "Agent Setup's code imports no future annotations, it runs on 3.9 with typing.Optional and Union"

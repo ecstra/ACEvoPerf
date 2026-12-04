@@ -11,7 +11,7 @@
 
 // Written against AssettoCorsaEVO.exe 0.9.1 (the Steam build of 2026-09-11) and
 // cohtml.WindowsDesktop.dll 1.61.0.3, from the UI deep dive of 2026-09-14
-// (.agent/docs/research/ui-lag-deepdive-2026-09-14.md).
+// (.agents/docs/research/ui-lag-deepdive-2026-09-14.md).
 //
 // The Cohtml library, its views and the game's UI frame come from the shared hooks
 // (acevo/ui/cohtml_hooks.h). Library slot 5 is ExecuteWork(type, mode, family), view slot 6
