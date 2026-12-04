@@ -10,11 +10,14 @@ editor: ecstra
 
 # Project rules
 
-ACEvoPerf is a `dstorage.dll` proxy mod for Assetto Corsa EVO plus Python tools. Read
-`.agents/INDEX.md` first.
+ACEvoPerf is a `dstorage.dll` proxy mod for Assetto Corsa EVO plus Python tools.
 
-- Gates before any review: `build.ps1` completes with zero errors, and a game launch writes an
-  `acevo_perf.log` that shows the changed behaviour. Tool changes run against the real package or
+- Branches cut from main and merge back into it by fast forward on the owner's word, without a PR
+  unless the owner asks for one. No version branch opens until the owner names the next version
+  (DEC-026). A merged branch is deleted locally and on GitHub.
+- Commit messages open with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
+- Besides the gate below, a change to the mod needs a game launch by the owner that writes an
+  `acevo_perf.log` showing the changed behaviour. Tool changes run against the real package or
   settings file.
 - Tooling: PowerShell for `build.ps1` and `release.ps1`, `py -3` for `tools/*.py` on the owner's
   machine, `python3` in Git Bash. The game folder is only ever the `ACEVO_GAME_DIR` environment
@@ -34,3 +37,9 @@ ACEvoPerf is a `dstorage.dll` proxy mod for Assetto Corsa EVO plus Python tools.
   player's words, under the next version's heading marked `(unreleased)` until that version is cut.
 - Areas used by the trackers: `streaming`, `render`, `ui`, `stability`, `engine-flags`,
   `foundation`, `tooling`, `release`, `docs`.
+
+### Gates
+
+```bash
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./build.ps1
+```
