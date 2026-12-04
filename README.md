@@ -12,13 +12,16 @@
   <a href="https://github.com/ecstra/ACEvoPerf/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ecstra/ACEvoPerf/total?color=blue"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-yellow.svg"></a>
   <a href="https://github.com/ecstra/ACEvoPerf/releases/latest"><img alt="Windows 11" src="https://img.shields.io/badge/windows-11-0078D6.svg"></a>
-  <img alt="Assetto Corsa EVO 0.9+" src="https://img.shields.io/badge/Assetto_Corsa_EVO-0.9%2B-E10600.svg">
+  <img alt="Assetto Corsa EVO 0.9" src="https://img.shields.io/badge/Assetto_Corsa_EVO-0.9-E10600.svg">
   <br><br>
 </p>
 
+> [!IMPORTANT]
+> ACEvoPerf is not ready for the game's 0.10 update (Free Roam) yet. Once Steam installs 0.10, [uninstall the mod](#uninstall) until a version for 0.10 is out.
+
 ## Overview
 
-A performance mod for Assetto Corsa EVO 0.9 and newer. You copy a few files into the game folder and that's it, no installer. The only game file it replaces is `dstorage.dll`.
+A performance mod for Assetto Corsa EVO 0.9. You copy a few files into the game folder and that's it, no installer. The only game file it replaces is `dstorage.dll`.
 
 Made on an RTX 3060 Laptop GPU with 6 GB. Players have also reported it working on RTX 2060, 3060 Ti, 3070 Ti, 3080, 4050 and 4060 cards, on a Radeon RX 6600, and on Linux through Proton.
 
