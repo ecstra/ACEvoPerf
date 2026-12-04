@@ -41,5 +41,5 @@ rather than this one.
 
 ## Memory and the handover
 
-- [memory/INDEX.md](memory/INDEX.md), project facts: 13 facts
+- [memory/INDEX.md](memory/INDEX.md), project facts: 15 facts
 - .handover/, the notes brain handover leaves for the next session, which the session start hook reads once and removes
