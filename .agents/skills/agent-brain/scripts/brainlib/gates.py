@@ -695,8 +695,9 @@ def shell_path(
     if not WINDOWS:
         return shutil.which(name)
 
+    # positional, since Python 3.15 on Windows takes normcase's argument by position only
     windows_folder = os.path.normcase(
-        s=os.environ.get(
+        os.environ.get(
             key="SystemRoot",
             default="C:\\Windows",
         ),
