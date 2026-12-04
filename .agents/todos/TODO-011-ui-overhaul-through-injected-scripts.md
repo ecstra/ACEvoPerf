@@ -17,7 +17,7 @@ editor: ecstra
 
 The work the lag hunt found necessary for a felt improvement, in the order of the measured
 cost, each a script patch of the game's own functions delivered through `View::AddInitialScript`
-(slot 61, runs at the start of every document) so no UI file is replaced:
+(slot 61, runs at the start of every document) so no UI file is replaced.
 
 1. Build the controls page rows in slices across frames (`populateBindings`, about 100 rows,
    260 to 360 ms in one frame today) and keep built groups instead of rebuilding on every
@@ -42,7 +42,7 @@ BUG-014. Every engine lever was measured and none moves the numbers (`ui-lag-hun
 Dropped on 2026-09-06. Items 1, 2 and 4 went into one build on the owner's word (described in
 `ui-lag-hunt-2026-09-06`, the code was not kept), the owner drove it, felt no change and found
 the controls list empty (the row build read the filter input before it existed), and closed
-the topic: "Remove everything related to UI." The success check, had it continued: the
+the topic with the words "Remove everything related to UI." The success check, had it continued, the
 group switch and the page opens show no frame over 100 ms in `acevo_perf_frames.csv`, hovering
 and scrolling the controls page holds the page's idle frame rate, the pause and resume cost no
 document reload, and every page still looks and behaves as before across the menus, a race and

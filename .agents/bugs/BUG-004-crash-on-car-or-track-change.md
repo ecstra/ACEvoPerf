@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "Game crashes everytime i change my car or change the map, sometimes crashes at
+The owner wrote "Game crashes everytime i change my car or change the map, sometimes crashes at
 random". Not yet known whether the frequency changed with the mod.
 
 ## Evidence
@@ -30,12 +30,12 @@ random". Not yet known whether the frequency changed with the mod.
 
 ## Fix
 
-Root cause: video memory exhaustion during the scene switch, when the outgoing and incoming
+Root cause was video memory exhaustion during the scene switch, when the outgoing and incoming
 scenes are resident together on top of the two 1024 MB DirectStorage staging buffers. Fixed by
 the default `staging_buffer_mb=128` in `dist/acevo_perf.ini`, commit 0140743, 2026-09-05.
 
 ## Verification
 
-Owner on 2026-09-05 with the mod at defaults: "I tried switching the car 4 times and its stable.
+The owner wrote on 2026-09-05 with the mod at defaults "I tried switching the car 4 times and its stable.
 I tried diff car + diff map and it still worked." Previously it crashed on every change.
 

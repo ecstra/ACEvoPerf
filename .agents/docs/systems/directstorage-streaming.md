@@ -61,7 +61,7 @@ once wrote is gone (9518e7d), and the memory census is `src/telemetry/memory_cen
 
 ## How files are requested
 
-Probe of 2026-09-05 (menu launch, every request logged): the package's table of contents is not
+Probe of 2026-09-05 (menu launch, every request logged) found that the package's table of contents is not
 read through DirectStorage, no request touches the last 64 MB of the file, so the engine reads it
 with ordinary file I/O at startup. Every `FileToMemory Queue` request is one whole package entry,
 offset equal to the entry offset and size equal to the entry size (11,214 requests, all resolved
@@ -77,7 +77,7 @@ all four in the process's commit. The CPU side `SystemMemoryStagingBuffer` comes
 CRT `_aligned_malloc` on the process heap, and the buffers are kept per factory and device, not per
 queue ([memory-creep-2026-09-14](../research/memory-creep-2026-09-14.md)). After its own allocations
 the engine (`DeviceAllocator.cpp`) computes `[Tile Pool] remainder N MB -> texture pool N/2.5`
-and the same for the mesh streamer. On a 6 GB card:
+and the same for the mesh streamer. On a 6 GB card the figures are as follows.
 
 | staging buffer | "other objects" VRAM | texture pool | mesh pool |
 |---|---|---|---|
@@ -95,10 +95,10 @@ a gigabyte of VRAM unused in the race (BUG-010). On 0.9.1 it ran once per launch
 budget's formula is `max(256, 0.4 x remainder)` with no ceiling. The canonical sizes are the
 `texturePoolSize` define, 1433 MB at Low. `tile_pool_mb` fixes the tile pool on its own and is created
 once, so with the mod's defaults the canonical flag only sets the mesh budget, a 1433 MB cap that fills
-on demand ([mesh-level-of-detail-2026-09-14](../research/mesh-level-of-detail-2026-09-14.md)). Lap four of 2026-09-05 with that default and texture quality Ultra: 4556 to 4614 MB
+on demand ([mesh-level-of-detail-2026-09-14](../research/mesh-level-of-detail-2026-09-14.md)). Lap four of 2026-09-05 with that default and texture quality Ultra, 4556 to 4614 MB
 in use while driving, one second at 5222 MB during the race load, budget 5226 MB.
 
-Since 2026-09-06 both sizes default to `auto` (DEC-009, DEC-022, DEC-027): the proxy reads the render
+Since 2026-09-06 both sizes default to `auto` (DEC-009, DEC-022, DEC-027), so the proxy reads the render
 adapter off the first DXGI factory the game creates. The tile pool comes from a table by its dedicated
 memory, 256, 512, 1024, 1536, 2048 or 3072 MB for cards under 3, 5, 7, 11 and 15 GB and above, and
 staging is 128, 192 or 256 MB on the 7 and 11 GB steps, so the 6 GB numbers above are what a 6 GB card
@@ -112,7 +112,7 @@ gives a 10 GB card at 1440p about 5.5 GB where Windows would give about 4.4.
 
 Every card gets a figure, including an integrated GPU whose reported dedicated memory is a carve
 out of a few hundred MB, or none at all, which plenty of them report while keeping everything in
-shared memory. Writing nothing there is not the safe option it looks like: the shipped
+shared memory. Writing nothing there is not the safe option it looks like, because the shipped
 ini sets `force_canonical_pool_sizes` at the early flag pass, long before the card is known, and
 with that on and `tile_pool_mb` unwritten the engine takes the whole `texturePoolSize` define,
 1433 MB at Low and 6144 at Ultra, while the game's own 1024 MB staging request goes through

@@ -26,7 +26,7 @@ DEC-003 and DEC-005 fixed 128 MB and 1024 MB, the right numbers for the referenc
 and the readme told owners of bigger cards to edit the ini. The owner asked for the same zip
 to be right everywhere. The memory has to be read before the renderer sizes its pools, which
 happens about two seconds after attach and before the first DirectStorage call, so the only
-safe moment is the game's own factory creation: DXGI cannot be created inside `DllMain`, and
+safe moment is the game's own factory creation, since DXGI cannot be created inside `DllMain`, and
 the late flag pass comes after the pool exists.
 
 ## Alternatives

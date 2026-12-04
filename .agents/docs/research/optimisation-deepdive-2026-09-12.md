@@ -15,7 +15,7 @@ current mod's. Eight angles were surveyed independently, each was then handed to
 reviewer told to refute it and to default to rejecting when uncertain, then a completeness critic
 asked what had been missed and a synthesis ranked what survived. Eighteen agents.
 
-**Seven findings survived, thirty three were killed.** The headline is the negative: this engine is
+**Seven findings survived, thirty three were killed.** The headline is the negative. This engine is
 well built, and most of the obvious places to look are already correct.
 
 The owner then asked for every kill to be re-checked by hand, with the rule that a kill stands only
@@ -34,7 +34,7 @@ These cost the most effort and are worth writing down so nobody spends the effor
   likely to pay, because the reference machine is GPU bound, and it paid nothing.
 - **The shipped geometry is well authored.** LOD chains are real, shadow LODs are set deliberately,
   bounds are tight. A finding that 39 percent of a session's mesh bytes are constant valued UV sets
-  and vertex colours reproduced as a byte measurement and was killed on the payoff: nothing showed
+  and vertex colours reproduced as a byte measurement and was killed on the payoff, since nothing showed
   it reaches the frame.
 - **Every DLL worth intercepting is already reachable from the DLL the mod ships today.** 48 static
   imports, no delay imports. So a different injection shape buys nothing on its own.
@@ -45,7 +45,7 @@ These cost the most effort and are worth writing down so nobody spends the effor
   of a percent.
 - **The incremental link thunk table is real and irrelevant.** The exe is linked `/INCREMENTAL`, so
   355,594 five byte jump slots sit in the first 1.7 MB of `.text` and 476,036 call sites route
-  through them. Measured against the project's own sampler history: 6 of 240 sampled game code
+  through them. Measured against the project's own sampler history, where 6 of 240 sampled game code
   buckets fall inside the table, about 0.3 percent of render thread CPU. Flattening it would turn
   39.7 MB of clean file backed pages into private dirty commit for nothing.
 - **`WinVerifyTrust`, `OptickCore.dll` and `WinPixEventRuntime.dll`** are all dead ends. The first is
@@ -56,7 +56,7 @@ These cost the most effort and are worth writing down so nobody spends the effor
 **Nothing found touches BUG-009**, the render thread handing its main batch to the GPU 3 to 5 ms
 late, which remains the open question behind the one percent lows.
 
-## Lead one, closed: the DLSS render preset is hardcoded where no player can reach it
+## Lead one, closed, the DLSS render preset is hardcoded where no player can reach it
 
 **Closed on the owner's word, 2026-09-12.** The NVIDIA app overrides the DLSS version and the
 render preset for this title, so whatever the exe asks for is replaced before it reaches the
@@ -70,7 +70,7 @@ Found by the completeness critic after all eight angles walked past the upscaler
 The exe statically links NVIDIA's NGX helper from `rel_310_5` and ships its own `nvngx_dlss.dll` at
 310.5.0.0. One function at `0x141F90430` sets all six `DLSS.Hint.Render.Preset.*` parameters from a
 single dword at `[rbx+0x24]`, six identical three instruction sequences. That dword is written by
-the caller at `0x141D4542E`:
+the caller at `0x141D4542E`, as shown here.
 
 ```
 mov   ecx, 0xa
@@ -89,7 +89,7 @@ preset from the settings file, the UI or the game's own log. The byte pattern
 **The thing that could make this worth zero, now checked.** The shipped `nvngx_dlss.dll` carries name
 strings for `Preset_A` through `Preset_E` and nothing past E, and also carries
 `App hint Preset %s is not available, using title default Preset %s`. Confirmed by hand on
-2026-09-12 against the shipped 310.5.0.0 DLL: a string sweep, narrow and wide, returns exactly five
+2026-09-12 against the shipped 310.5.0.0 DLL. A string sweep, narrow and wide, returns exactly five
 preset names, A to E. The game asks for 10 and 13, which are `Preset_J` and `Preset_M` in NGX's
 enum, and neither name exists in this runtime.
 
@@ -98,12 +98,12 @@ falling back to the title default from NVIDIA's driver profile. That cuts both w
 hardcoded 10 buys the player nothing today, and it means a preset the mod forced from the A to E
 range would be honoured where the game's own is not.
 
-The decisive test is one launch, not a build: turn the NGX log on and read which of
+The decisive test is one launch, not a build. Turn the NGX log on and read which of
 `Using App hint Preset %s` or `App hint Preset %s is not available, using title default Preset %s`
 the runtime prints. Until that line is in hand, nothing here is settled.
 
-Shape if it is live: a pattern scan and two single byte writes, exactly the mechanism already used
-for 204 engine flags. Size if it is live and 10 really is the transformer model: third party numbers
+Shape if it is live, a pattern scan and two single byte writes, exactly the mechanism already used
+for 204 engine flags. Size if it is live and 10 really is the transformer model, third party numbers
 put transformer against CNN at roughly 7 to 9 percent of frame time on Ampere, which would be the
 largest lever found in this project. Unverified either way.
 
@@ -113,24 +113,24 @@ is the owner's call. The only part with
 a defect flavour is that the preset is unreachable at all, and that the multi view branch asks for
 13, a value this DLL does not appear to name.
 
-## Lead two: 86 percent of the dynamic track preset is uncompressed terrain height
+## Lead two, 86 percent of the dynamic track preset is uncompressed terrain height
 
 The Nürburgring preset is 63,171,718 bytes. **56,060,963 of that is field 4**, a terrain altitude
 grid stored as 8,007,680 separate seven byte protobuf submessages with no compression. Field 3, the
 rubber state, holds the same 8.0 million values packed into a 16 MB zlib blob that inflates in
 45 ms. That asymmetry is the whole finding.
 
-Cross read against `logs/lap7-switch-restart-20260905-2126`: four pit returns at 1530.9, 1548.6,
+Cross read against `logs/lap7-switch-restart-20260905-2126`, with four pit returns at 1530.9, 1548.6,
 1560.9 and 1575.8 ms, each opening within 40 ms of the preset log line and closing within 80 ms of
 the next physics line, with no streaming behind them.
 
 **This falsifies why BUG-012 was closed.** It was closed on the reasoning that a smaller preset
 would change the track's rubber state. The 85.7 percent on offer is terrain altitude, not rubber.
 
-Shape: an offline generator plus the existing override layer, written from the player's own package
-into the mod's cache on first sight of a track, exactly the `AddBigScreenFix` pattern. Size: 1.0 to
+The shape is an offline generator plus the existing override layer, written from the player's own package
+into the mod's cache on first sight of a track, exactly the `AddBigScreenFix` pattern. The size is 1.0 to
 1.4 s off a 1.53 s freeze that repeats at **every pit return**, and zero effect on frame rate. Per
-track: Nürburgring and Fuji about 1.1 s, Spa 0.73, Paul Ricard 0.60, COTA 0.40, Laguna Seca 0.18.
+track, Nürburgring and Fuji about 1.1 s, Spa 0.73, Paul Ricard 0.60, COTA 0.40, Laguna Seca 0.18.
 
 **The "zero at session load" half of this was wrong, corrected 2026-09-12.** It was accepted on the
 grounds that the preset parse finishes inside the streaming window that is already running, which is
@@ -150,10 +150,10 @@ likeliest consumer of a terrain altitude grid and needs its own test.
 - **`log_pso_on_creation`** exists as a flag and has never been run. It would say whether pipeline
   state creation happens during driving, which is exactly the shape of BUG-009 and of the community
   complaint that the first lap at each circuit stutters. `enable_pso_cache` was switched off for the
-  headlight bug and never diagnosed: a pipeline cache should be bit identical output, so either it is
+  headlight bug and never diagnosed. A pipeline cache should be bit identical output, so either it is
   keyed wrongly and is fixable, or the flag does more than its name says.
 - **178 of the 216 engine flags have never been mentioned anywhere in this repo.** The ones with a
-  bearing on open items: `ai_run_dynamic_track` (default true, and Kunos's own help text says "may be
+  bearing on open items are `ai_run_dynamic_track` (default true, and Kunos's own help text says "may be
   a performance issue"), `quick_gamemode_swap` (default true, and TODO-013 is open on faster loads
   without mentioning it), `car_update_complete_max_interval` (the tail latency knob above the two
   budgets the repo already knows), and `no_gi` as a ceiling measurement for what global illumination
@@ -181,13 +181,13 @@ during driving. It ships nothing by itself.
 The owner did not believe the kill verdicts. Three were re-checked first, then all thirty three.
 This section is the first pass and the one below it is the complete one.
 
-**Held: the three "duplicate of deleted work" kills.** `git show 30c99dc` removes
+**Held, the three "duplicate of deleted work" kills.** `git show 30c99dc` removes
 `src/render/gpu_timing.cpp`, 169 lines, and reading it back confirms the mechanism the reviewers
-claimed: an `ExecuteCommandLists` hook, a timestamp query heap, `GetClockCalibration`, `EndQuery`
+claimed, an `ExecuteCommandLists` hook, a timestamp query heap, `GetClockCalibration`, `EndQuery`
 and `ResolveQueryData`, reaching the device through `ID3D12CommandQueue::GetDevice`. So the D3D12
 timing instrument really was built, used across laps 12 to 17, and deleted on the owner's word.
 
-**Held: the residency priority kill, after two counting mistakes of my own.** The claim was that
+**Held, the residency priority kill, after two counting mistakes of my own.** The claim was that
 the engine already calls `ID3D12Device1::SetResidencyPriority` at vtable offset `0x170`.
 Disassembly confirms it exactly. The mapper at `0x141e3e6d0` reads an engine enum and produces
 `0x28000000`, `0x50000000`, `0x78000000` and `0xa0010000`, which are `D3D12_RESIDENCY_PRIORITY`
@@ -196,18 +196,18 @@ bit sub priority, and the call at `0x141e3e740` is `call qword ptr [rax + 0x170]
 `r8` pointing at a one entry object array and `r9` at a one entry priority array, which is the
 `SetResidencyPriority(NumObjects, ppObjects, pPriorities)` signature exactly.
 
-Counting the vtable naively gives the wrong answer twice, which is worth recording: `d3d12.h`
+Counting the vtable naively gives the wrong answer twice, which is worth recording. `d3d12.h`
 declares `GetAdapterLuid`, `GetResourceAllocationInfo` and `GetCustomHeapProperties` twice each,
 once under `#if !defined(_WIN32)` and once under `#else`, because they return structs by value.
 Honouring the preprocessor gives 47 real slots, and slot 46 at offset `0x170` is
 `SetResidencyPriority`. So the engine runs a finer grained residency system than the proposal, and
 the kill is right.
 
-**Did not hold: the std::mutex and condition variable kill.** This is the only finding in the whole
+**Did not hold, the `std::mutex` and condition variable kill.** This is the only finding in the whole
 exercise aimed at BUG-009, and it was killed on the premise that "lap 13's sampler cut was
 cumulative from sampler start at 23:00:06, and the session's loading did not finish until 23:00:39,
 so its `ZwWaitForAlertByThreadId` figures include loading". Both halves of that are wrong, and the
-deleted sampler's own source says so:
+deleted sampler's own source says so.
 
 - It is not cumulative. `g_spanRead = write;` consumes the frame ring at every report, and the log
   line it prints reads `sampler: last minute`.
@@ -217,7 +217,7 @@ deleted sampler's own source says so:
 
 The second summary, at 23:02:06, therefore covers 23:01:06 to 23:02:06, which is entirely after the
 Nürburgring load completed at 23:00:39.618. It is pure driving, and in it the outside game code
-excesses in slow frames are:
+excesses in slow frames are these.
 
 | function | slow | fast, scaled | excess |
 |---|---|---|---|
@@ -231,12 +231,12 @@ So the generic blocking primitive is the second largest excess in slow driving f
 "roughly 1 percent" and "a tenth of a millisecond inside a 6 ms excess" the reviewer corrected it
 to. That number is not reproducible from this log.
 
-What the kill got right and keeps: `ZwWaitForAlertByThreadId` is the primitive every SRW lock,
+What the kill got right and keeps is that `ZwWaitForAlertByThreadId` is the primitive every SRW lock,
 critical section and condition variable blocks in, so it is not evidence that the C++ `std::mutex`
 imports are the thing to hook. The finding should go back to unresolved rather than killed, and the
 question it asks, which lock is the render thread waiting on during driving, is still open.
 
-Worth noting separately, because it is the largest number in that table: **cohtml is the biggest
+Worth noting separately, because it is the largest number in that table, and it says **cohtml is the biggest
 single contributor to slow driving frames**, at more than eight times its fast frame share. That is
 the UI, closed permanently by the owner in DEC-010 and BUG-014, so it is recorded and not pursued.
 
@@ -253,11 +253,11 @@ reviewer's. See [one-percent-lows-2026-09-14](one-percent-lows-2026-09-14.md) an
 ### The two content magnitude corrections, re-derived independently
 
 Both survived the deep dive as KEPT findings but with their sizes cut hard by the reviewers, so
-the arithmetic was redone from scratch: every one of the 38,514 cooked `.texture` headers in the
+the arithmetic was redone from scratch. Every one of the 38,514 cooked `.texture` headers in the
 package decoded and paired with its `.texturemips` size from the table. That count matches the
 survey's 38,514 exactly.
 
-**The dashboard requantise: the reviewer was right, to within 0.6 percent.**
+**The dashboard requantise, the reviewer was right, to within 0.6 percent.**
 
 | | files | bytes | recovery by halving |
 |---|---|---|---|
@@ -271,11 +271,11 @@ textures with `display` in the path, 233 are already BC7, 28 are `B8G8R8A8UNormS
 the reviewer's by five, which is a path filter difference, and the byte total agrees to 0.6
 percent.
 
-**Imola: the reviewer was right about scope and too conservative about size.**
+**Imola, the reviewer was right about scope and too conservative about size.**
 
 The survey's raw numbers check out. Imola's texture budget is 1540.8 MB against its claimed
 1541 MB, and `compress=0` covers 689.7 MB against its claimed 673.1 MB. Its worked example
-reproduces byte for byte: `content\tracks\imola\textures\top_c_mask` is 4096x4096, 13 mips,
+reproduces byte for byte. `content\tracks\imola\textures\top_c_mask` is 4096x4096, 13 mips,
 `R8G8B8A8UNormSrgb`, `compress=0`, payload exactly 89,915,392 bytes. There is even a sibling,
 `top_c_mask_evo`, cooked at 2048x2048 BC7 with `compress=1`, which is good evidence the
 uncompressed one is a defect rather than a decision.
@@ -288,7 +288,7 @@ only 115.4 MB and are not safely block compressible, so the split is 43 large 8 
 almost all of it.
 
 **But the reviewer's conclusion holds and is stronger than they put it.** Counting uncompressed
-8 bit textures of 1 MB or more across every track in the package:
+8 bit textures of 1 MB or more across every track in the package.
 
 | track | files | bytes |
 |---|---|---|
@@ -298,13 +298,13 @@ almost all of it.
 | **everything else, including nurburgring** | **0** | **0.0 MB** |
 
 So this is one track of twenty, it is **zero on the Nürburgring**, and the owner drives the
-Nürburgring. Both reviewers also agree on the caveat that matters more than any of the totals:
-recovered VRAM is **zero**, because the texture tile pool is a fixed 1024 MB heap, so the saving
+Nürburgring. Both reviewers also agree on the caveat that matters more than any of the totals.
+Recovered VRAM is **zero**, because the texture tile pool is a fixed 1024 MB heap, so the saving
 is package size and streamed bytes on one track, not headroom.
 
 ## Every kill re-verified, 2026-09-12
 
-The rule the owner set: a kill stands only when it is certain, and anything short of certain goes
+The rule the owner set was that a kill stands only when it is certain, and anything short of certain goes
 back to **unresolved**, meaning it may be built and tested before it is judged. All thirty three
 were worked through on that rule. **Twenty four hold and nine come back.**
 
@@ -332,7 +332,7 @@ that sampler.
   the shape of an allocator, a lock or a dynamic cast.
 
 Its real census is the per second bucket CSV, which no verdict used. Totalled over driving frames
-across the eight sampler sessions, **4,360,295 samples**:
+across the eight sampler sessions, **4,360,295 samples**.
 
 | bucket | samples | share |
 |---|---|---|
@@ -397,18 +397,18 @@ re-grounded on it and survive.
 
 **Checked against the shipped bytes or files.**
 
-- **`pipeline.library` is never invalidated against the game build.** Read the file: `KSPL`,
+- **`pipeline.library` is never invalidated against the game build.** Read the file. It holds `KSPL`,
   version 2, a length prefixed `NVIDIA GeForce RTX 3060 Laptop GPU`, adapter fields, then `KPSO`
   records each with a 16 byte value and a GUID shaped key. It is content addressed and adapter
   keyed, so a build update misses per entry and recompiles that entry. Deleting the file wholesale
   would throw away the entries that still hit. The kill is right and the proposal is negative.
 - **Small props with no distance cull that keep casting shadows.** The headline example reproduces
-  exactly: `stone_rock_1_lod0.mesh` has `lodOut` absent, `forceShadowLod` true, `shadowLod` 6 on
+  exactly. `stone_rock_1_lod0.mesh` has `lodOut` absent, `forceShadowLod` true, `shadowLod` 6 on
   LOD0 to LOD4, and LOD5 with `castShadows` absent, meaning false, at 46 triangles from 11 m. So the
-  shadow mechanism really is false on that mesh. **The reviewer over reached, though**: a sweep of
+  shadow mechanism really is false on that mesh. **The reviewer over reached, though**. A sweep of
   4,826 track meshes finds **166** that do match the mechanism, last LOD casting shadows with no
   cull distance and no forced shadow LOD, worst at 1,560 triangles from 15 m. The kill still stands,
-  for a better reason than the one given: the fix is to write a cull distance, which is adding
+  for a better reason than the one given. The fix is to write a cull distance, which is adding
   pop in, and pop in is closed in
   [BUG-006](../../bugs/BUG-006-distant-objects-pop-in.md) and again by the standing rule that the
   mod corrects engine misbehaviour rather than trading picture for speed.
@@ -465,7 +465,7 @@ nothing by itself either way. `Repacking content.kspkg` is TODO-013 read back, d
   `timerResolutionUs` only does anything below 1 ms, because `timeBeginPeriod(1)` at `0x0280E159`
   runs unconditionally at startup before it.
 - **Nothing in the mod hooks D3D12, and Prism proves interception works.** Zero by its own
-  admission, and it half spotted a real hazard worth keeping: Prism is a paid `dinput8.dll` proxy
+  admission, and it half spotted a real hazard worth keeping. Prism is a paid `dinput8.dll` proxy
   that already intercepts pipeline state creation in this exe, so anyone running both would stack
   two layers on the same path.
 

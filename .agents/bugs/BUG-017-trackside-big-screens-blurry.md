@@ -15,8 +15,8 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-12, with a screenshot of the Nürburgring GP start line: "the displays within the
-map is blurry, never noticed it till now (its a moving display)". Then, importantly: "there is a
+Owner, 2026-09-12, with a screenshot of the Nürburgring GP start line, said "the displays within the
+map is blurry, never noticed it till now (its a moving display)". Then, importantly, "there is a
 display in main menu as well. and thats not blurry. The displays on track are blurry and looks
 more like 32x32 not 256x256 or 512x512."
 
@@ -25,7 +25,7 @@ more like 32x32 not 256x256 or 512x512."
 The screens are `big_screen.mesh` placed six times by
 `content\tracks\nurburgring\containers\big_screens.scene`. Their picture surface is
 `big_screen_picture.material`, which binds one flipbook texture,
-`content\tracks\common_assets\textures\flipbooks\led_evo_4096_64f.texture`, and animates it:
+`content\tracks\common_assets\textures\flipbooks\led_evo_4096_64f.texture`, and animates it.
 
 | material parameter | value |
 |---|---|
@@ -39,13 +39,13 @@ The screens are `big_screen.mesh` placed six times by
 So one texture holds 64 frames in an 8 by 8 grid and the shader shows one at a time. No mip bias
 comes from the material.
 
-The menu display is a different thing and explains why it looks fine:
+The menu display is a different thing and explains why it looks fine.
 `interns\garage_ac_evo\materials\garage_display.material` has no flipbook at all, it is plain
 static textures.
 
 ## Evidence
 
-Headers decoded against `TextureMetadata` in `tools/data/proto_schema.txt`:
+Headers decoded against `TextureMetadata` in `tools/data/proto_schema.txt`.
 
 | flipbook | shipped | mipLevels | cook shrink | source PNG |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ Headers decoded against `TextureMetadata` in `tools/data/proto_schema.txt`:
 
 The mip count is confirmed by arithmetic rather than inferred. Mips 0, 1 and 2 of a 2048 square
 BC1 texture are 2097152 plus 524288 plus 131072 bytes, which is 2752512, exactly the size of the
-shipped `.texturemips`. The tiling agrees: 512 by 256 texel tiles of 64 KB,
+shipped `.texturemips`. The tiling agrees, with 512 by 256 texel tiles of 64 KB,
 `tileCountForSubresource` 32, 8 and 2, which is 42 tiles and the same 2752512 bytes.
 
 So the asset loses detail twice before the engine even chooses a mip. It was cooked at a 2x shrink
@@ -70,7 +70,7 @@ on a full size trackside screen, which is what the owner is seeing.
 
 Serve a replacement through the mod's own package override layer with the mip chain cut to one
 level, so the engine has nothing coarse to fall back to and must sample the 2048 sheet. That is a
-4x sharpening against the current worst case and it invents nothing: `tools/texture_mips.py`
+4x sharpening against the current worst case and it invents nothing. `tools/texture_mips.py`
 writes a payload that is a byte for byte prefix of the shipped one, verified by hash. The cost is
 that the texture stays fully resident, 2 MB. Committed as `9ffe4a3` on 2026-09-12.
 
@@ -82,7 +82,7 @@ source art, which is not in the package. That half is Kunos's to fix and is wort
 
 ## Verification
 
-Verified on the owner's machine on 2026-09-12, in four steps that each cut the fix down:
+Verified on the owner's machine on 2026-09-12, in four steps that each cut the fix down.
 
 1. A fully rewritten header, mipLevels 1 with the tiling arrays trimmed, plus a 2 MB truncated
    `.texturemips`, served from `acevo_mods`. Sharp.
@@ -95,7 +95,7 @@ Verified on the owner's machine on 2026-09-12, in four steps that each cut the f
    `acevo_bigscreen.texture` is the original 243 bytes with byte 7 changed from 0x03 to 0x01, and
    the table rebuild reports `1 replaced`. Sharp.
 
-Each step was worth taking: it ended with one byte rather than a header rewrite and a 2 MB copy,
+Each step was worth taking, since it ended with one byte rather than a header rewrite and a 2 MB copy,
 which is a lot less code running inside the game.
 
 What is still not recovered is the 2x cook shrink, so the screens land at 256 by 256 per frame

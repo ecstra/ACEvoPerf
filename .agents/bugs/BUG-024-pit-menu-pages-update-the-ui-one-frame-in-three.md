@@ -45,6 +45,6 @@ rotation stays, so TODO-025's ripple is untouched.
 
 ## Verification
 
-Owner verified on 2026-09-14 after the owner had felt every in session menu capped at 30 to 60 fps: "holy
+Owner verified on 2026-09-14 after the owner had felt every in session menu capped at 30 to 60 fps, saying "holy
 moly it works!". In the session of 2026-09-15 at 80 fps the main view advanced 80 times a second and each
 display 40 times.

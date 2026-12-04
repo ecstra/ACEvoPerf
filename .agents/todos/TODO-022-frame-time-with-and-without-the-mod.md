@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-13: "after that, we can work on the frametime (i think frametime of the game
+Owner wording, 2026-09-13, "after that, we can work on the frametime (i think frametime of the game
 without mod is ~10ms. were at 13. something is wrong in that?)"
 
 ## Why
@@ -60,7 +60,7 @@ been there since the fixed pools shipped, not something added after the release.
 
 ## Parked as the last deep dive
 
-Owner wording, 2026-09-13: "We will deep-dive later on for this (keep this as the last deep-dive, we
+Owner wording, 2026-09-13, "We will deep-dive later on for this (keep this as the last deep-dive, we
 have 2-3 more to fix". What is left is the deep dive into how the mesh streamer picks its levels,
 after BUG-009, BUG-016 and BUG-020 have had theirs. The lever that set the mesh budget came out with
 it, commit `a1840a0` has it.

@@ -17,7 +17,7 @@ editor: ecstra
 
 When a new track section comes into view, surfaces show a low mip and the full detail arrives
 roughly a second later. Reported by the owner with the mod installed, so the larger tile pool
-alone did not remove it. Owner wording: "it still loads an ugly texture before streaming the good
+alone did not remove it. The owner wrote "it still loads an ugly texture before streaming the good
 one (for a second)".
 
 ## Evidence
@@ -40,7 +40,7 @@ one (for a second)".
   pass sees that stretch at a distance where it needs it, and with DLSS rendering at 1443 by
   812 that distance is shorter than at native resolution.
 - Lap 20: anisotropic filtering Custom, 16x, mip bias minus one, together with the LOD scales of
-  BUG-006. Owner: still pops in. Tile traffic for the session 3.9 GB.
+  BUG-006. The owner said it still pops in. Tile traffic for the session 3.9 GB.
 
 - Owner, later on 2026-09-06: the same thing does not happen in online gameplay at maximum
   settings on an RTX 5090, and the grass and trees change colour between unloaded and loaded
@@ -52,7 +52,7 @@ one (for a second)".
 
 ## Fix
 
-Won't fix, owner's call on 2026-09-06, with BUG-006: the mip a surface gets at a distance is
+Won't fix, owner's call on 2026-09-06, with BUG-006. The mip a surface gets at a distance is
 the engine's choice on every card, the streaming path the mod owns answers in 9 ms bursts and
 the mip bias that moves the band is a quality and memory trade the game's Custom filtering
 setting already offers. Candidates that were tried are in TODO-005.

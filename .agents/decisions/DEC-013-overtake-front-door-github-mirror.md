@@ -15,11 +15,11 @@ editor: ecstra
 ## Decision
 
 The mod is published in two places that carry the same zip. The Overtake listing
-(`overtake.gg/downloads/acevoperf.86467`) is the front door: the description, the discussion,
-the reviews, the download counter people look at. The GitHub repository is the mirror: the
+(`overtake.gg/downloads/acevoperf.86467`) is the front door, with the description, the discussion,
+the reviews, the download counter people look at. The GitHub repository is the mirror, with the
 source, the changelog, and every version as a release with the zip attached. The readme, the
 repo's About link and the release notes point at Overtake, Overtake's information link points
-at the repo. The owner's word on 2026-09-06: "keep it as is".
+at the repo. The owner's word on 2026-09-06 was "keep it as is".
 
 ## Alternatives
 

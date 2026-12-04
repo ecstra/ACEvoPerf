@@ -40,7 +40,7 @@ request goes through uncapped. Writing nothing is not a neutral act here, so the
 reach all the way down. 256 MB is where the engine's own dynamic formula bottoms out.
 
 DEC-009 said the late flag pass "comes after the pool exists", which is why the sizes could only
-be read at the game's own factory. The session of 2026-09-18 measures the opposite: the late pass
+be read at the game's own factory. The session of 2026-09-18 measures the opposite. The late pass
 ran at 21.804 and the engine sized its tile pool at 22.165, 361 ms later. That is what makes the
 fallback possible at all.
 
@@ -55,7 +55,7 @@ by the time the right answer is knowable the pool is already made.
 - Picking the adapter by the render device's LUID: impossible in the window that matters, see
   above. Checking it afterwards and naming both cards is what is left.
 - Picking the adapter Windows would hand the process by default, through
-  `EnumAdapterByGpuPreference` or the first `EnumAdapters1`: rejected. The engine's own log names
+  `EnumAdapterByGpuPreference` or the first `EnumAdapters1`. Rejected. The engine's own log names
   one adapter it is "Using" and on the reference laptop it lists the discrete card only, while
   the window's monitor belongs to the integrated one, so the game does not take the default and
   matching it would be a guess in the other direction.

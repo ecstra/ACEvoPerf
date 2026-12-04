@@ -11,7 +11,7 @@ editor: ecstra
 # Package override layer
 
 Files under `<game>\acevo_mods\<package path>` shadow entries of `content.kspkg`. The package on
-disk is never written. Code: `src/overlay/overlay.cpp`, ini section `[overlay]`.
+disk is never written. The code is `src/overlay/overlay.cpp`, ini section `[overlay]`.
 
 ## How the engine reads the package
 
@@ -20,11 +20,11 @@ disk is never written. Code: `src/overlay/overlay.cpp`, ini section `[overlay]`.
   offset. It then opens and closes the package over and over through the same C runtime and reads
   some entries on those handles in the same 4 KB pieces, 132 opens and 131 distinct offsets outside
   the table in the traced run of 2026-09-05.
-- Everything else goes through DirectStorage. Every request is one whole entry: offset and size
+- Everything else goes through DirectStorage. Every request is one whole entry, so offset and size
   come straight from the table. Small files (text, scripts, data) travel on the `FileToMemory
   Queue` (destination `MEMORY`), textures on the `GpuUpload File Queue` (destination `TILES`).
 - An entry whose table flag bit 8 is set is XOR ciphered (see `content-package`). Clearing the bit
-  makes the engine take the data as is: an overridden text file was served plain and used.
+  makes the engine take the data as is, and an overridden text file was served plain and used.
 
 ## What the layer does
 
@@ -79,7 +79,7 @@ disk is never written. Code: `src/overlay/overlay.cpp`, ini section `[overlay]`.
 ## The mod's own corrections
 
 The layer also serves files the mod generates at the first table read from the player's own package,
-with no `acevo_mods` folder needed: the big screen flipbook header with one mip level (`AddBigScreenFix`,
+with no `acevo_mods` folder needed, namely the big screen flipbook header with one mip level (`AddBigScreenFix`,
 `acevo_bigscreen.texture`, BUG-017) and the UI stylesheet with seven hover and focus selector parts narrowed
 (`AddUiStyleFix`, `acevo_uicomponents.css`, part of [responsive-ui](responsive-ui.md)). Each is written next
 to the exe and pushed as an override like a loose file, and each is skipped with a log line when the
@@ -92,7 +92,7 @@ so the player's file was never served and the log showed the entry replaced twic
 ## Verified on 2026-09-05
 
 A 1 KB text file of the package replaced by a marked copy, plus a new 83 byte file added next to
-it: `acevo_perf.log` shows `replace ... (1029 bytes) -> virtual offset 69070749696`, `add ...
+it, and `acevo_perf.log` shows `replace ... (1029 bytes) -> virtual offset 69070749696`, `add ...
 (83 bytes)`, `table rebuilt, 122398 entries used, 1 replaced` (later `2 added`), `redirected
 request #1 ... +0 size 1029 -> MEMORY`, and the game log shows the markers from both files. Table
 rebuild costs 80 ms at startup (64 MB read and decoded once).

@@ -57,7 +57,7 @@ enumeration and a question about what exists at the moment the first view is mad
 
 ### The switch keeps the view, 2026-10-08
 
-`logs/repro-20261008`: the owner switched the game from windowed to fullscreen and back in the graphics
+`logs/repro-20261008`. The owner switched the game from windowed to fullscreen and back in the graphics
 settings. The game log shows both monitor updates, and the mod's log shows the one 1920x1080 view made at
 start and no other, the page fixes script given once. The controls and vehicle setup pages opened without
 lag afterwards.

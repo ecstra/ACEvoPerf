@@ -15,10 +15,10 @@ editor: ecstra
 
 ## Problem
 
-A player on the Overtake thread, 2026-10-01, Quest 3 over Virtual Desktop on an RTX 5090: with DLSS on, at any
+A player on the Overtake thread, 2026-10-01, Quest 3 over Virtual Desktop on an RTX 5090, with DLSS on, at any
 preset and any quality up to DLAA at 150 percent, the image "appears to slightly flicker/jitter and shift
 independently for each eye", stronger at lower render resolutions, gone without DLSS, and others confirm it.
-The owner sees it on a flat screen too, with or without the mod: "the entirety of the texture is moving
+The owner sees it on a flat screen too, with or without the mod, saying "the entirety of the texture is moving
 left/right... road, fence, insides of the car... it happens sometimes and doesn't".
 
 ## Evidence
@@ -28,7 +28,7 @@ on `fix/dlss-jitter` that were never committed, logs in `logs/dlss-jitter-202610
 
 - **What the game hands DLSS is clean.** The game calls NVIDIA's standard evaluate helper once per view
   (`0x1F8FA40` from `0x1F923A7`), each view with its own DLSS handle. The jitter is a 14 step Halton (2, 3)
-  sequence in pixels, one step every frame with no skips. The create flags are 0x2B: HDR, low resolution
+  sequence in pixels, one step every frame with no skips. The create flags are 0x2B, meaning HDR, low resolution
   motion vectors, depth inverted, sharpening, and motion vectors not jittered. The motion vector scale is 1.
 - **The jitter sign is right.** 18 frame captures of DLSS's input and output read back from the GPU show the
   input image moving by the reported jitter every frame, in the reported direction, and the projection in
@@ -36,7 +36,7 @@ on `fix/dlss-jitter` that were never committed, logs in `logs/dlss-jitter-202610
   steadier variant.
 - **Still, it is perfect.** With the camera still, eight captures show motion vectors of exactly zero and an
   output that changes 50 times less than the input.
-- **Moving, the motion vectors lie now and then.** On a patch of scenery, measured to about 0.05 px: in a
+- **Moving, the motion vectors lie now and then.** On a patch of scenery, measured to about 0.05 px, in a
   few frames of every 18 the motion vectors jump by about 0.3 px against their neighbours (for example from
   0.12 to 0.29) while the rendered input shows no such jump. DLSS's output moves by exactly the motion
   vector's amount in those frames and comes back over the next ones. One frame rendered the same camera as
@@ -55,7 +55,7 @@ fits each eye shifting on its own.
 
 ## Fix
 
-Won't fix, on the owner's call of 2026-10-08: the motion vectors are the game's own and not the mod's to
+Won't fix, on the owner's call of 2026-10-08, as the motion vectors are the game's own and not the mod's to
 fix. A fix in the mod would mean finding the code that fills the previous view for the motion vector pass
 and making it the view actually rendered the frame before, in the game's renderer, for both eyes, against a
 build that 0.10 replaces. The probe that measured it is kept outside the repo and was never committed.

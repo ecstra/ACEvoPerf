@@ -15,11 +15,11 @@ editor: ecstra
 
 ## What
 
-"General Stability: Game crashes everytime i change my car or change the map, sometimes crashes at
-random and crashes while opening."
+- "General Stability: Game crashes everytime i change my car or change the map, sometimes crashes at
+  random and crashes while opening."
 
 ## Done when
 
-Dropped on 2026-09-05: the crashes stopped with the staging buffer cap before any evidence was
+Dropped on 2026-09-05. The crashes stopped with the staging buffer cap before any evidence was
 needed (BUG-004 and BUG-005 fixed, owner verified with repeated car and track changes). The
 `veh_crashdumps` flag stays documented in the ini for the next time.

@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-12: "we'll start with cheap and easier wins first (agility SDK, VRS) and
+Owner wording, 2026-09-12, "we'll start with cheap and easier wins first (agility SDK, VRS) and
 then go to harder debugging ones. A is first since its the cheapest."
 
 A is the flag batch. The deep dive found 178 of the 216 engine flags have never been mentioned
@@ -38,7 +38,7 @@ expensive, and two of the four close permanently whichever way they go.
 
 ## How to measure, which is the hard part
 
-The hazard recorded in the deep dive applies to all of it: the only signal available is
+The hazard recorded in the deep dive applies to all of it. The only signal available is
 `frame_ms`, there is no GPU busy column in `acevo_perf_frames.csv`, and this laptop's clocks
 slide from 1705 to 1512 MHz as it heats. A lap cannot resolve any of these.
 

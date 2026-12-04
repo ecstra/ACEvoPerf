@@ -14,7 +14,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-06: "either fix or remove all logging and mark it as planned for future."
+Owner wording, 2026-09-06, "either fix or remove all logging and mark it as planned for future."
 The logging is removed, this is the plan.
 
 ### Where it stands, 2026-09-14

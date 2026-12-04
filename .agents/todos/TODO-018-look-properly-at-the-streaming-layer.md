@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-12: "we do need to check more on streaming since this was here and we
+Owner wording, 2026-09-12, "we do need to check more on streaming since this was here and we
 never knew about it till now at all?"
 
 He is right, and the way it was found is the argument. A stationary car with a locked camera was
@@ -27,11 +27,11 @@ percent. Nothing in this project had ever looked.
 
 This mod is a streaming mod. It caps the staging buffer, forces the tile pool, proxies every
 DirectStorage queue and ships a package override layer. The streaming layer is its subject, and
-the instruments pointed at it have all been **aggregate**: bytes per second, requests per second,
+the instruments pointed at it have all been **aggregate**, meaning bytes per second, requests per second,
 queue totals. Nobody asked what the individual requests were, which is why a loop re-reading the
 same 28 regions forever was invisible for the life of the project.
 
-The one time a real question was asked of it, in one evening, it produced:
+The one time a real question was asked of it, in one evening, it produced these.
 
 - a 22 MB/s permanent re-read loop while parked, 97 percent of parked tile bytes
 - about 4 percent of tile bytes redundant while driving
@@ -45,7 +45,7 @@ None of that came from the mod's existing telemetry, and all of it was reachable
 
 ## Where to point it
 
-Not a plan yet, a list of questions nobody has asked, roughly in order of how cheap they are:
+Not a plan yet, a list of questions nobody has asked, roughly in order of how cheap they are.
 
 - **Does the loop exist on other tracks and in the menu**, or is it Nürburgring content. Every
   measurement so far is one track, one spot.
@@ -62,7 +62,7 @@ Not a plan yet, a list of questions nobody has asked, roughly in order of how ch
 
 ## What already exists to do it with
 
-Built on 2026-09-12 and deleted with its branch, but recorded and cheap to rebuild:
+Built on 2026-09-12 and deleted with its branch, but recorded and cheap to rebuild.
 
 - `log_requests=1` plus an offset to package entry mapper, which names what is being fetched
 - a hook on `ID3D12CommandQueue::UpdateTileMappings` and `CopyTileMappings`, slots 8 and 9

@@ -29,7 +29,7 @@ exporting `D3D12SDKVersion`, a UINT, and `D3D12SDKPath`, a pointer to a path rel
 This game exports neither.
 
 The other route, `ID3D12SDKConfiguration::SetSDKVersion`, is documented as developer mode only,
-and `d3d12.dll` carries the refusal string itself: `D3D12: SetSDKVersion is only available when
+and `d3d12.dll` carries the refusal string itself, which reads `D3D12: SetSDKVersion is only available when
 developer mode is enabled`. That is a Windows setting, so it is out of bounds for anything
 shipped to users.
 
@@ -40,18 +40,18 @@ relative to the module base, so the new tables have to live inside the exe's own
 tail padding of a section is the only unused space that qualifies. On this build that is `.data`,
 3312 bytes of loader zero fill against the 694 the tables needed.
 
-Two details that made it work:
+Two details that made it work.
 
 - **Read the version out of the shipped core**, do not write it down. `d3d12.dll` refuses a core
-  whose version is not the one the exe asked for: `D3D12SDKVersion(%u) from D3D12Core !=
+  whose version is not the one the exe asked for, which it reports as `D3D12SDKVersion(%u) from D3D12Core !=
   requested D3D12SDKVersion(%u)`. Mapping the core with `LOAD_LIBRARY_AS_IMAGE_RESOURCE` gives
   image layout without running any of its code.
 - **Verify through `GetProcAddress` and roll back if it fails.** A malformed export table breaks
   name resolution for the whole process, so the code asked the way `d3d12.dll` would ask and put
   the original data directory back if either value did not read.
 
-It worked first time in the game: `D3D12Core.dll` 1.619.5 loaded from the mod's folder, every
-session clean. It also settled a question that could not be answered without running it:
+It worked first time in the game. `D3D12Core.dll` 1.619.5 loaded from the mod's folder, every
+session clean. It also settled a question that could not be answered without running it.
 `d3d12.dll` reads those exports **lazily, at first device creation**, not during its own
 initialisation, so a proxy DLL is early enough.
 
@@ -67,19 +67,19 @@ faults on the next instruction fetch, at an address equal to the instruction poi
 That would have been a startup crash on a user's machine. It was caught only because the
 technique was tested on a throwaway exe that patched its own export table before it went
 anywhere near the game. Anything in this project that writes into a mapped image inherits the
-rule: never choose an executable section, prefer writable data, put the protection back.
+rule. Never choose an executable section, prefer writable data, put the protection back.
 
 ## Why it was measured to nothing
 
 The game's own code reaches `ID3D12Device12` and stops. Counting only IIDs that code takes the
-address of, rather than ones the linker dragged in: `Device`, `Device1`, `Device2`, `Device4`,
+address of, rather than ones the linker dragged in, which are `Device`, `Device1`, `Device2`, `Device4`,
 `Device8`, `Device10`, `Device12` and `GraphicsCommandList5`. `Device3, 5, 6, 7, 9, 11, 13, 14`
 and `CommandList6, 7, 8` sit in the binary with **zero** references.
 
 The reference machine's inbox runtime is `10.0.26100.9278` on Windows build 26200, which already
 provides `Device10` and `Device12`. There was nothing left for a newer core to hand it.
 
-Six measurements, all negative:
+Six measurements, all negative.
 
 | test | result |
 |---|---|
@@ -90,7 +90,7 @@ Six measurements, all negative:
 | video memory | 4568 MB peak against 4590 for the control |
 | 1 percent lows | no consistent direction |
 
-The driving sessions exist because the owner raised the right objection: a parked view samples one
+The driving sessions exist because the owner raised the right objection, which is that a parked view samples one
 scene load level, so an effect confined to saturated frames would be invisible to it. Comparing
 whole distributions rather than means is what answers that, and the distributions lie on top of
 each other.
@@ -98,7 +98,7 @@ each other.
 ## Alternatives, and why removal beat shipping it off by default
 
 Keeping it as an off by default option was the plan for about an hour. It was dropped because a
-knob that does nothing is not free:
+knob that does nothing is not free.
 
 - It hands a user a **different D3D12 runtime from the one their Windows shipped with**, tested
   against exactly one GPU, one driver and one Windows build.

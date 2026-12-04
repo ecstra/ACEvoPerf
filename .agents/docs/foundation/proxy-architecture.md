@@ -30,7 +30,7 @@ string. Every header includes it, every source includes its own header first.
 ## Load order
 
 1. `DllMain` attach (`OnAttach`): read `acevo_perf.ini` from the DLL's folder, open
-   `acevo_perf.log`, apply process tweaks (`ApplyProcessTweaks`: priority class, power throttling
+   `acevo_perf.log`, apply process tweaks (`ApplyProcessTweaks`, covering priority class, power throttling
    opt out, timer resolution, the GPU scheduling priority class through gdi32's
    `D3DKMTSetProcessSchedulingPriorityClass` from `[process] gpu_priority`, on at high by default,
    and the working set floor from `working_set_floor_mb`, off by default), scan the exe for gflags and write the `[flags]` values
@@ -42,10 +42,10 @@ string. Every header includes it, every source includes its own header first.
    (`LoadBundledCore`, DEC-015), falling back to the game's own `dstoragecore.dll`, whose same three
    core entry points are called the same way (`LoadGameCore`, `EnsureReal`), and to a message box
    only when neither loads. Everything after that happens under `g_realCs`, held for the whole step, which
-   is what makes the order below an order rather than a race: a second thread asking for the
+   is what makes the order below an order rather than a race, because a second thread asking for the
    factory at the same moment waits and then finds the work done, instead of skipping it and
    creating a factory ahead of it.
-   Under the lock, in this order: call `DStorageSetConfiguration1` with the `[directstorage]`
+   Under the lock, in this order, call `DStorageSetConfiguration1` with the `[directstorage]`
    values (`ApplyDStorageConfiguration`), which also logs the version of the runtime that really
    loaded, read off the module itself. Then `ResolveAutoSizesFallback` reads the card off a factory
    of its own, on the first call only, which covers an exe with no factory import to patch and any
@@ -53,7 +53,7 @@ string. Every header includes it, every source includes its own header first.
    configuration because the runtime refuses it once one does, and the fallback because it is what
    fills in the staging size the next line reads. Then get the real factory, apply
    `SetStagingBufferSize`, and return a `FactoryProxy`.
-   Once the lock is released: write the flags again (`ApplyFlags("late")`, in case a static
+   Once the lock is released, write the flags again (`ApplyFlags("late")`, in case a static
    initialiser reset one, and that includes the auto tile pool once it has been resolved), start
    the timeline thread (`StartTimeline`) and the load sampler (`StartLoadSampler`). These are after
    the factory rather than before it, so the lock is not held across a `CreateThread`.

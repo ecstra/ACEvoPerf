@@ -15,7 +15,7 @@ editor: ecstra
 ## Decision
 
 The owner reopened the UI lag on 2026-09-13 for a deep dive, and after the five deep dives of 2026-09-14
-picked it as the one lane to work: "Then pick one lane thats most promising and we'll do that. I pick ui
+picked it as the one lane to work with "Then pick one lane thats most promising and we'll do that. I pick ui
 sinceits the most annoying." So the mod may carry UI work again. Diagnostics such as Cohtml hooks, view
 timing and an initial script live in developer builds under `[developer]`, off by default. A UI fix goes
 through the branch contract like any other fix and ships only when the owner has driven it and felt the

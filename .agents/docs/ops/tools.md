@@ -48,7 +48,7 @@ of the shipped one, so nothing is invented and nothing in the package is touched
 lengths run past its end fails with nothing written, and the decoded files it reads go into a
 temporary folder that is removed when it exits.
 
-Its reason to exist is BUG-017: the trackside big screens use a flipbook of 64 frames in an 8 by 8
+Its reason to exist is BUG-017, where the trackside big screens use a flipbook of 64 frames in an 8 by 8
 grid, so the engine's mip choice is driven by the whole sheet rather than the frame on show and
 every coarse mip costs eight times the detail. Keeping only mip 0 leaves nothing coarse to fall
 back to. The tool is committed, the asset it produces is not, because that is the game's own
@@ -76,7 +76,7 @@ Library used by the settings tool. `load(exe)` returns a descriptor pool and the
 ## telemetry_report.py
 
 `telemetry_report.py SESSION_DIR [--slow-fps N] [--from HH:MM:SS] [--to HH:MM:SS]` summarises a
-session folder: frame time percentiles, per second fps, VRAM against budget, streaming volume and
+session folder with frame time percentiles, per second fps, VRAM against budget, streaming volume and
 batch sizes, CPU, GPU clocks and throttle reasons, slow clusters with everything joined on the
 clock second, the logged hitches and PSO activity from the game log. When `acevo_perf.log` says the
 mod could not create the timeline or frames CSV that run, the copy in the folder is an older run's, so
@@ -89,7 +89,7 @@ tools produce or read live under `tools/data/`.
 
 ## data/acevo_frames.wprp
 
-A lean Windows Performance Recorder profile for BUG-009 (TODO-026): context switches and ready threads
+A lean Windows Performance Recorder profile for BUG-009 (TODO-026), covering context switches and ready threads
 with stacks, 1 kHz processor samples with stacks, DPC, interrupt and timer rows, and the DXGI, DxgKrnl,
 DWM and Win32k present and focus events. Kernel recording needs an elevated prompt.
 

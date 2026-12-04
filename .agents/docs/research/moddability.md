@@ -20,11 +20,11 @@ Direct3D 12 only, DXC shader compiler at run time, D3D12MA allocator, DLSS 310.5
 (FSR 3 upscaler and frame interpolation), FMOD Studio with Resonance Audio, protobuf 3.11 for
 every data format, gflags for engine switches, Optick and PIX runtimes present, ODE physics core.
 The UI is Coherent Gameface (Cohtml 1.61) with V8, so the whole menu and HUD is HTML, JS, CSS and
-LESS. Thread pools on a 16 thread CPU: render 5, physics 6, loading 2.
+LESS. Thread pools on a 16 thread CPU are render 5, physics 6, loading 2.
 
 ## Editor and modder mode
 
-The exe contains the content editor: `-Editor` and `-Modder` switches, the `editor_modder` flag,
+The exe contains the content editor, with `-Editor` and `-Modder` switches, the `editor_modder` flag,
 `InputAction_Editor_*` actions, terrain and spline tools, `cookTexture` with GPU block
 compression, DDS import, `ModdedCarContentData` in `LogicScene.proto`. The supported route for
 cars is the ACE SDK on Steam Tools plus the `Saved Games\ACE\mods` folder.

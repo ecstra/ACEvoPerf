@@ -34,7 +34,7 @@ of the render review reached by a different route.
 ## What would settle it
 
 `D3D12_FEATURE_DATA_ARCHITECTURE.UMA` says exactly what is wanted, and it needs an
-`ID3D12Device`. The sizes are resolved before any device exists, by necessity: on 2026-09-18 the
+`ID3D12Device`. The sizes are resolved before any device exists, by necessity, since on 2026-09-18 the
 engine sized its tile pool 7 ms before it created the swap chain, which is the first place a
 device is reachable. Creating a device of our own to ask would mean building and tearing down a
 D3D12 device on the game's startup path, which costs more than the answer is worth on the

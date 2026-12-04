@@ -14,10 +14,10 @@ editor: ecstra
 
 ## Decision
 
-After the UI lag hunt of 2026-09-06 the mod carries nothing UI related: no Cohtml hook, no
+After the UI lag hunt of 2026-09-06 the mod carries nothing UI related, so no Cohtml hook, no
 inspector switch, no `[ui]` section in the ini, no UI tools, no script injection. The owner
 first asked for the overhaul to be tried (TODO-011), drove one round of it, felt no change and
-found the controls list empty, and closed the topic: "Remove everything related to UI." The
+found the controls list empty, and closed the topic with "Remove everything related to UI." The
 hunt's findings and the engine's surface stay in `ui-lag-hunt-2026-09-06` so the topic is not
 reopened from scratch, and the code of every instrument and patch is in the history between the
 commits `added: Cohtml engine hooks` and `removed: every UI related piece of the mod`.
@@ -25,7 +25,7 @@ commits `added: Cohtml engine hooks` and `removed: every UI related piece of the
 ## Alternatives
 
 - Ship the script patches that were tried (one visibility loop per element, one visibility
-  sweep): rejected, they fix real defects of the UI's script but measured no change in the
+  sweep). Rejected, they fix real defects of the UI's script but measured no change in the
   transitions and the owner felt none, and script injection into the game's UI is a risk the
   mod should only carry for a felt gain.
 - Ship the layout thread: rejected, the render thread waits for the layout anyway, no change

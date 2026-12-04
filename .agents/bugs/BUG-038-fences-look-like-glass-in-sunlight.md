@@ -15,10 +15,10 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-24, while playing: "the fences becoming like glass bug appeared on my machine too? ...
+Owner, 2026-09-24, while playing, said "the fences becoming like glass bug appeared on my machine too? ...
 It only happens when im close to a fance?"
 
-Then, correcting the first reading here: "This is not a texture streaming bug. The farther I go, the more
+Then, correcting the first reading here, "This is not a texture streaming bug. The farther I go, the more
 clearer the thing is. ... the lines between the fence slowly fills in with thies new texture the clser i
 get to it. Infact, sometimes even farther ones are fully blockes. and in areas with no sunlight this does
 not happen that significantly?"
@@ -64,7 +64,7 @@ empty `[rendering] [error]` line every session has at start.
 
 A session restart from the pause menu left the fences as they were. The owner then quit and started the
 game again with nothing changed, the only difference a build that adds one log line at quit, and the
-fences were right, with `enable_pso_cache` still on. The owner: "lol. it went away now."
+fences were right, with `enable_pso_cache` still on. The owner said "lol. it went away now."
 
 So no setting draws fences this way by itself. Something went wrong inside that one process and stayed
 until it ended, which fits the one report before it too. The pipeline cache stays a candidate for that,

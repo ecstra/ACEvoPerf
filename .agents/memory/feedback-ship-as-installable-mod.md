@@ -10,8 +10,8 @@ editor: ecstra
 ---
 
 The owner asked for best practices "so that anyone can install this as a mod later" and then
-sharpened it: "The installation must be as simple as drag and drop to your game folder thats it."
-Every change is judged against a stranger copying files from a zip: no scripts to run, no machine
+sharpened it with "The installation must be as simple as drag and drop to your game folder thats it."
+Every change is judged against a stranger copying files from a zip, with no scripts to run, no machine
 specific paths in the shipped files, an uninstall that is a delete and a rename, settings in one
 commented ini.
 

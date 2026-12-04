@@ -15,7 +15,7 @@ editor: ecstra
 ## Decision
 
 The Free Roam mode hidden in 0.9.0 was unlocked through the mod and driven on 2026-09-06, and
-the same day the owner dropped it: "we will just remove free roam (just nuke this branch)".
+the same day the owner dropped it with "we will just remove free roam (just nuke this branch)".
 The branch `feat/free-roam` was deleted, the overlay files were removed from the game folder,
 the game folder went back to the 0.3.0 payload, and the string flag support the unlock needed
 went with the branch. The mechanics, the content picture and the limits stay in

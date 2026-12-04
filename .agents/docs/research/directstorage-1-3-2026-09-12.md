@@ -13,7 +13,7 @@ editor: ecstra
 ## What the versions are
 
 Latest stable is 1.3.0 (June 2025). 1.4.0 exists but only as a preview, and it holds nothing for
-this game: Zstd is a compression format the game does not use, and `DSTORAGE_CONFIGURATION2` adds
+this game, because Zstd is a compression format the game does not use, and `DSTORAGE_CONFIGURATION2` adds
 exactly one field over `DSTORAGE_CONFIGURATION1`, a `CreatorID` GUID that labels the D3D12 queues
 DirectStorage creates so profiling tools can attribute them.
 
@@ -31,7 +31,7 @@ that does any work is plain `DStorageSetConfiguration`, which copies the seven f
 struct into the eight field one and zeroes `ForceFileBuffering` before calling the same core entry
 point as `DStorageSetConfiguration1`.
 
-How the forwarder finds the core, from its own disassembly:
+How the forwarder finds the core, from its own disassembly.
 
 1. `GetModuleHandleExW` on the running executable, then look for a `DStorageSDKVersion` data
    export on it. `AssettoCorsaEVO.exe` has none, so no minimum version is demanded.
@@ -42,7 +42,7 @@ How the forwarder finds the core, from its own disassembly:
 4. If no core loads at all, `DStorageGetFactory` returns `E_NOTIMPL`.
 
 **Nothing checks the forwarder against the core.** Measured on all four pairings with a small
-probe executable: a 1.3.0 forwarder on a 1.2.3 core returns `S_OK`, creates queues, offers no
+probe executable. A 1.3.0 forwarder on a 1.2.3 core returns `S_OK`, creates queues, offers no
 `IDStorageQueue3`, reports no error anywhere and runs the old code. So shipping only the newer
 `dstorage_orig.dll`, which is the obvious reading of "upgrade the runtime", is a silent no-op.
 
@@ -77,34 +77,34 @@ The core needs nothing from the forwarder. It imports WINMM, dxgi, ntdll, kernel
 oleaut32. Two runtimes resident at once is fine, only ours is ever initialised.
 
 Verified with the game's 1.2.3 core deliberately loaded first and the queue wrapper turned off so
-the probe sees the real queue: it answers to `IDStorageQueue3`, so the factory really does come
+the probe sees the real queue, and it answers to `IDStorageQueue3`, so the factory really does come
 from 1.3.0.
 
 ## What the upgrade is actually worth
 
 Microsoft ships the changelog inside the NuGet package, in `README.md`. Read line by line against
-what this game does, one entry lands:
+what this game does, one entry lands.
 
 - **`DSTORAGE_DESTINATION_TILES` fixed for resources whose width and height differ** (1.3). This
   is the texture tile queue. The session below put 13639 tile requests and 11 GB through it.
 - CPU decompression failing corrupted GDeflate properly (1.3), and the GPU decompression shader
-  rebuilt for HLSL 2021 to stop TDRs on older cards (1.2.4): both compression paths, and every
+  rebuilt for HLSL 2021 to stop TDRs on older cards (1.2.4), which are both compression paths, and every
   queue in every session here reads `compressed=0 gdeflate=0`. The game streams uncompressed.
 - `IDStorageQueue3`, `EnqueueRequests` and `DSTORAGE_DESTINATION_MULTIPLE_SUBRESOURCES_RANGE`
-  (1.3): functions for a title to call, and this title is built against 1.2.
+  (1.3), which are functions for a title to call, and this title is built against 1.2.
 
-Worth recording because it was got wrong first: the race in the file IO stack when several threads
+Worth recording because it was got wrong first, since the race in the file IO stack when several threads
 submit reads, and the deadlock in the built in decompression threadpool, are **1.2.3** fixes. The
 game already had them. A web summary attributed the race to 1.2.4 and that went into the changelog
 and the readme before the package's own notes were read. Read the package, not the coverage.
 
 ## The measurement
 
-One session on 2026-09-12, `logs/ds130-20260912-1403`: start, a lap, back to the main menu, change
+One session on 2026-09-12, `logs/ds130-20260912-1403`, with start, a lap, back to the main menu, change
 to the full Nordschleife, a second lap, back to the menu, quit. 12.7 minutes,
 `DirectStorage 1.3.0 in use` confirmed in the log, no errors, no fallbacks, no failed calls.
 
-Streaming throughput against three earlier sessions on the same machine and settings:
+Streaming throughput against three earlier sessions on the same machine and settings.
 
 | session | runtime | FileToMemory peak | tile queue peak |
 |---|---|---|---|
@@ -115,7 +115,7 @@ Streaming throughput against three earlier sessions on the same machine and sett
 
 Inside the spread of the 1.2.3 runs, on both queues.
 
-Hitches by minute, which is the shape that matters more than the total:
+Hitches by minute, which is the shape that matters more than the total.
 
 | session | distribution |
 |---|---|
@@ -137,7 +137,7 @@ The game sends its textures as single subresource `DSTORAGE_REQUEST_DESTINATION_
 requests, 32201 of them in one Nürburgring load alongside 10137 buffer requests. DirectStorage can
 take a range of subresources in one request instead, through `MULTIPLE_SUBRESOURCES` (1.2, runs to
 the end) or `MULTIPLE_SUBRESOURCES_RANGE` (1.3, takes a count). Both documents say the same
-condition: "the source is expected to contain full data for all subresources, starting from
+condition and it reads "the source is expected to contain full data for all subresources, starting from
 FirstSubresource". So consecutive requests may only merge when they share a resource, step the
 subresource index by exactly one, carry straight on in the source, and have no submit, status entry
 or fence signal between them.
@@ -164,7 +164,7 @@ times, their source buffers are separate allocations rather than one block, so t
 back to back. Making them contiguous would mean copying, and copying 6.8 GB to save request count
 costs far more than the requests do.
 
-Note what the zero in the last row means: barriers never broke a single run. The game's ordering was
+Note what the zero in the last row means. Barriers never broke a single run. The game's ordering was
 never the obstacle. Its memory layout is, and a proxy cannot change that.
 
 The survey came out again after answering the question. It is in the history at commit `317baaa` if
@@ -180,8 +180,8 @@ is the ETW provider name `Microsoft.Windows.Graphics.DirectStorage`. The debug l
 runtime whether BypassIO took. So learning the flag means a private in process ETW session plus TDH
 decoding, a few hundred lines, to be told a boolean.
 
-The better question needs no code, because `disable_bypass_io` already exists: is BypassIO worth
-anything here? Two Nürburgring loads, same build, same track, one line of ini between them:
+The better question needs no code, because `disable_bypass_io` already exists. Is BypassIO worth
+anything here? Two Nürburgring loads, same build, same track, one line of ini between them.
 
 | | peak tile queue | peak file to memory | Nürburgring load |
 |---|---|---|---|
@@ -191,14 +191,14 @@ anything here? Two Nürburgring loads, same build, same track, one line of ini b
 Two things follow, and they point in opposite directions, which is why this is worth writing down.
 
 **It is engaging.** Turning it off costs 35 percent of the tile queue's peak, and the shape of the
-traffic changes with it: on, the top seconds run 601, 477, 148, 65, a sharp burst that empties
+traffic changes with it. On, the top seconds run 601, 477, 148, 65, a sharp burst that empties
 quickly, off they run 391, 378, 287, 202, flatter and longer. A switch that does nothing does not
 move numbers like that, so the path is live on this machine and no verification work is owed.
 
 **And it does not matter to a load.** The load with BypassIO off came out 0.8 s faster, which is
 inside the spread already measured for that same track on that same day (15.68, 16.10, 16.51,
 16.66 s). That is not a claim that switching it off helps, it is a measurement that the difference
-is invisible against the noise, and it agrees with everything else here: a session load is not
+is invisible against the noise, and it agrees with everything else here. A session load is not
 drive bound, the drive is about a second of a sixteen second load, and the time goes to the job
 queue and to streaming the engine has not asked for yet (TODO-013, BUG-018).
 

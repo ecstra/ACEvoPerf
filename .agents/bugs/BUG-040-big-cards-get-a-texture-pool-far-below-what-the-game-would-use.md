@@ -81,7 +81,7 @@ skip it under Proton, which Wine marks with `wine_get_version` in ntdll.
 
 ## Verification
 
-On the reference machine, `logs/big-card-pool-20261008`: the log read `5994 MB dedicated, 5226 MB
+On the reference machine, `logs/big-card-pool-20261008`. The log read `5994 MB dedicated, 5226 MB
 granted by Windows, display 1920x1080 -> tile pool 1024 MB`, so the budget is readable that early and the
 6 GB card keeps its size, and the game logged `[Tile Pool] sized to 1024 MB (16384 tiles)` with a clean
 quit.

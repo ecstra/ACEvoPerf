@@ -24,7 +24,7 @@ swap chain right after creating it, a few microseconds after the proxy had set 1
 never looked again. Every session up to 2026-09-05 21:19 ran at the game's own latency of 2, so
 the pacing the owner liked on lap four was not the cap. The build of 21:19 forced the configured
 value on every call, and the first session with 1 truly applied ran at 43 to 45 fps instead of
-80 or more, with the process at 9 percent CPU: one frame of latency on a waitable swap chain
+80 or more, with the process at 9 percent CPU. One frame of latency on a waitable swap chain
 stops CPU and GPU work from overlapping on a GPU bound machine.
 
 ## Alternatives
@@ -36,7 +36,7 @@ stops CPU and GPU work from overlapping on a GPU bound machine.
 ## Consequences
 
 - The proxy leaves the swap chain's latency alone. The diagnostic knob that forced a value on
-  every call was removed on 2026-09-06 with the other latency instruments: 3 measured 61 against
+  every call was removed on 2026-09-06 with the other latency instruments, since 3 measured 61 against
   57 fps on the 1 percent low in one lap and 59 in the next, inside run to run noise, at the
   cost of a frame of input lag.
 - The pacing work in BUG-009 restarts from the game's real behaviour.

@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-14: "Then pick one lane thats most promising and we'll do that. I pick ui sinceits
+Owner wording, 2026-09-14, "Then pick one lane thats most promising and we'll do that. I pick ui sinceits
 the most annoying."
 
 The lane starts with the decisive build of the UI deep dive

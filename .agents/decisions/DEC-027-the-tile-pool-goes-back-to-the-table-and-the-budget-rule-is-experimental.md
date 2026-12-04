@@ -14,7 +14,7 @@ editor: ecstra
 
 ## Decision
 
-`tile_pool_mb=auto` gives the table by dedicated memory again: 1024 MB under 7 GB, 1536 under 11 GB,
+`tile_pool_mb=auto` gives the table by dedicated memory again, which is 1024 MB under 7 GB, 1536 under 11 GB,
 2048 under 15 GB and 3072 above, the 0.3.2 figures, keeping the 256 and 512 MB steps under 5 GB that
 0.4 added for small cards (DEC-022). DEC-025's rule, the budget less a reserve that grows with the
 display, stays in the code and runs only with `tile_pool_from_budget=1` under `[experimental]` in

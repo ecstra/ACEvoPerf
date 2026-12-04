@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-20: "the writing on the ground is pixelated for some reason".
+Owner, 2026-09-20, said "the writing on the ground is pixelated for some reason".
 
 The screenshot is a close view of the track surface with the fan writing and markings on it. The
 tarmac itself reads clean, with its grain visible. The white writing over it is blocky, the letter
@@ -49,7 +49,7 @@ mod off, so whether the mod is involved at all is open.
 
 ### The art ships whole, 2026-10-08
 
-The Nordschleife's road decals are their own textures in the package, read with `tools/texture_mips.py`:
+The Nordschleife's road decals are their own textures in the package, read with `tools/texture_mips.py`.
 `brunnchen_decal` 2048 by 256 with 12 levels, `brunnchen_decal2` and `3` 256 by 64 with 9,
 `flugplatz_decal1` 512 by 512 with 10, `adenauer_forst_decal1` 256 by 256 with 9. Every one carries its
 full chain, so the package holds the detail.

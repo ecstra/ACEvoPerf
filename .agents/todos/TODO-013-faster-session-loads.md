@@ -15,12 +15,14 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-06: "Faster Session: 100% we can do this."
+Owner wording, 2026-09-06.
+
+- "Faster Session: 100% we can do this."
 
 ## Where it stands
 
 The game's own loading profiler (the `[LoadingProfiler]` lines of its log) on the release
-session of 2026-09-06 13:11: the Nürburgring 24h practice loaded in 15.05 s. The critical path
+session of 2026-09-06 13:11, where the Nürburgring 24h practice loaded in 15.05 s. The critical path
 was the online handshake (0.9 s), the physics scene (1.6 s), the world initialisation on the
 game thread (1.9 s) and then track resources streaming, 10.8 s for 1528 meshes, 1237 textures
 and 439 instance sets, with the player car's physics (5.9 s) and graphics (2.0 s) loading in
@@ -28,7 +30,7 @@ parallel and finishing last. During the streaming stretch the mod's timeline sho
 FileToMemory queue averaging 260 MB/s with one second peaks of 900 MB/s, on a Samsung PM991a
 NVMe good for about 3 GB/s, and the process CPU at 40 to 80 percent across 16 logical
 processors while the game had boosted its loading pool from 2 to 11 workers. So the load is
-neither disk bound nor idle: the request and processing pattern is the limit.
+neither disk bound nor idle. The request and processing pattern is the limit.
 
 Every file the load pulls to memory is XOR ciphered in the package (the `.texturemips` tiles
 are plain), so the game deciphers about 4 GB per session load on the CPU. The decipher loop
@@ -37,7 +39,7 @@ was not found yet, the key is stored as a qword in a package reader object.
 ## Measured again on 0.9.1, 2026-09-11
 
 The owner's session of 2026-09-11 loaded the Nurburgring three times. The shape has not moved
-and the numbers are a little worse than the 0.9.0 figures above:
+and the numbers are a little worse than the 0.9.0 figures above.
 
 | load | total | track resources streaming | share |
 |---|---|---|---|
@@ -45,26 +47,26 @@ and the numbers are a little worse than the 0.9.0 figures above:
 | 19:55 | 17.00 s | 12.64 s | 74.4% |
 | 20:29 | 17.68 s | 13.14 s | 74.3% |
 
-Everything else is small and fixed: the online handshake 0.72 s, the physics scene 1.6 s, the
+Everything else is small and fixed, namely the online handshake 0.72 s, the physics scene 1.6 s, the
 world initialisation 1.9 s, committing meshes 1.6 s. Three quarters of a session load is one
 phase, `Track resources streaming`, and that phase is the whole target.
 
 **That last sentence is wrong, corrected 2026-09-12.** Streaming is three quarters of the elapsed
 time and it is not the tail. In `logs/loadsampler-20260912-1055` the Nürburgring streaming phase
 runs 10:56:15.132 to 10:56:27.541, while the load does not finish until 10:56:29.595. The last
-2.05 s is a serial chain nothing else is waiting on: the dynamic track preset parse, then car
+2.05 s is a serial chain nothing else is waiting on, made of the dynamic track preset parse, then car
 physics, then car graphics, each gated on the one before it. Car graphics starts 0.16 s after car
 physics ends and 0.27 s before streaming ends, so it waits on physics and not on streaming.
 
-The same shape holds in all seven loads of that session: the scene total equals the car start plus
+The same shape holds in all seven loads of that session. The scene total equals the car start plus
 the car total, to the millisecond. So there are two targets, not one, and the smaller one is the
-cheaper: about 2.05 s sits in a chain that no streaming work would have to get faster to release.
+cheaper, since about 2.05 s sits in a chain that no streaming work would have to get faster to release.
 See [BUG-019](../bugs/BUG-019-car-physics-rebuilds-every-tyre-model-five-times.md) and the
 dynamic track preset in
 [optimisation-deepdive-2026-09-12](../docs/research/optimisation-deepdive-2026-09-12.md).
 
 The mod's own queue statistics during that phase name the limit. Over the ten seconds of the
-19:48 load:
+19:48 load.
 
 | queue | requests | volume | rate | average request |
 |---|---|---|---|---|
@@ -88,7 +90,7 @@ for two independent reasons. Neither is worth rediscovering.
 
 **DirectStorage will not accept it.** A queue is created with a source type and, in the words
 of the header, it is "the source type of requests that this DirectStorage queue can accept".
-The two queues that reach the drive are both created with `DSTORAGE_REQUEST_SOURCE_FILE`:
+The two queues that reach the drive are both created with `DSTORAGE_REQUEST_SOURCE_FILE`.
 
 ```
 CreateQueue name='FileToMemory Queue'    source=FILE
@@ -102,7 +104,7 @@ Serving cached bytes into the loading path is not available through this API.
 
 **The ceiling was about a second anyway.** The load moves roughly 3.3 GB. At the drive's
 3 GB/s that is 1.1 seconds of reading inside a phase that takes 12.6. Per resource the
-arithmetic is worse for the idea: 3204 resources across 11 workers is 291 each, so a worker
+arithmetic is worse for the idea, since 3204 resources across 11 workers is 291 each, so a worker
 spends about 43 ms on every resource it handles, where its share of the reading is under a
 millisecond. Even a cache that answered every request instantly could not have reached the
 third this todo asks for.
@@ -114,7 +116,7 @@ without evidence that the reads matter, and the numbers above say they do not.
 
 ## What the sampler found, 2026-09-12
 
-The load sampler ran for a 26 minute session on 0.9.1: a night Nurburgring single player,
+The load sampler ran for a 26 minute session on 0.9.1, which was a night Nurburgring single player,
 a Red Bull Ring hotlap, and an online Touristenfahrten server, seven scene loads in all. It
 samples two dozen threads round robin, a thousand times a second. The sampler of that day chose
 them by the CPU time each had used since it was created rather than in the last two seconds, so
@@ -123,7 +125,7 @@ workers came and went. A thread's shares are sound for the stretches it was held
 fixed on 2026-09-29, and nothing below has been measured on the fixed sampler yet.
 
 The biggest single hotspot in game code during a load is a spin lock, and it belongs to the
-engine's fiber job queue. The hot address is the `pause` inside a bare test and set loop:
+engine's fiber job queue. The hot address is the `pause` inside a bare test and set loop.
 
 ```
 0x279fac4: pause
@@ -137,7 +139,7 @@ The function is `0x279fa90`, called from two places, `0x279f260` and `0x27a0fc0`
 the paths that log "Ran out of fibers" and "Ran out of jobs" next to the string
 "JobQueue Fiber". So it is the job scheduler's own lock.
 
-It is load specific, and not by a little. Its share of all samples, per fifteen second window:
+It is load specific, and not by a little. Its share of all samples, per fifteen second window.
 
 | window | what was loading | spin share |
 |---|---|---|
@@ -158,7 +160,7 @@ measured harmful) and nothing else about jobs, fibers, workers or concurrency.
 
 A second run, one Nurburgring load (16.66 s total, 12.87 s streaming), with the sampler
 reporting each thread against its own samples. What a resource worker does during the
-streaming phase:
+streaming phase.
 
 | thread | game code | job queue spin | blocked in a lock |
 |---|---|---|---|
@@ -168,7 +170,7 @@ streaming phase:
 | Resource Manager Worker 1 | 15.5% | 11.5% | 79.2% |
 | Resource Manager Worker 0 | 15.9% | 9.9% | 77.4% |
 
-The same threads thirty seconds later, sitting in the pits:
+The same threads thirty seconds later, sitting in the pits.
 
 | thread | game code | job queue spin | blocked in a lock |
 |---|---|---|---|
@@ -191,7 +193,7 @@ time.
 
 The lock is badly built, which is why eleven workers on it hurt so much. The loop re-issues
 `xchg` on every iteration rather than reading until the lock looks free, so every spinner takes
-the cache line exclusively and slows down the very thread holding the lock:
+the cache line exclusively and slows down the very thread holding the lock.
 
 ```
 0x279fac4: pause
@@ -216,9 +218,9 @@ There is nothing proportionate left to do.
   which is what puts eleven threads on one bad spin lock in the first place. Reducing that is
   not reachable either.
 
-Recommendation: drop this todo the way BUG-012 and BUG-014 were closed, as the engine's own
+The recommendation is to drop this todo the way BUG-012 and BUG-014 were closed, as the engine's own
 cost on every card, with the cause named precisely enough to be worth telling Kunos. The
-finding stands on its own: a session load is not disk bound, it is bound by the fiber job
+finding stands on its own. A session load is not disk bound, it is bound by the fiber job
 queue's lock.
 
 **Hold that recommendation, 2026-09-12.** Everything above is about the streaming phase and
@@ -227,8 +229,8 @@ is a second target that owes nothing to the job queue lock, needs no game code p
 has two named contributors between them worth more than the tail is long. This todo stays open
 until that tail is either taken or measured to be unreachable.
 
-Not the decipher either. The 4 GB of XOR per load was the other suspect and it does not fit:
-it is memory bandwidth work spread over eleven workers, and the CPU never saturates.
+Not the decipher either. The 4 GB of XOR per load was the other suspect and it does not fit.
+It is memory bandwidth work spread over eleven workers, and the CPU never saturates.
 
 ## Steps
 
@@ -240,13 +242,13 @@ it is memory bandwidth work spread over eleven workers, and the CPU never satura
 ## The spin loop was patched and it made things worse, 2026-09-12
 
 The lever above was built and measured rather than left as an opinion. The mod can rewrite those
-ten bytes: an ini switch, a byte pattern scan, a detour into a page of our own holding the normal
+ten bytes with an ini switch, a byte pattern scan, a detour into a page of our own holding the normal
 shape of the loop, read the lock until it looks free and only then try the exchange. It applies
 from `DllMain` while the process is single threaded, and mutual exclusion was verified by running
 the replacement as a real lock under contention from 2, 4, 11 and 16 threads. All three matching
 sites patched cleanly in the game, no errors, the session ran normally.
 
-Two Nürburgring loads back to back on the same build, the only difference being the switch:
+Two Nürburgring loads back to back on the same build, the only difference being the switch.
 
 | | fix off | fix on |
 |---|---|---|
@@ -269,7 +271,7 @@ more than the handoff is slowed by the extra round trip, and here the lock is ha
 constantly, so the handoff dominates. The engine's ugly loop is the right strategy for its own
 contention pattern.
 
-So the conclusion changes from "no proportionate lever" to something stronger and measured: **the
+So the conclusion changes from "no proportionate lever" to something stronger and measured. **The
 wait loop is a symptom, not the cause.** Eleven workers serialise on one job queue whose critical
 section makes virtual calls, and how they wait only moves that time between "spinning" and
 "blocked", it does not reduce it. A twenty one byte patch cannot fix a queue design.

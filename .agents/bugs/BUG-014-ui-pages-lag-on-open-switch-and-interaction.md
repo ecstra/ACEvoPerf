@@ -15,12 +15,12 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "So there is three UI surfaces. 1. The menu itself pre-map 2. The menu inside the
+The owner wrote "So there is three UI surfaces. 1. The menu itself pre-map 2. The menu inside the
 map, but before starting the lap 3. the pause menu during the lap. These are a bit laggy. And
 even worse, the items within these menus. So settings page within any of these menus lags a lot
 when opened. Same for controls page, it takes nearly a second to load (it loads, just very very
 slowly and lagging the entire game and keeps the game at lagged fps while editing). And the
-vehicle setup in the pre-lap menu also lags." Later: "The issue is not after opening tho, its
+vehicle setup in the pre-lap menu also lags." Later the owner wrote "The issue is not after opening tho, its
 during open and close and switching and interaction", "animations is like 10x slow and changing
 the pages makes the game stutter and lag and interacting with anything makes it slow".
 
@@ -36,8 +36,8 @@ the pages makes the game stutter and lag and interacting with anything makes it 
   on the controls page adding up to under a millisecond of script.
 - Cohtml creates no threads. Its layout and style work (work type 1) is handed to the game
   through the `OnWorkAvailable` callback, the game posts a job per notification, and its render
-  thread executes queued jobs while it waits, so the render thread ran the UI's layout itself:
-  180 to 460 ms of every second on the heavy pages, single tasks up to 53 ms, CPU time equal to
+  thread executes queued jobs while it waits, so the render thread ran the UI's layout itself,
+  with 180 to 460 ms of every second on the heavy pages, single tasks up to 53 ms, CPU time equal to
   wall time. Moving that work to a thread of the mod changed nothing, the render thread waits for
   the layout result anyway.
 - V8 flags (`--no-flush-bytecode --sparkplug`) changed nothing measurable.
@@ -52,14 +52,14 @@ the pages makes the game stutter and lag and interacting with anything makes it 
 - Two script corrections injected as a Cohtml initial script from the DLL, one loop per element
   and one visibility sweep per 125 ms with all reads before all writes, cut the loop callbacks
   to 10,000 and the forced reads to about 1,000 a second. Layout time, the transitions and what
-  the owner felt did not change: a relayout of the 1,200 element page costs tens of
+  the owner felt did not change, since a relayout of the 1,200 element page costs tens of
   milliseconds by itself and the scripts trigger one on nearly every frame of a hover or a
   scroll (focus box moves, scrollbar thumb writes, rows restored and initialised).
 - A menu that stops responding after a window switch is the game pausing the UI view while its
   window is not active, the view resumes on the next real input. Not a stall.
 - A first round of the overhaul (rows of the controls page built ten per frame, the focus box
   and the scrollbar thumb moved with transforms, the visibility fixes) went into one build on
-  the owner's word. The owner drove it: the lag was the same and the controls list came up
+  the owner's word. The owner drove it. The lag was the same and the controls list came up
   empty, because the patched row build read the filter input before it existed and threw.
 - The full record with every number and the engine's surface is `ui-lag-hunt-2026-09-06`.
 
@@ -94,7 +94,7 @@ why moving layout to a mod thread changed nothing.
 
 ## Fix
 
-Won't fix until 2026-09-14, the owner's call on 2026-09-06 after two rounds: "NOT ours to fix right now and
+Won't fix until 2026-09-14, the owner's call on 2026-09-06 after two rounds. The owner wrote "NOT ours to fix right now and
 it appears that you cant fix right now either. Remove everything related to UI." The cost was read as
 sitting in the game's UI pages and scripts, where no engine lever of the DLL reached, and every UI related
 piece was removed from the mod (DEC-010).
@@ -119,8 +119,8 @@ Reopened on 2026-09-14 (DEC-019). Fixed on branch `fix/ui-lag` over seven probe 
 
 ## Verification
 
-Owner verified in game, lap by lap. After the stylesheet: "holy shit that worked. we are not closing UI
+Owner verified in game, lap by lap. After the stylesheet the owner wrote "holy shit that worked. we are not closing UI
 this time", hover, fast scrolling, sliders and switching smooth. After the menu refresh fix and the slider
-coalescing: "holy moly it works!". After the style matching fix and the resource work move: "works enough
+coalescing the owner wrote "holy moly it works!". After the style matching fix and the resource work move the owner wrote "works enough
 i guess". Measured, a restyle went from 14.0 to 6.3 µs a node between the last two laps, and the settings
 and controls open from 451 to 328 ms over budget.

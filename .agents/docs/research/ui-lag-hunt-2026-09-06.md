@@ -10,7 +10,7 @@ editor: ecstra
 
 # The UI lag hunt, 2026-09-06
 
-The owner's complaint (BUG-014): the three menus lag a little, and the settings, controls and
+The owner's complaint (BUG-014) was that the three menus lag a little, and the settings, controls and
 vehicle setup pages inside them lag a lot, on open, on every switch and while they are used.
 This is the record of the morning, so the next attempt starts from the numbers. Session
 folders `logs/ui1-inspector` to `logs/ui16-relayout` hold the raw files.
@@ -45,10 +45,10 @@ Every menu, the HUD and the car displays are HTML documents rendered by Coherent
 `cohtml.WindowsDesktop.dll` 1.61.0.3 with V8 9.4.146 and the Renoir renderer, plain DLLs next
 to the exe. The exe imports one entry point, `Library::Initialize(licenseKey, LibraryParams&)`,
 and the constructors of the listener interfaces it subclasses, everything else is reached
-through vtables: the library creates the system, the system creates four views (the 1920x1080
+through vtables. The library creates the system, the system creates four views (the 1920x1080
 menu and HUD view and three car display views).
 
-Layouts on 0.9.0, read from the exe's own set up code: `SystemSettings` is 0x80 bytes with
+Layouts on 0.9.0, read from the exe's own set up code. `SystemSettings` is 0x80 bytes with
 the resource handler at `+0x10`, the localization manager at `+0x20`, the image and SVG cache
 watermarks at `+0x38` and `+0x48`, `int DebuggerPort` at `+0x68` (the game passes -1) and
 `bool EnableDebugger` at `+0x6c`. `ViewSettings` has the listener at `+0x00`, width and height
@@ -56,21 +56,21 @@ at `+0x10` and `+0x14`, `EnableComplexCSSSelectorsStyling` true at `+0x30`. `Lib
 0xb0 bytes with the `OnWorkAvailable` callback at `+0x60` and its user data at `+0x68`, the
 default font family at `+0x78` and an engine option string at `+0xa0`.
 
-Vtable slots identified: `Library` 1 `CreateSystem`, 5 `ExecuteWork(type, mode, count)`.
+Vtable slots identified. `Library` 1 `CreateSystem`, 5 `ExecuteWork(type, mode, count)`.
 `System` 3 `CreateView`. `View` 9 `Resize`, 16 `EnableRendering`, 27 to 30 the input events,
 49 and 50 the cache limits the game sets after creation, 52 to 56 the binding calls, 60
 `ExecuteScript`, 61 `AddInitialScript` (a script run at the start of every new document, the
 injection vehicle that needs no file replaced), 62 `ResetInitialScripts`, 65 the custom effect
 renderer the game installs, 72 and 73 the data bind model calls.
 
-Threading: Cohtml creates no threads. Its layout and style work (type 1) and resource work
+Threading works simply. Cohtml creates no threads. Its layout and style work (type 1) and resource work
 (type 0) are handed out through `OnWorkAvailable`, the game posts a job per notification, and
 its render thread executes queued jobs while it waits, which is how the render thread came to
-run the layout itself. The view only advances while the game window is active: when another
+run the layout itself. The view only advances while the game window is active, since when another
 window takes activation the game keeps rendering but the UI's clock stands still and no frame
 callback runs until a real input event reaches the window.
 
-The inspector: with the port set, `http://localhost:<port>/json/list` lists the views, the
+On the inspector, with the port set, `http://localhost:<port>/json/list` lists the views, the
 socket of a target is `ws://localhost:<port>/devtools/page/<id>` (the advertised URL is
 wrong), `Runtime.evaluate` works and is enough to drive pages (`window.ksUI.goTo(page, path)`),
 `Page.addScriptToEvaluateOnNewDocument` is accepted and inert, `Performance` is absent, and
@@ -78,7 +78,7 @@ the V8 sampling profiler (`Profiler.start`) crashes the game within seconds. Ins
 `performance.now()` is frozen for the whole frame and every frame callback receives its own
 timestamp.
 
-The pages: nineteen documents under `uiresources\` in the package, one 2.3 MB bundle
+The pages are nineteen documents under `uiresources\` in the package, one 2.3 MB bundle
 `js\components.js` shared by all (about two hundred custom elements registered through
 `ksUI.registerModule`), one 1.1 MB stylesheet with 5,300 rules of which 764 use child or
 sibling combinators. Every page switch is `window.location.replace`, every frame five data
@@ -89,16 +89,16 @@ all rows of a group in one call.
 
 ## The overhaul round
 
-On the owner's word one round of TODO-011 went into a build: the controls page rows built ten
+On the owner's word one round of TODO-011 went into a build, with the controls page rows built ten
 per frame, the focus box placed with a transform and a size, the scrollbar thumb moved with a
 transform with every style write guarded against unchanged values, and the two visibility
-fixes underneath, all as an initial script of the menu view. The owner drove it: the lag was
+fixes underneath, all as an initial script of the menu view. The owner drove it. The lag was
 the same and the controls list came up empty, because the patched row build read the filter
 input's value before the input existed and threw. The round was removed with everything else.
 
 ## What was measured
 
-Baseline (race paused at 85 fps, main menu locked at 60):
+Baseline (race paused at 85 fps, main menu locked at 60).
 
 | transition | worst frame | stall in 2 s |
 | --- | --- | --- |
@@ -108,16 +108,16 @@ Baseline (race paused at 85 fps, main menu locked at 60):
 | vehicle setup open | a few seconds at 12 to 29 fps | |
 
 Idle on any page the frame time is the game's own (3 to 4 ms of layout a second on the
-controls page, 85 fps in a paused race). While the owner hovers or scrolls the controls page:
+controls page, 85 fps in a paused race). While the owner hovers or scrolls the controls page, the numbers are
 10 to 40 fps, 200 to 800 ms of layout a second on the render thread, 5,000 to 16,000 forced
 layout reads a second, 250 to 600 new elements a second, 300 to 800 ms of script a second in
 frame callbacks.
 
-Levers tried, each in its own build and run:
+Levers tried, each in its own build and run.
 
 1. V8 flags `--no-flush-bytecode --sparkplug` before the script engine starts: nothing.
 2. The render thread was executing Cohtml's layout tasks itself (wall equals CPU time). A
-   thread of the mod taking the type 1 work notifications and running them: the render thread's
+   thread of the mod taking the type 1 work notifications and running them. The render thread's
    share went to zero, the transitions stayed identical, the render thread waits for the layout
    result anyway.
 3. Pausing the per frame model refresh (`ksUI.pauseModelSync`): no change in layout time.
@@ -127,14 +127,14 @@ Levers tried, each in its own build and run:
    fell from 11,000 to about 1,000 a second, layout time and the transitions unchanged.
 6. The V8 sampling profiler through the inspector: crashed the game after three seconds.
 
-Two side findings: the UI view stops advancing while the game window is not active and resumes
+Two side findings were that the UI view stops advancing while the game window is not active and resumes
 on real input, which reads as a frozen menu after a window switch, and one experiment interval
 left running across a page change threw an error every frame and jammed the UI, so scripts
 driven from outside must stop themselves when their target is gone.
 
 ## Where the cost sits
 
-Three costs, none reachable from the engine side:
+Three costs, none reachable from the engine side.
 
 - The document reload on every page switch, 120 to 160 ms in one frame: the 2.3 MB bundle, the
   1.1 MB stylesheet and every component initialised again. Only keeping one document alive
@@ -155,7 +155,7 @@ difference.
 ## What a fix would take
 
 An overhaul of the pages' scripts, delivered as an initial script of the view so no UI file is
-replaced (TODO-011, dropped): rows built in slices across frames, restores and focus moves that
+replaced (TODO-011, dropped), with rows built in slices across frames, restores and focus moves that
 do not touch layout properties, the model refresh only when a model changed, one document kept
 alive for the in race pages. Days of work against a 50,000 line bundle, with the risk shown on
 2026-09-05 and again in the overhaul round, and no engine shortcut. Closed by the owner, the

@@ -15,8 +15,8 @@ editor: ecstra
 
 ## Problem
 
-Owner wording, 2026-09-13: "The streaming was broken sometimes (back to blurry textures for a second
-or two) when all 10 AI cars were close to one another." And after two thirty car races: "its not
+Owner wording, 2026-09-13, was "The streaming was broken sometimes (back to blurry textures for a second
+or two) when all 10 AI cars were close to one another." And after two thirty car races, "its not
 'blur when many cars' its literally 'overloaded streaming, blurs till it can get its tile' or
 something (the comment 'played for 40 mins with 30 cars and then it crashed' is likely a victim of
 this bug as well)."

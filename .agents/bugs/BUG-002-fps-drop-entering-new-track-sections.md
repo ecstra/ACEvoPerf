@@ -15,11 +15,11 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "sometimes when i enter new sections, it drops to 60 fps (from 90)".
+The owner wrote "sometimes when i enter new sections, it drops to 60 fps (from 90)".
 
 ## Evidence
 
-Lap session 2026-09-05, driving window 17:12:30 to 17:26:50:
+Lap session 2026-09-05, driving window 17:12:30 to 17:26:50.
 
 - Per minute average fps 75 to 83, per minute minimum 60 to 72. No frame over 23 ms while
   driving, every frame over 33 ms belongs to loading or the menu.
@@ -32,12 +32,12 @@ Lap session 2026-09-05, driving window 17:12:30 to 17:26:50:
 - Every slow cluster in the report has `pso 0` or single digits, so shader compilation is not
   involved after the track load.
 
-Reading: the scene is GPU bound and the clock loses about 19 percent to heat within two minutes
+Reading. The scene is GPU bound and the clock loses about 19 percent to heat within two minutes
 of driving. Heavier sections then land below 70.
 
 ## Fix
 
-Absent. Two levers, see TODO-002: less GPU work per frame (upscaler preset and the four Ultra
+Absent. Two levers, see TODO-002, which are less GPU work per frame (upscaler preset and the four Ultra
 settings) and more cooling headroom (fan profile).
 
 ## Verification

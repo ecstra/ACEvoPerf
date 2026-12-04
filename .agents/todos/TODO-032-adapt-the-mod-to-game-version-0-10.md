@@ -21,7 +21,7 @@ mod, said they are looking into what it raises, and that it helped them with the
 
 Every part that patches the game or Cohtml checks the module's stamp, size and the bytes it changes, so
 on a new build it refuses cleanly and the mod falls back to passing DirectStorage through. That keeps 0.10
-safe on day one and also means most fixes are off until each is read again against the new build:
+safe on day one and also means most fixes are off until each is read again against the new build.
 
 - the texture streamer hooks and their three fixes
 - the session leak fix

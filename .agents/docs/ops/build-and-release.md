@@ -14,7 +14,7 @@ editor: ecstra
 
 `build.ps1` at the root compiles every `.cpp` under `src/` (recursive) into `dist/dstorage.dll`
 with the newest installed MSVC 2022 toolset and the newest Windows 10 SDK that has `d3d12.h`.
-Headers are found through `/I include` and `/I third_party/directstorage`. Flags: `/O2 /W4 /WX /Brepro
+Headers are found through `/I include` and `/I third_party/directstorage`. The flags are `/O2 /W4 /WX /Brepro
 /MT /EHsc /std:c++17` with `UNICODE`, `_UNICODE`, `WIN32_LEAN_AND_MEAN` and `NOMINMAX` defined, linked
 against `kernel32.lib` and `user32.lib` only, exports from `src/exports.def`, version resource from
 `src/version.rc` (compiled with `rc.exe`). A new source file needs no build script change, a new
@@ -92,7 +92,7 @@ the owner's other repos use, with EVO outlined, from glyphs defined in the scrip
 
 ## Publish
 
-Two channels, the same zip, decided in DEC-013. In this order once the tag exists:
+Two channels, the same zip, decided in DEC-013. In this order once the tag exists.
 
 1. GitHub: `gh release create v<version> release/ACEvoPerf-<version>.0.zip --title
    "ACEvoPerf <version>"` with `--notes-file` pointing at notes cut from the version's changelog

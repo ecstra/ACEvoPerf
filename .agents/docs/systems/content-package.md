@@ -14,7 +14,7 @@ editor: ecstra
 
 - One file. Data first, table of contents in the last 64 MB (`size - 0x4000000`).
 - 262,144 slots of 256 bytes, 122,398 used (117,470 files and 4,928 directories), sorted by
-  hash, unused slots zero. Slot layout: `path[0xE4]`, `u16 flags` at 0xE4 (bit 0 directory,
+  hash, unused slots zero. The slot layout is `path[0xE4]`, `u16 flags` at 0xE4 (bit 0 directory,
   bit 8 XOR ciphered), `u16 pathlen`, `u64 hash`, `u64 size`, `u64 offset`.
 - Hash: FNV 1a 64 over the UTF 16 LE path (`fnv1a64_utf16` in `kspkg.py`), verified on every
   entry by `kspkg.py verify`.

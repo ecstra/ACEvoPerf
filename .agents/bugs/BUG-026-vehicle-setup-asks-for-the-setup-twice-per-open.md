@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording from BUG-014: "And the vehicle setup in the pre-lap menu also lags." Opening vehicle setup
+Owner wording from BUG-014 was "And the vehicle setup in the pre-lap menu also lags." Opening vehicle setup
 stalls, and the page's open work is done twice.
 
 ## Evidence
@@ -36,12 +36,15 @@ From the deep dive of 2026-09-14,
 
 A page fix of the responsive UI, in the same script as BUG-025's (see
 [responsive-ui](../docs/systems/responsive-ui.md)). When `ks-page-vehiclesetup` is defined its prototype's
-`init` is wrapped: a second call on the same element while its own `Init` request is out is ignored, the
+`init` is wrapped, so a second call on the same element while its own `Init` request is out is ignored, the
 mark clearing when the answer arrives or after three seconds. Calls on other elements always run. First
 built into the probe (`5ef8d7d`, corrected in `b4514a3` because the page opens inside the pit menu's own
 document), shipped in `6848b45` on 2026-09-15.
 
 ## Verification
 
-The owner on 2026-09-14, once the hover lag was fixed: "The sliders in vehicle setup: FIXED". The lap of
-2026-09-15 counted 2 inits with 1 ignored.
+The owner on 2026-09-14, once the hover lag was fixed, wrote this.
+
+- "The sliders in vehicle setup: FIXED"
+
+The lap of 2026-09-15 counted 2 inits with 1 ignored.

@@ -15,13 +15,13 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-06: "The game does not have freeroam yet. So if its in the files,
+Owner wording, 2026-09-06, "The game does not have freeroam yet. So if its in the files,
 enabling this and letting me do freeroam is the biggest win. And if it works we can make this
 another mod. Its not in the UI either, so we must enable it there as well."
 
 ## Where it stands
 
-Found in the exe and the package on 2026-09-06:
+Found in the exe and the package on 2026-09-06.
 
 - The menu's SOLO FREEROAM panel (`btnOpenWorld`, tooltip "Drive in the wonderful roads
   around Nordschleife") already sends the `OpenWorld` request to the engine.
@@ -48,6 +48,6 @@ installed, the switch documented in the ini and the changelog, and the record sa
 content the session uses.
 
 Dropped 2026-09-06 after the drive. It ran, seven rounds on a branch the owner then had
-deleted (DEC-011): the package stops at the Nürburgring complex, beyond it the roads are low
+deleted (DEC-011). The package stops at the Nürburgring complex, beyond it the roads are low
 detail and rough, the map is empty and the car reset does nothing, and none of it can be
 filled from the files. The recipe and the content picture are in `free-roam-unlock-2026-09-06`.

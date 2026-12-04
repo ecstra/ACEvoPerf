@@ -15,16 +15,16 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-20: "The textures are mushy and blurry at the start, then it becomes less blurrier
+Owner, 2026-09-20, said "The textures are mushy and blurry at the start, then it becomes less blurrier
 and then less blurrier before finally loading. (worsens or slows on session restart mid lap)."
 
 Two parts, and the second is the interesting one.
 
-The staircase: the detail does not arrive in one step. The scene starts mushy, sharpens part of
+The staircase is that the detail does not arrive in one step. The scene starts mushy, sharpens part of
 the way, sharpens again, and only then settles. That is the mip chain being handed over level by
 level with each level held long enough to see.
 
-The restart: doing a session restart from mid lap makes it worse or slower than the same scene
+The restart is that doing a session restart from mid lap makes it worse or slower than the same scene
 loaded fresh. A restart reuses a process that has already been driving, so whatever state it
 starts from is not the state a fresh load starts from.
 

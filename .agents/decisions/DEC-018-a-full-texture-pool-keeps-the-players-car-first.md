@@ -16,7 +16,7 @@ editor: ecstra
 After BUG-020's two fixes the mod leaves the way a full texture pool is shared exactly as the engine
 ranks it. The car the player drives and its driver keep every level of their textures at the top
 rank, about 487 MB of the 1 GB pool in a thirty car race, AI cars rank on the default table like
-trackside props, and whatever does not fit waits. Owner wording, 2026-09-13: "Leave it as is I
+trackside props, and whatever does not fit waits. Owner wording on 2026-09-13 was "Leave it as is I
 guess. It was acceptable. Anything else means rehauling the engine".
 
 ## Alternatives

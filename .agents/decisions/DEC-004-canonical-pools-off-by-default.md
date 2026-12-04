@@ -15,7 +15,7 @@ editor: ecstra
 ## Decision
 
 The engine flag `force_canonical_pool_sizes` stays commented out in `dist/acevo_perf.ini` with the
-measured numbers next to it: 1433 MB texture tile pool and 1433 MB mesh pool, against about
+measured numbers next to it, which are 1433 MB texture tile pool and 1433 MB mesh pool, against about
 1115 MB each from the dynamic path with the staging cap.
 
 ## Alternatives

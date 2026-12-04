@@ -76,7 +76,7 @@ an id or anything but a class land in one list (`+0x128` of the rule set, filed 
 collector at `0x3EEC00` runs the full matcher over for every element, 2,142 rules in the game's stylesheets.
 Checking a tag against a custom element (`ks-` elements) calls the element's name getter (`0x1AE4C0`), which
 copies the name into a new string and upper cases it before the compare. Five stubs, each replacing whole
-instructions and returning to Cohtml's own code:
+instructions and returning to Cohtml's own code.
 
 - the listed rule loop (`0x3EEDF2`) skips a rule whose first simple selector is a tag or an id the element
   does not have, the matcher's own first check
@@ -104,7 +104,7 @@ and `:nth-child` (subtypes 5 to 8 of the simple selector matcher `0x3ED9D0`) and
 (2 and 3 in `0x3EE1D0`). Cohtml 1.61 has no `:empty`, `:has` or `:not`. The fix follows each feature set from
 its construction (the six calls of `0x3E8C10`) and reads every selector Cohtml adds to it (the call of
 `0x3E8F80` at `0x3E9F41`, which every rule but a lone class, id, tag or `*` passes), keeping the compounds that
-hold such a pseudo-class or sit right of `+` or `~` by what they need of an element: its tag, custom name, id,
+hold such a pseudo-class or sit right of `+` or `~` by what they need of an element, namely its tag, custom name, id,
 classes and attributes. On a removal it looks up the element's feature set the way `0x37BC60` does and marks,
 with Cohtml's own mark (`0x37B5A0`), only the children that could match one of those compounds. A compound with
 nothing to tell elements apart, a feature set it did not see built, or a parent that is not a plain element
@@ -129,7 +129,7 @@ first car display.
 
 It returns at once on `hud.html` and installs nothing there. The same view carries the menus and the
 driving HUD, so the script is evaluated again at every session load, and none of the three patches below
-can apply on the HUD: neither page element exists there and the navigation fold sees one call in a whole
+can apply on the HUD, since neither page element exists there and the navigation fold sees one call in a whole
 session. What it would leave behind is the animation frame counter, a callback every frame for the rest of
 the session on the page the driving frame rate is measured on. Gating on the navigation fold installing
 instead was tried and removed, because `hud.html` sets `SpatialNavigation` like every other page, so that

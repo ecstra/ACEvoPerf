@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "The 1% lows are terrible. FPS will be 70-90 and 1% is 20fps lower than the actual
+The owner wrote "The 1% lows are terrible. FPS will be 70-90 and 1% is 20fps lower than the actual
 shown fps."
 
 ## Evidence
@@ -28,9 +28,9 @@ shown fps."
 - Periodicity analysis of the driving window (55,758 frames, seconds 150 to 860 of lap one):
   mean 12.7 ms, p99 16.4 ms (61 fps), 0.9 percent of frames over 16.6 ms, almost all of them
   isolated single frames (336 runs of length 1, only 5 runs longer than 3).
-  Autocorrelation of frame time: lag 1 is slightly negative (minus 0.07) while lag 2 is plus 0.50,
-  lag 4 plus 0.38, lag 6 plus 0.44 and every longer lag plus 0.2 to 0.3. So two things overlap:
-  slow neighbourhoods (heavier sections, the same GPU story as BUG-002) and a strong every other
+  Autocorrelation of frame time shows lag 1 is slightly negative (minus 0.07) while lag 2 is plus 0.50,
+  lag 4 plus 0.38, lag 6 plus 0.44 and every longer lag plus 0.2 to 0.3. So two things overlap,
+  namely slow neighbourhoods (heavier sections, the same GPU story as BUG-002) and a strong every other
   frame alternation, a long frame followed by a short one.
 - Streaming is not involved: seconds with tile requests and seconds without have the same
   spread (standard deviation 1.29 ms, worst frame 16.3 ms in both groups), same for GPU uploads.
@@ -49,14 +49,14 @@ shown fps."
   shadows flicker and were reverted.
 
 - Lap four of 2026-09-05 (`max_frame_latency=1`, fixed 1024 MB pool, texture quality Ultra,
-  car reflections Medium): stint one mean 12.2 ms (82 fps), p99 16.4 ms (61 fps), lag 1
+  car reflections Medium). Stint one mean 12.2 ms (82 fps), p99 16.4 ms (61 fps), lag 1
   autocorrelation +0.03 and lag 2 +0.22. The alternation is gone, what remains is the slow
-  neighbourhood spread. Owner: "Pacing improved".
+  neighbourhood spread. The owner said "Pacing improved".
 
 - Lap five of 2026-09-05 (first run after the source split, same ini apart from a dropped crash
-  dump flag). Owner: "The 1% fix came undone? its back to the old 1% now". The report, windowed to
+  dump flag). The owner said "The 1% fix came undone? its back to the old 1% now". The report, windowed to
   the three stints (`telemetry_report.py --from --to`, which now prints the 1 percent low as the
-  mean of the slowest frames):
+  mean of the slowest frames).
 
   | stint | avg fps | 1% low | p99 | GPU clock | thermal throttle |
   | --- | --- | --- | --- | --- | --- |
@@ -67,14 +67,14 @@ shown fps."
 
   Stint 2 has the same 1 percent low as lap four, the averages are 7 fps lower with the GPU
   clock 50 MHz lower and throttling the whole time (15 minutes into the session). Stint 1 is
-  ruined by menu use: every pause and settings open costs 100 to 300 ms of stall, and the
+  ruined by menu use, since every pause and settings open costs 100 to 300 ms of stall, and the
   settings page pushed VRAM to 5337 MB, over the 5226 MB budget. A build and
   a 1.2 GB package extraction also ran on the machine during stint 2. So nothing in the mod
   changed the frame distribution, the run was contaminated and needs a clean repeat.
 
 - Lap six of 2026-09-05 (clean repeat, machine idle, same build): the owner reads 84 fps with a
   72 fps 1 percent low on the in game counter before switching windows, and 86 with 55 after
-  coming back. The frames CSV, windowed:
+  coming back. The frames CSV, windowed.
 
   | window | avg fps | 1% low | p99 | streaming in the window | GPU clock |
   | --- | --- | --- | --- | --- | --- |
@@ -102,20 +102,20 @@ shown fps."
   a steady rhythm plus a little alternation, not sections and not the menu.
 
 - 21:49 session, the per frame streaming columns in place, clean minute from the pit exit:
-  median 12.0 ms, 83 fps, p99 15.6 ms. Frames over 1.3 times the median: 34 of 3833, over 1.5
-  times: 3, over 2 times: none, and all the time above the median in those frames is 0.3 percent
+  median 12.0 ms, 83 fps, p99 15.6 ms. Frames over 1.3 times the median were 34 of 3833, over 1.5
+  times were 3, over 2 times were none, and all the time above the median in those frames is 0.3 percent
   of the window. So in clean driving there is no stall pattern left to remove, the 1 percent
   low is the width of the distribution itself. The same ratio holds in every clean window
   measured today (p99 over median 1.21 to 1.40 with the GPU at 97 to 100 percent and 1520 to
   1583 MHz against a 1987 MHz peak, 87 degrees, power capped near 90 W). Of the slowest 1
   percent, 25 to 40 percent fall on a frame where the engine enqueued texture tiles, against 2
   percent of all frames, so streaming decisions are one of the costs inside the spread, the rest
-  is the view itself. The owner's settings: clouds Ultra, volumetrics Ultra, grass Ultra, motion
+  is the view itself. The owner's settings were clouds Ultra, volumetrics Ultra, grass Ultra, motion
   blur Ultra, GI update High, DLSS Ultra Quality.
 
 - Three attribution runs, 2026-09-05 22:00 to 22:08, one restart each, the first 45 s from the
   pit exit and the 45 s after on the same stretch (settings restored from the backup afterwards,
-  verified byte for byte):
+  verified byte for byte).
 
   | run | avg fps | 1% low | slowest 1% mean | median | p99 / median | GPU clock |
   | --- | --- | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ shown fps."
   None of the three narrows the spread. The higher averages in every first window are the GPU
   clock after a restart (cooled GPU), gone in the second window. The slowest 1 percent sit at
   15.6 to 16.9 ms in every run while the median moves with the clock, so the slow frames have a
-  cost that does not scale with GPU load. Not a 60 Hz wall: both displays run at 165 and 300 Hz
+  cost that does not scale with GPU load. Not a 60 Hz wall, since both displays run at 165 and 300 Hz
   and the histogram is a smooth tail from the median with no peak near 16.7 ms.
 
 - Present split, 22:10 session: of the 42 slowest frames of a clean minute none spent more than
@@ -136,7 +136,7 @@ shown fps."
 - Render thread sampling, 22:26 session (`[profile] sampler=1`, one sample of the render
   thread's instruction pointer every 250 us, sorted by module and by the nearest export of the
   system DLLs). Two clean 45 s windows on the same stretch, shares of the slowest 1 percent
-  against the median half:
+  against the median half.
 
   | bucket | window 1 slowest 1% | window 1 median half | window 2 slowest 1% | window 2 median half |
   | --- | --- | --- | --- | --- |
@@ -146,13 +146,13 @@ shown fps."
   | v8 (UI script) | 4.8 % | 0 % | | |
   | cohtml | under 1 % | | | |
 
-  Samples per frame: 65.6 in the slowest 1 percent against 39.9 in the median half. The extra
+  Samples per frame were 65.6 in the slowest 1 percent against 39.9 in the median half. The extra
   samples of a slow frame are game code (+11.5, about 2.9 ms), kernel waits (+5.9 in window 1,
   +16.9 in window 2), v8 (+3.2, so the UI's script runs on the render thread in slow frames
   only) and the driver (+2.0).
 
 - Where the extra game code is (the exe read statically at the sampled addresses, calls in this
-  build go through jump thunks, callers resolved through them): a third of the slow frames' game
+  build go through jump thunks, callers resolved through them). A third of the slow frames' game
   samples sit in the engine's fiber job scheduler (the functions that log "Ran out of fibers" and
   "Ran out of jobs"). The hottest address, rva `0x27ADC80`, is a test and set spin lock
   (`xchg` on the int at offset 0x20 of the scheduler, `pause` loop), 882 samples in slow frames
@@ -161,7 +161,7 @@ shown fps."
   while the counter is above zero, called from the renderer's frame function (the one that names
   `TextureFeedbackPass`, `ZPrepass` and `Velocity`) and from the game thread. So in a slow frame
   the render thread spends about 2 ms more spinning for jobs that have not finished, plus the
-  extra kernel waits. Work that appears only in slow frames: a sort inside the physics world's
+  extra kernel waits. Work that appears only in slow frames is a sort inside the physics world's
   actor add and remove path (`0x27482D0`, 87 samples against 0), a float3 copy loop
   (`0xB26760`, 69 against 0), and a small parameter apply helper called from 89 places
   (`0x2897A80`, 104 against 1). Each is under a quarter of a millisecond per slow frame.
@@ -173,7 +173,7 @@ shown fps."
   frames, so the game does not wait on that object through the exe's imports.
 
 - Laps 12 to 19, 2026-09-05 evening to 2026-09-06 morning, one instrument added per lap, each
-  on the same stretch from the pit exit (the full numbers are in `one-percent-low-hunt-2026-09-05`):
+  on the same stretch from the pit exit (the full numbers are in `one-percent-low-hunt-2026-09-05`).
 
   | lap | what changed | avg fps | 1% low | slowest 1% | what it showed |
   | --- | --- | --- | --- | --- | --- |
@@ -198,7 +198,7 @@ shown fps."
 
 ## Fix
 
-Absent, and parked on 2026-09-06 after lap 19 at the owner's call. Ruled out with measurements:
+Absent, and parked on 2026-09-06 after lap 19 at the owner's call. Ruled out with measurements, namely
 the swap chain queue and Present, D3D12 fences, DirectStorage GPU decompression (the game
 streams raw data), the refresh rate, the GPU clock and temperature, the CPU clock and the render
 thread's core, kernel wait handles, the game's own hot spots, tile mappings, GI, the dynamic
@@ -252,7 +252,7 @@ had undervolted the card, so the spread is not the throttle's. Windows as in
   is not the bulk of the tail.
 - **Both monitors are still outputs of the AMD integrated GPU** in every run of the day, the game's
   own `[Monitor]` lines and the mod's `[display]` warning, so every frame is still copied across
-  adapters. That path cannot be tested on the reference machine, owner wording: "THERE IS NO MUX on
+  adapters. That path cannot be tested on the reference machine, and the owner wrote "THERE IS NO MUX on
   this laptop and I do not have any cable that directly connects the GPU to the monitor (Type c to
   hdmi, i do not have. I have connected via hdmi to hdmi)." See
   [reference-machine-has-no-direct-gpu-display](../memory/reference-machine-has-no-direct-gpu-display.md).
@@ -446,7 +446,7 @@ shows a constant 30-50 fps gap", and mid lap 1 "the 1% according to nvidia was 5
 - **A cool card lifts the median, not the slow frames.** Without the heat the average rose to 104 to 119 fps and
   the median frame to 9.1 ms, while the slowest 1 percent stayed at 57 to 71 fps, so the gap in fps grew.
 - **The slow frames are heavy frames.** Over 15,738 driving frames, the slowest 1 percent (15.7 ms) against the
-  median frames (9.1 ms), in PresentMon's split: CPU busy, from the previous `Present` returning to this call
+  median frames (9.1 ms), in PresentMon's split. CPU busy, from the previous `Present` returning to this call
   and the mod's Reflex sleep included, 12.37 against 6.00 ms, time inside `Present` 0.42 against 2.97, GPU busy
   11.70 against 9.02, GPU wait 0.02 for both. The two frames before are ordinary (CPU busy 6.1 to 6.2, GPU busy
   8.3 to 9.5), and the frame after waits 5.08 ms in `Present` for the heavy frame's GPU work. 124 of the 158
@@ -504,7 +504,7 @@ the median.
   requests against 142 to 329), so it is the scenery of that stretch. Its slowest 1 percent still held 73.6 to
   75.9 fps.
 - **The bad launch is not in this trace.** The PresentMon drive's heavy frames came everywhere with twice the CPU
-  work. Two things differ: that launch, and the PresentMon capture itself, which was started with
+  work. Two things differ, namely that launch and the PresentMon capture itself, which was started with
   `--stop_existing_session` while the NVIDIA overlay runs a `PresentMon_x64.exe` service of its own. Which one it
   was is not known.
 
@@ -512,7 +512,7 @@ the median.
 
 `logs/trace-long-20260915`, the lean trace over an out lap and the start of lap one. The owner saw the overlay drop
 "twice but only for an instant". One was a single 35.0 ms frame, a 28.5 fps 1 percent low over its second, and
-the trace puts it on the HUD: the UI worker restyled a large part of the HUD page for about 24 ms and the game
+the trace puts it on the HUD. The UI worker restyled a large part of the HUD page for about 24 ms and the game
 thread waited for it at EvoUi's end of frame. The details are
 [BUG-029](BUG-029-the-hud-restyles-most-of-its-page-while-driving.md). The other was a 16.5 ms frame with HUD script
 on the UI worker. So the owner's "30 at times" readings are single HUD frames, and the UI probe names what sets
@@ -520,7 +520,7 @@ them off.
 
 The probe named it, a HUD part leaving the HUD's top level (the wrong way label, which also flickers around the
 pit lane), and Cohtml restyling everything under a parent on any child removal. The responsive UI's child
-removal fix took it out: the drive of 2026-09-15 evening had five wrong way episodes with no frame over 12.8 ms
+removal fix took it out. The drive of 2026-09-15 evening had five wrong way episodes with no frame over 12.8 ms
 around them and no restyle over 15 ms while driving. BUG-029 is fixed.
 
 ## The gap after the HUD fixes, 2026-09-15
@@ -553,7 +553,7 @@ three probe runs carry the UI probe's own hooks, so they compare with each other
 - **A run with the probe off** is the player's number, the last clean one is `trace-drive` at 79.7.
 
 `logs/clean-laps-20260916`, the same car and track, build `35c23a8`, the probe off, four laps with a pause after
-the out lap's first 25 s:
+the out lap's first 25 s.
 
 | Stretch | Driving | Avg fps | 1% low | 0.1% low | 1 s windows, median, 10th percentile, worst | Without unevenness | Frames of 16 ms or more |
 | --- | --- | --- | --- | --- | --- | --- | --- |

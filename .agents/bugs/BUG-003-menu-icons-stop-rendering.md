@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "The icons in home stop working after a while (the main menu in home, for the cars
+The owner wrote "The icons in home stop working after a while (the main menu in home, for the cars
 as well in car select screen)". Seen in the stock game.
 
 ## Evidence
@@ -29,7 +29,7 @@ as well in car select screen)". Seen in the stock game.
 
 ## Fix
 
-Root cause: video memory starvation by the staging buffers. Fixed by the default
+Root cause was video memory starvation by the staging buffers. Fixed by the default
 `staging_buffer_mb=128` in `dist/acevo_perf.ini`, commit 0140743, 2026-09-05.
 
 ## Verification

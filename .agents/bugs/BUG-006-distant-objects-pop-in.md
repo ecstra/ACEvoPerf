@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "Farther items pop-in and does not folow the same level we have?"
+The owner wrote "Farther items pop-in and does not folow the same level we have?"
 
 ## Evidence
 
@@ -30,7 +30,7 @@ Owner wording: "Farther items pop-in and does not folow the same level we have?"
   cuz trees are harder to miss and it has loaded, just the shadows and effects on trees come
   in later."
 - The distances are written into the meshes of the content package (`MeshData` and
-  `MeshLodData`, decoded with `tools/acevo_settings.py --message MeshData`):
+  `MeshLodData`, decoded with `tools/acevo_settings.py --message MeshData`).
 
   | mesh | levels | fade out |
   | --- | --- | --- |
@@ -43,20 +43,20 @@ Owner wording: "Farther items pop-in and does not folow the same level we have?"
   its shadow at the 100 m switch to the shadow casting model, which is the "shadows come in
   later".
 - No engine flag reaches these distances (the gflag table has none for LOD, grass or shadow
-  range). The video settings do: `graphics.levelOfDetail` Custom with `mainLodDistanceScale`
+  range). The video settings do, since `graphics.levelOfDetail` Custom with `mainLodDistanceScale`
   and `mainLodOutDistanceScale` scale every `lodIn` and `lodOut`. The Nordschleife scene names
   no `graphicsSettingsOverride` file, so the override layer cannot inject a per track LOD
   override either, only edited mesh files.
 - Lap 20, 2026-09-06 09:14: LOD Custom with switches 1.5 times and fade outs 2 times further,
-  plus 16x anisotropic filtering with mip bias minus one. Owner: "it did something. but still
+  plus 16x anisotropic filtering with mip bias minus one. The owner said "it did something. but still
   pops in." Session average 79 fps against 85 before, 3.9 GB of tiles in the session.
 
 - Owner, later on 2026-09-06, after watching online gameplay at maximum settings on an RTX
-  5090: it does not happen there. "Even if it pops in, the grass entire color is changing (its
+  5090, and it does not happen there. "Even if it pops in, the grass entire color is changing (its
   dark green near, and light green in areas where it has not loaded). Thats why it looks wierd.
   same for trees." So the visible part is not the mesh fade alone, it is a colour change of the
-  ground and the trees between "not loaded" and "loaded", which points at texture residency:
-  a surface drawn from a low mip or without its detail layer until its tiles land, and on a
+  ground and the trees between "not loaded" and "loaded", which points at texture residency.
+  A surface drawn from a low mip or without its detail layer until its tiles land, and on a
   32 GB card everything stays resident so nothing has to land. That makes it a streaming and
   VRAM symptom (BUG-001 is the same thing seen on the road), the mod's territory, and the tile
   pool size and eviction are the first suspects (the pool is 1024 MB on this card,
@@ -67,7 +67,7 @@ Owner wording: "Farther items pop-in and does not folow the same level we have?"
 
 ## Fix
 
-Won't fix, owner's call on 2026-09-06: the fade, the switch distances and the colour change
+Won't fix, owner's call on 2026-09-06. The fade, the switch distances and the colour change
 happen on every card, so they are the engine's design and not a fault of this machine or of
 the mod. The LOD scale test (lap 20) moved the distances at a frame rate cost and is a quality
 trade the game's own Custom level of detail setting already offers. The mesh numbers above
@@ -75,7 +75,7 @@ stay as reference.
 
 ## Reopened 2026-09-12, and the cause is named
 
-The owner reopened this with three symptoms that turned out to be one:
+The owner reopened this with three symptoms that turned out to be one.
 
 1. Textures sharpen late, the spraypaint on the road arriving as the car reaches it.
 2. Grass appears at a radius, "smooth popin like minecraft render distance".
@@ -89,8 +89,8 @@ The settings file explains it. `video.videosettings` writes `levelOfDetail: High
 the trees, the grass and the buildings, sat at the lowest value while the two settings beside it
 were explicitly High. That is the same field for every player, not something about this machine.
 
-Turning the subsystem on at High **fixed all three symptoms at once**, which is the useful part:
-they were never three bugs, they were one. The owner's words: "I see that it works but it tanked my
+Turning the subsystem on at High **fixed all three symptoms at once**, which is the useful part.
+They were never three bugs, they were one. The owner said "I see that it works but it tanked my
 fps by half."
 
 ## Why it cannot ship, measured
@@ -100,7 +100,7 @@ quality at **Low** tanked exactly the same way, "FPS did not improve at all. Dro
 times", and the game's own settings screen labels this option very heavy.
 
 The cost is GPU, not anything the mod could reach. From the Low lap,
-`logs/staticlod-low-1604`, 167 driving seconds:
+`logs/staticlod-low-1604`, 167 driving seconds.
 
 | | slow seconds, under 45 fps | fast seconds, over 70 fps |
 |---|---|---|
@@ -112,13 +112,13 @@ The cost is GPU, not anything the mod could reach. From the Low lap,
 The CPU is the same whether the frame rate is 37 or 86, so the slow seconds are not CPU bound and
 not streaming bound. It is geometry on a card already measured at 97 percent load and pinned at 86
 degrees (the Reflex work). Rendering more distant geometry costs GPU time, the mod cannot
-manufacture GPU headroom, and no engine flag reaches any of it: all 204 were read, and the only LOD
+manufacture GPU headroom, and no engine flag reaches any of it, since all 204 were read, and the only LOD
 adjacent ones are destructive (`force_lowest_lod`, `no_gi`, `no_instances`,
 `disable_shadow_depth_rendering`).
 
 ## Worth telling Kunos
 
-Two things, independent of what the mod does:
+Two things, independent of what the mod does.
 
 - The settings screen never writes `staticLevelOfDetail`, so it sits at Low for everyone while the
   sliders next to it read High. Whether that is intended is their call, but it is invisible to the

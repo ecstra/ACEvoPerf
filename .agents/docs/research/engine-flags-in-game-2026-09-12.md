@@ -12,7 +12,7 @@ editor: ecstra
 
 The deep dive found 178 of the 216 engine flags had never been mentioned in this repo. Four bear
 on in-game behaviour rather than loading, which is the only thing the owner wants spent on now.
-Three runs on 2026-09-12 settled two of them. No build was needed: any bool, int32 or double name
+Three runs on 2026-09-12 settled two of them. No build was needed, because any bool, int32 or double name
 from the flag table works in the ini.
 
 ## The protocol, which was the point
@@ -22,7 +22,7 @@ run parks at the same spot on the Nürburgring, same car, same time of day and w
 view, hands off, about two minutes. Runs are compared **aligned by seconds since the load ended**,
 not by wall clock, and only over the overlap.
 
-That alignment is not optional, because the machine drifts while standing still:
+That alignment is not optional, because the machine drifts while standing still.
 
 | seconds parked | fps | mean frame |
 |---|---|---|
@@ -36,7 +36,7 @@ the change.
 
 All three parked windows began at t=67 s by the same detector, which is the protocol working.
 
-## Run A against run B: `no_gi`
+## Run A against run B, `no_gi`
 
 119 parked seconds compared.
 
@@ -47,7 +47,7 @@ All three parked windows began at t=67 s by the same detector, which is the prot
 
 **Global illumination costs 3.2 percent of frame time and 416 MB of video memory.**
 
-The frame time half is a real signal and not noise: the median per second gain is 3.5 percent and
+The frame time half is a real signal and not noise, since the median per second gain is 3.5 percent and
 `no_gi` was slower in only 3 of the 119 seconds.
 
 The memory half was not expected and is the larger number. On a card whose entire texture tile
@@ -55,7 +55,7 @@ pool is 1024 MB, global illumination holds more video memory than the whole over
 BUG-016 has been chasing, which runs 24 MB to 360 MB. It is the largest single named consumer
 this project has found.
 
-## Run A against run C: `gibake_probes_per_frame`
+## Run A against run C, `gibake_probes_per_frame`
 
 112 parked seconds compared. The flag went from its default of 16 to **2**, deliberately
 aggressive to size the ceiling rather than to look good.
@@ -84,7 +84,7 @@ pressure comes up again, as legitimate use rather than a defect.
 
 ## `log_pso_on_creation` emits nothing
 
-Written correctly, at both the early and the late pass:
+Written correctly, at both the early and the late pass.
 
 ```
 flag log_pso_on_creation = true (bool, was false) @00007FF73A2089C0 [Renderer.cpp, early]
@@ -99,10 +99,10 @@ line.
 This means the question it was meant to answer, whether pipeline state creation happens while
 driving, still has no instrument.
 
-## An unasked for finding: the PSO cache warnings do not stop with the flag off
+## An unasked for finding, the PSO cache warnings do not stop with the flag off
 
 Every one of the three runs has `enable_pso_cache = false` written at both passes, and every one
-of them still logs the warning at each scene load:
+of them still logs the warning at each scene load.
 
 | run | warnings | counts |
 |---|---|---|

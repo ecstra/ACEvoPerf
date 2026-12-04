@@ -14,7 +14,7 @@ editor: ecstra
 
 ## Decision
 
-After the menu refresh fix and the controls slider coalescing worked, the owner named the home: "give it a
+After the menu refresh fix and the controls slider coalescing worked, the owner named the home with "give it a
 proper home. call it "responsive_ui" or something. ON by default OFC." Every UI fix, the narrowed
 stylesheet, the restyle fix, the menu refresh fix, the style matching fix, the page fixes and the resource
 work move, installs under `[engine] responsive_ui`, and `responsive_ui=0` turns all of them off. The page

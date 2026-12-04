@@ -15,8 +15,8 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-12: "another bug is loading. The textures are blurry for a second or two on-load."
-Then, correcting a wrong reading of it as BUG-001: "the on-load blur is not 'low mip until you
+Owner, 2026-09-12, said "another bug is loading. The textures are blurry for a second or two on-load."
+Then, correcting a wrong reading of it as BUG-001, "the on-load blur is not 'low mip until you
 approach' rather the entire game is low poly on-load for 1-2 seconds (its not while driving,
 happens when game opened for 1-2s and when i go to the track for 1-2s)."
 
@@ -27,7 +27,7 @@ a distance while driving, which is BUG-001 and was closed as the engine's behavi
 ### Why it is worth its own file
 
 BUG-001 was about a surface sharpening as you drive towards it, and the evidence there showed the
-streaming path answering in 9 ms bursts with the drive keeping up. This is a different shape: a
+streaming path answering in 9 ms bursts with the drive keeping up. This is a different shape, a
 whole scene starting coarse and resolving together, twice per session, at start-up and at track
 entry.
 
@@ -38,7 +38,7 @@ statistics show the tile queue still running at 76 MB/s over the window that str
 handover. So the scene is shown and the detail arrives afterwards, which matches what the owner
 describes.
 
-What is not yet known is whether anything the mod owns changes that. Candidates already closed:
+What is not yet known is whether anything the mod owns changes that. Candidates already closed are that
 `tile_queue_priority` raised to realtime showed no measurable difference on lap two of 2026-09-05
 (TODO-005), and `texture_tier0` was a regression.
 
@@ -48,7 +48,7 @@ What is not yet known is whether anything the mod owns changes that. Candidates 
 
 One session with `timeline=1`, `logs/bigscreen-builtin-1541`. The game reports
 `Loading complete ... nurburgring.scene total 16.51 s` and `Curtain loading Off` at 15:37:43.839.
-Per second across that moment:
+Per second across that moment.
 
 | clock | tile req | tile MB | file to memory req | VRAM used / budget |
 |---|---|---|---|---|
@@ -68,21 +68,21 @@ so what the owner is looking at during those seconds is texture streaming and no
 It is request driven and the requests cannot exist earlier. The engine chooses mips from a GPU
 texture feedback pass (BUG-001 evidence), which needs the scene rendered before it can say what it
 needs, so the burst cannot start until the curtain is off. Reading ahead in the proxy was built and
-thrown away for an unrelated but final reason: a DirectStorage queue only accepts its declared
+thrown away for an unrelated but final reason, a DirectStorage queue only accepts its declared
 source type, so the mod cannot feed file source requests from memory (TODO-013).
 
-VRAM is not the constraint either: 4541 MB of a 5226 MB budget at the curtain, 685 MB spare, and it
+VRAM is not the constraint either, with 4541 MB of a 5226 MB budget at the curtain, 685 MB spare, and it
 barely moves while the burst runs.
 
 ### It is intermittent
 
-Owner, 2026-09-12, after the measurement: "the bug 018 only happens sometimes, not all times."
+Owner, 2026-09-12, after the measurement, "the bug 018 only happens sometimes, not all times."
 
 That fits the burst rather than complicating it. The 600 MB is what the scene needs minus what is
 already resident, and the tile pool is not emptied between scenes, so a track entered when the pool
 still holds much of its content has a far smaller burst and nothing visible to see. It also means
-the size of the burst, not just its existence, is the thing to compare if this is ever revisited:
-one load from a cold start against the same track re-entered from the menu.
+the size of the burst, not just its existence, is the thing to compare if this is ever revisited.
+That means one load from a cold start against the same track re-entered from the menu.
 
 So "sometimes" is expected behaviour for a residency driven ramp, and it is another reason not to
 trade the staging cap for it, since the worst case is a first load and the common case is already
@@ -97,7 +97,7 @@ and the missing icons on a 6 GB card (0.3.0), and the runtime keeps two of them,
 256 MB costs 512 MB of the 685 MB spare. Not worth trading the crash fix for a second of sharpening
 without the owner saying so.
 
-Worth noting against any expectation of a big win: 600 MB in one second is already close to the
+Worth noting against any expectation of a big win, 600 MB in one second is already close to the
 761 MB/s best ever measured on this machine, so the path is not loafing.
 
 ### What closes it

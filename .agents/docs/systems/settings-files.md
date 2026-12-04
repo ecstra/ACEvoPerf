@@ -16,7 +16,7 @@ editor: ecstra
   `Saved Games\ACE-Server\mods`).
 - The driver account and profile are `account.printabledriveraccount` and `ProfileData\<guid>\`
   (profile, personal settings, garage, saved cars, `custom_ffb_gain.txt`). Controls are the three
-  root input files: `input_devices.inputdeviceconfiguration` (controller buttons),
+  root input files, namely `input_devices.inputdeviceconfiguration` (controller buttons),
   `input_keyboard.keyboardinputconfiguration` and `input_settings.inputsettings` (linearity and
   the other input values). `pipeline.library` is the shader pipeline cache, rebuilt at launch.
 - A fresh account with the old graphics and controls is every file in the folder deleted except

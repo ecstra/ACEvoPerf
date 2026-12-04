@@ -23,7 +23,7 @@ BUG-039.
 
 Keeping it on with a Known issues line, which is how 0.3.2 and the first draft of 0.4 stood. It lost
 because the faults are on screen for players on several cards. What the cache buys was measured the same
-day on the owner's word, [pso-cache-ab-2026-10-08](../docs/research/pso-cache-ab-2026-10-08.md): about 4 to
+day on the owner's word, [pso-cache-ab-2026-10-08](../docs/research/pso-cache-ab-2026-10-08.md), which found about 4 to
 5 s off a load once the file exists and one short stutter fewer leaving the pits, nothing for the frame
 rate or the 1 percent low while driving, and about 5 s extra on the run that builds the file.
 

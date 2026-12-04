@@ -67,7 +67,7 @@ the map of the content, so the topic restarts from here and not from zero.
 - Road physics beyond the complex: the physics containers cover the complex only, and no
   collision mesh names a public road. Physics meshes are plain static mesh actors with a
   `surface_id` and `physics_only`, so a container that points physics at the terrain chunks
-  with the base container's unused "ROAD" surface makes them drivable, but rough: one
+  with the base container's unused "ROAD" surface makes them drivable, but rough, with one
   surface for road and field, and bumps at every large triangle of the chunk.
 - The free roam map: the HUD's `FreeroamMapManager` asks the engine's SlippyChart tile map
   for `content/tracks/eifel/eifel.terrainchart`, a `TerrainChartData` (GIS sources, a roads
@@ -82,7 +82,7 @@ the map of the content, so the topic restarts from here and not from zero.
 ## What made it run
 
 Six files served by the package override layer under `acevo_mods`, generated from the
-package's originals with the schema pulled from the exe: `uiresources\menu.html` with the
+package's originals with the schema pulled from the exe, namely `uiresources\menu.html` with the
 extra style rule, `system\tracks.table` with the Nürburgring line copied under the name
 "Eifel", `system\track_containers.table` with a "Cruise" layout for it (the 24h base set
 that joins ring and GP track, the boulevard and paddock, the tourist exit, the three park
@@ -92,7 +92,7 @@ no layout uses) filled with the 20 terrain chunks as ROAD physics, and the seaso
 at the Nürburgring scene. Plus `freeroaming_psw` in the ini through string flag support in
 the flag writer.
 
-The working session is kept in `logs/freeroam1-20260906-1447/game_log.txt`: "ClientGameMode
+The working session is kept in `logs/freeroam1-20260906-1447/game_log.txt`, which shows "ClientGameMode
 assigned Eifel-Cruise id 19", 135 spawn points, the tourist parking and gate zones, the free
 roam and traffic sound banks, the car at 4038, 570, 4827, the free roam HUD.
 
@@ -102,6 +102,6 @@ Inside the complex everything is the real thing. Beyond it the car drives on low
 terrain with rough collision, the world map stays empty, the pause menu's car reset does
 nothing, no points of interest or activities appear, and falling off the terrain triggers the
 engine's own "no load for 8 s, resetting to pits". All of it needs the Eifel scene Kunos has
-not shipped in 0.9: the road network, the terrain physics and the chart tiles. A later build
+not shipped in 0.9, namely the road network, the terrain physics and the chart tiles. A later build
 that adds `content\tracks\eifel` is the moment to look again, with the table and physics
 overrides left out.

@@ -27,7 +27,7 @@ cards, shipped in 0.4 marked experimental in the changelog.
 
 The reserve comes from the one measured card, the 6 GB reference laptop at 1080p, where Windows granted
 5226 MB and a 1024 MB pool left about 600 MB spare. The pixel share is an estimate of the screen
-buffers. One check from the field fits it: a 10 GB card given 5 GB by hand ran clean, and the rule
+buffers. One check from the field fits it. A 10 GB card given 5 GB by hand ran clean, and the rule
 gives it about 4.5 GB at 1080p and 4.2 GB at 1440p.
 
 ## Alternatives

@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-What is left of BUG-014 after the responsive UI. The owner, after the build that shortened page opens:
+What is left of BUG-014 after the responsive UI. The owner, after the build that shortened page opens, said
 "works enough i guess". Opening a page, the settings page, the controls page or the pit lane menu, still
 shows a short hitch as the page comes in.
 
@@ -34,7 +34,7 @@ From lap G of [responsive-ui-rounds-2026-09-15](../docs/research/responsive-ui-r
 
 ## Fix
 
-Absent. Candidates, none built:
+Absent. Candidates, none built.
 
 - file the listed rules by tag and id so the loop visits only its element's, kept current through the rule
   set's add and remove (`0x3E9C40`, `0x3F0100`)

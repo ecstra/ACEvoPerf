@@ -25,11 +25,11 @@ The lap of 2026-09-05 shows the GPU pinned at 100 percent and thermally throttle
 ## Done when
 
 Every engine inefficiency the mod can correct on this machine is either fixed in the default
-ini or written off with a measurement. Closed 2026-09-06: the candidates below are all
+ini or written off with a measurement. Closed 2026-09-06. The candidates below are all
 written off, the fixes the pass found earlier (the staging buffer cap, the fixed pools, the
 PSO cache flag, the process tweaks) are the default ini, and what remains on this machine is
 the GPU bound frame rate (BUG-002), the present path through the integrated GPU and the
-render thread's late frames in heavy views (BUG-009, parked with TODO-010). Settings profiles are out (owner, 2026-09-06: the mod
+render thread's late frames in heavy views (BUG-009, parked with TODO-010). Settings profiles are out (owner, 2026-09-06, the mod
 fixes what the engine gets wrong, it does not ship knobs), so the earlier candidates (DLSS
 Quality, clouds, volumetrics, motion blur and grass one step down, fewer GI probes) are the
 owner's own menu choices and not this item.

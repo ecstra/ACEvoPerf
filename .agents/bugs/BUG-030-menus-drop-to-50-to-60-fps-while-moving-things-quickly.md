@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-In the owner's words, after the child removal fix: "We made the UI responsive but it drops the FPS to 50-60 when
+In the owner's words, after the child removal fix, "We made the UI responsive but it drops the FPS to 50-60 when
 rapidly moving something (sometimes the 1% is at 22fps) but thats lower class issue since its a static UI not
 while driving." Which page and which movement (sweeping the mouse over rows, dragging a slider) is not named yet.
 
@@ -26,7 +26,7 @@ opening and interacting with the UI, the responsive UI". Page opens holding fram
 
 `logs/children-fix-20260915`, the pit lane menu's vehicle setup page with the UI probe on, 22:19:24 to 22:19:27,
 while the mouse moved over the page (up to 114 mouse moves and 92 hover changes a second in those seconds, and the
-focus box's `top`, `left`, `bottom` and `right` written 31 to 38 times a second):
+focus box's `top`, `left`, `bottom` and `right` written 31 to 38 times a second).
 
 | Second | fps | Longest frame |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ probe names the element of an invalidation but not the attribute, so what is wri
 
 Absent. First the probe names the attribute and the call stack of every attribute invalidation that marks a few
 hundred nodes, the way it named the child list change of BUG-029, on the page and movement the owner names. Then
-the same question as BUG-029: whether the marks are Cohtml's invalidation being coarser than the stylesheets need.
+the same question as BUG-029, which is whether the marks are Cohtml's invalidation being coarser than the stylesheets need.
 
 ## Verification
 

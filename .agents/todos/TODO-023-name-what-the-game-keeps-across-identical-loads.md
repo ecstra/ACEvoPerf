@@ -42,7 +42,7 @@ The owner's route, about 20 minutes plus the dump freezes.
 A dump is 11 to 12 GB, freezes the game for an estimated 15 s to a minute, and holds the whole process
 memory, so it stays on the owner's disk and is never shared or committed.
 
-Ride along for TODO-022, if the owner agrees: `-log_info=meshStreamer` in the Steam launch options for
+Ride along for TODO-022, if the owner agrees, with `-log_info=meshStreamer` in the Steam launch options for
 this run, removed after it.
 
 ## Why

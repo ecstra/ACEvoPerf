@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-13, on the repeated reads being parked as load time: "Thats operation, not
+Owner wording, 2026-09-13, on the repeated reads being parked as load time, "Thats operation, not
 load time. 1.08gb of operation is not ok. Not load time."
 
 ## Why

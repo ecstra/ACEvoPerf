@@ -15,7 +15,7 @@ editor: ecstra
 ## Decision
 
 Default `staging_buffer_mb=128` in `dist/acevo_perf.ini`, applied in `DStorageGetFactory` and in
-`FactoryProxy::SetStagingBufferSize`. Measured on 0.9.0 with an RTX 3060 Laptop (6 GB): the
+`FactoryProxy::SetStagingBufferSize`. Measured on 0.9.0 with an RTX 3060 Laptop (6 GB), the
 engine's "other objects" VRAM is 2343 MB at the game's 1024 MB, 807 MB at 256 MB and 551 MB at
 128 MB, and both streaming pools grow from 400 MB to about 1115 MB.
 

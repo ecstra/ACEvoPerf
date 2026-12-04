@@ -15,8 +15,8 @@ editor: ecstra
 
 ## Problem
 
-Owner wording, 2026-09-13: "in red bull ring the textures are becoming blurry (though it loads
-instantly after I see the blur)." And then: "The blur was in the game track menu (before I started
+Owner wording, 2026-09-13, was "in red bull ring the textures are becoming blurry (though it loads
+instantly after I see the blur)." And then, "The blur was in the game track menu (before I started
 the lap, in the waiting pit lane area)... The scenery changes and then comes back to car. Each time
 sceneray changes the starting is blurred. And then back to car its blurred (cuz its a new scene)."
 
@@ -25,7 +25,7 @@ back to the car, over and over. After each cut the new view is blurry, most visi
 and sharpens a moment later. The owner's screenshot of a cut back to the car shows the rear bodywork
 decals still coarse.
 
-Reproduce: Red Bull Ring, Time Attack, Practice, Ferrari 296 GT3, stay in the pit menu a few minutes.
+To reproduce, use Red Bull Ring, Time Attack, Practice, Ferrari 296 GT3, stay in the pit menu a few minutes.
 
 ## Evidence
 
@@ -59,7 +59,7 @@ Absent.
 ## A bigger pool fixes the scenery and not the car, 2026-09-13
 
 Session `logs/rbr-blur-20260913/C-pool-1536-fix-off`, the same pit menu wait with `tile_pool_mb=1536`
-and nothing else changed. Owner wording: "it fixed it for most scenes except the car scene. so a
+and nothing else changed. Owner wording was "it fixed it for most scenes except the car scene. so a
 partial fix. Since the textures do load anyways, this is a low priority issue. Try another angle."
 
 The streaming trace names the car's part. The Ferrari's livery, `skins\design_1\EXT_Skin_C` and
@@ -83,7 +83,7 @@ has no request behind it, so it is still not the pool asking for room.) The engi
 car every 30 s or so. The livery never has a feedback reading (mip -1), so the car's detail comes
 from the engine's own priority and not from what the shader saw.
 
-Two angles for later, neither tried:
+Two angles for later, neither tried.
 
 - **Keep what is not needed while nothing waits.** Refuse a drop of a texture not admitted at all
   while the previous pass turned no load away for space. With room it keeps the car across cuts. With

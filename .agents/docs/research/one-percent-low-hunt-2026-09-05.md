@@ -10,7 +10,7 @@ editor: ecstra
 
 # The 1 percent low hunt, 2026-09-05 to 2026-09-06
 
-The owner's complaint: the average sits at 80 to 90 fps and the 1 percent low 20 to 25 fps
+The owner's complaint was that the average sits at 80 to 90 fps and the 1 percent low 20 to 25 fps
 under it, on every lap, and the gap does not move with settings. This is the record of the
 evening and morning spent on it, so the next attempt starts from evidence.
 
@@ -27,7 +27,7 @@ the owner drives. The report cuts a 45 or 60 second window and compares the slow
 of frames with the faster half. Every instrument lived behind a config key and was removed at
 the end, the code is in the history before `removed: the latency hunt instrumentation`.
 
-Reference machine: RTX 3060 Laptop 6 GB rendering, AMD Radeon integrated graphics owning both
+The reference machine is an RTX 3060 Laptop 6 GB rendering, AMD Radeon integrated graphics owning both
 displays (300 Hz internal panel, 165 Hz Lenovo G24-20), 16 logical cores, game 0.9.0+release.48
 windowed 1920x1080 with DLSS, vsync off, the mod's fixed pools and 128 MB staging buffer.
 
@@ -48,7 +48,7 @@ windowed 1920x1080 with DLSS, vsync off, the mod's fixed pools and 128 MB stagin
 
 The 1 percent low is the mean of the slowest 1 percent, so a handful of 45 ms streaming hitches
 in a window pull it down (lap 19, 0.1 percent low 17.7 fps). The p99 over median ratio is the
-cleaner number for the spread: 1.26 to 1.38 in every lap.
+cleaner number for the spread, 1.26 to 1.38 in every lap.
 
 ## What the slow frames are
 
@@ -57,12 +57,12 @@ In a median frame the GPU finishes the previous frame and starts the main batch 
 the slowest 1 percent it waits 3 to 5 ms for that batch, and the batch begins within 0.2 ms of
 the moment the CPU submits it. The render thread is late, the GPU is starved.
 
-The render thread's extra time in those frames, from the sampler's driving minute cut:
+The render thread's extra time in those frames, from the sampler's driving minute cut, is made of these.
 
 - game code, about 3 ms, spread over the renderer's draw recording with no hot spot, the top
   entry 19 samples against 11 expected
 - the present path, 0.9 ms in a median frame and up to 4 ms in a slow one, on the stack as
-  `dxgi > d3d11 > atidxx64`: the frame is copied to the integrated GPU for display
+  `dxgi > d3d11 > atidxx64`, where the frame is copied to the integrated GPU for display
 - HUD script (v8), 0.3 to 1.2 ms, present only in slow frames
 - driver, 0.6 ms
 
@@ -92,5 +92,5 @@ ms and the CPU side arrives late on top of it.
 
 ## What remains
 
-TODO-010 holds the leads: the displays on the discrete GPU, render thread isolation, naming the
+TODO-010 holds the leads, which are the displays on the discrete GPU, render thread isolation, naming the
 job the render thread waits for, the HUD script timer. None of them has a measurement yet.

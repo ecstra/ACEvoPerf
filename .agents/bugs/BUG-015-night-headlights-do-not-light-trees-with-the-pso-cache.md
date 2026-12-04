@@ -16,7 +16,7 @@ editor: ecstra
 ## Problem
 
 Reported on the mod's Overtake listing on 2026-09-10 and 2026-09-11 by two users, both
-reviewing 0.3.1:
+reviewing 0.3.1.
 
 - One: at night the car's headlights do not illuminate the trees at the Nurburgring, and at
   Oulton Park they illuminate neither the track nor the trees. Other players' headlights in
@@ -33,7 +33,7 @@ flag is one the mod turns on and the release build ships off.
 ### On the reference machine
 
 The owner's own game log of 2026-09-11 (`log-260911-184948.txt`), mod 0.3.1 installed with
-`enable_pso_cache=true`, game 0.9.1+release.6:
+`enable_pso_cache=true`, game 0.9.1+release.6.
 
 ```
 [rendering] [warning] PSO Cache: 20 pipeline requests never completed, re-enabling them
@@ -47,7 +47,7 @@ The owner's own game log of 2026-09-11 (`log-260911-184948.txt`), mod 0.3.1 inst
 Six warnings, clustered at the menu load and at the Red Bull Ring scene load, the 47 landing
 40 ms before `Track resources streaming took 4.25 s`.
 
-Two sessions ran that evening and only the first one warned:
+Two sessions ran that evening and only the first one warned.
 
 | session | ran | PSO warnings | cache on disk at exit |
 |---|---|---|---|
@@ -69,14 +69,14 @@ engine re-enables those requests and compiles them itself. It is a recovery path
 warning on its own does not prove a wrong picture on screen.
 
 The session that warned and the session that did not differ in whether a cache file was
-present, and the shape fits: with no file the engine has nothing to ask and compiles
+present, and the shape fits, since with no file the engine has nothing to ask and compiles
 everything, with a file written by a different build it asks and gets nothing back for the
 entries that moved. That would make the reports an update artefact rather than a fault of the
 cache in steady state, and it would explain why most users see nothing. It rests on the wipe
 having happened between the two sessions, which is not in the logs, so treat it as the leading
 candidate and not as established.
 
-What is established: this cache is not clean in a shipping build, Kunos ships it off, and it
+What is established is that this cache is not clean in a shipping build, Kunos ships it off, and it
 is the mod's only default that fixes nothing. It buys shader compile stalls back on repeat
 runs. That is a cosmetic convenience standing against a broken night scene for an unknown
 share of users.
@@ -93,7 +93,7 @@ share of users.
 The cache has to be deleted between the two runs, otherwise the run with the flag off still
 reads a file the previous run wrote.
 
-The update reading above is settled by one cheaper run: keep the flag on, keep the cache the
+The update reading above is settled by one cheaper run, which is to keep the flag on, keep the cache the
 game has now, and check the game log for `PSO Cache: N pipeline requests never completed` on a
 launch where the exe has not changed since the cache was written. No warnings there and
 warnings after the next game update would confirm it.
@@ -116,14 +116,14 @@ One machine, one negative result. It confirms the flag is off and the symptom di
 back, not that the cache was the only way to produce it. Enough to ship. The two reporters on
 Overtake are the ones who can actually close this.
 
-Still to say when it ships, because the mod cannot reach the file: anyone who saw this should
+Still to say when it ships, because the mod cannot reach the file, so anyone who saw this should
 delete `Saved Games\ACE\pipeline.library` once.
 
 ### The warnings do not stop with the flag off, 2026-09-12
 
 Three short parked runs the same evening, every one with
 `flag enable_pso_cache = false (bool, was false)` at both passes, and every one still logging the
-warning at each scene load:
+warning at each scene load.
 
 | run | warnings | counts |
 |---|---|---|
@@ -136,25 +136,25 @@ a three minute session with the cache switched off. The one line in 26 minutes q
 read as the flag taking that path out of play. It does not. The rate tracks scene loads rather
 than the flag, and a long driving session simply has fewer loads in it than three launches do.
 
-What this changes: the flag is still off and the owner still did not see the symptom return, so
+What this changes is that the flag is still off and the owner still did not see the symptom return, so
 the shipped fix stands. What it removes is the explanation. Whatever `enable_pso_cache` does, it
 does not stop pipeline requests from going uncompleted, so the mechanism behind the unlit trees is
 not yet understood and this bug is not really diagnosed, only avoided. See
 [engine-flags-in-game-2026-09-12](../docs/research/engine-flags-in-game-2026-09-12.md).
 
-Also noted there: `log_pso_on_creation` emits nothing at all in the release build, so the obvious
+Also noted there, `log_pso_on_creation` emits nothing at all in the release build, so the obvious
 instrument for this bug does not exist.
 
 ## Verification
 
-Closed as fixed on the owner's word, 2026-09-13: "015 is done." The shipped default is
+Closed as fixed on the owner's word, 2026-09-13. The owner wrote "015 is done." The shipped default is
 `enable_pso_cache=false` and the owner saw night lighting work with it. The mechanism behind the unlit
 trees is still not understood, as the section above says, so a report after the next release from a user
 with the flag off reopens it.
 
 ### Won't fix, 2026-09-15
 
-The owner asked for the cache back on: "enable pso cache back again", saying the lights work with it on.
+The owner asked for the cache back on, writing "enable pso cache back again", saying the lights work with it on.
 `dist/acevo_perf.ini` ships `enable_pso_cache=true` again, the 0.3.1 value, and the unreleased changelog
 entry for the avoidance is gone. Nothing on the reference machine shows the cache breaking the scene, so
 the flag stays on until a user report with a game log shows it.

@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-12: "take the measurement, ill launch and load a track".
+Owner wording, 2026-09-12, "take the measurement, ill launch and load a track".
 
 One session of a lap, a track change and a second lap sent **91498 requests** through the
 `GpuUpload Memory Queue`, **55575** of them `DSTORAGE_REQUEST_DESTINATION_TEXTURE_REGION`, each
@@ -24,7 +24,7 @@ naming one resource, one subresource index and a box, for 6.8 GB.
 DirectStorage can take a range of subresources in a single request instead, through
 `DSTORAGE_DESTINATION_MULTIPLE_SUBRESOURCES` (1.2, from a first subresource to the end) or
 `DSTORAGE_DESTINATION_MULTIPLE_SUBRESOURCES_RANGE` (1.3, with a count so the run can stop early).
-The catch is in the documentation for both: "the source is expected to contain full data for all
+The catch is in the documentation for both, which says "the source is expected to contain full data for all
 subresources, starting from FirstSubresource". So a merge is only legal when consecutive requests
 name the same resource, consecutive subresource indices, and source bytes that carry straight on
 from one another, with no submit, status entry or fence signal in between.
@@ -43,7 +43,7 @@ Waiting on one session with the flag on, then the `[merge]` lines in `acevo_perf
 
 ## Done when
 
-Either:
+It closes one of two ways.
 
 - The survey says runs are rare or short, the idea is closed in the research record with its
   numbers, and the survey either stays as an off by default diagnostic or comes out.

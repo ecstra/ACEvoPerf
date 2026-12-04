@@ -24,7 +24,7 @@ gitignored). `tools/telemetry_report.py SESSION_DIR` summarises a folder that ho
 attach it to a bug report, so it is public by design and nothing in it may identify the player.
 Every path that reaches `Log` goes through `PublicPath` (`core/log`), which trims the game folder
 off a path under it and reduces anything else, the game's own save files included, to a bare file
-name. The command line is summarised rather than written: the argument count, the switch names, and
+name. The command line is summarised rather than written, as the argument count, the switch names, and
 a count of the values left out, because a launcher can pass an account or a session id there.
 
 A new `Log` call that hands a raw path to `%ls` puts that back, and only the comment on
@@ -72,7 +72,7 @@ session on disk with it on has logged a throw.
 
 One line per second (`TimelineThread` in `src/telemetry/timeline.cpp`). The thread runs whenever
 the mod loads, because its tick also refills the hitch log budget and drives the throw log, and
-it samples and writes only while a CSV is on. Columns:
+it samples and writes only while a CSV is on. The columns follow.
 
 - `clock`, `t_s`: wall clock `HH:MM:SS` for lining up with the game log, seconds since attach
 - `frames`, `fps`, `avg_ms`, `max_ms`: presented frames in the second, rate, mean and worst frame
@@ -94,14 +94,14 @@ it samples and writes only while a CSV is on. Columns:
 
 ## acevo_perf_frames.csv
 
-One line per presented frame: `t_s`, `frame_ms` (time since the previous present) and the
+One line per presented frame, holding `t_s`, `frame_ms` (time since the previous present) and the
 DirectStorage requests enqueued since the previous present, `tile_req` (texture tiles),
 `f2m_req` (package to memory) and `gpumem_req` (memory to GPU). With `ui_probe=1` two more columns
 carry the UI since the previous present, `ui_end_frame_ms` (the game's UI frame end, which waits for the
 frame's UI job) and `ui_advance_ms` (every Cohtml `View::Advance`), both 0 otherwise. Frames longer than two
 seconds are dropped as pauses. About 1 MB per ten minutes at 90 fps.
 
-The report's spread section reads it: median, p99 over median, frames over 1.3, 1.5 and 2 times
+The report's spread section reads it and gives the median, p99 over median, frames over 1.3, 1.5 and 2 times
 the median with their share of the window's time, and how many of the slowest 1 percent carry
 tile requests or uploads against the share of all frames that do.
 
@@ -130,7 +130,7 @@ letters hold. Levels count from 0, the coarsest, and a tile is 64 KB.
 - `drop` and `drop0`, a drop to a lower admitted level, and a drop to level 0 of a texture not
   admitted at all. a kick, b texture, c current level, d level kept, e level count, f tiles
   dropped, g to i feedback as above, j 1 when the fix refused the drop, k the verdict, l load gate
-  space. Verdicts: 0 not a pinned texture, 1 refuse (or would refuse with the fix off), 2 the drop
+  space. The verdicts are 0 not a pinned texture, 1 refuse (or would refuse with the fix off), 2 the drop
   left the flip, 3 stale feedback, 4 the reading says the view moved away, 5 screen coverage
   changed, 6 the engine's 1024 tile margin is not free, 7 not admitted at all
 - `req`, a texture tile request. a resource, b subresource, c tiles, d package offset, e bytes
@@ -141,7 +141,7 @@ letters hold. Levels count from 0, the coarsest, and a tile is 64 KB.
   was first streamed, d `exe` or `other` for the caller, e the caller as an exe offset or an
   address, f width, g height, h format, i layout, j resource flags
 
-With the trace on, the log also gets a `[writes]` line every `stats_interval_s`: the streamed
+With the trace on, the log also gets a `[writes]` line every `stats_interval_s` that counts the streamed
 textures and how they were created, the copies into them by DirectStorage, by the game and by
 anything else split by copy call, and the copies into other resources and into a new resource at a
 streamed texture's old address.
@@ -214,7 +214,7 @@ overstates the heap after load shaped churn, see
 ## UI probe
 
 `[developer] ui_probe=1`, `src/ui/ui_probe.cpp`, for the game's Cohtml UI
-([responsive-ui](../systems/responsive-ui.md) is what it measured into being). Once a second in the log:
+([responsive-ui](../systems/responsive-ui.md) is what it measured into being). Once a second in the log.
 
 - `[ui] end frame`: the UI frame end's count, total and worst wait, every view's `Advance` count, total and
   worst by size, resource and layout work (`ExecuteWork` types 0 and 1) with the part run on the frame
@@ -251,7 +251,7 @@ load, on the same clock as the frames CSV's `t_s`, so each frame can be given it
 
 ## GPU sampler
 
-Run beside the game, the report script joins it on the clock second:
+Run beside the game, the report script joins it on the clock second.
 
 ```powershell
 nvidia-smi --query-gpu=timestamp,utilization.gpu,utilization.memory,memory.used,clocks.gr,clocks.mem,power.draw,temperature.gpu,pstate,clocks_event_reasons.active,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_thermal_slowdown,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_power_brake_slowdown --format=csv -l 1 > gpu.csv

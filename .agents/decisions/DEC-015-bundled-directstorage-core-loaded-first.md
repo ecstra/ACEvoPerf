@@ -27,16 +27,16 @@ itself and loads it during start-up, well before it calls any of our exports, so
 ordering the proxy can win. Competing for the name is the wrong game.
 
 So the proxy stops competing. Our copy ships under a name nothing else asks for and the proxy
-calls its entry points itself, which is all the forwarder ever did: `DStorageGetFactory` resolves
+calls its entry points itself, which is all the forwarder ever did. `DStorageGetFactory` resolves
 `DStorageGetFactoryCore` and tail jumps to it with the same arguments, `SetConfiguration1` and
 `CreateCompressionCodec` likewise, and plain `SetConfiguration` widens the older struct by one
 field first. The core does not depend on the forwarder, and the game's runtime can sit loaded
 beside ours without either noticing.
 
-How much this buys, read off Microsoft's own changelog in the package rather than off a headline:
-one fix between 1.2.3 and 1.3.0 lands on a path this game uses, `DSTORAGE_DESTINATION_TILES` for
+How much this buys, read off Microsoft's own changelog in the package rather than off a headline.
+One fix between 1.2.3 and 1.3.0 lands on a path this game uses, `DSTORAGE_DESTINATION_TILES` for
 resources whose width and height differ. That is the texture tile queue, and a short menu session
-already put 2263 requests and 1.6 GB of tiles through it. Everything else misses: the CPU
+already put 2263 requests and 1.6 GB of tiles through it. Everything else misses. The CPU
 decompression corruption fix and the 1.2.4 GPU decompression shader fix are compression paths, and
 this game streams uncompressed on every queue (`compressed=0 gdeflate=0`), while `IDStorageQueue3`
 and the new destination type are functions for a title to call and this one is built against 1.2.
@@ -52,7 +52,7 @@ fix, not a measured speed up, and it should not be sold as one.
   changed nothing, which is why the mod reads the loaded core's `DStorageSDKVersion` back and
   writes it to the log instead of trusting what was shipped.
 - Ship the core as `dstoragecore.dll` in a subfolder and load it by full path before the forwarder
-  looks: this was built, shipped to the game folder and tried, and the log caught it running 1.2.3
+  looks. This was built, shipped to the game folder and tried, and the log caught it running 1.2.3
   anyway. It works in a harness and loses in the game, because the game loads its own copy during
   start-up and the base name is already taken by the time any of our code runs. Worth recording
   because it looks correct and the only thing that exposed it was reading the version back.
@@ -64,7 +64,7 @@ fix, not a measured speed up, and it should not be sold as one.
   and `DSTORAGE_CONFIGURATION2` adds one field, a `CreatorID` GUID that labels D3D12 queues for
   profiling tools.
 - Use `IDStorageQueue3::EnqueueRequests` from the proxy to batch what the game enqueues one at a
-  time: real, and not worth it. The drive was about a second of a thirteen second load, so per
+  time. Real, and not worth it. The drive was about a second of a thirteen second load, so per
   request runtime overhead is not what is costing the time, and replaying a batch means owning the
   ordering between requests and the fence signals the game interleaves with them.
 

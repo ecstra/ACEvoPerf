@@ -14,7 +14,7 @@ editor: ecstra
 
 ## Problem
 
-Owner, 2026-09-12: "Ive noticed sometimes after multiple reloads some textures become slightly
+Owner, 2026-09-12, said "Ive noticed sometimes after multiple reloads some textures become slightly
 blurry, but cant test it now." No screenshot yet and no session named.
 
 This is not BUG-010 coming back. That one was the tile pool being sized small during a scene
@@ -23,13 +23,13 @@ transition, and the fixed pool cured it. The pool still holds, see below.
 ## Evidence
 
 From the owner's own game log of 2026-09-11 (`log-260911-191750.txt`), one 80 minute session
-on 0.9.1+release.6 with mod 0.3.1, thirteen scene loads: menu, Suzuka, menu, Suzuka, menu, an
+on 0.9.1+release.6 with mod 0.3.1, thirteen scene loads, which went menu, Suzuka, menu, Suzuka, menu, an
 online lobby, menu, Nurburgring, menu, Nurburgring, menu, Nurburgring, menu.
 
 The game reports `QueryVideoMemoryInfo report: ... VRAM Used N MB (R MB resource + O MB
 overhead + X MB other objects)` twice per load. Budget was 5226 MB throughout.
 
-What holds:
+What holds.
 
 - `[Tile Pool] sized to 1024 MB (16384 tiles)` appears once, at start, and never again.
 - `[Mesh Streamer] canonical sizes forced -> mesh budget 1433 MB` once, at start.
@@ -39,7 +39,7 @@ What holds:
   3765 MB on all three of its loads, to the megabyte. The menu reports 2511 then 2552 MB on
   all seven of its loads. So texture residency is not decaying.
 
-What grows, on the menu scene, which is the same content every time:
+What grows, on the menu scene, which is the same content every time.
 
 | time | overhead MB |
 |---|---|
@@ -56,7 +56,7 @@ Peak usage in the session was 4665 MB of the 5226 MB budget, on the Nurburgring,
 happens, and the difference is the overhead line, not the resources.
 
 Loading gets slower over the same session, on content that does not change. The menu scene is
-26 meshes, 30 textures and 47 instance sets every single time:
+26 meshes, 30 textures and 47 instance sets every single time.
 
 | menu load | total | track resources streaming | commit meshes |
 |---|---|---|---|
@@ -91,7 +91,7 @@ That would make BUG-015 and this one the same cause with two symptoms.
 Not proven. It could equally be descriptor heaps, command allocators or upload rings that grow
 with the number of loads. The flag was turned off on 2026-09-12, which makes the test cheap.
 
-There is no engine flag for the allocator worth reaching for: `dx12_amd_memory_allocator` and
+There is no engine flag for the allocator worth reaching for. `dx12_amd_memory_allocator` and
 `dx12_instances_tiled` are already on and wanted (TODO-002 measured the plain instances path
 at 160 MB worse), and `dx12_amd_memory_allocator_within_budget` only makes the allocator crash
 when a request exceeds the budget.
@@ -99,7 +99,7 @@ when a request exceeds the budget.
 ### First run with the cache off, 2026-09-12
 
 A 26 minute session on the same machine with `enable_pso_cache=false`, four menu loads among
-seven loads in all. The one way climb is gone, the figure now goes up and down:
+seven loads in all. The one way climb is gone, the figure now goes up and down.
 
 | menu load | overhead MB | previous session, cache on |
 |---|---|---|
@@ -114,17 +114,17 @@ reading still reached the same 360 MB peak. Peak use in the session was 4590 MB 
 
 Not settled. The shape changed in the direction the pipeline cache theory wants and the
 magnitude did not. Two sessions of four menu loads each is too little to call it, and neither
-was driven to the same script. What would settle it: the same route twice, once with the flag
+was driven to the same script. What would settle it is the same route twice, once with the flag
 on and once off, same tracks in the same order for the same minutes.
 
 ### Reproduce
 
-Repeat the 2026-09-11 session shape with `enable_pso_cache=false`: menu, a track, menu, the
+Repeat the 2026-09-11 session shape with `enable_pso_cache=false`, going menu, a track, menu, the
 same track, menu, a heavier track, menu, and so on for about an hour and a dozen loads, then
-read the `overhead` figures out of the game log in order. Two outcomes:
+read the `overhead` figures out of the game log in order. There are two outcomes.
 
-- Overhead stays low and flat: BUG-015's fix carried this one too, both close together.
-- Overhead climbs the same way: the cause is elsewhere, and the next step is naming what the
+- Overhead stays low and flat, so BUG-015's fix carried this one too, both close together.
+- Overhead climbs the same way, so the cause is elsewhere, and the next step is naming what the
   process holds, with the mod's timeline CSV on (`timeline=1`) so the climb is visible per
   second instead of twice per load.
 
@@ -137,7 +137,7 @@ load.
 The overhead is runtime side allocation, so the Agility SDK was a fair suspect and got its own
 session. The SDK itself was built for this and then removed from the mod once it measured to
 nothing everywhere, see
-[DEC-016](../decisions/DEC-016-agility-sdk-tried-and-removed.md), but the session stands:
+[DEC-016](../decisions/DEC-016-agility-sdk-tried-and-removed.md), but the session stands.
 28 minutes with D3D12Core 1.619.5 loaded and confirmed in the log,
 `enable_pso_cache=false`, six scene loads, the owner's usual route of a Nürburgring lap, ten Red
 Bull Ring hotlaps and a Touristenfahrten online lap.
@@ -152,7 +152,7 @@ Bull Ring hotlaps and a Touristenfahrten online lap.
 | 6 Touristenfahrten online | 115, 111 |
 
 Set against the two sessions already on file, all three at the same starting point of 24 then
-103 on the first menu load:
+103 on the first menu load.
 
 | | second menu load | later menu loads | peak VRAM used |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Agility reproduces the cache off control in shape and within noise in magnitude.
 runtime does not touch this bug**, which also makes the D3D12 runtime's own allocator a weaker
 candidate than it was, because changing the whole runtime changed nothing.
 
-What still holds from the cache off reading: the ratchet is gone and the spike is not. Whatever
+What still holds from the cache off reading is that the ratchet is gone and the spike is not. Whatever
 produces a single 328 to 360 MB reading on one menu load and then releases it is still unnamed.
 
 ### The spike follows the Nürburgring, 2026-09-13
@@ -195,7 +195,7 @@ every later line. Readings taken from these logs need `grep -a`.
 
 ### The creep is in RAM too, and it is the game's, 2026-09-13
 
-Owner wording, 2026-09-13: "Frametime, Memory Creep (leak), 1% all still remain and they're bigger."
+Owner wording, 2026-09-13, was "Frametime, Memory Creep (leak), 1% all still remain and they're bigger."
 
 **RAM grows more than VRAM.** The game logs its own committed memory at every scene change,
 `Used Memory (MB): commit size N (peak P) - working set W`. The last reading before leaving the
@@ -216,7 +216,7 @@ once. The 29 AI Nordschleife race peaked at 19,887 MB committed with 10,680 MB r
 route menu, Nürburgring GP, menu, Red Bull Ring, menu, Nürburgring GP, menu, Red Bull Ring, one
 lap each. Its steps, +1041 and +263 MB for the Nürburgring then the Red Bull Ring, match the
 mod on session of 2026-09-12 on the same two tracks, +1037 and +244 MB. The VRAM side matches as
-well: other objects rise about 110 MB with the first track and a few MB per load after that, and
+well, as other objects rise about 110 MB with the first track and a few MB per load after that, and
 the overhead spike still follows each Nürburgring unload, 265 and 233 MB. So the creep is the
 game's own.
 
@@ -261,7 +261,7 @@ mod on, the route of run Q, every figure in MB.
   heap's accounting, while the commit charge and the zero returned are exact.
 - **Mapped views jump by a gigabyte with the first track** and stay flat after it.
 
-Reading this: the creep is a small real growth in what the game keeps, about 300 MB with the first
+Reading this, the creep is a small real growth in what the game keeps, about 300 MB with the first
 track and 50 to 170 MB with each track after, plus fragmentation of the process heap that no call
 into the heap undoes. The mod cannot defragment a heap the game is using, and moving the game onto a
 different allocator from a DLL would have to catch every allocation and every free from the first one

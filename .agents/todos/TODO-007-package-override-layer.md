@@ -16,12 +16,12 @@ editor: ecstra
 ## What
 
 A `acevo_mods\` folder next to the exe whose files shadow package entries by path, served by
-the proxy:
+the proxy.
 
 1. Table of contents: the engine reads the last 64 MB of `content.kspkg` with ordinary file I/O
    at startup (probe 2026-09-05). Hook `CreateFileW`, `ReadFile` and `SetFilePointerEx` in the
    exe's import table, recognise the package handle, and answer reads in the table range from a
-   modified copy built at startup: overridden entries get the loose file's size and a virtual
+   modified copy built at startup, where overridden entries get the loose file's size and a virtual
    offset past the end of the package, new files get new slots (hash sorted, the table has
    139,746 free slots), the XOR flag is cleared for override entries so the engine does not
    decode them.
@@ -47,7 +47,7 @@ The layer was built in `57b43fb` and the verification below was recorded in `e36
 
 ### Result
 
-Built as `src/overlay/overlay.cpp`, documented in `package-override-layer`. Verified 2026-09-05:
+Built as `src/overlay/overlay.cpp`, documented in `package-override-layer`. Verified 2026-09-05.
 
 - Replace: a 1 KB text file of the package replaced by a marked copy, `acevo_perf.log` shows its
   `replace` line, `table rebuilt, 122398 entries used, 1 replaced`, the redirected request

@@ -15,13 +15,13 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-12: "we do have to fix dedupe properly since it saves a significant chunk
+Owner wording, 2026-09-12, "we do have to fix dedupe properly since it saves a significant chunk
 on disk and ram and GPU. so thats later, just not now (it gets its own proper full round)."
 
 ## Why it is worth a round
 
 It was built on 2026-09-12, it worked, and it was dropped for one specific reason that is
-solvable. Over a single Nürburgring lap:
+solvable. Over a single Nürburgring lap.
 
 | | |
 |---|---|

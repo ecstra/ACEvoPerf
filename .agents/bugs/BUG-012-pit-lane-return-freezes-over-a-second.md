@@ -46,7 +46,7 @@ times out of three in the 2026-09-05 20:24 session (frames of 1426, 1454 and 131
 
 ## Fix
 
-Won't fix, 2026-09-06: the freeze is the engine parsing its own preset format at every
+Won't fix, 2026-09-06. The freeze is the engine parsing its own preset format at every
 session start and restart, the same on every card and only shorter on a faster CPU. The mod
 cannot change the parse and a smaller preset would change the track's rubber state. The one
 lever, `disable_dynamic_track=true`, removes the load together with the track evolution and
@@ -62,12 +62,12 @@ separate seven byte protobuf submessages with no compression. The rubber state i
 same 8.0 million values packed into a 16 MB zlib blob that inflates in 45 ms. So the expensive
 part is not the rubber and shrinking it would not touch track evolution.
 
-Cross read against `logs/lap7-switch-restart-20260905-2126`: four pit returns at 1530.9, 1548.6,
+Cross read against `logs/lap7-switch-restart-20260905-2126`. Four pit returns at 1530.9, 1548.6,
 1560.9 and 1575.8 ms, each opening within 40 ms of the preset log line and closing within 80 ms
 of the next physics line, with nothing streaming behind them.
 
 Estimated 1.0 to 1.4 s of the 1.53 s freeze is reachable by serving a preset with field 4 emptied
-through the override layer, generated from the player's own package. Not attempted: nobody has
+through the override layer, generated from the player's own package. Not attempted, since nobody has
 traced whether the engine bounds checks that vector, a crash is the expected failure mode, and wet
 weather is the likeliest consumer of a terrain altitude grid. See
 [optimisation-deepdive-2026-09-12](../docs/research/optimisation-deepdive-2026-09-12.md).
@@ -77,7 +77,7 @@ attempted**, not as impossible.
 
 One more correction, same day. The deep dive first accepted that the preset costs nothing at
 session start, because the parse finishes inside the streaming window. The parse does, but the
-chain hanging off it does not: the preset parse feeds car physics which feeds car graphics, and
+chain hanging off it does not. The preset parse feeds car physics which feeds car graphics, and
 that chain ends 2.05 s after streaming in `logs/loadsampler-20260912-1055`. So the same fix is
 worth up to its own 1.1 s at every session start as well, not only at a pit return, capped by
 where streaming ends. See

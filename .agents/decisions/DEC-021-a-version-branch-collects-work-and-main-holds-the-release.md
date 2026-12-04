@@ -16,7 +16,7 @@ editor: ecstra
 
 Work branches merge into a long lived branch named for the version being built, `0.4` today. Main moves
 only when that version is cut and published, by merging the version branch into it. Everything else about
-the branch contract is unchanged: one branch one intent, gates then review then merge, the owner calls the
+the branch contract is unchanged. One branch one intent, gates then review then merge, the owner calls the
 timing.
 
 The next version is 0.4 rather than 0.3.3. The full review of main opened 151 findings across thirteen
@@ -26,7 +26,7 @@ The immediate reason is that main had stopped meaning anything. The 0.3.2 tag is
 main had already moved past it with the version files bumped for the next release, so a reader cloning
 main got something that was neither what players are running nor a finished version. The review is about
 to put a few hundred commits on top of that, none of which anyone can download. Keeping main at the last
-release and collecting the work on `0.4` makes main answer one question honestly: what is in the hands of
+release and collecting the work on `0.4` makes main answer one question honestly, which is what is in the hands of
 players right now.
 
 ## Alternatives
@@ -64,6 +64,6 @@ Releases get less frequent and bigger, which is the point, and it costs players 
 meantime. The mitigation is that anyone who wants them can build the version branch, and nothing about the
 drag and drop install changes.
 
-One thing this forecloses: a hotfix to a shipped release can no longer be a quick commit to main. It needs
+One thing this forecloses. A hotfix to a shipped release can no longer be a quick commit to main. It needs
 its own branch from main and a merge forward into the open version branch, which is more ceremony than the
 project has needed so far and is the right trade for main meaning something.

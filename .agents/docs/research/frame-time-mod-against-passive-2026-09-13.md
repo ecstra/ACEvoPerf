@@ -65,7 +65,7 @@ median here.
 ## P1, the mod with the engine's own budgets
 
 Session `logs/frametime-20260913/P1-mod-engine-budgets`. Everything of M except the budgets, which
-went back to what N had: `staging_buffer_mb=0` and `force_canonical_pool_sizes=false` with no
+went back to what N had, namely `staging_buffer_mb=0` and `force_canonical_pool_sizes=false` with no
 `tile_pool_mb`. The game log confirms 366 MB for both pools, as in N. Both earlier runs were also
 checked for the CPU holding the GPU back, and neither did, 98 to 99 percent GPU busy with the same
 CPU load, so the cost is GPU work per frame. Windows as before, 100 s parked from 20 s after the HUD

@@ -89,7 +89,7 @@ On the reference protocol (Ferrari 296 GT3, Nürburgring GP), biggest first.
   0.75 ms longer, the longest slot in 66 of 68 blocks. Those two slots hold 77 to 84 percent of the
   slowest 1 percent against 67 by chance.
 - **Its weight depends on car and track.** Evening the slot means out of 1200 frame driving blocks
-  changes block p99 over median by:
+  changes block p99 over median by these amounts.
 
 | car and track | segments | raw p99 over median | change |
 |---|---|---|---|

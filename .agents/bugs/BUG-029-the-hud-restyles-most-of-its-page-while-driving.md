@@ -77,7 +77,7 @@ node in the second. None of the five drives of 2026-09-15 without the probe show
 now and then without the probe too and asked to leave them alone, so they are not part of this bug.
 
 `logs/probe-hud-b-20260915`, eleven laps with a drive through the pit lane, the probe's top level watcher
-built in (`a4a3df3`). One change of the HUD's top level while driving, on lap 4:
+built in (`a4a3df3`). One change of the HUD's top level while driving, on lap 4.
 
 - 21:20:14.894, `added div#labelWrongWay`, `wrong way true`, a 12.3 ms frame with 4.1 ms of UI
 - 21:20:16.962, `removed div#labelWrongWay`, `wrong way false`, a 34.4 ms frame with 25.4 ms of UI end frame
@@ -91,7 +91,7 @@ stylesheet shows it only with `.visible`. Adding the label did not invalidate th
 The owner did not go the wrong way six times in the first run, so other top level parts, or the same label
 flickering in the pit lane, made the others, which the fix below covers without naming them.
 
-Cohtml's side, read from the code: every removal of a child invalidates the parent with the child list set,
+Cohtml's side, read from the code, is that every removal of a child invalidates the parent with the child list set,
 and the feature set's constructor (`0x3E8C10`) builds that set to match every node. Any conditional part of a
 page restyles everything under its parent when it goes away, and page builds that move nodes pay it too, 18
 child list changes of 200 marks or more in the second the HUD loads, the first marking 598, all through the
@@ -113,7 +113,7 @@ the custom tag compare made case sensitive.
 
 `logs/children-fix-20260915`, build `35c23a8`, `[children] child removal fix on at 8 of 8 places`. The owner
 went through the menus (vehicle setup tabs, presets, the timetable, vehicle selection), then drove the Ferrari
-296 GT3 at the Red Bull Ring GP in practice: backwards until WRONG WAY showed, a pit stop, penalties on
+296 GT3 at the Red Bull Ring GP in practice, going backwards until WRONG WAY showed, a pit stop, penalties on
 purpose for their popups, and six laps with the split timer on.
 
 - **Five wrong way episodes, none with a drop.** Three from driving backwards, one in the pit lane during the
@@ -127,7 +127,7 @@ purpose for their popups, and six laps with the split timer on.
 - **Nothing else got slower.** The UI end frame wait per driving frame had a median of 0.309 ms against 0.277 ms
   in the second probe run, and restyle time a second 32.3 ms against 30.6 ms, with more notifications this time.
 - **The menus looked right.** The one thing the owner found off, the timetable only half as wide, is the game's
-  own rule: the table sets `data-sectors` from the lap's splits, with no lap done that is 0, and
+  own rule. The table sets `data-sectors` from the lap's splits, with no lap done that is 0, and
   `ks-timetable[data-sectors="0"]` hides the split and best lap columns, leaving the 52rem of fixed width columns.
   The vehicle setup page's 1,160 node restyles are an attribute change on its component (kind 7) that the
   sessions before the fix show too.

@@ -148,7 +148,7 @@ name in the menu.
 
 ## Was the reload there for a reason
 
-The owner's question before keeping the fix: "what if it was there for a reason? ACE has something
+The owner's question before keeping the fix was "what if it was there for a reason? ACE has something
 called dyanmic track and what if that + multiplayer needed that to see if a tile changed". Checked
 three ways.
 

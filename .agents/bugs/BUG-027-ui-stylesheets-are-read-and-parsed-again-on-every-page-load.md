@@ -35,9 +35,9 @@ From the deep dive of 2026-09-14,
 ### The preload tried, 2026-10-08
 
 A build called the system's slot 22 for `coui://uiresources/css/ui.css` and `coui://uiresources/css/uicomponents.css`
-right after `Library::CreateSystem` returned. Slot 22 is the preload: it is the method whose helper
-(`0x45D930` in cohtml 1.61.0.3) logs "PreloadAndCacheStylesheet invoked with invalid URL". The cache took:
-the narrowed sheet was fetched once and the `-2ren` parse error appeared once in the whole session
+right after `Library::CreateSystem` returned. Slot 22 is the preload, the method whose helper
+(`0x45D930` in cohtml 1.61.0.3) logs "PreloadAndCacheStylesheet invoked with invalid URL". The cache took,
+and the narrowed sheet was fetched once and the `-2ren` parse error appeared once in the whole session
 (`logs/ui-preload-20261008`). But every page came up unstyled, plain text over the scene, with no crash.
 So the pages found the cached sheets and could not apply them, the reuse failure Coherent fixed in 1.65.
 The build was dropped and never committed.

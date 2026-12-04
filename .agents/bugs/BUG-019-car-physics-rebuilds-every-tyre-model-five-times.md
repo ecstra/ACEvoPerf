@@ -17,7 +17,7 @@ editor: ecstra
 
 Loading a session with the Ferrari 296 GT3 logs `LOADING TYRE COMPOUND` twenty times for a car
 with two compounds on four wheels. Only four distinct tyre models exist in the car, and the
-engine's own log proves it: `SOFTNESS INDEX` takes exactly four values across the twenty
+engine's own log proves it, since `SOFTNESS INDEX` takes exactly four values across the twenty
 builds. Sixteen of the twenty builds recompute a result the engine already has.
 
 It matters because those builds sit on the serial chain that decides when the load ends.
@@ -36,7 +36,7 @@ For scale, the Mazda RX-7 in the same session logs eight builds with four distin
 173 ms. So the GT3's problem is both more builds and a far more expensive model per build,
 roughly 176 ms against 22 ms.
 
-**The chain it sits on.** The whole Nürburgring load, from the profiler and the physics log:
+**The chain it sits on.** The whole Nürburgring load, from the profiler and the physics log.
 
 | clock | event |
 |---|---|
@@ -56,7 +56,7 @@ waits on car physics and not on streaming. The preset parse, the car physics and
 graphics are one serial chain, and that chain finishes **2.05 s after the streaming phase
 does**. The load ends when the chain ends, not when streaming ends.
 
-The same shape holds in every load in that session: scene total equals car start plus car
+The same shape holds in every load in that session, as scene total equals car start plus car
 total, to the millisecond, in all seven.
 
 ## Size
@@ -64,7 +64,7 @@ total, to the millisecond, in all seven.
 Removing the sixteen redundant builds is worth about 2.8 s of the chain if the builds cost
 alike. The load only shortens until the chain stops being the tail, so the reachable saving at
 the Nürburgring is bounded at the **2.05 s** the chain currently runs past streaming, after
-which the streaming phase becomes the limit. Two caveats: the log lines mark the start of each
+which the streaming phase becomes the limit. There are two caveats. The log lines mark the start of each
 build and not its end, so 2.8 s is an upper estimate, and committing the car's meshes earlier
 would then contend with streaming workers that are still busy, so part of the saving may be
 given back.
@@ -93,13 +93,13 @@ The chain reading above stands, the tyre span does sit on the serial tail of the
 
 ## Fix
 
-Absent. There is no lever in the current proxy: fixing this means detouring the tyre compound
+Absent. There is no lever in the current proxy, since fixing this means detouring the tyre compound
 loader and memoising it on its inputs, which needs the inline detour and trampoline machinery
 TODO-013 declined to build, on an address that moves with every game build, inside the physics
 load. Memoising anything in a tyre model also risks sharing mutable per wheel state between
 wheels, which would be a handling change rather than a load time win.
 
-Worth telling Kunos either way: four distinct models, twenty builds.
+Worth telling Kunos either way, as there are four distinct models, twenty builds.
 
 ## Verification
 

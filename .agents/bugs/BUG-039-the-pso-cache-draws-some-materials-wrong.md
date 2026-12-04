@@ -34,7 +34,7 @@ mod's Overtake page and on the owner's machine, between 2026-09-10 and 2026-10-0
   is right, on 0.9.1, from a player who said it was normal the day before. Also reported once on an RTX
   4070 Ti with no log.
 
-Not part of this: livery textures sharpening slowly on a game installed on a hard disk, which is
+Not part of this are livery textures sharpening slowly on a game installed on a hard disk, which is
 streaming from a slow drive, and a per eye jitter with DLSS in VR, which the owner sees without the mod.
 
 ## Evidence
@@ -107,11 +107,11 @@ per load once its file exists and one short stutter leaving the pits, and nothin
 
 The fix is the state players were already cured by, so it is verified by their reports. Every player who
 turned the flag off saw the glitches go, and one tested deleting the cache file run by run until the
-flag off settled it. What was checked here on 2026-10-08: the shipped `acevo_perf.ini` no longer carries
+flag off settled it. What was checked here on 2026-10-08 was that the shipped `acevo_perf.ini` no longer carries
 the flag, nothing in `src/` writes it, the `[flags]` reader writes only the keys an ini holds, and the
 flag off launch of `logs/pso-ab-20261008` logged no cached pipeline handed back.
 
-One more from the field on 2026-10-08: the player whose car glowed white in the showroom and the menus,
+One more from the field on 2026-10-08 is the player whose car glowed white in the showroom and the menus,
 told that morning to turn the flag off, reported it normal again that afternoon.
 
 Not verified on the reference machine, which showed the glitch once in weeks of play. TODO-031 is the

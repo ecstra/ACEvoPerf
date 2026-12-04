@@ -133,7 +133,7 @@ differing requests, 5,860 kept the highest and 1,277 more carried a feedback pri
 
 The player's car and driver hold 487 MB of the pool at the top rank at all times, and the AI BMWs
 rank like props, so while the field passed on lap 5 not one BMW level was admitted, 2,100 to 3,950
-tiles of them turned away each kick. Ranked again offline over those 97 kicks:
+tiles of them turned away each kick. Ranked again offline over those 97 kicks.
 
 | policy | player's car and driver | track | AI BMW |
 |---|---|---|---|

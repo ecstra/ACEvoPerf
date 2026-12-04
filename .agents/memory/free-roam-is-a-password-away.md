@@ -16,7 +16,7 @@ a track named "Eifel" with a "Cruise" event, which 0.9.0 does not carry, and the
 scene is the Eifel scene (track type Openworld). The surroundings are twenty low detail
 terrain chunks without physics, no road network, no map data.
 
-It matters because it makes the mode a data question, not an engine one: two table lines, a
+It matters because it makes the mode a data question, not an engine one, as two table lines, a
 chart stub and a physics container served by the overlay made it run for an afternoon, and
 because the mod ships none of it (DEC-011).
 

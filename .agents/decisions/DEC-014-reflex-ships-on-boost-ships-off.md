@@ -24,7 +24,7 @@ win. One line in the ini turns it off.
 
 Boost is off because it has nothing to do on the reference machine and cannot be shown to help
 on any machine we have. It exists to stop a GPU dropping clocks while it waits, and the
-reference card never waits: 97 percent utilised, pinned at 86 to 87 degrees, clocks limited by
+reference card never waits, running 97 percent utilised, pinned at 86 to 87 degrees, clocks limited by
 heat rather than by a power saving state. Adding watts there buys nothing and costs thermal
 headroom. It stays available for desktop users who have that headroom.
 

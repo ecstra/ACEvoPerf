@@ -15,7 +15,7 @@ editor: ecstra
 ## Decision
 
 Default `force_canonical_pool_sizes=true` and `tile_pool_mb=1024` in `dist/acevo_perf.ini`.
-Measured in the menu on 2026-09-05: with both flags the engine creates the tile pool at
+Measured in the menu on 2026-09-05. With both flags the engine creates the tile pool at
 `tile_pool_mb` from the start (`[Tile Pool] sized to 900 MB (14400 tiles)` in the test) and never
 resizes it, and the mesh budget is the canonical 1433 MB cap.
 
@@ -25,7 +25,7 @@ resizes it, and the mesh budget is the canonical 1433 MB cap.
   outgoing scene is still resident, which gave a race 633 MB and a restarted session 526 MB on a
   6 GB card with a gigabyte of VRAM left unused (BUG-010).
 - Biasing the budget the engine reads through `IDXGIAdapter3::QueryVideoMemoryInfo` from the
-  proxy: would also enlarge the pools but scales every other budget decision the engine makes
+  proxy, which would also enlarge the pools but scales every other budget decision the engine makes
   with it, and needs another vtable hook.
 - Canonical sizes without `tile_pool_mb`: 1433 MB tile pool, too much next to the 1433 MB mesh
   cap on a 6 GB card.

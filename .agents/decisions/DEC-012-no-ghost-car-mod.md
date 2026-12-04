@@ -17,7 +17,7 @@ editor: ecstra
 The owner asked for ghost cars on 2026-09-06 ("ace does not have ghosts. enable them").
 The flag `ghostcar_enabled` went into the ini on `feat/ghost-car`, the owner drove two
 sessions, the game recorded, saved and loaded a ghost and showed no car, and the disassembly
-explained why: the sampled ghost pose is written into PlatformCore every frame and read by
+explained why. The sampled ghost pose is written into PlatformCore every frame and read by
 nothing. The owner's word was "nuke it". The branch was deleted unpushed, the game folder is
 back on the 0.3.1 ini, the ghost file and its folder were removed from the save folder. The
 findings are in `ghost-car-2026-09-06`.

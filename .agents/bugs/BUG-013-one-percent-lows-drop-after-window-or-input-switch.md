@@ -15,8 +15,8 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "The 1% genuinely drops when I switch either the window or the control
-(controller -> mouse and mouse -> controller)." And after the 2026-09-05 20:55 session: "It was
+The owner wrote "The 1% genuinely drops when I switch either the window or the control
+(controller -> mouse and mouse -> controller)." And after the 2026-09-05 20:55 session the owner wrote "It was
 ~70fps 1% and dropped to 55ms after a switch (going out and coming back). Cant say it was gpu this
 time (cuz its not)."
 
@@ -36,7 +36,7 @@ time (cuz its not)."
 
 - Owner, later the same evening: the drop also comes after restarting a session several times in
   a row, and in both cases the 1 percent low "goes back to pre-fix era", the alternating pacing
-  that the latency cap (DEC-006) removed. That points at the cap itself being undone: the game
+  that the latency cap (DEC-006) removed. That points at the cap itself being undone, since the game
   runs its own waitable swap chain and may re apply its own frame latency, or recreate or resize
   the swap chain, on a focus change or a session restart. The mod set the latency once at swap
   chain creation and never looked again.
@@ -50,7 +50,7 @@ time (cuz its not)."
 - 21:26 session, twenty minutes with the swap chain hooks logging and the game's own latency:
   the game never touched `SetMaximumFrameLatency`, `ResizeBuffers` or `SetFullscreenState` after
   startup, and the GPU clock stayed at about 1560 MHz through a switch. Every frame over 80 ms
-  lines up with a discrete event in the game log:
+  lines up with a discrete event in the game log.
 
   | event | stall |
   | --- | --- |
@@ -76,7 +76,7 @@ time (cuz its not)."
 
 ## Fix
 
-Absent. Each stall has its own owner: the pause page and HUD reloads belong to the UI (out of
+Absent. Each stall has its own owner. The pause page and HUD reloads belong to the UI (out of
 scope for now), the pit lane return is BUG-012, the device rebuild needs the device named on the
 day it happens again. If an audio endpoint flaps (a virtual device of a sound utility), the fix
 is on the machine, or a window procedure filter that swallows device change broadcasts that

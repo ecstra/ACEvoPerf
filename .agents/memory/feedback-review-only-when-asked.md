@@ -14,7 +14,7 @@ gate launch, the merge on the owner's word and deleting the branch, not a review
 need fixing, they are fixed directly, one commit per fix, without the hunter and verifier sub-agents
 of the batch loop.
 
-Why: on 2026-09-13 a review ran when the owner had only asked to close the reload fix branch, and the
+The reason is that on 2026-09-13 a review ran when the owner had only asked to close the reload fix branch, and the
 owner said "I did not want a code review. but ok. no code review till I ask. no hunter or verifier
 needed."
 

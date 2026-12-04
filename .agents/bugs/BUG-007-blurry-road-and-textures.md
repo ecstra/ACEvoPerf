@@ -15,12 +15,12 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "Textures are streaming but road is not as detailed and still seems blurry. most of
+The owner wrote "Textures are streaming but road is not as detailed and still seems blurry. most of
 the textures seem blurry. perhaps itz cuz im on high than max".
 
 ## Evidence
 
-From the owner's `video.videosettings` of 2026-09-05 16:25:
+From the owner's `video.videosettings` of 2026-09-05 16:25.
 
 - `textureQuality: TextureQuality_High` (Ultra exists). `texturePoolSize` is unset, which is the
   Low preset.
@@ -42,6 +42,6 @@ Ultra by the owner. With a fixed pool the higher mips cannot exceed the budget.
 
 ## Verification
 
-Owner after lap four of 2026-09-05: "roads look better. It was cuz I was in high. Nothing to
+The owner wrote after lap four of 2026-09-05 "roads look better. It was cuz I was in high. Nothing to
 fix". Tile traffic per minute rose from 700 MB at High to about 1 to 1.7 GB at Ultra with VRAM
 steady at 4.6 GB.

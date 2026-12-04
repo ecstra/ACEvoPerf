@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "crashes while opening".
+The owner wrote "crashes while opening".
 
 ## Evidence
 
@@ -30,7 +30,7 @@ Same root cause as BUG-004, video memory exhaustion while the first scene loads 
 
 ## Verification
 
-Owner on 2026-09-05: "the VRAM fix indeed fixed the car switching crashed the game and startup
+The owner wrote on 2026-09-05 "the VRAM fix indeed fixed the car switching crashed the game and startup
 crash atleast on my machine". About twenty launches by the agent the same day all reached the
 menu.
 

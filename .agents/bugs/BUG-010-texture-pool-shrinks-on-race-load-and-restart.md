@@ -15,13 +15,13 @@ editor: ecstra
 
 ## Problem
 
-Owner wording: "I closed and re-opened the lap (not game, just lap) and road texture is reduced
+The owner wrote "I closed and re-opened the lap (not game, just lap) and road texture is reduced
 to be just a slop/mush (see image, thats supposed to be text and entire ground seems mushy)".
 Road and tyre textures also stay soft in a fresh race (BUG-007).
 
 ## Evidence
 
-Game log of the session of 2026-09-05 18:12 (mod at defaults, staging 128 MB):
+Game log of the session of 2026-09-05 18:12 (mod at defaults, staging 128 MB).
 
 - 18:12:40 menu scene: `remainder 2794 MB -> texture pool 1117 MB`
 - 18:13:23 race load: `remainder 1583 MB -> texture pool 633 MB (was 1024)`, `sized to 633 MB
@@ -37,7 +37,7 @@ percent of that remainder (`DeviceAllocator.cpp`).
 
 ## Fix
 
-Root cause: the engine's dynamic pool sizing runs during the scene transition. Fixed by the
+Root cause was that the engine's dynamic pool sizing runs during the scene transition. Fixed by the
 defaults `force_canonical_pool_sizes=true` and `tile_pool_mb=1024` in `dist/acevo_perf.ini`
 (DEC-005), commit d5197d5, 2026-09-05.
 
@@ -49,7 +49,7 @@ stands.
 
 ## Verification
 
-Lap four of 2026-09-05 with the flags on: the game log has one `[Tile Pool] sized to 1024 MB
+Lap four of 2026-09-05 with the flags on. The game log has one `[Tile Pool] sized to 1024 MB
 (16384 tiles)` at start and no pool line at the race load or after `RestartSession`, mesh
 budget 1433 MB both times. VRAM 4556 to 4614 MB while driving, one second at 5222 MB during the
-race load. Owner: "restarting session did not drop quality".
+race load. The owner said "restarting session did not drop quality".

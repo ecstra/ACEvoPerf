@@ -15,7 +15,7 @@ editor: ecstra
 
 ## Problem
 
-Owner wording from BUG-014: "controls page, it takes nearly a second to load (it loads, just very very
+Owner wording from BUG-014 was "controls page, it takes nearly a second to load (it loads, just very very
 slowly and lagging the entire game and keeps the game at lagged fps while editing)". Switching a bindings
 group freezes the game for one long frame, and opening the page carries a shorter one.
 
@@ -43,7 +43,7 @@ hunt's sessions ui3, ui4, ui7 and ui13.
 
 A page fix of the responsive UI, the script in `src/ui/responsive_ui.cpp` added to the menu and HUD view as
 an initial script (see [responsive-ui](../docs/systems/responsive-ui.md)). It watches the page's
-`window.SpatialNavigation` and wraps `makeFocusable()`: the first call of an animation frame with no
+`window.SpatialNavigation` and wraps `makeFocusable()`. The first call of an animation frame with no
 section scans, later calls in the frame fold into one scan on the next frame, which also covers rows that
 add buttons without calling it. Calls with a section pass straight through. It never runs before its page
 sets the library. First built into the probe on alternate visits (`5ef8d7d`, 2026-09-14), on for every

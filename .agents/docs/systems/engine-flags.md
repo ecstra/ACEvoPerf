@@ -50,7 +50,7 @@ since an unwritten pool with the canonical flag on takes the whole define.
 `minimumcores=true` changed the game log's thread line from `Render: 5 - Physics: 6 - Loading: 2`
 to `2 - 2 - 1`, and `force_canonical_pool_sizes=true` produced the `canonical sizes forced` lines
 with 1433 MB pools, both on 2026-09-05. The pool sizes follow a rule read from the exe on
-2026-09-06: two render, two physics and one loading worker always, then one more worker per
+2026-09-06, which gives two render, two physics and one loading worker always, then one more worker per
 logical processor beyond eight in the order physics, render, physics, render, loading, so 16
 logical processors give 6, 5 and 2. `minimumcores` skips the extra workers. `no_intro` has no visible trace in the log yet.
 `texture_tier0=true` on a four minute drive of 2026-09-05 cut tile traffic to 1.3 GB with whole
@@ -62,13 +62,13 @@ fixed parked view, three runs aligned by seconds since the load ended. Global il
 3.2 percent of frame time and 416 MB of video memory, the probe count recovers none of either, and
 the pipeline log line does not exist in the release build. Full numbers and the protocol in
 [engine-flags-in-game-2026-09-12](../research/engine-flags-in-game-2026-09-12.md). The protocol is
-the reusable part: this laptop loses 8.3 percent of its frame rate in 105 seconds of standing
+the reusable part, since this laptop loses 8.3 percent of its frame rate in 105 seconds of standing
 still, so any pair not aligned on thermal state measures the cooler.
 
 ## The scan survives a game update
 
 The game went to 0.9.1+release.6 (exe of 2026-09-07, installed by Steam on 2026-09-11) and the
-mod's scan needed no change: `scanned exe in 78 ms: 4 ctor candidates, 204 flags (204 typed)`,
+mod's scan needed no change and logged `scanned exe in 78 ms: 4 ctor candidates, 204 flags (204 typed)`,
 one flag more than 0.9.0's 203, the same four constructor candidates, and all four shipped
 flags written at their new addresses with the staging cap and the 1024 MB pool applied. The
 addresses moved, the names did not, which is what the scan is for. The one flag 0.9.1 adds has

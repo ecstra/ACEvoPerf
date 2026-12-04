@@ -41,7 +41,7 @@ alone moves commit by what it moves VRAM (P2's 366 MB pool against M's 1024 MB, 
 to 155 MB while VRAM swings by hundreds. So BUG-016's "other private" column held 3.2 to 3.5 GB of
 VRAM.
 
-The settled menu readings of S with VRAM taken out, in MB:
+The settled menu readings of S with VRAM taken out, in MB.
 
 | menu reading | commit | live heap | VRAM | heap slack and other private |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ at random still hold 677 MB, while the same 5 percent kept clustered holds 79 MB
 survivor keeps 210 to 360 KB committed, and 32 KB blocks do not pin at all. A later load of the same
 shape reuses part of the held space.
 
-What a DLL loaded at process start can do about it, each tried on the test program:
+What a DLL loaded at process start can do about it, each tried on the test program.
 
 | lever | result |
 |---|---|

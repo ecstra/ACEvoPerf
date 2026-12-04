@@ -13,7 +13,7 @@ With `ghostcar_enabled` on, PlatformCore keeps a ghost data object, the replay r
 it after every finished lap, the best lap is saved as
 `Saved Games\ACE\GhostCar\ACEVO__<car>_<layout>.ghost`, the next session on the same car and
 layout loads it, and the per frame update samples it into a car pose held inside PlatformCore.
-No code reads that pose: the vehicle system has no ghost car type, nothing spawns a replay
+No code reads that pose. The vehicle system has no ghost car type, nothing spawns a replay
 driven car in a live session, and the UI has no ghost element.
 
 It matters because the flag looks like a one line unlock and is not one. It makes the game

@@ -15,22 +15,22 @@ editor: ecstra
 
 ## What
 
-A thing to try and reproduce, in the owner's words:
+A thing to try and reproduce, in the owner's words.
 
 > we will try and replicate it (just load a custom map). This one may be reproduceable.
 
-The player's report from reddit, as the owner passed it on:
+The player's report from reddit, as the owner passed it on.
 
 > Hey! I came back cause I have issue so when you have orginal ace files i have still issues that i had but when i use custom track mods i can load session with orginal ace files but if i use aceperf 0.3.2.0 it crashes when joining a session
 
-Read plainly: with custom track mods installed, the game loads a session without the mod and
+Read plainly, with custom track mods installed, the game loads a session without the mod and
 crashes joining one with ACEvoPerf 0.3.2. Filed first as BUG-037 on 2026-09-24 and moved here the
 same day, since nothing is reproduced yet.
 
 ## Why
 
 A crash on joining a session is the worst thing the mod can do to a player, and custom tracks are
-content the mod has never been run against. The leads, in the order they are worth testing:
+content the mod has never been run against. The leads, in the order they are worth testing.
 
 1. **The loading buffer.** The mod sets DirectStorage's staging buffer to 128 MB on a card under
    7 GB, 192 MB under 11 GB and 256 MB above, where the game asks for 1024 MB, and the runtime fails
@@ -48,7 +48,7 @@ content the mod has never been run against. The leads, in the order they are wor
 
 ## The player's second report, 2026-09-24
 
-On the same reddit thread, as the owner passed it on:
+On the same reddit thread, as the owner passed it on.
 
 > Thanks i just want to say that i noticed when i change dxgi to enabled=0 it works
 

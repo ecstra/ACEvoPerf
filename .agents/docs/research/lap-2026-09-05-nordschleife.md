@@ -10,8 +10,8 @@ editor: ecstra
 
 # Lap of 2026-09-05, Nordschleife
 
-Setup: mod 0.2.0 with `staging_buffer_mb=128`, `enable_pso_cache=true`, `no_intro=true` and
-`log_pso_on_creation=true`, game launched with `-log_debug=rendering`. Machine: RTX 3060 Laptop
+The setup was mod 0.2.0 with `staging_buffer_mb=128`, `enable_pso_cache=true`, `no_intro=true` and
+`log_pso_on_creation=true`, game launched with `-log_debug=rendering`. The machine was RTX 3060 Laptop
 (6 GB, 5226 MB budget), Ryzen 9 5900HX, 1920 by 1080 windowed, DLSS Ultra Quality, clouds,
 volumetrics, motion blur and grass at Ultra, texture quality High. Session 17:10:03 to 17:29:36,
 driving window 17:12:30 to 17:26:50. Numbers from `tools/telemetry_report.py`.
@@ -67,12 +67,12 @@ and only single digit PSO events during the lap. Not a factor while driving.
   change with no crash, the crashes of BUG-004 and BUG-005 were the staging buffers.
 - Lap three (car reflections Medium, `gibake_probes_per_frame=8`): first stint 90 fps mean,
   p99 14.7 ms, lag 2 autocorrelation +0.34 from +0.50. Shadows flickered with the GI flag, it
-  was reverted. Fullscreen changed nothing. The game log revealed the pool sizing: race 633 MB,
+  was reverted. Fullscreen changed nothing. The game log revealed the pool sizing, with race 633 MB,
   restart 526 MB (BUG-010).
 - Lap four (fixed 1024 MB pool, mesh cap 1433 MB, `max_frame_latency=1`, texture quality Ultra):
   pool constant across the race load and a restart, VRAM 4556 to 4614 MB driving, 5222 MB for
   one second at the race load, 82 to 83 fps mean per stint, p99 16.4 and 17.7 ms, lag 1 +0.03
-  and lag 2 +0.22. Owner: road sharp, restart clean, pacing improved.
+  and lag 2 +0.22. The owner reported road sharp, restart clean, pacing improved.
 
-Still open after four laps: the second of low mips on first sight (BUG-001), grass pop in
+Still open after four laps, namely the second of low mips on first sight (BUG-001), grass pop in
 (BUG-006) and the GPU spread between sections (BUG-009, TODO-002).

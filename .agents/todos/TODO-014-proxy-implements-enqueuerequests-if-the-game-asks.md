@@ -20,7 +20,7 @@ DirectStorage 1.3.0 (DEC-015) the real queue underneath it also offers `IDStorag
 `EnqueueRequests` takes a whole array of requests plus a fence in one call.
 
 The proxy declines that interface and returns `E_NOINTERFACE`, the same answer a 1.2 runtime
-gives. Declining is the safe answer rather than the complete one: every request the game makes
+gives. Declining is the safe answer rather than the complete one, since every request the game makes
 has to pass through `QueueProxy::EnqueueRequest`, because that is where the overlay rewrites a
 package read into a loose file read and where the streaming statistics are counted. Handing the
 real queue over for `IDStorageQueue3` would hand over `EnqueueRequest` with it, since Queue3
@@ -31,7 +31,7 @@ nothing asks today.
 
 ## Done when
 
-Either of these, whichever comes first:
+Either of these, whichever comes first.
 
 - The log line `the game asked for IDStorageQueue3 and was declined` appears in a real session,
   meaning a game build now wants it. Then `QueueProxy` grows `EnqueueRequests`, running every
@@ -42,6 +42,6 @@ Either of these, whichever comes first:
 ## Not this
 
 Calling `EnqueueRequests` ourselves to batch what the game enqueues one at a time. That was
-considered and closed in DEC-015: the drive is about a second of a thirteen second load, so per
+considered and closed in DEC-015. The drive is about a second of a thirteen second load, so per
 request overhead is not where the time goes, and batching means owning the ordering between the
 requests and the fence signals the game interleaves with them.

@@ -39,7 +39,7 @@ edited slots are the package's own.
 
 ## Verification
 
-Owner driven on 2026-10-08, `logs/overlay-table-20261008`: the log says the copy was freed, both of the
+Owner driven on 2026-10-08, `logs/overlay-table-20261008`. The log says the copy was freed, both of the
 mod's own corrections were found through the edited slots and served (`redirected request #1` for the UI
 stylesheet, `#2` for the big screen flipbook), the menus stayed smooth, and the process commit settled in
 the menu at 8,096 MB against 8,152 to 8,202 MB in three runs that day without the fix, about 60 MB lower

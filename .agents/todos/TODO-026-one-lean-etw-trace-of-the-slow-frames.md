@@ -18,7 +18,7 @@ editor: ecstra
 The second run from BUG-009's deep dive
 ([one-percent-lows-2026-09-14](../docs/research/one-percent-lows-2026-09-14.md)). No build.
 
-- **The profile.** A lean Windows Performance Recorder profile: context switches and ready thread rows
+- **The profile.** A lean Windows Performance Recorder profile with context switches and ready thread rows
   with stacks, 1 kHz CPU samples, DPC and ISR rows, thread names, focus changes, and the DXGI and DxgKrnl
   present events without stacks. The heavy stock `CPU` plus `GPU` profiles add system calls, faults, disk
   IO and stacks on every graphics event, an estimated 0.3 to 0.35 ms a frame and 4 to 10 GB. The lean one
@@ -34,7 +34,7 @@ The second run from BUG-009's deep dive
   answered yet, the 60.000 Hz source and a launch with the bad heavy frames.
 - **A pre check with no game.** One minute from an elevated PowerShell, start the profile, wait 10 s,
   stop it, and decode it, which proves kernel rows, stack association, thread names, lost events and the
-  data rate. Run on 2026-09-15 with the game in its menu (`logs/trace-precheck-20260915`): 17 s, 388 MB,
+  data rate. Run on 2026-09-15 with the game in its menu (`logs/trace-precheck-20260915`), 17 s, 388 MB,
   about 23 MB a second, no lost buffers or events, `PerfCounter` clock. A 2 s slice holds 178,071 CSwitch,
   91,896 ReadyThread and 14,596 SampledProfile rows with 531,266 stack rows, game samples resolve to exe
   addresses against the `I-DCStart` base, 71 `T-DCStart` rows for the game, and DXGI `Present` start and stop

@@ -15,14 +15,14 @@ editor: ecstra
 
 ## What
 
-Owner wording, 2026-09-12: "lets go with the tier2 vrs (since the vrs is barely affecting,
+Owner wording, 2026-09-12, "lets go with the tier2 vrs (since the vrs is barely affecting,
 particle system. idk what tier-2 is)."
 
 Tier 1 variable rate shading sets one rate per draw call, which is what Kunos uses on 30
 particle materials and what the deep dive's other VRS item was about. It has no distance term,
 so a coarse material is coarse at two metres as at two hundred.
 
-Tier 2 adds a **screen space image**: a texture at one value per 16 by 16 pixel tile, saying how
+Tier 2 adds a **screen space image**, a texture at one value per 16 by 16 pixel tile, saying how
 coarsely to shade that part of the screen. The card reports Tier 2 with a 16 pixel tile. It is
 the only remaining lever that reduces GPU work on a machine that is GPU bound at 97 percent, and
 unlike Tier 1 it is quality preserving by construction, because the image can leave detail alone
@@ -31,7 +31,7 @@ where it would be missed.
 ## Why this is smaller than it looked
 
 The deep dive assumed the engine's image path was unusable because it is shaped for a VR lens.
-Reading the code says otherwise. The engine's own per draw call at rva `0x1e3e8e0`:
+Reading the code says otherwise. The engine's own per draw call at rva `0x1e3e8e0`.
 
 ```
 cmp  dword ptr [rdx+0x798], 0     ; VRS enabled at all
@@ -48,13 +48,13 @@ call_it:
 call qword ptr [rax+0x268]        ; RSSetShadingRate
 ```
 
-`combiner[1] = MAX` is exactly what a screen space image needs: the coarser of the per draw rate
+`combiner[1] = MAX` is exactly what a screen space image needs, the coarser of the per draw rate
 and the image wins. So the engine is already written to honour an image and simply never arms
 the flag outside VR. The flag itself is set at `0x1e3e9a1`, `mov byte ptr [rsi+0x10], al` from a
 `setne` on whether an image pointer is non null, in the same function that calls
 `RSSetShadingRateImage` at vtable offset `0x270`.
 
-Two vtable offsets, both confirmed from the disassembly:
+Two vtable offsets, both confirmed from the disassembly.
 
 | offset | slot | method |
 |---|---|---|
@@ -94,16 +94,16 @@ Stage one has a measured frame time with the constant image against a control on
 protocol, and the owner has seen what 2x2 everywhere looks like. Then either stage two is
 justified with a number, or this closes with one.
 
-## Result, 2026-09-12: stage one says no, and stage two is off
+## Result, 2026-09-12, stage one says no, and stage two is off
 
-Stage one was built and measured at **4x4**, not 2x2, because 4x4 is the ceiling: one shaded
+Stage one was built and measured at **4x4**, not 2x2, because 4x4 is the ceiling, since one shaded
 pixel in sixteen is the most Tier 2 can ever save, so a negative there closes the item outright.
 
 The plumbing worked first time. `120x68` tiles of 16 px over a 1920x1080 swap chain, both vtable
-hooks in, and the owner could see it: at 4x4 the only visible artefact was aliasing on the white
+hooks in, and the owner could see it. At 4x4 the only visible artefact was aliasing on the white
 road markings, and the interface was untouched.
 
-**It bought no frames.** Same view, same spot, back to back, from the owner's own overlay:
+**It bought no frames.** Same view, same spot, back to back, from the owner's own overlay.
 
 | | fps | 1% low | GPU | temp | clock | power |
 |---|---|---|---|---|---|---|
@@ -127,5 +127,5 @@ feedback against the wrong mip, see
 4x4 does, so it cannot beat a result that is already zero, and it would carry the same feedback
 problem. The item closes with a number rather than a guess, which is what it was for.
 
-What the work leaves behind is worth more than the feature: the project's first D3D12 command
+What the work leaves behind is worth more than the feature, which is the project's first D3D12 command
 list and command queue hooks, and the probe that found the reshuffle.

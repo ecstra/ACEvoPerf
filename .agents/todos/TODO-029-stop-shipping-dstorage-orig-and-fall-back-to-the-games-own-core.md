@@ -15,7 +15,7 @@ editor: ecstra
 
 ## What
 
-In the owner's words, after the uninstall wording came up on 2026-09-20: "If we are doing that anyways,
+In the owner's words, after the uninstall wording came up on 2026-09-20, "If we are doing that anyways,
 why dont we stop shipping the _orig.dll from 0.4?"
 
 Not just stop shipping it. Replace what it does. `EnsureReal` in `src/dstorage/proxy.cpp:90` falls back to
@@ -33,17 +33,17 @@ Deferred by the owner until the full review of main is finished, on the day it w
 ## Why
 
 The measurement that settles the cost. The game's own core, version 1.2.2407.1501, exports exactly four
-symbols: `DStorageGetFactoryCore`, `DStorageSetConfigurationCore`, `DStorageCreateCompressionCodecCore`
+symbols, namely `DStorageGetFactoryCore`, `DStorageSetConfigurationCore`, `DStorageCreateCompressionCodecCore`
 and `DStorageSDKVersion`. There is no `DStorageSetConfiguration1Core`. So the shipped forwarder cannot
 resolve `DStorageSetConfiguration1` against it either, and the fallback path has been missing that call
 all along, whether it is reached through `bundled_runtime=0` or through the forwarder. Going direct gives
 up nothing that was still there.
 
-What it buys:
+What it buys.
 
 - The zip drops to four files and about 200 KB
 - Uninstall becomes delete `dstorage.dll` and everything starting with `acevo_`, then verify in Steam,
-  with no file left that looks like it wants renaming back. That confusion is live: the Overtake listing
+  with no file left that looks like it wants renaming back. That confusion is live. The Overtake listing
   carried the 0.3.1 era rename instruction until the owner corrected it on 2026-09-20
 - `bundled_runtime=0` starts doing what its log line already claims, using the game's own runtime,
   instead of routing through a Microsoft forwarder to reach it
@@ -60,7 +60,7 @@ rather than assuming.
 
 `dstorage_orig.dll` is gone from `build.ps1`, `release.ps1`, `dist/`, the zip, `README.md`,
 `dist/README.txt` and `.agents/docs/ops/build-and-release.md`, and a launch shows the mod working on both
-settings: `bundled_runtime=1` still logging the 1.3 runtime in use, and `bundled_runtime=0` logging the
+settings, with `bundled_runtime=1` still logging the 1.3 runtime in use, and `bundled_runtime=0` logging the
 game's own and reaching a playable session. Its own branch off the open version branch, because it
 changes the load path rather than the paper around it.
 
