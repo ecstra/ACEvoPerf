@@ -1,7 +1,7 @@
 ---
 name: BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning
 kind: bug
-description: after free roam the game thread and three resource manager workers spin in the same exe code and the window stops responding, on plain 0.10.1 too
+description: leaving free roam, the game thread waits for a terrain task that waits for a pool slot only a new frame frees, so the window stops responding, on plain 0.10.1 too
 updated: 2026-12-13
 links: []
 author: ecstra
@@ -14,7 +14,7 @@ reported: 2026-12-13
 
 ## Problem
 
-After free roam the game can hang. The window stops responding, the frame counter keeps running in the first case, and only ending the process gets out. Plain 0.10.1 does it with no mod, so it is the game's own, and two of five free roam sessions on 2026-12-13 ended this way.
+After free roam the game can hang. The window stops responding, the frame counter keeps running in the first case, and only ending the process gets out. Plain 0.10.1 does it with no mod, so it is the game's own, and three of six free roam sessions on 2026-12-13 ended this way.
 
 ## Evidence
 
@@ -23,21 +23,27 @@ After free roam the game can hang. The window stops responding, the frame counte
 - Thread stacks of the hung 18:50 process, read with `cdb` attached without stopping it: the `GameThread` and `Resource Manager Worker` 0, 1 and 2 were the four running threads, all inside the same stretch of the exe. The game thread sat at RVA `0x2A76643`, called from `0x2A78AE8` and `0x787100`, and the three workers at `0x2A76F7A`, `0x2A7683D`, `0x2A786EB` and `0x2A72CB8`. Every other thread was waiting, the mod's own sampler and DirectStorage's threads among them.
 - In the 18:50 session video memory stood at 4.3 GB of a 4.9 to 5 GB budget and the process had 14.3 GB committed, so neither was exhausted.
 - The stacks, a minidump of the hung process and both sessions' logs are in `logs/memory-diag-20261213/` and `logs/freeroam-stuck-20261213/` on the reference machine, which git ignores.
+- 19:24, with the exception logging build: after free roam the owner quit to the main menu and the game hung while loading the menu's garage scene. No exception was raised in the process after the two NVIDIA's camera overlay raises at startup. A dump, four live snapshots of the threads a few seconds apart and the logs are in `logs/hang2-20261213/`.
 
 ## What the threads were doing
 
-Read from the minidump with the 0.10.1 exe, RVAs from the exe's base.
+Read from the dumps and the live snapshots with the 0.10.1 exe, RVAs from the exe's base. Class names come from the exe's own type information.
 
-- All four threads spin in one spinlock's acquire at RVA `0x2A76F40`, an `xchg` of 1 and a `pause` loop, on the same lock word. It sits at offset `0x24` of an object on the game thread's own stack, and it reads 1.
-- That object is a fiber task scheduler the game thread built on its stack. Its pop function at RVA `0x2A76610` locks it, takes a task off a ring at `+0x120` (count at `+0x140`, head at `+0x138`, tail at `+0x13C`), puts a task whose dependency counter is still above zero back on the ring, gives the task a fiber from a pool at `+0x108`, unlocks, and runs it. It then locks again, frees the finished task's callable through its destructor, decrements the task group's counter, returns the fiber and the task to two vectors, and unlocks.
-- The game thread waits at RVA `0x2A78AC0` for a counter at `+0x160` to reach zero and runs tasks itself meanwhile, called from RVA `0x787100` in the game's own code.
-- No thread was inside the locked part. Every one was trying to get in, so the lock was left taken. The lock is a bare flag with no release on unwinding, and the second locked part runs a destructor and grows two vectors, each of which can throw. An exception there would leave the lock taken for good, which fits what the dump shows. The game's log of both hangs stops in its buffer before any such line could be read.
-- The reference machine has 32 GB of RAM and a 38.7 GB commit limit, and the process had 14.3 GB committed, so running out of memory is an unlikely exception.
+- The 19:24 game thread sits in `GameScenePresenter`'s destructor (RVA `0x96F890`, which logs `GameScenePresenter dtor`), tearing free roam down. It calls into what the vtables it sets name as `TerrainRendererNew`'s destructor (RVA `0xC7D5D0`), which waits in `std::future::get` (RVA `0xBCB8F0`) on a `std::_Associated_state<int>`, a `std::promise<int>` that was never set.
+- The resource manager workers do not stand still. Across the snapshots they switch fibers, run tasks and retry. A terrain task (RVA `0xBC3E10`, which sets up `TerrainRendererNew` textures) loads a texture (RVA `0x1E75C50`, then `0x1E89ED0`, which also holds the `[SRV Descriptors]` dump and `GpuUpload` requests) and waits in an allocation loop at RVA `0x1E82A10`. Two snapshots caught it there on two workers.
+- That loop takes slots one at a time from a pool at `this+0xD3C0`, through the size class allocator at RVA `0x2A64880`. Where a take fails it yields its fiber, through RVA `0x2A78B10` and `SwitchToFiber`, and tries again, forever, unless a cancel flag passed in by its caller is set. The yield puts the task back on the scheduler's ring, so the workers spend nearly all their time in the scheduler's spinlock, which is what the 18:50 snapshot caught. The lock was never left taken, and the earlier reading of that one snapshot was wrong.
+- The same object frees slots into three per frame lists picked by the frame counter modulo 3 (RVAs `0x1E91760` onward, with the counter at `this+0xC0D6A8`), so a freed slot only returns to the pool as frames advance. Frames advance on the game thread.
+- So the game thread waits for the terrain task, the terrain task waits for a slot, and slots come back only when the game thread moves on to the next frame. The 18:50 game thread waited the same way from its main loop, at RVA `0x7870C0`, for a task counter to reach zero.
+- `dx12_deferred_descriptor_commit`, new in 0.10 and on by default, defers streaming tier descriptor commits to the start of the frame. Its only reader (RVA `0x1E91670`) chooses between committing at once and queueing for the next frame. The frees go through the per frame lists either way, so turning it off would not break the wait.
+- The hang needs the pool full at the moment free roam is torn down, which fits it striking some exits and not others. Ultra view distances keep more textures live, which makes a full pool likelier.
+- A full pool and the owner of the cancel flag are read from the code and not yet seen in memory.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | A development build logs every exception the game raises, its type and where it was thrown, without allocating in the handler | | agent | pending |
-| 2 | The owner drives free roam and quits until the hang comes back, so the log names what left the lock taken | | agent | pending |
-| 3 | The fix for the cause the log names | | agent | pending |
+| 1 | A development build logs every exception the game raises, its type and where it was thrown, without allocating in the handler | | agent | done |
+| 2 | The owner drives free roam and quits until the hang comes back, so the log names what left the lock taken | | agent | done |
+| 3 | The fix for the cause the log names | | agent | skipped |
+| 4 | At the next hang, read the pool's free slots and the cancel flag from the running game, to see the pool full and whose flag it is | | agent | pending |
+| 5 | A fix spec for the owner's ack, from what that reading shows | | agent | pending |

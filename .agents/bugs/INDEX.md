@@ -15,4 +15,4 @@ Built by the brain tool from the folder it lists.
 
 ### breaks
 
-- [BUG-001](BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md), after free roam the game thread and three resource manager workers spin in the same exe code and the window stops responding, on plain 0.10.1 too
+- [BUG-001](BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md), leaving free roam, the game thread waits for a terrain task that waits for a pool slot only a new frame frees, so the window stops responding, on plain 0.10.1 too

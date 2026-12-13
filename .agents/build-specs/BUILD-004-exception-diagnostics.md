@@ -54,5 +54,5 @@ A development build logs every exception raised in the game's process, with its 
 | 2 | The handler and the ring in acevo-hook | | agent | done |
 | 3 | The draining and the lines in acevo-diag | | agent | done |
 | 4 | The gates green | | agent | done |
-| 5 | The owner's launch, until the hang comes back | | agent | pending |
+| 5 | The owner's launch, until the hang comes back | | agent | done |
 
