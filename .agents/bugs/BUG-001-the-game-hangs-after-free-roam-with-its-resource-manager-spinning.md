@@ -41,6 +41,7 @@ Read from the dumps and the live snapshots with the 0.10.1 exe, RVAs from the ex
 - 20:24, the fix launch with the player rule: a Nürburgring session and two free roam visits, quitting to the menu and to the desktop, ran clean. Leaving the first visit, texture loads passed through the tile wait 150,723 times in 10 s while frames stood still for 3.7 s, measured with PresentMon, and then the game moved on by itself, under the rule's 10 s, so the fix rightly did nothing. The stub is reached, and what the rule reads of the frame counter is not yet shown.
 - 20:38, a check launch with the player rule and the frame stops logged: three free roam visits, quitting to the menu twice and to the desktop, ran clean, and no load waited on the tile pool at all, so the log had nothing to show. Tests then ran the real stub on the processor with the game's registers and read a frame counter laid out as the game's, which showed the reading right without a launch.
 - Since the fix went in, seven exits from free roam over three launches ran clean, where three of six sessions hung before. None reached the fix's 10 s, so it has not yet been seen acting in the game.
+- 21:12, the pool diagnostics launch: while driving, the fix's rule read the frame counter on 6,052,136 passes in 10 s with no read failing and the counter always moving, so it reads the game's frame counter right in the game too.
 
 ## Fix
 

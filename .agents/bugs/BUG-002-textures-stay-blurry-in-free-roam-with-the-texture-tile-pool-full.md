@@ -24,6 +24,9 @@ In free roam, textures on other cars stay blurry and the ground under the grass 
 - Not yet seen: how full the tile pool runs while driving, and whether the blurry textures are the ones waiting for tiles.
 - 20:24, a free roam exit logged 150,723 passes of texture loads waiting on a tile in 10 s, so the pool was full then.
 
+- 21:12, the first launch of the pool diagnostics at the game's own sizes, the tile pool at 1024 MB. At the menu it held 101 tiles, 6 MB. Ten seconds after free roam loaded it held 15,360 of 16,384 tiles, 94 percent, and it stayed at 94 to 100 percent for the whole 2 min 15 s drive, full at 21:15:10 to 21:15:20, when texture loads passed through the tile wait 6,052,136 times in 10 s with the frames moving. Free roam ran 57.4 fps on average with a 29.0 fps 1 percent low and 17.0 ms GPU busy, and video memory stood at 4.16 to 4.40 GB of a 4.86 to 5.05 GB budget. In the full stretch the frame took 18.1 ms against 17.0 ms just before. The owner's screenshots show the ground under the grass blurry. The logs are in `logs/pools-1-20261213/`.
+- The mesh budget block's words at `+0x80` to `+0xB8` held two pointers, a third that came and went, the 1118 MB budget, a word of 10 and 2000, a 1, and two counts that moved while driving up to 1439 and 1035. None of them is the meshes' use in bytes.
+
 ## How the game sizes its pools
 
 Read from the 0.10.1 exe, RVAs from its base.
