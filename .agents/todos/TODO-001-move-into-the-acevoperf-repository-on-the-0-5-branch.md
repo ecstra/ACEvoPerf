@@ -37,7 +37,7 @@ The rewrite moves into the ACEvoPerf repository on GitHub as its next version, t
 ## Notes
 
 - 2026-12-13, the move is done. `0.5` is on GitHub with both histories, the old branch is gone there, and `main` carries the readme line. What is left is the old folder, which waits for the tools crate's answers to match the Python tools (BUILD-007), then this folder's rename to `ACEvoPerf`.
-- The mutants gate diffs from `main`, so on a branch cut from `0.5` it plants mutants in the whole workspace, slower but sound, until `0.5` merges into `main` at the release.
+- The mutants gate would diff from `main` and plant mutants in the whole workspace on a branch cut from `0.5`. On the owner's word on 2026-12-13 the local `main` was deleted and origin's default set to `0.5` on this clone, so the gate diffs from `origin/0.5`, as the project rule now says.
 
 ## Done when
 
