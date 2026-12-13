@@ -13,9 +13,9 @@ status: standing
 
 ## Decision
 
-Every finding about the game, a root cause or a fix the mod proves, gets a dated write-up in plain words kept in the repository as it is proven: what was wrong, how it was found and how the mod deals with it. The write-ups go out with the release they belong to, so the public record names ACEvoPerf as the source before the game ships anything like it. A report to Kunos is drafted only when the owner says so.
+Every finding about the game, a root cause or a fix the mod proves, gets a dated write-up in plain words kept in the repository as it is proven. It says what was wrong, how it was found and how the mod deals with it. The write-ups go out with the release they belong to, so the public record names ACEvoPerf as the source before the game ships anything like it. A report to Kunos is drafted only when the owner says so.
 
-The owner set it on 2026-12-13, after 0.10 shipped the C++ mod's staging buffer cap with no credit: "this time we must somehow ensure that they credit us in-case we make another breakthrough", and the write-ups make sense to keep even before any report.
+The owner set it on 2026-12-13, after 0.10 shipped the C++ mod's staging buffer cap with no credit, in the words "this time we must somehow ensure that they credit us in-case we make another breakthrough", and the write-ups make sense to keep even before any report.
 
 ## Alternatives
 
