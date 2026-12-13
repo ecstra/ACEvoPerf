@@ -31,7 +31,7 @@ The first run with the memory sampler and PresentMon side by side, on 0.10.1 wit
 - Free roam is bound by the GPU. Its busy time matches the frame time at 17 ms against 10.4 ms on the Nürburgring, so the frame rate gap is GPU work, not loading or the CPU.
 - Its 1% low comes from a broad band of slow frames near 31 ms. Only 6 frames passed 33 ms and one passed 100 ms in the whole stretch.
 - Video memory stayed about 700 MB under the budget, so this run had no memory pressure on the card.
-- Free roam holds about 4 GB more committed memory than the Nürburgring, 14.4 GB on a 16 GB machine.
+- Free roam holds about 4 GB more committed memory than the Nürburgring, 14.4 GB, which the reference machine's 32 GB and 38.7 GB commit limit hold with room to spare.
 - The free roam load took 30.75 s.
 
 The files are in `logs/memory-diag-20261213/` on the reference machine.

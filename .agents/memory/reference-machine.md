@@ -10,7 +10,7 @@ type: project
 ---
 
 The reference machine is a laptop with an RTX 3060 Laptop GPU (6 GB) beside an AMD integrated GPU,
-no MUX switch and 16 logical processors, running the game at 1920 by 1080 with a 5226 MB video
+no MUX switch, 16 logical processors and 32 GB of RAM with a 38.7 GB commit limit, running the game at 1920 by 1080 with a 5226 MB video
 memory budget.
 
 Since 2026-10-16 the monitor connects over USB-C to DisplayPort on a port the NVIDIA GPU drives, so
