@@ -10,8 +10,13 @@ publish.workspace = true
 name = "dstorage"
 crate-type = ["cdylib"]
 
+[features]
+# The development build, with the diagnostics a player build never carries.
+diag = ["dep:acevo-diag"]
+
 [dependencies]
 acevo-core.workspace = true
+acevo-diag = { workspace = true, optional = true }
 acevo-hook.workspace = true
 
 [lints]

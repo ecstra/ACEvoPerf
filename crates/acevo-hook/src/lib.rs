@@ -9,4 +9,7 @@
 
 pub mod clock;
 pub mod dstorage;
+pub mod dxgi;
+pub mod exceptions;
 pub mod guard;
+pub mod process;

@@ -49,6 +49,11 @@ fn setup() -> Option<Core> {
             .map_or_else(|| "the game".into(), |name| name.to_string_lossy())
     ));
     log_build(&exe);
+    #[cfg(feature = "diag")]
+    {
+        acevo_diag::exception_log::start();
+        acevo_diag::sampler::start(folder);
+    }
     match Core::load(folder) {
         Ok(core) => {
             match core.sdk_version() {
