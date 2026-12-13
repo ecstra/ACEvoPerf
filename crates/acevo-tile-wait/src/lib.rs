@@ -1,0 +1,75 @@
+//! Ends the hang after free roam (BUG-001). Leaving free roam, the game
+//! thread waits for a terrain task while that task waits for a slot in the
+//! full texture tile pool, and slots come back only when the game thread
+//! draws its next frame. Once frames have stopped for good, the stuck load is
+//! cancelled through the game's own cancel path and the teardown carries on.
+
+pub mod rule;
+
+use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
+
+use acevo_core::log;
+use acevo_hook::tile_wait::{self, SlotWait};
+use acevo_hook::window;
+
+use crate::rule::{Rule, Watch};
+
+/// The rule this build cancels by.
+const RULE: Rule = if cfg!(feature = "safety-test") {
+    Rule::SAFETY_TEST
+} else {
+    Rule::PLAYER
+};
+
+/// The thread whose window says whether the game has stopped, the game's
+/// main thread, which draws the frames.
+const GAME_THREAD: &str = "GameThread";
+
+/// What the waits have seen. Every resource manager worker reports here, so
+/// it sits behind a lock of the mod's own, held only for one decision.
+static WATCH: Mutex<Watch> = Mutex::new(Watch::new());
+
+/// Watches the tile pool's slot wait, where the game is 0.10.1.
+pub fn install() {
+    match tile_wait::install(on_wait) {
+        Ok(installed) => {
+            log::line(&format!(
+                "tile wait: watching the texture tile pool's wait, cancelling a stuck load once frames stop for {:.1} s{}",
+                RULE.stopped_after.as_secs_f64(),
+                if RULE.needs_hung_window {
+                    " and the game thread's window reads as hung"
+                } else {
+                    ", the safety test's rule"
+                }
+            ));
+            if !installed.unwind_registered {
+                log::line(
+                    "tile wait: the stub's unwind data was not registered, so a stack walk stops at it",
+                );
+            }
+        }
+        Err(error) => log::line(&format!(
+            "tile wait: {error}, so the guard against the hang after free roam stands down"
+        )),
+    }
+}
+
+/// One pass of a texture load through its wait for a free tile.
+fn on_wait(wait: &SlotWait) {
+    let Some(counter) = wait.frame_counter() else {
+        return;
+    };
+    let step = WATCH
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .observe(&RULE, Instant::now(), counter, || {
+            window::thread_window_hung(GAME_THREAD)
+        });
+    if step.cancel && !wait.cancel() {
+        log::line("tile wait: the load's cancel flag could not be written, so it keeps waiting");
+    }
+    if let Some(note) = step.note {
+        log::line(&note.line());
+    }
+}

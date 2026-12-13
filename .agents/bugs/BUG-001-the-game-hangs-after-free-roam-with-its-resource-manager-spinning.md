@@ -46,4 +46,4 @@ Read from the dumps and the live snapshots with the 0.10.1 exe, RVAs from the ex
 | 2 | The owner drives free roam and quits until the hang comes back, so the log names what left the lock taken | | agent | done |
 | 3 | The fix for the cause the log names | | agent | skipped |
 | 4 | At the next hang, read the pool's free slots and the cancel flag from the running game, to see the pool full and whose flag it is | | agent | done |
-| 5 | A fix spec for the owner's ack, from what that reading shows | | agent | pending |
+| 5 | A fix spec for the owner's ack, from what that reading shows | | agent | done |

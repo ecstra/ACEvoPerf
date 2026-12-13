@@ -5,21 +5,27 @@
 
 pub mod dstorage;
 pub mod dxgi;
+pub mod game;
 
 /// The parts of Microsoft's Win32 bindings the mod uses.
 pub mod win32 {
     pub use windows_sys::Win32::Foundation::{
-        CloseHandle, E_FAIL, FARPROC, GetLastError, HMODULE, LocalFree, STATUS_STACK_OVERFLOW,
-        SYSTEMTIME,
+        CloseHandle, E_FAIL, FARPROC, GetLastError, HMODULE, HWND, LPARAM, LocalFree,
+        STATUS_STACK_OVERFLOW, SYSTEMTIME,
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
         AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
-        ReadProcessMemory, RtlCaptureStackBackTrace,
+        FlushInstructionCache, IMAGE_RUNTIME_FUNCTION_ENTRY, ReadProcessMemory,
+        RtlAddFunctionTable, RtlCaptureStackBackTrace, WriteProcessMemory,
     };
     pub use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        GetModuleFileNameW, GetModuleHandleExW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32,
-        LoadLibraryExW,
+        GetModuleFileNameW, GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
+        LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+    };
+    pub use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_FREE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ,
+        PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualProtect, VirtualQuery,
     };
     pub use windows_sys::Win32::System::Performance::QueryPerformanceCounter;
     pub use windows_sys::Win32::System::ProcessStatus::{
@@ -27,8 +33,11 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentThreadId, GetThreadDescription, OpenThread,
-        THREAD_QUERY_LIMITED_INFORMATION,
+        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetThreadDescription,
+        OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
     };
-    pub use windows_sys::core::{GUID, HRESULT, PWSTR};
+    pub use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, IsHungAppWindow,
+    };
+    pub use windows_sys::core::{BOOL, GUID, HRESULT, PWSTR};
 }

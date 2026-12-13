@@ -54,6 +54,7 @@ fn setup() -> Option<Core> {
         acevo_diag::exception_log::start();
         acevo_diag::sampler::start(folder);
     }
+    acevo_tile_wait::install();
     match Core::load(folder) {
         Ok(core) => {
             match core.sdk_version() {

@@ -6,7 +6,7 @@ updated: 2026-12-13
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/hang-after-free-roam
 born: 2026-12-13
 ---
@@ -18,7 +18,7 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 ## Behaviour
 
 - At setup, on exe stamp `0x6B1BDFE2` only, the mod checks the 13 bytes at RVA `0x1E82BC5` (`48 8B 45 58 48 8B 48 08 E8 64 D7 2F FE`, the slot loop's call to its fiber yield through the thunk at RVA `0x180336`) and the loop's flag check at RVA `0x1E82B50` (`0F B6 0F 90 84 C9 0F 85`). Where both match, it points that one call at a stub of its own placed within 2 GB of the exe. On any mismatch it logs one line and patches nothing.
-- The stub hands the mod the loop's cancel flag (`rdi`), the streaming object (`r14`) and the wait's frame (`rbp`), then goes on into the game's own yield unchanged.
+- The stub hands the mod the loop's cancel flag (`rdi`) and the streaming object (`r14`), then goes on into the game's own yield unchanged. It carries unwind data, so a stack walk passes through it. The check also covers the loop's read of the pool through `r14` at RVA `0x1E82B66`.
 - The mod sets the cancel flag only when both hold: the frame counter the object points at from `+0xC0D6A8` has not moved for 10 s of slot waiting, and Windows reads the game's window as hung, so the game thread has stopped pumping messages. Otherwise it does nothing and the game waits as before.
 - Once frames are seen stopped that way, every further slot wait in the same stop is cancelled at once, so a teardown that makes many textures does not wait 10 s for each. A moving frame counter ends the stop.
 - The loop then sees the flag, returns its slots to the pool and returns nothing. Its caller sees the flag, puts the texture's requested tier back to its resident one and returns. The task finishes, the game thread's wait ends and the teardown carries on.
@@ -56,11 +56,11 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Tests for the rule, the stub and the byte check, failing first | | agent | pending |
-| 2 | The offsets and bindings in acevo-sys | | agent | pending |
-| 3 | The code cave, the redirect, the stub and the memory reads and writes in acevo-hook | | agent | pending |
-| 4 | The rule and its wiring in acevo-tile-wait and the entry crate | | agent | pending |
-| 5 | The gates green | | agent | pending |
+| 1 | Tests for the rule, the stub and the byte check, failing first | | agent | done |
+| 2 | The offsets and bindings in acevo-sys | | agent | done |
+| 3 | The code cave, the redirect, the stub and the memory reads and writes in acevo-hook | | agent | done |
+| 4 | The rule and its wiring in acevo-tile-wait and the entry crate | | agent | done |
+| 5 | The gates green | | agent | done |
 | 6 | The owner's safety launch | | agent | pending |
 | 7 | The owner's fix launch | | agent | pending |
 

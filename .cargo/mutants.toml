@@ -17,6 +17,15 @@ exclude_globs = [
   # AddVectoredExceptionHandler, RtlCaptureStackBackTrace and the handler
   # Windows calls on an exception
   "crates/acevo-hook/src/exceptions.rs",
+  # VirtualQuery, VirtualAlloc, VirtualProtect and the writes into the
+  # game's code
+  "crates/acevo-hook/src/patch.rs",
+  # the slot wait's install and the callback the game's workers call
+  "crates/acevo-hook/src/tile_wait.rs",
+  # EnumWindows and IsHungAppWindow
+  "crates/acevo-hook/src/window.rs",
+  # the tile wait's install and the callback the game's workers call
+  "crates/acevo-tile-wait/src/lib.rs",
   # the memory sampler's thread and files, which run inside the game alone
   "crates/acevo-diag/src/sampler.rs",
   # the exception log's thread, which runs inside the game alone

@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-005](BUILD-005-cancel-a-tile-wait-once-the-game-has-stopped.md), a texture load stuck waiting on the full tile pool is cancelled through the game's own cancel path once frames have stopped for 10 s and the window reads as hung, ending the hang after free roam
 
