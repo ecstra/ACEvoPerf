@@ -24,7 +24,7 @@ rather than this one.
 
 ## The rules
 
-- [rules/INDEX.md](rules/INDEX.md), the project's own rules, each a system instruction: 2 rules
+- [rules/INDEX.md](rules/INDEX.md), the project's own rules, each a system instruction: 3 rules
 
 ## The knowledge
 
@@ -33,7 +33,7 @@ rather than this one.
 ## The trackers
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 1 open
-- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 1 draft
+- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 1 acked
 - [todos/INDEX.md](todos/INDEX.md), the work tracker: empty
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: empty
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 4 standing

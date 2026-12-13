@@ -6,7 +6,7 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/foundation
 born: 2026-12-13
 ---
@@ -27,7 +27,7 @@ The repository is ready for the rewrite. Agent Setup is installed as a project, 
 
 - The workspace adds no third party crate, so the approved list under `[bans] allow` in `deny.toml` starts empty and every later crate waits for the owner's word.
 - The mutants gate finds no function to mutate in empty crates and passes, which is what an empty change should do.
-- `brain gates` runs its gates under bash, which PowerShell on this machine does not have on its PATH, so the gates run from Git Bash.
+- `brain gates` runs its gates under bash, which PowerShell on this machine does not have on its PATH, so the command runs with Git's `bin` folder put in front of PATH for that one call.
 
 ## Out of scope
 
@@ -45,16 +45,21 @@ The repository is ready for the rewrite. Agent Setup is installed as a project, 
 
 ## Proof
 
-- The output of `brain gates`, green.
-- `cargo tree -p acevo-dstorage` without and with `--features diag`, showing `acevo-diag` only in the second.
-- A throwaway dependency from one working crate on `acevo-diag`, refused by `cargo deny check`, then removed.
+- The output of `brain gates`, green on 2026-12-13, with `dstorage.dll` built under `target/debug`.
+- A throwaway dependency of `acevo-core` on `acevo-diag`, refused by `cargo deny check bans` as `crate 'acevo-diag = 0.0.0' is explicitly banned`, then removed.
+
+## Changes
+
+- The crates carry no dependencies on each other yet, since cargo 1.100 warns on a dependency nothing uses. The edges, the entry crate's `diag` feature and the `cargo tree` proof of it arrive with the code that uses them on the proxy branch, so the second Behaviour line moves there.
+- `allow-workspace` in `deny.toml` is off, since cargo-deny lets the project's own crates past its deny list while it is on, and the dependency direction would hold nothing.
+- `clippy.toml` names `DirectStorage` as a plain word for the docs lint.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The project's rules, the general one and the one for code inside the game | | agent | done |
-| 2 | The slim reference docs and memories from the C++ mod's brain | | agent | pending |
+| 2 | The slim reference docs and memories from the C++ mod's brain | | agent | done |
 | 3 | The workspace, the toolchain pin, the lints and the configs | | agent | pending |
 | 4 | The gates green | | agent | pending |
 
