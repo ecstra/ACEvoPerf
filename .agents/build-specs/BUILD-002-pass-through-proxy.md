@@ -62,9 +62,9 @@ The entry crate's `dstorage.dll` loads into 0.10.1, hands every DirectStorage ca
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Tests for the widening, the log format, the build stamp and the guard, failing first | | agent | pending |
-| 2 | The bindings, the core loader and the logger | | agent | pending |
-| 3 | The four exports in the entry crate, and the rule's line on its unsafe code | | agent | pending |
-| 4 | The gates green and the exports listed | | agent | pending |
+| 1 | Tests for the widening, the log format, the build stamp and the guard, failing first | | agent | done |
+| 2 | The bindings, the core loader and the logger | | agent | done |
+| 3 | The four exports in the entry crate, and the rule's line on its unsafe code | | agent | done |
+| 4 | The gates green and the exports listed | | agent | done |
 | 5 | The owner's launch | | agent | pending |
 
