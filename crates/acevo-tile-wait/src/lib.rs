@@ -59,14 +59,19 @@ pub fn install() {
 fn on_wait(wait: &SlotWait) {
     events::TILE_POOL_WAITS.add(1);
     let Some(counter) = wait.frame_counter() else {
+        events::TILE_WAIT_COUNTER_UNREAD.add(1);
         return;
     };
-    let step = WATCH
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .observe(&RULE, Instant::now(), counter, || {
-            window::thread_window_hung(GAME_THREAD)
-        });
+    let now = Instant::now();
+    let mut watch = WATCH.lock().unwrap_or_else(PoisonError::into_inner);
+    let step = watch.observe(&RULE, now, counter, || {
+        window::thread_window_hung(GAME_THREAD)
+    });
+    let stopped_ms = watch.stopped_for(now).map_or(0, |stopped| {
+        u64::try_from(stopped.as_millis()).unwrap_or(u64::MAX)
+    });
+    drop(watch);
+    events::TILE_WAIT_LONGEST_STOP_MS.report(stopped_ms);
     if step.cancel && !wait.cancel() {
         log::line("tile wait: the load's cancel flag could not be written, so it keeps waiting");
     }

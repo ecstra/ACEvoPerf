@@ -21,7 +21,7 @@ After a normal race, the owner went back to the menu and into free roam, and the
 - The two free roam visits held the same memory. Video memory averaged 4434 and 4458 MB of a 5002 and 5043 MB budget, shared memory 864 and 867 MB, committed memory 14.5 and 14.8 GB.
 - Neither load resized the memory pools. The game sized them once at startup, a 1158 MB mesh budget and texture pool, and logged no change at either free roam load.
 - The game's log shows the same lines in both visits, with no pipeline compiles after the startup preload.
-- Not yet measured: frame times and GPU busy time in each visit, which say whether the slow visit had more GPU work, more CPU work or something else.
+- 20:24, repeated with PresentMon: a Nürburgring session at 96 fps, then free roam at 59.7 fps average, 22.8 fps 1% low and 16.7 ms GPU busy, and the next visit through the menu at 69.0 fps, 28.7 fps and 15.9 ms. The owner saw both visits alike, so the 30 to 40 fps did not come back, and the visits were too short and on different roads to weigh the small gap.
 
 ## Steps
 

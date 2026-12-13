@@ -98,6 +98,13 @@ impl Watch {
         }
     }
 
+    /// How long the frame counter has stood still by `now`, as the waits saw
+    /// it, where any wait has seen it.
+    pub fn stopped_for(&self, now: Instant) -> Option<Duration> {
+        self.seen
+            .map(|(_, since)| now.saturating_duration_since(since))
+    }
+
     /// Decides one wait at `now`, with the frame counter at `counter`.
     /// `hung` answers whether the game thread's window reads as hung, `None`
     /// where it has none, and is asked only once frames stood still long
@@ -370,6 +377,28 @@ mod tests {
         );
         assert!(step.cancel);
         assert_eq!(asked.get(), 0);
+    }
+
+    #[test]
+    fn nothing_has_stood_still_before_the_first_wait() {
+        assert_eq!(Watch::new().stopped_for(Instant::now()), None);
+    }
+
+    #[test]
+    fn the_stop_so_far_runs_from_the_counter_s_first_sighting() {
+        let start = Instant::now();
+        let mut watch = Watch::new();
+        watch.observe(&Rule::PLAYER, start, 7, hung);
+        watch.observe(&Rule::PLAYER, start + Duration::from_secs(2), 7, hung);
+        assert_eq!(
+            watch.stopped_for(start + Duration::from_millis(3_700)),
+            Some(Duration::from_millis(3_700))
+        );
+        watch.observe(&Rule::PLAYER, start + Duration::from_secs(4), 8, hung);
+        assert_eq!(
+            watch.stopped_for(start + Duration::from_secs(5)),
+            Some(Duration::from_secs(1))
+        );
     }
 
     #[test]
