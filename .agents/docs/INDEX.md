@@ -22,6 +22,7 @@ Built by the brain tool from the folder it lists.
 
 ## research
 
+- [engine-practices-for-open-world-frame-rate](research/engine-practices-for-open-world-frame-rate.md), what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
 - [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
 - [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
