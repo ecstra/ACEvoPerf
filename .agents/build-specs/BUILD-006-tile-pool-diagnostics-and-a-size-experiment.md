@@ -6,9 +6,10 @@ updated: 2026-12-13
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/memory-sizing
 born: 2026-12-13
+done: 2026-12-13
 ---
 
 ## Goal
@@ -55,5 +56,5 @@ Show how full the texture tile pool runs while driving, and whether a bigger poo
 | 4 | The gates green | | agent | done |
 | 5 | The owner's two launches at the game's own sizes | | agent | done |
 | 6 | The owner's two launches at 1280 MB | | agent | done |
-| 7 | The owner's launch with GPU decompression off | | agent | pending |
+| 7 | The owner's launch with GPU decompression off | | agent | done |
 
