@@ -11,6 +11,10 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
+## Draft
+
+- [BUILD-006](BUILD-006-tile-pool-diagnostics-and-a-size-experiment.md), a development build logs how full the texture tile pool runs while driving, and an experiment build makes it 1280 MB, to show whether a bigger pool clears the blur
+
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
