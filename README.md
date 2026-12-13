@@ -17,7 +17,9 @@
 </p>
 
 > [!IMPORTANT]
-> ACEvoPerf is not ready for the game's 0.10 update (Free Roam) yet. Once Steam installs 0.10, [uninstall the mod](#uninstall) until a version for 0.10 is out.
+> The game's 0.10 update includes the fixes from ACEvoPerf 0.4. A new ACEvoPerf for 0.10 is on the way, with more fixes, better performance and newer tech.
+>
+> ACEvoPerf 0.4 is not for 0.10 (Free Roam). Once Steam installs 0.10, [uninstall the mod](#uninstall) until the version for 0.10 is out.
 
 ## Overview
 
