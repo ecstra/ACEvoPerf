@@ -15,6 +15,7 @@ The first run with the memory sampler and PresentMon side by side, on 0.10.1 wit
 ## The run
 
 - The reference machine at 1080p, DLSS Ultra Quality, motion blur off, FXAA on, Reflex On+Boost, warm shader caches, and no settings change in the session.
+- View distances were Custom at Ultra values, trees 6000 m, objects 5000 m, vegetation 1000 m and overall 16000 m, with Ultra grass, clouds and volumetrics, carried over from the owner's 0.9.1 settings. The Eifel trees are authored to 5000 m with far shadows, so free roam drew forest out to 5 km, a share of its GPU time no run has split out yet.
 - A Nürburgring GP practice, then free roam, then a pause and a quit to the desktop, which hung (BUG-001).
 - PresentMon 2.5.1 ran without elevation. It listed the game as `<unknown>`, so its rows are picked by process id, and its `CPUStartQPC` lined up with the sampler's counter at 9,999,992 counts a second.
 

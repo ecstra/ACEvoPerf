@@ -24,6 +24,7 @@ Built by the brain tool from the folder it lists.
 
 - [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
+- [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
 
 ## systems

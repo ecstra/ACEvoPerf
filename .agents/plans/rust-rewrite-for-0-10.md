@@ -21,6 +21,23 @@ The owner set it in these words.
 
 0.10 already carries every fix of the C++ mod, so the rewrite starts close to blank and goes after what 0.10 still gets wrong, free roam above all.
 
+## Order
+
+The owner set the order on 2026-12-13, the hang first and the research for performance alongside it.
+
+1. The hang after free roam, BUG-001.
+2. The memory pools' sizing on 6 GB cards.
+3. A check for leaks over a long session.
+4. Possibly a first release here.
+5. Streaming diagnostics through the DirectStorage proxy, which also answer the car upload and texture leads.
+6. Load times, the startup pipeline preload and the free roam car upload first.
+7. GPU time per pass through PIX, then the performance fixes it points at.
+8. DLSS smearing around the car.
+9. The frame generation add-on, once the owner gives the go.
+10. The release.
+
+The ranked leads are in the performance leads doc.
+
 ## Steps
 
 | # | Step | Points at | By | Status |

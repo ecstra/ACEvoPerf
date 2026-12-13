@@ -28,7 +28,7 @@ rather than this one.
 
 ## The knowledge
 
-- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 14 docs
+- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 15 docs
 
 ## The trackers
 

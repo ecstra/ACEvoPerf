@@ -85,8 +85,10 @@ built 2026-12-11, exe `TimeDateStamp` `0x6B1BDFE2`, Steam app 3058630.
 - `video.videosettings` carries `major_version` 4 and the first launch reset graphics to Medium. The
   old `acevo_settings.py` still reads and writes it. The settings files doc lists the fields that came
   and went. The game prints its full video settings as JSON in its log at every startup.
-- `%USERPROFILE%\Saved Games\ACE\pipeline.library` is the game's pipeline cache and `enable_pso_cache`
-  is off by default, so pipelines compile at run time. The NVIDIA driver cache files for the game in
+- `%USERPROFILE%\Saved Games\ACE\pipeline.library` is the game's pipeline manifest, KSPL version 5, a
+  count and 557 eight byte pipeline keys with no driver blobs. `enable_pso_cache` is on by default and
+  preloads every pipeline in it at each launch, which held the menu 18.7 to 34.6 s in the logs, and
+  29.6 s for 557 pipelines at 18:42 on 2026-12-13. The NVIDIA driver cache files for the game in
   `%LOCALAPPDATA%\NVIDIA\DXCache` end in `b7fc0f20` here, and Windows keeps a folder for the game
   under `%LOCALAPPDATA%\D3DSCache`.
 - `[crash] Exception Detected` still fires on first chance exceptions, at startup from NVIDIA's camera overlay.
