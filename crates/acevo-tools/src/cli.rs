@@ -1,6 +1,357 @@
 //! The command line, read by hand: a group, a command and its arguments,
 //! with options anywhere after the group as `--name value` or `--flag`.
 
+use std::path::PathBuf;
+
+/// What the command line asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invocation {
+    /// The game folder, where given before the group.
+    pub game: Option<PathBuf>,
+    pub command: Command,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Command {
+    Pkg {
+        package: Option<PathBuf>,
+        action: PkgAction,
+    },
+    Texture {
+        package: Option<PathBuf>,
+        name: String,
+    },
+    Settings {
+        exe: Option<PathBuf>,
+        file: Option<PathBuf>,
+        message: String,
+        action: SettingsAction,
+    },
+    Exe {
+        exe: Option<PathBuf>,
+        action: ExeAction,
+    },
+    Frames {
+        session: PathBuf,
+        pid: Option<u32>,
+        stretches: Vec<String>,
+    },
+    Hang {
+        target: HangTarget,
+        out: PathBuf,
+        cdb: Option<PathBuf>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SortBy {
+    Path,
+    Size,
+    Offset,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PkgAction {
+    Info,
+    List {
+        filter: Option<String>,
+        sort: SortBy,
+    },
+    Extract {
+        globs: Vec<String>,
+        out: PathBuf,
+        verbose: bool,
+    },
+    Cat {
+        path: String,
+    },
+    Verify,
+    Stats,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SettingsAction {
+    Show,
+    Set { assignments: Vec<(String, String)> },
+    Restore { backup: Option<PathBuf> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExeAction {
+    Stamp,
+    Strings { needle: String },
+    StringRefs { needle: String },
+    Refs { rva: u32 },
+    Callers { rva: u32 },
+    Rtti { vtable: u32 },
+    Flags { filter: Option<String> },
+    Bytes { rva: u32, len: usize },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HangTarget {
+    /// The one game process running, found by name.
+    Running,
+    Process(u32),
+    Dump(PathBuf),
+}
+
+/// Why the command line was refused.
+#[derive(Debug, thiserror::Error)]
+pub enum CliError {
+    #[error("unknown {0:?}")]
+    Unknown(String),
+    #[error("missing {0}")]
+    Missing(&'static str),
+    #[error("{0} needs a value")]
+    OptionValue(String),
+    #[error("{0:?} is not a number")]
+    Number(String),
+    #[error("{0:?} is not path=value")]
+    Assignment(String),
+}
+
+/// The words after a group, with its options taken out as they are asked for.
+struct Words {
+    words: Vec<String>,
+}
+
+impl Words {
+    /// Takes `--name value` out of the words, where it is there.
+    fn option(&mut self, name: &str) -> Result<Option<String>, CliError> {
+        let Some(at) = self.words.iter().position(|word| word == name) else {
+            return Ok(None);
+        };
+        let value = self
+            .words
+            .get(at + 1)
+            .filter(|value| !value.starts_with("--"))
+            .cloned()
+            .ok_or_else(|| CliError::OptionValue(name.to_owned()))?;
+        self.words.drain(at..=at + 1);
+        Ok(Some(value))
+    }
+
+    /// Takes `--name` or `-short` out of the words, answering whether it was there.
+    fn flag(&mut self, names: &[&str]) -> bool {
+        let before = self.words.len();
+        self.words.retain(|word| !names.contains(&word.as_str()));
+        self.words.len() != before
+    }
+
+    /// The command word, the first of the words. An option there fails as an
+    /// unknown command.
+    fn command(&mut self, what: &'static str) -> Result<String, CliError> {
+        if self.words.is_empty() {
+            return Err(CliError::Missing(what));
+        }
+        Ok(self.words.remove(0))
+    }
+
+    /// The next word that is not an option.
+    fn next(&mut self, what: &'static str) -> Result<String, CliError> {
+        self.refuse_options()?;
+        if self.words.is_empty() {
+            return Err(CliError::Missing(what));
+        }
+        Ok(self.words.remove(0))
+    }
+
+    /// Every word left, at least one.
+    fn rest(&mut self, what: &'static str) -> Result<Vec<String>, CliError> {
+        self.refuse_options()?;
+        if self.words.is_empty() {
+            return Err(CliError::Missing(what));
+        }
+        Ok(std::mem::take(&mut self.words))
+    }
+
+    /// The next word, where there is one.
+    fn maybe_next(&mut self) -> Result<Option<String>, CliError> {
+        self.refuse_options()?;
+        Ok((!self.words.is_empty()).then(|| self.words.remove(0)))
+    }
+
+    fn refuse_options(&self) -> Result<(), CliError> {
+        match self.words.iter().find(|word| word.starts_with("--")) {
+            Some(word) => Err(CliError::Unknown(word.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// Fails on any word left over.
+    fn done(self) -> Result<(), CliError> {
+        match self.words.into_iter().next() {
+            Some(word) => Err(CliError::Unknown(word)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Reads the words after the program's name.
+pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Invocation, CliError> {
+    let mut words: Vec<String> = args.into_iter().collect();
+    let mut game = None;
+    if words.first().map(String::as_str) == Some("--game") {
+        let value = words
+            .get(1)
+            .cloned()
+            .ok_or_else(|| CliError::OptionValue("--game".to_owned()))?;
+        game = Some(PathBuf::from(value));
+        words.drain(..2);
+    }
+    if words.is_empty() {
+        return Err(CliError::Missing("a command group"));
+    }
+    let group = words.remove(0);
+    let mut words = Words { words };
+    let command = match group.as_str() {
+        "pkg" => pkg(&mut words)?,
+        "texture" => Command::Texture {
+            package: words.option("--package")?.map(PathBuf::from),
+            name: words.next("a texture's package path")?,
+        },
+        "settings" => settings(&mut words)?,
+        "exe" => exe(&mut words)?,
+        "frames" => Command::Frames {
+            pid: words
+                .option("--pid")?
+                .map(|pid| number(&pid, 10))
+                .transpose()?,
+            session: PathBuf::from(words.next("a session folder")?),
+            stretches: std::mem::take(&mut words.words),
+        },
+        "hang" => hang(&mut words)?,
+        _ => return Err(CliError::Unknown(group)),
+    };
+    words.done()?;
+    Ok(Invocation { game, command })
+}
+
+fn pkg(words: &mut Words) -> Result<Command, CliError> {
+    let package = words.option("--package")?.map(PathBuf::from);
+    let action = match words.command("a package command")?.as_str() {
+        "info" => PkgAction::Info,
+        "list" => PkgAction::List {
+            filter: words.option("--filter")?,
+            sort: match words.option("--sort")?.as_deref() {
+                None | Some("path") => SortBy::Path,
+                Some("size") => SortBy::Size,
+                Some("offset") => SortBy::Offset,
+                Some(other) => return Err(CliError::Unknown(other.to_owned())),
+            },
+        },
+        "extract" => PkgAction::Extract {
+            out: PathBuf::from(
+                words
+                    .option("--out")?
+                    .unwrap_or_else(|| "extracted".to_owned()),
+            ),
+            verbose: words.flag(&["--verbose", "-v"]),
+            globs: words.rest("a pattern to extract")?,
+        },
+        "cat" => PkgAction::Cat {
+            path: words.next("a package path")?,
+        },
+        "verify" => PkgAction::Verify,
+        "stats" => PkgAction::Stats,
+        other => return Err(CliError::Unknown(other.to_owned())),
+    };
+    Ok(Command::Pkg { package, action })
+}
+
+fn settings(words: &mut Words) -> Result<Command, CliError> {
+    let exe = words.option("--exe")?.map(PathBuf::from);
+    let file = words.option("--file")?.map(PathBuf::from);
+    let message = words
+        .option("--message")?
+        .unwrap_or_else(|| "VideoSettings".to_owned());
+    let action = match words.command("a settings command")?.as_str() {
+        "show" => SettingsAction::Show,
+        "set" => SettingsAction::Set {
+            assignments: words
+                .rest("a path=value to set")?
+                .into_iter()
+                .map(|word| match word.split_once('=') {
+                    Some((path, value)) => Ok((path.to_owned(), value.to_owned())),
+                    None => Err(CliError::Assignment(word)),
+                })
+                .collect::<Result<_, _>>()?,
+        },
+        "restore" => SettingsAction::Restore {
+            backup: words.maybe_next()?.map(PathBuf::from),
+        },
+        other => return Err(CliError::Unknown(other.to_owned())),
+    };
+    Ok(Command::Settings {
+        exe,
+        file,
+        message,
+        action,
+    })
+}
+
+fn exe(words: &mut Words) -> Result<Command, CliError> {
+    let exe = words.option("--exe")?.map(PathBuf::from);
+    let action = match words.command("an exe command")?.as_str() {
+        "stamp" => ExeAction::Stamp,
+        "strings" => ExeAction::Strings {
+            needle: words.next("the text to find")?,
+        },
+        "string-refs" => ExeAction::StringRefs {
+            needle: words.next("the text to find")?,
+        },
+        "refs" => ExeAction::Refs {
+            rva: rva(&words.next("an RVA")?)?,
+        },
+        "callers" => ExeAction::Callers {
+            rva: rva(&words.next("a function's RVA")?)?,
+        },
+        "rtti" => ExeAction::Rtti {
+            vtable: rva(&words.next("a vtable's RVA")?)?,
+        },
+        "flags" => ExeAction::Flags {
+            filter: words.maybe_next()?,
+        },
+        "bytes" => ExeAction::Bytes {
+            rva: rva(&words.next("an RVA")?)?,
+            len: number(&words.next("a byte count")?, 10)?,
+        },
+        other => return Err(CliError::Unknown(other.to_owned())),
+    };
+    Ok(Command::Exe { exe, action })
+}
+
+fn hang(words: &mut Words) -> Result<Command, CliError> {
+    let pid = words
+        .option("--pid")?
+        .map(|pid| number(&pid, 10))
+        .transpose()?;
+    let dump = words.option("--dump")?.map(PathBuf::from);
+    let target = match (pid, dump) {
+        (Some(pid), _) => HangTarget::Process(pid),
+        (None, Some(dump)) => HangTarget::Dump(dump),
+        (None, None) => HangTarget::Running,
+    };
+    Ok(Command::Hang {
+        target,
+        out: PathBuf::from(words.option("--out")?.unwrap_or_else(|| "hang".to_owned())),
+        cdb: words.option("--cdb")?.map(PathBuf::from),
+    })
+}
+
+/// An RVA in hex, with or without `0x`.
+fn rva(text: &str) -> Result<u32, CliError> {
+    number(text.trim_start_matches("0x"), 16)
+}
+
+fn number<T: TryFrom<u64>>(text: &str, radix: u32) -> Result<T, CliError> {
+    u64::from_str_radix(text, radix)
+        .ok()
+        .and_then(|value| T::try_from(value).ok())
+        .ok_or_else(|| CliError::Number(text.to_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -44,7 +395,9 @@ mod tests {
     #[test]
     fn extract_takes_every_glob_and_its_folder() {
         assert_eq!(
-            parse_words("pkg extract *.texture *.scene --out x -v").unwrap().command,
+            parse_words("pkg extract *.texture *.scene --out x -v")
+                .unwrap()
+                .command,
             Command::Pkg {
                 package: None,
                 action: PkgAction::Extract {
@@ -145,7 +498,9 @@ mod tests {
     #[test]
     fn hang_takes_a_pid_or_a_dump_and_an_output_folder() {
         assert_eq!(
-            parse_words("hang --pid 113360 --out logs\\hang").unwrap().command,
+            parse_words("hang --pid 113360 --out logs\\hang")
+                .unwrap()
+                .command,
             Command::Hang {
                 target: HangTarget::Process(113_360),
                 out: PathBuf::from("logs\\hang"),
@@ -189,8 +544,14 @@ mod tests {
     fn an_unknown_group_or_command_and_a_missing_argument_are_refused() {
         assert!(matches!(parse_words("nope"), Err(CliError::Unknown(word)) if word == "nope"));
         assert!(matches!(parse_words("pkg nope"), Err(CliError::Unknown(word)) if word == "nope"));
-        assert!(matches!(parse_words("pkg cat"), Err(CliError::Missing("a package path"))));
-        assert!(matches!(parse_words(""), Err(CliError::Missing("a command group"))));
+        assert!(matches!(
+            parse_words("pkg cat"),
+            Err(CliError::Missing("a package path"))
+        ));
+        assert!(matches!(
+            parse_words(""),
+            Err(CliError::Missing("a command group"))
+        ));
     }
 
     #[test]
@@ -210,6 +571,26 @@ mod tests {
         assert!(matches!(
             parse_words("pkg info extra"),
             Err(CliError::Unknown(word)) if word == "extra"
+        ));
+    }
+
+    #[test]
+    fn an_unknown_option_where_a_word_belongs_is_refused_not_taken() {
+        assert!(matches!(
+            parse_words("pkg cat --nope"),
+            Err(CliError::Unknown(word)) if word == "--nope"
+        ));
+        assert!(matches!(
+            parse_words("pkg extract --nope"),
+            Err(CliError::Unknown(word)) if word == "--nope"
+        ));
+        assert!(matches!(
+            parse_words("settings restore --nope"),
+            Err(CliError::Unknown(word)) if word == "--nope"
+        ));
+        assert!(matches!(
+            parse_words("pkg --nope info"),
+            Err(CliError::Unknown(word)) if word == "--nope"
         ));
     }
 

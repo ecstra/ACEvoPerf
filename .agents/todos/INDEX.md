@@ -14,6 +14,10 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
+### logging
+
+- [TODO-003](TODO-003-one-structured-log-for-players-and-a-session-folder-for-development.md), every line names its feature and level, a header and an exit summary say what ran, old logs are kept, and development files leave the game folder
+
 ### project
 
 - [TODO-001](TODO-001-move-into-the-acevoperf-repository-on-the-0-5-branch.md), the rewrite replaces the C++ mod on a 0.5 version branch of the ACEvoPerf repository, with both histories kept, on the owner's go
