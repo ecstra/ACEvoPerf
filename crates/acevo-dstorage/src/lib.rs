@@ -57,6 +57,8 @@ fn setup() -> Option<Core> {
     acevo_tile_wait::install();
     match Core::load(folder) {
         Ok(core) => {
+            #[cfg(feature = "diag")]
+            acevo_diag::experiment_apply::apply(folder, &core);
             match core.sdk_version() {
                 Some(version) => log::line(&format!(
                     "DirectStorage: the game's own core, SDK version {version:#X}, every call handed to it unchanged"

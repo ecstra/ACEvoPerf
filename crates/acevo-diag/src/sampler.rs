@@ -5,7 +5,7 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
@@ -18,6 +18,7 @@ use acevo_hook::{clock, process};
 use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
+use crate::pools::{POOLS_CSV_HEADER, PoolSample, PoolWindow, pools_row};
 
 /// How often the sampler reads.
 const PERIOD: Duration = Duration::from_millis(250);
@@ -34,8 +35,13 @@ struct Running {
 
 static SAMPLER: OnceLock<Running> = OnceLock::new();
 
-/// Starts the sampler, writing beside the mod's log in `folder`.
+/// Starts the sampler, writing beside the mod's log in `folder`, and points
+/// the game's pool sizing at the stub that shows the sampler its pools.
 pub fn start(folder: &Path) {
+    match acevo_hook::pools::install_capture() {
+        Ok(()) => log::line("diagnostics: the pools are read from the game's next pool sizing on"),
+        Err(error) => log::line(&format!("diagnostics: {error}, so the pools go unread")),
+    }
     let path = folder.join("acevo_diag.csv");
     let (stop, stopped) = mpsc::sync_channel(1);
     let spawned = thread::Builder::new()
@@ -58,7 +64,7 @@ pub fn start(folder: &Path) {
     }
 }
 
-fn run(path: &PathBuf, stopped: &Receiver<()>) {
+fn run(path: &Path, stopped: &Receiver<()>) {
     let mut csv = match File::create(path)
         .and_then(|mut csv| csv.write_all(CSV_HEADER.as_bytes()).map(|()| csv))
     {
@@ -71,6 +77,9 @@ fn run(path: &PathBuf, stopped: &Receiver<()>) {
         }
     };
     log::line("diagnostics: the memory sampler writes acevo_diag.csv four times a second");
+    let mut pools_csv = create_pools_csv(&path.with_file_name("acevo_pools.csv"));
+    let mut pool_window = PoolWindow::default();
+    let mut waits_in_window = 0_u64;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
         log::line(&format!(
             "diagnostics: {error}, so video memory goes unread"
@@ -112,13 +121,36 @@ fn run(path: &PathBuf, stopped: &Receiver<()>) {
             return;
         }
         window.add(video);
+        let pools = acevo_hook::pools::captured();
+        let tile_waits = events::TILE_POOL_WAITS.take();
+        waits_in_window = waits_in_window.saturating_add(tile_waits);
+        let pool_sample = PoolSample {
+            counter: sample.counter,
+            at: sample.at,
+            tiles: pools.and_then(|pools| pools.tile_pool()),
+            mesh_budget: pools.and_then(|pools| pools.mesh_budget()),
+            tile_waits,
+            mesh_words: pools.and_then(|pools| pools.mesh_block_words()),
+        };
+        pool_window.add(pool_sample.tiles);
+        if let Some(file) = pools_csv.as_mut()
+            && let Err(error) = file.write_all(pools_row(&pool_sample).as_bytes())
+        {
+            log::line(&format!(
+                "diagnostics: acevo_pools.csv stopped taking rows, {error}, so the pools go unwritten"
+            ));
+            pools_csv = None;
+        }
         samples += 1;
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
             if let Some(line) = window.summary() {
                 log::line(&line);
             }
-            let waits = events::TILE_POOL_WAITS.take();
+            if let Some(line) = pool_window.summary() {
+                log::line(&line);
+            }
+            let waits = std::mem::take(&mut waits_in_window);
             let unread = events::TILE_WAIT_COUNTER_UNREAD.take();
             let longest_ms = events::TILE_WAIT_LONGEST_STOP_MS.take();
             if waits > 0 {
@@ -127,6 +159,22 @@ fn run(path: &PathBuf, stopped: &Receiver<()>) {
                     Duration::from_millis(longest_ms).as_secs_f64()
                 ));
             }
+        }
+    }
+}
+
+/// The pools file with its header, or None with a line in the log where
+/// it could not be made.
+fn create_pools_csv(path: &Path) -> Option<File> {
+    match File::create(path)
+        .and_then(|mut csv| csv.write_all(POOLS_CSV_HEADER.as_bytes()).map(|()| csv))
+    {
+        Ok(csv) => Some(csv),
+        Err(error) => {
+            log::line(&format!(
+                "diagnostics: could not create acevo_pools.csv, {error}, so the pools go unwritten"
+            ));
+            None
         }
     }
 }
