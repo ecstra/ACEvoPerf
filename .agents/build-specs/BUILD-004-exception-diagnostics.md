@@ -19,7 +19,7 @@ A development build logs every exception raised in the game's process, with its 
 
 - In a development build the mod's setup installs one vectored exception handler, first in the chain. It records each exception and passes it on untouched, so the game, its crash logger and every other handler behave as before.
 - The handler copies the exception code, the thread id, the exception's parameters and up to 24 return addresses into a fixed ring of 256 slots. It allocates nothing, takes no lock and writes no file.
-- The memory sampler's thread drains the ring every 250 ms and writes one line per exception to `acevo_perf.log`, with the time, the code, the type name read from the throw information for a C++ exception, the thread's name and the return addresses as module and RVA.
+- A thread of its own drains the ring every 250 ms, so the exceptions are logged even where the memory sampler could not start, and writes one line per exception to `acevo_perf.log`, with the time, the code, the type name read from the throw information for a C++ exception, the thread's name and the return addresses as module and RVA.
 - The debugger notices Windows raises for thread names and debug output, codes `0x406D1388`, `0x40010006` and `0x4001000A`, are skipped.
 
 ## Edge cases
@@ -50,9 +50,9 @@ A development build logs every exception raised in the game's process, with its 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Tests for the skip list, the format, the ring and the decoding, failing first | | agent | pending |
-| 2 | The handler and the ring in acevo-hook | | agent | pending |
-| 3 | The draining and the lines in acevo-diag | | agent | pending |
-| 4 | The gates green | | agent | pending |
+| 1 | Tests for the skip list, the format, the ring and the decoding, failing first | | agent | done |
+| 2 | The handler and the ring in acevo-hook | | agent | done |
+| 3 | The draining and the lines in acevo-diag | | agent | done |
+| 4 | The gates green | | agent | done |
 | 5 | The owner's launch, until the hang comes back | | agent | pending |
 

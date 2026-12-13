@@ -12,8 +12,13 @@ exclude_globs = [
   "crates/acevo-hook/src/clock.rs",
   # CreateDXGIFactory1 and the adapters' vtables
   "crates/acevo-hook/src/dxgi.rs",
-  # GetProcessMemoryInfo
+  # GetProcessMemoryInfo, ReadProcessMemory and the module and thread lookups
   "crates/acevo-hook/src/process.rs",
+  # AddVectoredExceptionHandler, RtlCaptureStackBackTrace and the handler
+  # Windows calls on an exception
+  "crates/acevo-hook/src/exceptions.rs",
   # the memory sampler's thread and files, which run inside the game alone
   "crates/acevo-diag/src/sampler.rs",
+  # the exception log's thread, which runs inside the game alone
+  "crates/acevo-diag/src/exception_log.rs",
 ]

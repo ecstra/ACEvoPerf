@@ -50,7 +50,10 @@ fn setup() -> Option<Core> {
     ));
     log_build(&exe);
     #[cfg(feature = "diag")]
-    acevo_diag::sampler::start(folder);
+    {
+        acevo_diag::exception_log::start();
+        acevo_diag::sampler::start(folder);
+    }
     match Core::load(folder) {
         Ok(core) => {
             match core.sdk_version() {

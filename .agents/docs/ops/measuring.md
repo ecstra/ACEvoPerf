@@ -29,6 +29,14 @@ How to record a run with the development build and PresentMon, so frame times an
 - A value that could not be read is left empty, and the log names the first failure.
 - Every 10 s the log gets one line with the video memory in use, the budget and the peak in those 10 s.
 
+## Exceptions in the log
+
+- The development build logs every exception raised in the game's process to `acevo_perf.log`, one line each, within a quarter second of the raise and stamped with the time it was written.
+- A line names the C++ type where the exception is a C++ `throw`, its code otherwise, the thread by its name, and the return addresses from the raise down as module and RVA, the newest first.
+- The handler records and passes every exception on, so the game's own crash logger still sees it. Windows' notices for thread names and debug output are left out.
+- NVIDIA's camera overlay raises two C++ exceptions at every startup, so a log with none means the handler did not run.
+- Where exceptions come faster than 256 a quarter second, the oldest are lost and one line says how many.
+
 ## PresentMon
 
 - PresentMon is Intel's frame timing tool (github.com/GameTechDev/PresentMon), signed by Intel, and it reads the frames from Windows without touching the game. Version 2.5.1 measured 0.9.1 alongside the C++ mod and agreed with it.
