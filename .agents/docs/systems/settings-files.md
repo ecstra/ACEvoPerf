@@ -67,8 +67,9 @@ Most of this was learned on 0.9.1, so each fact needs rechecking on 0.10 unless 
 - Post processing presets in the 0.10 package are the folders `natural1`, `natural1_cold`,
   `natural1_legacy`, `natural2`, `natural3`, `natural_5`, `natural6`, `natural8`, `clean`, `flat`,
   `washed` and `tv1` to `tv7`.
-- Shader caches: `pipeline.library` is still the game's pipeline cache and `enable_pso_cache` is off
-  by default, so pipelines compile at run time. The NVIDIA driver cache files for the game in
+- Shader caches: `pipeline.library` is the game's pipeline manifest, a count and 8 byte pipeline
+  keys, 557 on the morning of 2026-12-13 and 571 that evening, so it grows as pipelines are met.
+  `enable_pso_cache` is on by default on 0.10.1 and compiles every one of them at startup. The NVIDIA driver cache files for the game in
   `%LOCALAPPDATA%\NVIDIA\DXCache` all end in the same 8 hex digits (`b7fc0f20` on the reference
   machine), and Windows keeps a D3D cache folder for the game under `%LOCALAPPDATA%\D3DSCache`.
 

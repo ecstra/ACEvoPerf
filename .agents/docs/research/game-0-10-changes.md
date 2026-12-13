@@ -58,9 +58,9 @@ built 2026-12-11, exe `TimeDateStamp` `0x6B1BDFE2`, Steam app 3058630.
 ## Video memory
 
 - Budget 5226 MB on the 6 GB card. Startup logs `[Tile Pool] sized to 1024 MB`, then a remainder of
-  2897 MB gives a 1158 MB mesh budget and a 1158 MB texture pool (was 1024). A later load on
-  2026-12-12 logged `remainder 2007 MB -> mesh budget 802 MB`, so sizing still follows what is left
-  at each load, with the same 0.4 factor as 0.9.1.
+  2897 MB gives a 1158 MB mesh budget and a 1158 MB texture pool (was 1024). A later sizing on
+  2026-12-12 logged `remainder 2007 MB -> mesh budget 802 MB`. The exe runs the sizing at startup
+  and after a video settings change, never at a load, with the same 0.4 factor as 0.9.1 (BUG-002).
 
 ## The old mod on 0.10
 
@@ -86,7 +86,7 @@ built 2026-12-11, exe `TimeDateStamp` `0x6B1BDFE2`, Steam app 3058630.
   old `acevo_settings.py` still reads and writes it. The settings files doc lists the fields that came
   and went. The game prints its full video settings as JSON in its log at every startup.
 - `%USERPROFILE%\Saved Games\ACE\pipeline.library` is the game's pipeline manifest, KSPL version 5, a
-  count and 557 eight byte pipeline keys with no driver blobs. `enable_pso_cache` is on by default and
+  count and 557 eight byte pipeline keys with no driver blobs, 571 by that evening as it grows. `enable_pso_cache` is on by default and
   preloads every pipeline in it at each launch, which held the menu 18.7 to 34.6 s in the logs, and
   29.6 s for 557 pipelines at 18:42 on 2026-12-13. The NVIDIA driver cache files for the game in
   `%LOCALAPPDATA%\NVIDIA\DXCache` end in `b7fc0f20` here, and Windows keeps a folder for the game

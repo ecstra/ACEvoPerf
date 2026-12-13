@@ -15,10 +15,15 @@ Built by the brain tool from the folder it lists.
 
 - [proxy-load-order](foundation/proxy-load-order.md), how the game loads dstorage.dll as a forwarder to dstoragecore.dll, what the old proxy wrapped and when each part ran, with the 0.10.1 timing
 
+## history
+
+- [what-the-c-mod-learned-on-0-9-1](history/what-the-c-mod-learned-on-0-9-1.md), the C++ mod's findings on 0.9.0 and 0.9.1, topic by topic, with what 0.10 changed and whether each still applies
+
 ## ops
 
 - [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1
 - [measuring](ops/measuring.md), how to record a run with the development build and PresentMon so frame times and memory line up
+- [where-the-game-keeps-its-files](ops/where-the-game-keeps-its-files.md), the game's install, package, settings, logs and caches, with no personal path, and what the old tools read
 
 ## research
 

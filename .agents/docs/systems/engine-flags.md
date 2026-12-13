@@ -50,8 +50,9 @@ on 0.9.1. Names, defaults and help text were recovered from the 0.9.0 exe.
 - `gibake_probes_per_frame`: lowering it changed nothing.
 - `log_pso_on_creation`: emits nothing in the release build.
 - `ui_force_resource_preloading`: preloads 181 MB of interface files with no felt effect.
-- `enable_pso_cache`: off by default. On, it took 4 to 5 s off a warm load, gave nothing while
-  driving, and drew some materials wrong on several cards, fences as glass and trees unlit at night.
+- `enable_pso_cache`: off by default on 0.9.1, where on it took 4 to 5 s off a warm load, gave
+  nothing while driving, and drew some materials wrong on several cards, fences as glass and trees
+  unlit at night. On 0.10.1 it is on by default and preloads the pipeline manifest at every launch.
 - `force_canonical_pool_sizes`: sets both pools from the `texturePoolSize` define. On 0.10 with the
   old mod it forced a 1433 MB mesh budget in a run with many slow frames.
 - `force_lowest_lod`, `no_instances` and `disable_shadow_depth_rendering`: the only flags near level

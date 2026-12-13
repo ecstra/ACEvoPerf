@@ -70,8 +70,13 @@ under the 0.10.1 heading at the end.
 - Video memory budget 5226 MB on the 6 GB card. At startup `[Tile Pool] sized to 1024 MB`, then
   `[Mesh Streamer] remainder 2897 MB -> mesh budget 1158 MB` and
   `[Tile Pool] remainder 2897 MB -> texture pool 1158 MB (was 1024)`, the same 0.4 factor.
-- On 2026-12-12 a later load in the same session logged `remainder 2007 MB -> mesh budget 802 MB`, so
-  0.10 still sizes from what is left at each load.
+- On 2026-12-12 a later sizing in the same session logged `remainder 2007 MB -> mesh budget 802 MB`.
+  The exe runs the sizing at startup and after a video settings change, never at a load, and applies
+  a new texture pool only 100 MB or more from the current one (BUG-002).
+- DirectStorage holds about 260 MB of video memory for GPU decompression, which the game never uses,
+  since its streamed `.texturemips` files are stored plain. With it disabled through the proxy on
+  2026-12-13 the game's other objects fell from 380 to 120 MB at the menu, loads ran no slower, and the
+  game's own sizing gave textures and meshes 1222 MB each with free roam's frame rate unchanged.
 - Applying video settings mid session sizes again from what is free right then, and the pools never
   grow back that session. Turning DLSS on after a start without it gave a 1120 MB remainder, a 448 MB
   mesh budget and a 512 MB texture pool, and the free roam load after it hung.
