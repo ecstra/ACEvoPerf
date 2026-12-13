@@ -11,6 +11,7 @@ links: [INDEX.md]
 Every decision taken, newest first.
 Built by the brain tool from the folder it lists.
 
+- [DEC-006](DEC-006-linux-through-proton-is-supported-from-0-5-untested.md), one DLL serves Windows and Proton, tells Wine apart at startup and never trusts the budget under it, stated as untested
 - [DEC-005](DEC-005-findings-are-written-up-and-published-with-each-release.md), each proven root cause and fix gets a dated plain write-up kept in the repository and published with its release, and a report to Kunos waits for the owner
 - [DEC-004](DEC-004-no-frame-warp-until-its-runtime-can-ship.md), Reflex 2 Frame Warp waits until NVIDIA ships a runtime the mod may redistribute
 - [DEC-003](DEC-003-diagnostics-live-in-their-own-crate.md), probes, traces and samplers live in acevo-diag, which player builds leave out, and offline tools in their own crate
