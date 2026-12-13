@@ -6,9 +6,10 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/foundation
 born: 2026-12-13
+done: 2026-12-13
 ---
 
 ## Goal
