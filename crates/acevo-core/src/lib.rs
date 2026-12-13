@@ -1,0 +1,2 @@
+//! What every part of the mod shares: settings, logging, game build checks
+//! and the events the diagnostics listen to.

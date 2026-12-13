@@ -1,21 +1,19 @@
-# build output
-build/
-dist/dstorage.dll
-dist/acevo_dstoragecore.dll
-dist/acevo_directstorage_license.txt
-dist/acevo_directstorage_notices.txt
-release/
+# Build output
+/target/
 
-# runtime output copied from the game folder, one folder per session
-logs/
-*.log
-acevo_perf_*.csv
+# What cargo-mutants writes when it runs without --output
+/mutants.out/
+/mutants.out.old/
 
-# decoded game content, the default output of kspkg.py extract, never to be published
-extracted/
+# Logs and recordings from game sessions
+/logs/
 
-# secrets
+# Local secrets
 .env
+.env.*
 
-# python
-__pycache__/
+# Editors and Windows
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
