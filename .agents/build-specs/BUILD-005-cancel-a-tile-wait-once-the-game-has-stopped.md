@@ -24,6 +24,7 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 - The loop then sees the flag, returns its slots to the pool and returns nothing. Its caller sees the flag, puts the texture's requested tier back to its resident one and returns. The task finishes, the game thread's wait ends and the teardown carries on.
 - One log line per stop says how long frames had stopped and how many loads were cancelled.
 - The setting that changes the 10 s and the hung window check exists only in a development build, for the safety launch below.
+- Every pass through the wait adds to a count in `acevo-core`, which a development build's memory sampler logs every 10 s, so the log shows how often the tile pool runs full while driving (BUG-002) and that the stub is reached.
 
 ## Edge cases
 
@@ -61,6 +62,6 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 | 3 | The code cave, the redirect, the stub and the memory reads and writes in acevo-hook | | agent | done |
 | 4 | The rule and its wiring in acevo-tile-wait and the entry crate | | agent | done |
 | 5 | The gates green | | agent | done |
-| 6 | The owner's safety launch | | agent | pending |
+| 6 | The owner's safety launch | | agent | done |
 | 7 | The owner's fix launch | | agent | pending |
 

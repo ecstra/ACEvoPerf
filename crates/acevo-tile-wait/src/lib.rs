@@ -9,7 +9,7 @@ pub mod rule;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use acevo_core::log;
+use acevo_core::{events, log};
 use acevo_hook::tile_wait::{self, SlotWait};
 use acevo_hook::window;
 
@@ -57,6 +57,7 @@ pub fn install() {
 
 /// One pass of a texture load through its wait for a free tile.
 fn on_wait(wait: &SlotWait) {
+    events::TILE_POOL_WAITS.add(1);
     let Some(counter) = wait.frame_counter() else {
         return;
     };

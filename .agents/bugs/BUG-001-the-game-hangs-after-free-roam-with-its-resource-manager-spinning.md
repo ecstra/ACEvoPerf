@@ -37,6 +37,7 @@ Read from the dumps and the live snapshots with the 0.10.1 exe, RVAs from the ex
 - `dx12_deferred_descriptor_commit`, new in 0.10 and on by default, defers streaming tier descriptor commits to the start of the frame. Its only reader (RVA `0x1E91670`) chooses between committing at once and queueing for the next frame. The frees go through the per frame lists either way, so turning it off would not break the wait.
 - The hang needs the pool full at the moment free roam is torn down, which fits it striking some exits and not others. Ultra view distances keep more textures live, which makes a full pool likelier.
 - 19:47, quitting free roam to the desktop after three clean quits to the menu, it hung again, with the game thread in its main loop as at 18:50. A loading thread read live sat in the same allocation loop under the same terrain task. The pool at `this+0xD3C0` held 16,384 of 16,384 units in use, peak 16,384, one size class, over a 1 GB heap named at `this+0xD3B8`, so it is the 1024 MB texture tile pool in 64 KB tiles, full. The cancel flag the loop checks is a local of its caller at RVA `0x1E75C50`, on the fiber's own stack, and read 0. The reads are in `logs/hang3-20261213/read/`.
+- 20:12, the safety launch of the tile wait fix at 0.5 s with no window check: a Nürburgring session, two free roam visits and quits to the menu and the desktop all ran clean with no black or missing textures. No stop happened, so the cancel path did not run.
 
 ## Steps
 
