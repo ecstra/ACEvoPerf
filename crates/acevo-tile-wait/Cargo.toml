@@ -1,0 +1,19 @@
+[package]
+name = "acevo-tile-wait"
+description = "Cancels a texture load stuck on the full tile pool once the game's frames have stopped, ending the hang after free roam"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# A development build that cancels after half a second without asking the
+# window, so normal loads cancel some first tiers for the safety launch.
+safety-test = []
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true

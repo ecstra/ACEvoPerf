@@ -24,6 +24,7 @@ dependencies = [
  "acevo-core",
  "acevo-diag",
  "acevo-hook",
+ "acevo-tile-wait",
 ]
 
 [[package]]
@@ -40,6 +41,14 @@ name = "acevo-sys"
 version = "0.0.0"
 dependencies = [
  "windows-sys",
+]
+
+[[package]]
+name = "acevo-tile-wait"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]

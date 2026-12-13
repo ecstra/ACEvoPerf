@@ -8,7 +8,7 @@ use acevo_sys::win32::{
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetModuleFileNameW,
     GetModuleHandleExW, GetThreadDescription, HMODULE, K32GetProcessMemoryInfo, LocalFree,
     OpenThread, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory,
-    THREAD_QUERY_LIMITED_INFORMATION,
+    THREAD_QUERY_LIMITED_INFORMATION, WriteProcessMemory,
 };
 
 /// The longest module path or thread name read, in UTF-16 units.
@@ -59,6 +59,26 @@ pub fn read_memory(address: usize, buffer: &mut [u8]) -> bool {
         )
     };
     answered != 0 && read == buffer.len()
+}
+
+/// Copies `bytes` into the process's memory at `address` and answers
+/// whether every byte was written. Memory that cannot be written fails the
+/// call rather than faulting.
+pub fn write_memory(address: usize, bytes: &[u8]) -> bool {
+    let mut written = 0;
+    // SAFETY: GetCurrentProcess only hands back the pseudo handle for this process.
+    let this_process = unsafe { GetCurrentProcess() };
+    // SAFETY: Windows checks the target range itself and fails where it cannot be written, and reads no more than the slice's length from it.
+    let answered = unsafe {
+        WriteProcessMemory(
+            this_process,
+            ptr::without_provenance(address),
+            bytes.as_ptr().cast(),
+            bytes.len(),
+            &raw mut written,
+        )
+    };
+    answered != 0 && written == bytes.len()
 }
 
 /// A module loaded in the process.

@@ -11,7 +11,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use acevo_core::log;
+use acevo_core::{events, log};
 use acevo_hook::dxgi::{self, Adapter};
 use acevo_hook::{clock, process};
 
@@ -117,6 +117,15 @@ fn run(path: &PathBuf, stopped: &Receiver<()>) {
             samples = 0;
             if let Some(line) = window.summary() {
                 log::line(&line);
+            }
+            let waits = events::TILE_POOL_WAITS.take();
+            let unread = events::TILE_WAIT_COUNTER_UNREAD.take();
+            let longest_ms = events::TILE_WAIT_LONGEST_STOP_MS.take();
+            if waits > 0 {
+                log::line(&format!(
+                    "tile pool: full for {waits} passes of texture loads waiting on a tile in the last 10 s, frames stood still at most {:.1} s meanwhile, the frame counter unread in {unread}",
+                    Duration::from_millis(longest_ms).as_secs_f64()
+                ));
             }
         }
     }
