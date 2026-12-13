@@ -2,7 +2,7 @@
 name: project
 kind: rule
 description: the project's own rules, which every agent loads as a system instruction
-updated: 2026-11-06
+updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
@@ -10,10 +10,13 @@ editor: ecstra
 
 # Project rules
 
-<!-- This file is the project's own, and the upgrade never writes over it.
-Every rule here loads as a system instruction in every session, so keep
-it to durable instructions this project alone needs, written sparingly,
-never a note, a todo or a doc. A Lint heading with fenced lines names
-the linters the lint hook runs on each file written, and a Gates heading
-with fenced blocks names the gates brain gates runs, as the brain tool's
-commands.md says. A change here loads once the session is reloaded. -->
+ACEvoPerf is a performance mod for Assetto Corsa EVO 0.10, a Rust `dstorage.dll` that loads into the game, plus command line tools. This repository is its Rust rewrite.
+
+- Branches cut from main and merge back into it by fast forward on the owner's word, without a PR unless the owner asks for one. A merged branch is deleted. The repository stays local until the rewrite ships, so there is nothing to push.
+- Commit messages open with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
+- A change to the mod is proven by a game launch the owner makes, with the mod's log showing the changed behaviour. A tool change runs against the real package or settings file.
+- The game folder is only ever the `ACEVO_GAME_DIR` environment variable or an explicit option, never a path written into code, scripts or docs. No path or log line the mod writes carries a user name.
+- Installing is copying the release zip's files into the game folder with the game closed, never a script.
+- Runtime output, the mod's logs and CSVs and the game's own logs, is never committed, and a game log names the player's Steam account. Sessions live in `logs/<session>/`, which git ignores, and what they show is written up under `.agents/docs/research/`.
+- `README.md`, `CHANGELOG.md` and the readme in the zip are for players who have never seen the code, in short plain lines without internals or measurements. A changelog line names one symptom a player saw, even when one fix cured several.
+- Areas used by the trackers: `foundation`, `streaming`, `memory`, `loading`, `render`, `dlss`, `ui`, `stability`, `tooling`, `release`, `docs`.

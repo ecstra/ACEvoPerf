@@ -15,3 +15,4 @@ reloaded, and rules are written sparingly.
 
 <!-- The project's rules, one import per line below, are the brain tool's to write. A new rule goes in through brain new rule. -->
 @.agents/rules/project.md
+@.agents/rules/code-inside-the-game.md
