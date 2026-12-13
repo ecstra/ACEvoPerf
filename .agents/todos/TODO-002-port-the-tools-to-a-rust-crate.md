@@ -22,7 +22,7 @@ The tools the work still runs move into a Rust crate of the workspace, a command
 - The video settings reader and writer, the old `acevo_settings.py` and `protodesc.py`, which read the protobuf schema the exe carries through Google's protobuf package. A Rust port can read and write the wire format for the known fields without a crate.
 - The exe analysis scripts written in this rewrite's sessions: the build stamp, strings and the code that references them, the callers of a function, RTTI names, RIP relative references and the gflags table.
 - The frame time analysis that lines PresentMon up with the diagnostics' CSV files.
-- The old `telemetry_report.py` and `texture_mips.py` served the C++ mod's telemetry and texture checks, and are left behind unless the work needs them again.
+- The old `texture_mips.py`'s reading of a texture's header and mips, and the old `telemetry_report.py`'s session summary, read from this rewrite's files. The mip cutting and the C++ mod's telemetry formats stay behind.
 
 ## Steps
 
