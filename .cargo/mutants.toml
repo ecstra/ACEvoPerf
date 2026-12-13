@@ -1,0 +1,13 @@
+# cargo-mutants' settings for the mutants gate.
+
+# Code that only calls into Windows, the game's DirectStorage core or the
+# game itself, which no unit test can reach. The owner's launch with the
+# mod's log proves it, as the project's rules say for any change to the mod.
+exclude_globs = [
+  # the DLL's exports and their setup, called by the game alone
+  "crates/acevo-dstorage/src/lib.rs",
+  # LoadLibraryExW, GetProcAddress and the core's entry points
+  "crates/acevo-hook/src/dstorage/loader.rs",
+  # GetLocalTime
+  "crates/acevo-hook/src/clock.rs",
+]

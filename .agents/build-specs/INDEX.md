@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-002](BUILD-002-pass-through-proxy.md), the entry crate's dstorage.dll hands every DirectStorage call to the game's own runtime and logs what it found
 

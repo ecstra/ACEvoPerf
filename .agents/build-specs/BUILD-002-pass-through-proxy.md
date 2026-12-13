@@ -6,7 +6,7 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/passthrough-proxy
 born: 2026-12-13
 ---
@@ -51,6 +51,12 @@ The entry crate's `dstorage.dll` loads into 0.10.1, hands every DirectStorage ca
 - `dumpbin /exports` on the built DLL, listing the four names.
 - Unit tests for the struct widening, the log line format, the build stamp read from an exe header and its lookup, and the panic guard answering with its fallback.
 - The owner's launch on 0.10.1 with the DLL installed, through the main menu, a track and free roam, then quit. The game behaves as it does without the mod, and `acevo_perf.log` shows the lines above. The stock `dstorage.dll` is copied aside before the install and put back after.
+
+## Changes
+
+- The dependency direction moved out of `deny.toml` into a test in `acevo-core`, `tests/crate_direction.rs`, since cargo-deny refuses a crate named on both its approved list and a deny list with wrappers. A throwaway dependency of `acevo-hook` on `acevo-diag` failed it as `acevo-hook on acevo-diag`, and the rule for code inside the game now names the test.
+- One test written first was wrong about the header layout. Its PE offset of `0xF8` left the signature inside the file, so it now points at `0xFE`, where the signature itself runs past the end.
+- The loader, the clock and the exports only call into Windows or the game's core, so `.cargo/mutants.toml` leaves them out of the mutants gate with that reason, and the owner's launch proves them.
 
 ## Steps
 
