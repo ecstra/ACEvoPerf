@@ -1,0 +1,13 @@
+[package]
+name = "acevo-core"
+description = "Settings, logging, game build checks and the events the diagnostics listen to"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,55 @@
+---
+name: BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full
+kind: bug
+description: other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
+updated: 2026-12-13
+links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
+author: ecstra
+editor: ecstra
+status: open
+severity: bug
+area: graphics
+reported: 2026-12-13
+---
+
+## Problem
+
+In free roam, textures on other cars stay blurry and the ground under the grass is always blurry, while about 700 MB of the video memory budget sits unused. The owner saw it on 2026-12-13 on the reference machine at Ultra view distances, a traffic fire truck among the blurry cars.
+
+## Evidence
+
+- The free roam baseline had video memory at 4.2 to 4.3 GB of a 4.9 to 5 GB budget while textures blurred.
+- At startup the game logs `[Tile Pool] sized to 1024 MB`, a fixed heap for the tiles of streamed texture tiers, sized the same whatever the budget.
+- At the 19:47 hang the tile pool held 16,384 of its 16,384 tiles of 64 KB in use (BUG-001). A full tile pool leaves no room for a sharper tier of any texture until another is dropped.
+- Not yet seen: how full the tile pool runs while driving, and whether the blurry textures are the ones waiting for tiles.
+- 20:24, a free roam exit logged 150,723 passes of texture loads waiting on a tile in 10 s, so the pool was full then.
+
+- 21:12, the first launch of the pool diagnostics at the game's own sizes, the tile pool at 1024 MB. At the menu it held 101 tiles, 6 MB. Ten seconds after free roam loaded it held 15,360 of 16,384 tiles, 94 percent, and it stayed at 94 to 100 percent for the whole 2 min 15 s drive, full at 21:15:10 to 21:15:20, when texture loads passed through the tile wait 6,052,136 times in 10 s with the frames moving. Free roam ran 57.4 fps on average with a 29.0 fps 1 percent low and 17.0 ms GPU busy, and video memory stood at 4.16 to 4.40 GB of a 4.86 to 5.05 GB budget. In the full stretch the frame took 18.1 ms against 17.0 ms just before. The owner's screenshots show the ground under the grass blurry. The logs are in `logs/pools-1-20261213/`.
+- 21:29, the second launch at the game's own sizes, the same route. The tile pool reached 15,341 tiles, 94 percent, ten seconds after free roam loaded and held 92 to 100 percent, full at 21:32:21 to 21:32:41 with 11,198,613 and then 8,092,324 passes through the tile wait in two 10 s stretches. Free roam ran 54.7 fps on average with a 27.7 fps 1 percent low and 17.6 ms GPU busy, a stretch after the full one 43.8 fps at 23.5 ms. Video memory stood at 4.29 to 4.44 GB while the budget fell as low as 4.79 GB, leaving 350 to 680 MB. The owner's screenshots show the ground under the grass sharp in one place and the forest floor smeared in another, taken just after the pool was full. The logs are in `logs/pools-2-20261213/`.
+- 21:35, the first launch with the tile pool at 1280 MB through the game's own `tile_pool_mb`. The game logged `[Tile Pool] sized to 1280 MB (20480 tiles)` and skipped its texture sizing. The streamer filled it to the same 94 to 95 percent, 19,300 to 19,500 tiles, full once, with 1,456,870 passes through the tile wait in 10 s against 6 to 11 million at 1024 MB. Video memory stood at 4.54 to 4.71 GB of a 4.86 to 4.99 GB budget, never over it, and shared memory rose only from about 865 to 875 to 898 MB. Free roam ran 37.3 fps on average with a 20.3 fps 1 percent low and 25.7 ms GPU busy, against 17 ms in the two launches before, the first minute 40.1 fps and the second 33.9. The owner saw the blur for a second before the textures loaded, and the frame rate fall. Whether the pool or a hot laptop did it waits for the repeat. The logs are in `logs/pools-3-20261213/`.
+- 21:40, the repeat at 1280 MB. The pool held 19,134 to 19,721 tiles, 93 to 96 percent, full once with 3,603,378 passes in 10 s. Free roam ran 38.2 fps on average with a 21.1 fps 1 percent low and 25.6 ms GPU busy, as in the launch before. The GPU logged from `nvidia-smi` held 1747 MHz throughout at 67 to 80 C and 81 to 114 W, with no power or thermal slowdown, so heat did not cause it. Video memory stood at 4.58 to 4.71 GB of a 4.93 to 5.06 GB budget. The owner saw blurry textures again, and his screenshot shows the ground beside the road smeared. The logs are in `logs/pools-4-20261213/`.
+- Taken together, on the reference machine a 1280 MB tile pool costs about 8.5 ms of GPU time a frame, 17 to 25.6 ms, with video memory at 93 to 95 percent of the budget and shared memory up only about 30 MB, and it does not clear the blur. A bigger pool is not the fix on a 6 GB card. A guess to check is that near the budget the driver places something the GPU reads every frame in system memory.
+- 21:47, the launch with DirectStorage's GPU decompression disabled through the proxy before the game's first factory call, at the game's own sizing. The game's own memory report put its other objects at 120 MB at the menu against 380 MB in every launch before, and at 407 to 416 MB in free roam against 669 to 680 MB, so DirectStorage held about 260 MB for GPU decompression. The free roam load streamed its track resources in 14.21 s, no slower than before, so the game's requests do not use GPU decompression, which fits the package storing its streamed `.texturemips` files plain. With more free at startup the game's own rule gave a remainder of 3056 MB, so 1222 MB for textures and for meshes, past its 100 MB dead zone, and the tile pool was remade at 1222 MB, 19,552 tiles. It held 93 to 96 percent, full once with 300,495 passes in 10 s. Free roam ran 54.6 fps on average with a 26.9 fps 1 percent low and 17.4 ms GPU busy, as at 1024 MB, with video memory at 4.20 to 4.42 GB of a 4.82 to 5.06 GB budget and the GPU at 1747 MHz with no slowdown. The owner found it smoother, and two of his three screenshots show sharp ground at spots that were blurry in the launches at 1024 and 1280 MB. The logs are in `logs/pools-5-20261213/`.
+- So a bigger tile pool costs frame time only where it leaves the budget short, 1280 MB at 93 to 95 percent of the budget against 1222 MB with about 690 MB still free, and DirectStorage's GPU decompression memory is the room to grow it without that cost.
+- The mesh budget block's words at `+0x80` to `+0xB8` held two pointers, a third that came and went, the 1118 MB budget, a word of 10 and 2000, a 1, and two counts that moved while driving up to 1439 and 1035. None of them is the meshes' use in bytes.
+
+## How the game sizes its pools
+
+Read from the 0.10.1 exe, RVAs from its base.
+
+- At startup the tile pool is made at 1024 MB, 16,384 tiles of 64 KB, through RVA `0x1E92A30`, which logs `[Tile Pool] sized to`.
+- Then RVA `0x1ED5E50` sizes the mesh budget (RVA `0x1E842C0`) and the texture pool (RVA `0x1E844B0`) from a remainder, the budget less what is in use at that moment.
+- The texture pool is `0.8 x 0.5 x remainder`, clamped between a floor of 512 MB (a global at RVA `0x672CE2C`) and a cap at `+0xD3CC` of the streaming object, 1433 MB in the 19:47 session. The 0.8 holds 20 percent of the remainder back as a margin, and the 0.5 splits the rest evenly with the meshes.
+- The result is applied only where it differs from the current size by 100 MB or more. On the reference machine the remainder at startup is 2797 MB, which gives 1118 MB, 94 MB over the 1024 MB the pool starts at, so in most sessions the pool stays at 1024 MB. It was resized only in the two sessions whose remainder was 2897 MB, to 1158 MB.
+- The sizing runs at startup and after a video settings change, never at a load, so a settings change mid session shrinks the pools for good, to 512 MB and a 448 MB mesh budget in the 17:41 session.
+- The `tile_pool_mb` flag skips the sizing and `force_canonical_pool_sizes` takes the cap, both off by default.
+- In free roam the game's own report puts video memory at 4.4 GB of a 5.0 GB budget, 3.6 GB of it its own resources and about 680 MB other objects it does not track, which grow from 380 MB at the menu.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | A development build logs the tile pool's use and the video memory budget every second while driving | | agent | pending |
+| 2 | The owner drives free roam with it, to see the pool full while textures blur | | agent | pending |
+| 3 | A fix spec for the owner's ack, from what that run shows | | agent | pending |
+

@@ -1,0 +1,14 @@
+[package]
+name = "acevo-diag"
+description = "Probes, traces and samplers for development builds, never in a player build"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,754 @@
+# VRAM, streaming and memory budgets on 4 to 6 GB cards: research for the AC EVO 0.10.1 mod
+
+Prepared 13 Dec 2026. Web research only. The game was not touched and nothing was built.
+
+How to read this report:
+
+- **Sources say** marks what a cited page states. Every such claim has its URL next to it.
+- **Inference** marks my own reasoning about what a source means for AC EVO, given the facts in the brief. It has not been checked in the game.
+- Some sources are forum posts or news write-ups. They are labelled *(weak)* where that matters.
+- "The brief" means the facts the parent session gave me: the 1024 MB tile pool, the 0.4/0.4 split of the remaining memory, pools that only shrink after a settings change, the three per-frame free lists, the exit hang, the 128 MB DirectStorage staging buffer, and so on.
+
+---
+
+## 0. Ranked ideas (summary)
+
+The ranking weighs the likely gain on a 4 to 6 GB card in free roam against how feasible the idea is for a proxy `dstorage.dll` that can hook D3D12, DXGI, DirectStorage and Streamline and patch engine code.
+
+| # | Idea | Help on 4 to 6 GB | Feasibility for the mod | Main risk |
+|---|------|-------------------|-------------------------|-----------|
+| 1 | **Budget controller.** Size every streaming pool from a smoothed OS budget minus headroom, not from "free right now". Let pools grow back after a settings change or load. | High. Goes straight at the ~700 MB left idle, the shrink-only pools and the random blur. | High. Hook `QueryVideoMemoryInfo` and the budget-change event. Patch the inputs of the pool sizing call, or call it again. | Too little headroom leads to OS demotion and stutter. |
+| 2 | **Never block on a pool slot.** Retire freed slots by GPU fence value, not by frame index. A loader that finds the pool full defers its request; it does not wait. | High for the exit hang, medium for stalls. | Medium to high. Patch the wait, or make the retirement poll `ID3D12Fence::GetCompletedValue`. | Freeing a slot the GPU still reads gives corruption or device removal. |
+| 3 | **Controlled degradation.** One global (or per-category) mip-bias controller with high and low water marks and hysteresis. It gives up far terrain and vegetation first and protects the player car and the road. | High for visual consistency. Blur becomes even and predictable. | Medium. The streamer is already GPU-feedback driven (0.7), so the bias belongs in its wanted-mip computation. | Blur that is too uniform. Oscillation if the hysteresis is too tight. |
+| 4 | **One shared streaming budget.** Textures, meshes and the tile pool share one budget and one priority order (cached first, then textures, then meshes). The tile pool grows and shrinks in heap chunks instead of a fixed 1024 MB. | High in principle: it reclaims a static split that may sit idle. | Medium to low. This is deep engine work. | Big change, with regressions likely. |
+| 5 | **DirectStorage hygiene.** Check whether GDeflate is used at all. Don't pay for unused GPU-decompression VRAM buffers. Size queues to 2x in flight. Use a high-priority queue for visible misses and a low one for prefetch. Use requests of 64 KiB or more and batch submits. | Medium: 0 to ~256 MB of VRAM, fewer stalls when the queue is full. | High. This is the proxy's home ground. | Low. GPU decompression on RTX 20/30 has a history of frame-time cost. |
+| 6 | **Residency priorities.** HIGH for render targets, depth and UAV heaps and for hot buffers. NORMAL or LOW for streaming and cache heaps. Keep different priorities in different heaps. Set a video memory reservation. | Medium. Insurance: when the OS does demote, it demotes the cache instead of the G-buffer. | High. Hook `CreateHeap` and `CreateCommittedResource` and call `SetResidencyPriority`. | Low. These are only hints. |
+| 7 | **DLSS preset policy on RTX 20/30.** Use preset K (or J) instead of M or L. Free DLSS memory on mode changes. | Medium on GPU time (about 1.4 to 2.5 ms on an RTX 3060 at 1080p output), small on VRAM (~30 MB). | Very high. Hook `slDLSSSetOptions`. | A slight change in image quality. |
+| 8 | **Upscaler mip bias.** On small cards, clamp the DLSS texture bias to `log2(render/display)` instead of `log2(render/display) − 1`, at least for terrain and vegetation. | Medium. Cuts the wanted top mips where they matter least. | High. The game's own TextureSharpness slider, a sampler hook, or a shader-constant patch. | Visible softening. Moiré trade-off. |
+| 9 | **Terrain-specific caps.** Cap the top mip or tier of far terrain by distance. In the long run, a terrain virtual texture with a fixed physical cache. | Potentially large: 27 GB of terrain textures is the biggest stream. | Caps: medium. A virtual texture: very low for a mod. | Visible ground blur if the cap is too close. |
+| 10 | **Render-target budget.** Shadow cascades, reflection cubemaps and mirror targets sized by VRAM tier. Transient aliasing. | Medium: tens to hundreds of MB. | Medium for resizing via existing settings or patches. Very low for real aliasing. | Shadow and reflection quality. |
+| 11 | **Audit GPU_UPLOAD (ReBAR) and other VRAM-resident upload heaps.** | Unknown. Possibly tens to hundreds of MB. | High to check (hook heap creation). | Low. |
+
+The most effective package, as an inference: **1 + 2 + 3 + 6** gives "use the memory you have, never hang, degrade evenly, and if the OS still intervenes it takes the right things". **5 and 7** are cheap side wins. **4 and 9** are the large structural wins and are worth it only if 1 to 3 leave memory idle or textures blurry.
+
+---
+
+## 1. The ideas in detail
+
+### Idea 1. A budget controller that follows the OS budget (smoothed) and lets pools grow back
+
+**What it does.** It replaces "size the pools once, at load or settings change, from whatever is free at that moment" with a controller. The controller:
+
+- reads the process budget,
+- smooths it (a rolling minimum),
+- subtracts headroom,
+- subtracts the measured non-streaming usage,
+- hands the rest to the streaming pools,
+- re-evaluates continuously, both shrinking and growing.
+
+**Sources say:**
+
+- The budget is per process and volatile. The app "can be notified when the budget changes", and going over it means "the process will be intermittently frozen … and/or the creation APIs will return failure" (https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency).
+- `RegisterVideoMemoryBudgetChangeNotificationEvent` exists so apps can wait on an event instead of polling `QueryVideoMemoryInfo` (https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-registervideomemorybudgetchangenotificationevent).
+- A Nixxes senior graphics programmer (Spider-Man, Spider-Man 2, Ghost of Tsushima memory work) writes the following (https://hvonck.com/blog/series/from-committed-to-demoted/fctd-12-advanced-budgets-and-demotion/):
+  - The budget "is extremely volatile … I've seen systems where every second the budget would ping-pong between two values more than a gigabyte apart".
+  - Don't use it directly. Use "a smoothed out version … or, my favourite, a rolling minimum".
+  - Headroom: "80 to 90 percent [of budget] works well in practice", or "a fixed amount … 256 to 512 megabytes has worked well when the engine can react quickly".
+- Unreal's D3D12 backend targets 90% of the DXGI budget "to account for some fragmentation", a value that "came from Microsoft 9 years ago". An Epic engineer says "it's probably safe to go up to the limit, or get very close to it" (https://forums.unrealengine.com/t/dx12-vram-budget/2616586).
+- Unreal offers `D3D12.AdjustTexturePoolSizeBasedOnBudget`, which lowers the texture pool when the app is over the OS budget (https://unrealdirective.com/resources/console-variables/d3d12-adjusttexturepoolsizebasedonbudget/).
+- Unreal's streamer keeps a "Safety Pool" (`MemoryMargin`) as hysteresis (https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-metrics-in-unreal-engine):
+  - "If the memory available fluctuates cyclically by an amount under this value, the texture streamer will stabilize its streaming pool to the maximum taken by this fluctuation."
+  - If not, "the texture streamer will constantly adapt its budget, possibly creating infinite cycles of streaming textures in and out."
+- AMD lists "User changing resolution/quality settings" as a cause of oversubscription. It advises to poll the budget each frame or register for the callback (https://gpuopen.com/download/GDC2017-D3D12-And-Vulkan-Done-Right.pdf).
+- NVIDIA says to respond to budget changes and to cap settings based on available memory (https://developer.nvidia.com/blog/advanced-api-performance-memory-and-resources/ ; https://developer.download.nvidia.com/gameworks/events/GDC2016/AdvancedRenderingwithDirectX11andDirectX12.pdf).
+- Microsoft's D3D12 residency sample uses 95% of the budget (https://github.com/microsoft/DirectX-Graphics-Samples/blob/master/Samples/Desktop/D3D12Residency/src/D3D12Residency.cpp).
+- D3D12MA falls back to 80% of capacity when no budget is available (https://gpuopen-librariesandsdks.github.io/D3D12MemoryAllocator/html/optimal_allocation.html).
+- iRacing recommends setting its VRAM cap "20% below your maximum available" (https://support.iracing.com/support/solutions/articles/31000172032-manually-setting-ram-and-vram-allocated-to-the-sim).
+- AC EVO's own notes:
+  - 0.8 introduced "dynamically resizable texture and mesh streaming pools [that] operate against a real-time VRAM budget" (https://steamcommunity.com/app/3058630/allnews/).
+  - 0.10 "changed texture pool sizing strategy and safe margin on lower-end cards" (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/).
+
+**Headroom numbers seen in sources:**
+
+| Source | Target |
+|---|---|
+| Unreal D3D12RHI (from Microsoft) | 90% of budget |
+| D3D12 residency sample | 95% of budget |
+| Nixxes (Vonck) | 80 to 90% of a rolling-minimum budget, or 256 to 512 MB fixed |
+| D3D12MA without budget info | 80% of capacity |
+| iRacing | 80% of maximum |
+| Unreal texture pool default | `PoolSizeVRAMPercentage=70` → about 63% of budget (forum post above) |
+
+**Inference for AC EVO:**
+
+- The brief says sizing is redone at every load and settings change "from whatever is free at that moment", and that pools then never grow back. That is the classic failure Unreal's safety pool and Vonck's rolling minimum are meant to avoid, run backwards. A one-off reading taken while the previous level, the old render targets or a cached DLSS instance are still alive (see idea 7) under-reads, and nothing ever corrects it.
+- The same mechanism plausibly explains "~700 MB of budget unused while textures blur". Other plausible reasons are in idea 4.
+- For the 6 GB laptop: budget 5226 MB at startup, 4.9 GB later. With a rolling minimum of ~4.9 GB:
+  - 90% → ~4.4 GB target,
+  - 4.9 GB − 384 MB → ~4.5 GB.
+- Concretely, the mod can:
+  1. Keep its own budget thread. Wait on the budget-change event, keep a rolling minimum over something like 5 to 10 s, and compute `target = min(rollmin × 0.9, rollmin − 384 MB)`.
+  2. Feed the engine a stable number. The `vram_budget_mb` flag shows the engine reads an overridable budget, so hooking `QueryVideoMemoryInfo` to report the smoothed budget is cheap.
+  3. Find the function that does `remainder × 0.4` and call it, or patch it, so it runs after the previous level's frees have retired (fence-checked). Let it re-run, with hysteresis, whenever headroom has stayed above a threshold for a few seconds. That is how the pools grow back.
+- Rule of thumb from Unreal's safety-pool note: the grow threshold must be larger than the normal fluctuation, or streaming oscillates.
+
+**Risk.**
+
+- Too aggressive and the OS demotes heaps, with the stutter described under idea 6. Microsoft says the over-budget kernel behaviour is "an extreme last resort" not to rely on (https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency).
+- If the engine's resize path copies (allocates new, then frees old), growing can spike memory. Unreal hit exactly that with Nanite pool resizing (see 2.1). Grow in steps, at quiet moments.
+
+---
+
+### Idea 2. Never block a loader on a pool slot; retire by fence, not by frame
+
+**What it does.**
+
+- Freed slots become reusable as soon as the GPU fence that last used them has completed. This is checked with `GetCompletedValue()` from any thread, independent of whether the main loop presents frames.
+- A loader that finds the pool full defers or cancels its request and returns. It never waits for frames.
+
+**Sources say:**
+
+- id Tech 5's virtual texturing: "this is a real-time app... so no blocking allowed. Cache handles hits, schedules misses to load in background" (https://mrelusive.com/publications/presentations/2009_siggraph/05-JP_id_Tech_5_Challenges.pdf).
+- Intel's Sampler Feedback Streaming sample (https://github.com/GameTechDev/SamplerFeedbackStreaming):
+  - Has "no explicit GPU-side synchronization between the queues, so rendering frame rate is not dependent on completion of copy commands".
+  - Delays evictions "a frame or two depending on swap chain buffer count", and "if a tile is needed before the eviction delay completes, the tile is simply rescued from the pending eviction data structure instead of being re-loaded".
+- Titanfall 2 (https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2017/Presentations/Barb_Chad_EfficientTextureStreaming.pdf):
+  - Keeps memory accounting across a latency window of frames.
+  - If a load can't begin, "failure eventually gets the memory back".
+  - It plans loads for later when there is no room, caps the in-flight count, and "Do not drop something unless you are loading something more important!"
+- Microsoft: "Evict must be called after the GPU finishes executing a command list that references the object", which is a fence condition, not a frame-count condition (https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device-makeresident).
+
+**Inference for AC EVO.**
+
+- The brief describes a classic lock cycle:
+  - slots return through three per-frame lists (frame index mod 3),
+  - a loading task waits for a slot,
+  - the main thread waits for that task,
+  - so frames stop and the slots never return.
+- Two minimal fixes, either of which breaks the cycle:
+  1. **Fence-based retirement.** Tag each freed slot with the fence value of the frame that last used it. Let any thread, including the waiting loader, move entries whose fence is complete into the free list. The three-list structure can stay; only the trigger for draining changes.
+  2. **Non-blocking acquire.** When no slot is free, return "deferred" to the streamer: keep the lower tier and retry later. On level exit, cancel streaming requests outright instead of completing them.
+- Fix 1 is a smaller patch if the wait loop can be found. Fix 2 also removes in-game stalls when the pool is full.
+
+**Risk.** Retiring early is a GPU use-after-free. Device-hung errors are already being reported in free roam: `DXGI_ERROR_DEVICE_HUNG` in `FastFileStore::update` and `FastGpuUploadBufferStore::update`, and "DirectStorage fence retrieval failed" (https://steamcommunity.com/app/3058630/discussions/0/572682981909559295/ *(weak: one user's log)*). Retirement must key on the right queue's fence; DirectStorage copies run on their own queue.
+
+---
+
+### Idea 3. Even, controlled degradation under pressure (instead of random blur)
+
+**What it does.**
+
+- When the wanted set doesn't fit, it raises a bias step by step, globally or per category. Far terrain and vegetation go first, then props, then other cars. The player car, the road and the cockpit stay protected.
+- It lowers the bias only when the pool has stayed under a low-water mark for a while.
+- It never drops a resident tier unless the replacement is more important.
+
+**Sources say:**
+
+- id Tech 5 handles oversubscription in exactly this way (https://mrelusive.com/publications/papers/Software-Virtual-Textures.pdf):
+  - "If that number is greater than a high water mark, the system is considered oversubscribed and the LOD bias used when generating feedback, is incremented. If the number is less than a low water mark … decremented."
+  - "This mechanism backs off of detail, without thrashing, for views where enough detail cannot be supplied, but then adds the detail back as soon as the system is not strained."
+  - Replacement order: finest mips first, then least recently used. The coarsest page is always pinned.
+- Unreal (https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-configuration-in-unreal-engine ; https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-metrics-in-unreal-engine):
+  - `r.Streaming.UsePerTextureBias` gives "each texture … its own mip bias, ranging from 0 to MipBias, depending on the budget computation".
+  - The metrics page says the streamer picks the textures to reduce "to minimize visual impact … Only the least amount of textures will be affected and the effect is localized".
+  - Its global `MipBias` deliberately does not apply to landscape textures.
+- Unity (https://docs.unity3d.com/2023.2/Documentation/Manual/TextureStreaming.html ; https://docs.unity3d.com/2023.2/Documentation/Manual/TextureStreaming-API.html):
+  - Under budget pressure it discards unused mips first, then reduces levels in priority order.
+  - Priority works "roughly [as] a mipmap offset". A "Max Level Reduction" floor (default 2) is never exceeded, even at the cost of going over budget.
+- Titanfall 2 (https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2017/Presentations/Barb_Chad_EfficientTextureStreaming.pdf):
+  - Priority = screen coverage ÷ texel count. "Coarser always >= finer".
+  - Caps of 16 MiB dropped per frame and 8 textures queued.
+- AMD: "Dropping top mips — saves ~70% memory — little visual difference if done dogmatically, no visual difference if done intelligently" (https://gpuopen.com/download/GDC2017-D3D12-And-Vulkan-Done-Right.pdf).
+- AC EVO itself:
+  - 0.7 made the streamer GPU-feedback based (https://ac-evo.de/2026/06/03/version-0-7-update/).
+  - 0.10 added "texture streamer hysteresis fix: resident-tier priority bonus and drop grace period" (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/).
+- Players reported textures "permanently stuck at super low quality" on roads, walls and ads before 0.10 (https://steamcommunity.com/app/3058630/discussions/0/573795560006573450/ *(weak)*).
+
+**Inference for AC EVO.**
+
+- "Blur at random while budget sits idle" suggests per-texture decisions made under a fixed (too small) pool. Each new request evicts whatever ranks lowest at that moment, so different textures blur on different frames.
+- An id-style controller with water marks on the pool fill level turns that into a slow, uniform step. Bias +1 on far categories saves about 75% of those textures' top level.
+- The `texture_tier0` flag and the "live textures with 2+ tiers" dump show that tiers exist. The bias can be applied at tier granularity.
+- The 0.10 "resident-tier priority bonus and drop grace period" is already hysteresis. What's missing is a global feedback loop with water marks and a category order.
+
+**Risk.**
+
+- Wrong category data (for example, road decals tagged as terrain) blurs the most visible surfaces.
+- Hysteresis needs time constants of seconds, not frames.
+
+---
+
+### Idea 4. One shared streaming budget (textures + meshes + tile pool) with one priority order
+
+**What it does.** It drops the fixed split (tile pool 1024 MB + mesh 0.4 + texture 0.4 of the remainder). Instead, one streaming budget serves all three through a single priority list. Unused mesh budget becomes texture budget and the other way round. The tile pool is made of several smaller heaps that can be created and destroyed as the budget allows.
+
+**Sources say:**
+
+- Unreal: by default "Mesh and texture share the same pool" (`r.Streaming.PoolSizeForMeshes = -1`). With `r.Streaming.PrioritizeMeshLODRetention`, "textures are always lower priority and get streamed out first" (https://forums.unrealengine.com/t/skeletal-mesh-streaming-failing-to-stream-in-higher-lods/2733138 ; https://forums.unrealengine.com/t/mutable-vram-consumption-and-mesh-streaming/2715770).
+- Nanite's pool can be resized at runtime (https://forums.unrealengine.com/t/is-changing-r-nanite-streaming-streamingpoolsize-at-runtime-production-safe/2836829):
+  - The normal path makes a new allocation, which gives a "Temporary peak in memory usage when both allocations need to be live at the same time". A licensee hit out-of-memory on console from this.
+  - The reserved-resource path "commits or decommits physical pages instead of reallocating, so the transient spike goes away". It needs Tiled Resources Tier 2.
+- Intel's SFS sample saw `UpdateTileMappings` CPU cost grow with heap fragmentation on non-Intel GPUs. The workaround spreads streaming resources across "multiple small heaps (vs. a single large heap)" (https://github.com/GameTechDev/SamplerFeedbackStreaming).
+- NVIDIA: align updates to placed or tiled resources at 2 MB granularity. Move `UpdateTileMappings` to an async copy queue. Avoid explicit NULL unmaps; remap instead (https://developer.nvidia.com/blog/advanced-api-performance-memory-and-resources/).
+- Microsoft: the per-tile partial residency technique with "inter-frame reuse" is the intended design for streaming resources (https://learn.microsoft.com/en-us/windows/win32/direct3d12/memory-management-strategies).
+
+**Inference for AC EVO.**
+
+- Possible causes of the idle ~700 MB, to be checked by logging each pool's used versus capacity:
+  - the mesh budget is under-used while the texture pool is full,
+  - the tile pool is partly empty,
+  - pools were frozen at a low value at the last load or settings change (idea 1),
+  - the 0.10 "safe margin on lower-end cards".
+- If the culprit is the split, a full unification is deep work. A cheaper intermediate step: rebalance the two budgets periodically from measured demand, inside the same total.
+- The tile pool is already a tiled heap, so growing it in heap chunks (say 64 or 128 MB) is natural. Each tile is 64 KB. `dx12_instances_tiled` shows the engine already maps tiles at runtime.
+
+**Risk.** This is the largest engine change on the list. Pool resizing during gameplay can cause hitches or memory spikes, so do it behind load screens or in small steps (Epic's advice above).
+
+---
+
+### Idea 5. DirectStorage hygiene
+
+**What it does.** Five things:
+
+1. Find out from logs whether the game issues GDeflate requests.
+2. If it doesn't, stop DirectStorage from setting up GPU-decompression VRAM buffers.
+3. If it does, decide CPU or GPU decompression by GPU class.
+4. Size and prioritise the queues correctly.
+5. Keep requests at 64 KiB or more and submit in batches.
+
+**Sources say:**
+
+- GPU decompression uses "two additional staging buffers in VRAM … Each of these staging buffers is allocated to the size set via `SetStagingBufferSize()`". Uncompressed and CPU-decompressed data flows through "one system memory buffer, and another in an upload heap" (https://github.com/microsoft/DirectStorage/blob/main/Docs/DeveloperGuidance.md).
+- "If the destination is a GPU resource, then some but not all of the staging buffers will be allocated from VRAM" (https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/nf-dstorage-idstoragefactory-setstagingbuffersize).
+- DirectStorage 1.4 `CreateQueue1`: "A device only gets GPU decompression and GACL resources, including the VRAM staging buffers …, for the formats … that its queues declare". With the older `CreateQueue`, "DirectStorage is ready for all of them … setting up GDeflate decompression on every device that had a queue" (same DeveloperGuidance page).
+- `DSTORAGE_CONFIGURATION.DisableGpuDecompression` "will force the runtime to use the CPU" (https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ns-dstorage-dstorage_configuration).
+- Each request records `CompressionFormat` in `DSTORAGE_REQUEST_OPTIONS` (https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ns-dstorage-dstorage_request_options).
+- Queues (DeveloperGuidance):
+  - Enqueue on a full queue "suspend[s] the thread until a slot becomes available. The suspension could easily be several milliseconds."
+  - Recommended capacity is "~2x your expected maximum number of elements in the queue".
+  - Read at least 32 KiB per request. Submit in batches with one fence or status at the end.
+  - Don't create queues per batch.
+  - Queues have LOW, NORMAL, HIGH and REALTIME priorities (https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ne-dstorage-dstorage_priority).
+- Staging size:
+  - NVIDIA: "a 128-MB staging buffer size is a reasonable default. Smaller GPUs may require less" (https://developer.nvidia.com/blog/accelerating-load-times-for-directx-games-and-apps-with-gdeflate-for-directstorage/).
+  - Intel: 128 MB "provided a good balance". Keep requests above 64 KB. Use the maximum queue capacity. Maximise requests per submit. "Lower performance platforms may benefit from a smaller staging buffer" (https://www.intel.com/content/www/us/en/developer/articles/news/directstorage-on-intel-gpus.html).
+  - AMD: "Staging buffer size should be >= 256MiB for best performance" (https://gpuopen.com/download/GDC-2023-DirectStorage-optimizing-load-time-and-streaming.pdf).
+- NVIDIA also notes contention between DirectStorage queues and the app's own queues on Windows 10, and says: "we recommend throttling back DirectStorage reads" if overlap hurts the game (same NVIDIA blog).
+- DirectStorage 1.3 `EnqueueRequests` can make DirectStorage wait on a D3D12 fence before GPU work, for example to order loads after `UpdateTileMappings` (https://devblogs.microsoft.com/directx/directstorage-1-3-is-now-available/).
+- What went wrong in ports:
+  - **Ratchet & Clank** (GDeflate GPU decompression): on an RTX 4080 at 4K, deleting the DirectStorage DLLs raised the average from 118.6 to 129.7 fps and the 1% low from 85 to 107.4 (+26%). AMD was unaffected (https://www.tomshardware.com/news/directstorage-bug-destroys-frame-rates-in-ratchet-and-clank-rift-apart). On a SATA SSD with DirectStorage on, the RTX 4080 lost 23% average and 32% 1% low at 1080p (https://www.computerbase.de/artikel/gaming/ratchet-und-clank-rift-apart-benchmark-test.85001/seite-4). PCGamingWiki: GPU decompression "may still produce worse performance in all but the most powerful GeForce GPUs" (https://www.pcgamingwiki.com/wiki/Ratchet_%26_Clank%3A_Rift_Apart). Nixxes split the work: GDeflate on the GPU for large textures, LZ4 on the CPU for small assets and the mip tail (https://www.digitalfoundry.net/articles/digitalfoundry-2023-can-ratchet-and-clank-rift-apart-on-pc-match-and-exceed-the-ps5-experience). They also added "adaptive streaming based on live measurement of the available hardware bandwidth" (https://www.nixxes.com/project/ratchet-clank-rift-apart/).
+  - **Forspoken** used DirectStorage without GPU decompression. Loads were 4.1 s versus 5.4 s on a 12900K and 6.8 s versus 11.7 s on a Ryzen 5 3600. A streaming bug read 500 MB/s for minutes (90 GB in 3 minutes) with the camera still. On 8 GB GPUs "textures never load in properly" (https://www.digitalfoundry.net/articles/digitalfoundry-2023-forspoken-pc-tech-review).
+  - A 2026 retest *(article paywalled, search snippet only)*: an RTX 4060 still sees worse 1% lows with GPU decompression, while Blackwell cards are fine (https://www.tomshardware.com/pc-components/gpus/testing-directstorage-with-gpu-decompression-do-blackwell-gpus-have-the-upper-hand).
+
+**Inference for AC EVO.**
+
+- Step 0 is a log line in the proxy: count requests by `CompressionFormat` and destination type.
+  - **No GDeflate.** Any VRAM that DirectStorage reserved for GPU decompression is pure waste: up to 2 × staging = 256 MB at 128 MB staging, on a 6 GB card. If the proxy ships the DS 1.4 runtime, it can turn the game's `CreateQueue` into `CreateQueue1` with format NONE. Measure `CurrentUsage` before and after factory and queue creation to see what is actually allocated. The docs don't say whether the allocation is eager or lazy.
+  - **GDeflate used, on RTX 20/30 or laptop GPUs.** The R&C history argues for trying `DisableGpuDecompression` and measuring 1% lows, since the game is GPU bound at 17 ms in free roam.
+- The 0.9.1-era staging cap probably worked through this VRAM-staging path. This is inference: the docs say non-GPU-decompression staging lives in system memory and upload heaps.
+- With 32 GB of free-roam content, request sizing and batching matter. The 0.10 note "chunks huge file sizes" was about audio banks; texture tier requests should be 64 KiB or larger and batched.
+- Give visible misses a HIGH-priority queue and prefetch a LOW one. During GPU-bound stretches, throttle prefetch submissions (NVIDIA's advice above).
+- The community suspicion of DirectStorage for the Nordschleife stutters is unproven *(weak)*.
+
+**Risk.** Low, if every change is logged and measured. Mixing a newer DirectStorage runtime with the game's expectations needs testing; the 0.9 mod already shipped a newer DirectStorage (https://github.com/ecstra/ACEvoPerf).
+
+---
+
+### Idea 6. Residency priorities, heap separation and a reservation
+
+**What it does.** It uses `SetResidencyPriority` on heaps and committed resources:
+
+- HIGH for render targets, depth, UAVs and per-frame constant or instance buffers,
+- NORMAL for resident lower tiers,
+- LOW for cached or over-budget streaming heaps,
+
+and it keeps resources of different priority out of the same heap. It also calls `SetVideoMemoryReservation` with roughly the "low settings" footprint.
+
+**Sources say:**
+
+- Default priorities already favour render targets, depth and UAVs. Apps should raise "a few exceptional heaps" or override with their own buckets. A reservation equal to "the user-specified 'low' graphics settings" helps the kernel under pressure (https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency ; https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-setvideomemoryreservation).
+- Demotion works on whole heaps. "When silently migrated, the whole allocation is affected and all resources associated with it … If every memory block contains a critical resource, you will always loose." Create critical resources committed with high priority (https://gpuopen.com/download/MemoryManagementInAPEX_v2.pdf).
+- D3D12MA says the same: a custom pool with `D3D12_RESIDENCY_PRIORITY_HIGH` for render targets, depth and UAVs, created committed, "can minimize the chance that an entire large heap is demoted" (https://gpuopen-librariesandsdks.github.io/D3D12MemoryAllocator/html/optimal_allocation.html). AC EVO switched to D3D12MA in 0.7 (https://ac-evo.de/2026/06/03/version-0-7-update/).
+- What demotion costs:
+  - Digital Foundry on Ratchet & Clank: closing about a dozen background programs gave "a significant (25-50 percent) boost in frame-rates, as the GPU was able to keep more data in VRAM rather than slower system memory" (https://www.digitalfoundry.net/articles/digitalfoundry-2023-ratchet-and-clank-rift-apart-pc-tech-analysis).
+  - Ghost of Tsushima: PCIe 3.0 x8 gives "very poor frame-time performance" (https://www.digitalfoundry.net/articles/digitalfoundry-2024-ghost-of-tsushima-on-pc-delivers-impressive-upgrades-over-ps5).
+  - Snowdrop's GDC 2024 talk is about diagnosing "VRAM overcommitment issues coming from OS automatic resource demotion" with Windows Performance Analyzer (https://gdcvault.com/play/1034288/Advanced-Graphics-Summit-DX12-Memory).
+- Nixxes ships a manager that, near the limit, moves "stuff that's not necessary for a specific scene" to system RAM (https://www.digitalfoundry.net/articles/digitalfoundry-2024-the-big-horizon-forbidden-west-pc-tech-interview). Their GPC 2024 talk covers "automatically transferring low-priority resources to and from system memory" (https://graphicsprogrammingconference.com/archive/2024/).
+- `EnqueueMakeResident` with `D3D12_RESIDENCY_FLAG_DENY_OVERBUDGET` returns `E_OUTOFMEMORY` instead of going over budget (https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_residency_flags). `MakeResident` is synchronous and belongs on worker threads (https://gpuopen.com/download/Practical_DX12_Programming_Model_and_Hardware_Capabilities.pdf).
+
+**Inference for AC EVO.** In order of effort:
+
+1. Hooking `CreateHeap`, `CreateCommittedResource` and `CreatePlacedResource` to classify heaps by flags is low risk: render-target or depth flags, UAV flags, the tile-pool heap, D3D12MA block heaps. Then call `SetResidencyPriority` on them.
+2. Setting a reservation costs a single call.
+3. A full Nixxes-style sysmem overflow manager is not realistic for a mod. Good priorities get part of the benefit for free when the OS does intervene.
+
+**Risk.** Low. Priorities are hints, and Vonck calls them a "last line of defence" (https://hvonck.com/blog/series/from-committed-to-demoted/fctd-12-advanced-budgets-and-demotion/).
+
+---
+
+### Idea 7. DLSS preset policy on RTX 20/30, and freeing DLSS memory on changes
+
+**Sources say:**
+
+- DLSS SR VRAM at 1080p output (https://raw.githubusercontent.com/NVIDIA/DLSS/main/doc/DLSS_Programming_Guide_Release.pdf):
+  - Presets E/F: 59 MB
+  - J/K: 85.8 MB
+  - L: 117.4 MB (RTX 30/20)
+  - M: 119.3 MB
+  - At 1440p: K 143.5 MB, L ~204 MB.
+- GPU time at 1080p output on an RTX 3060 (Performance mode): E/F 0.60 ms, J/K 1.45 ms, L 3.96 ms, M 2.81 ms (same guide).
+- Defaults: "Preset K: Default preset for DLAA/Balanced/Quality … Preset L: Default … UltraPerformance … Preset M: Default … Performance. Preset M is peak performant on RTX 40 series GPUs and above" (same guide).
+- NVIDIA: RTX 20 and 30 "lack native FP8 support, so Models M and L carry a heavier performance impact" and those users "may prefer to remain on Model K" (https://www.nvidia.com/en-us/geforce/news/dlss-4-5-super-resolution-available-now/).
+- Measured costs: RTX 3080 Ti, 1440p without RT, preset K 108 fps versus M 86 fps (https://www.techspot.com/news/110835-dlss-45-improved-visuals-come-20-performance-cost.html). RTX 3070 at 4K Performance: M is 18% and L 27% slower than K (https://www.digitalfoundry.net/features/dlss-4-5-preset-l-tested-how-good-can-a-4k-upscale-from-720p-look).
+- Streamline exposes per-mode presets in `sl::DLSSOptions` (`performancePreset`, `ultraPerformancePreset` and so on), set via `slDLSSSetOptions`. `eDefault` follows the above. Setting the mode to off "does NOT release any resources, for that please use `slFreeResources`" (https://github.com/NVIDIA-RTX/Streamline/blob/main/include/sl_dlss.h ; https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md).
+- At the NGX level, `ReleaseFeature` caches memory unless `NVSDK_NGX_Parameter_FreeMemOnReleaseFeature` is set (DLSS guide 3.14).
+- AC EVO 0.10 moved DLSS to Streamline 2.12 with DLSS 4.5 support (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/).
+
+**Inference for AC EVO.**
+
+- If the game leaves presets on `eDefault` and the user picks DLSS Performance, an RTX 3060 runs preset M. That costs about 1.4 ms more than K at 1080p on a desktop 3060, likely more on the laptop part, against a 17 ms GPU-bound frame.
+- Forcing K on GPUs without FP8 is a one-hook change. Read the adapter or architecture first.
+- Separately: if a settings change recreates the DLSS feature, the old instance's memory may still be cached when the pools are re-sized. That is one plausible contributor to the shrink-after-settings-change behaviour, and it ties into idea 1.
+- DLSS Frame Generation isn't available on RTX 30. DLSS 5 "neural rendering" is heavy: PCGH calls free roam "a slideshow" with it on (https://www.pcgameshardware.de/Assetto-Corsa-EVO-Spiel-75046/Specials/Assetto-Corsa-EVO-Early-Access-010-Free-Roam-Eifel-Hands-on-Review-DLSS-5-1562206/).
+
+**Risk.** Low. The image differs slightly from M. Users who force presets in the NVIDIA app override the game anyway.
+
+---
+
+### Idea 8. Upscaler mip bias on small cards
+
+**Sources say:**
+
+- NVIDIA recommends `bias = NativeBias + log2(RenderX / DisplayX) − 1.0 + ε`, which is −2 in Performance mode. Content may use a less aggressive bias "but without going above log2(Render XResolution / Display XResolution)" (DLSS guide §3.5, https://raw.githubusercontent.com/NVIDIA/DLSS/main/doc/DLSS_Programming_Guide_Release.pdf).
+- AC EVO 0.10 added "TextureSharpness: … a new user selectable texture sharpness filter [-1,1] to offset mip bias of albedo textures" (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/).
+- Unreal's streaming `MipBias` exists "to accommodate a low streaming pool" (https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-configuration-in-unreal-engine).
+
+**Inference.**
+
+- Every −1 of sampling bias makes a feedback-driven streamer want the next finer mip, about 4× the texels for surfaces at the limit.
+- On 6 GB cards, running terrain, vegetation and far props at `log2(ratio)` instead of `log2(ratio) − 1` is within NVIDIA's stated bounds and lowers the wanted set. Keep the extra −1 for the car, the road and signage.
+- If the feedback pass computes wanted mips with the same bias as sampling, changing the bias also changes demand. That needs to be confirmed in code.
+
+**Risk.** Softer textures, which the owner's eye test will judge.
+
+---
+
+### Idea 9. Terrain: distance caps now, virtual texturing later
+
+**Sources say:**
+
+- Far Cry 4's adaptive virtual texture (https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2015/presentations/Chen_Ka_AdaptiveVirtualTexture.pdf):
+  - covers a 10 × 10 km world at 10 texels/cm, 64 m sectors, with near sectors getting larger virtual images,
+  - total memory 220 MB (202 MB physical cache, 16 MB indirection),
+  - GPU cost 0.5 to 1 ms when caching,
+  - spreads page rendering over frames, sorted from low to high mip,
+  - upsamples mip 1 while mip 0 is pending.
+- id's RAGE virtual texture (https://mrelusive.com/publications/papers/Software-Virtual-Textures.pdf):
+  - the physical page pool is typically 4096² with 1024 pages, 40 MB across three BC textures,
+  - feedback buffers "more than a 10x factor smaller" than the screen are fine, at about 0.5 ms of CPU for 80 × 60.
+- Snowdrop/Avatar packages 26.7 GB of textures. On Series S, a JIRA titled "Texture streamer memory drops below 500mb after 5 hours of gameplay" led to:
+  - BVH streaming distance cut from 4 km to 1 km (~300 MB),
+  - post-process and TAA output resolution reduced (~150 MB),
+  - lower texture-streamer safety thresholds
+
+  (https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Simmons_Joshua_Upgrading_the_Snowdrop.pdf).
+- Unreal and Unity both treat terrain specially: no global bias on landscape in Unreal (texture streaming configuration link above), and no mip streaming on terrain in Unity, "because Unity needs the highest resolution mipmap levels at all times" (https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/textures/texture-loading/texture-streaming/introduction).
+
+**Inference for AC EVO.**
+
+- 27 GB of generated terrain textures in a mip-chain or tier scheme is the single largest stream. In a driving game, terrain far from the road is low value per byte.
+- A distance-based tier cap for terrain beyond some radius (for example, no top tier beyond 150 to 300 m) is a contained patch if terrain textures can be identified.
+- A real terrain virtual texture with a fixed physical cache is the right long-term design. It is not realistic for a mod.
+
+**Risk.** Ground blur close to the road if the radius is too small. Pop as the radius moves; use a dithered or blended transition.
+
+---
+
+### Idea 10. Render-target and other fixed costs
+
+**Sources say:**
+
+- Frostbite FrameGraph transient aliasing on a Battlefield 4 frame (https://www.slideshare.net/slideshow/framegraph-extensible-rendering-architecture-in-frostbite/72795495 ; https://www.gdcvault.com/play/1024612/FrameGraph-Extensible-Rendering-Architecture-in):
+  - 720p: 147 MB → 80 MB on DX12 PC,
+  - 4K: 1042 MB → 472 MB.
+- Microsoft lists "Shadow buffers, deferred rendering resources, post-processing resources" as the "Re-used Resources" class for intra-frame aliasing (https://learn.microsoft.com/en-us/windows/win32/direct3d12/memory-management-strategies).
+- NVIDIA: don't over-reuse placed render-target and depth-stencil resources. Clears and metadata make the switches costly (DX12 Do's and Don'ts, mirrored at https://blog.csdn.net/pizi0475/article/details/104849651).
+- Doom Eternal: dropping shadow quality one notch lets texture-pool size go up a notch on a 6 GB RTX 2060 "with zero perceivable impact on shadows" (https://www.pcgamer.com/doom-eternal-best-settings/).
+- AC EVO's own changes:
+  - motion blur rewritten "to save video memory",
+  - GI 160 → 18 MB at Spa,
+  - "reduced mirror and cubemap vegetation cost",
+  - up to 1 GB saved with vehicle light masks and windshield height maps
+
+  (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/).
+
+**Inference (arithmetic):**
+
+- A 4096² D32 shadow map is 64 MB; 2048² is 16 MB. Four cascades are 256 MB versus 64 MB.
+- A 512² RGBA16F cubemap with mips is about 16 MB; 256² is about 4 MB.
+- With DLSS Quality at 1080p output (720p internal), internal-resolution targets are 2.25× smaller than native, the same ratio as the Frostbite 720p figure above.
+- Per-tier render-target sizing through existing settings or patched defines is feasible. Real aliasing is engine work.
+
+---
+
+### Idea 11. Audit VRAM-resident upload heaps
+
+**Sources say:** `D3D12_HEAP_TYPE_GPU_UPLOAD` lives in VRAM and counts against the local budget. When over it, "some allocations get silently migrated to system RAM" (https://gpuopen.com/learn/using-d3d12-heap-type-gpu-upload/).
+
+**Inference.** The free-roam crash log names `FastGpuUploadBufferStore` (https://steamcommunity.com/app/3058630/discussions/0/572682981909559295/ *(weak)*). If that store uses GPU_UPLOAD or custom L1 CPU-visible heaps, it eats VRAM. A heap-creation hook can measure this in one session's log.
+
+---
+
+## 2. Background by topic, with sources
+
+### 2.1 How engines and studios budget and stream
+
+**Unreal Engine 5:**
+
+- Texture streaming pool `r.Streaming.PoolSize` (https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-configuration-in-unreal-engine):
+  - The pool includes UI, never-stream textures and cubemaps.
+  - `LimitPoolSizeToVRAM` and `MaxTempMemoryAllowed` (the temporary pool "must be at least as large as the largest resource").
+  - `MipBias` for small pools; `UsePerTextureBias` to apply it selectively.
+  - `MaxEffectiveScreenSize` to cap wanted resolution at high output resolutions.
+- `stat streaming` splits the pool into Visible, Hidden (prestreamed with one less mip), Forced and Cached mips, plus Safety and Temporary pools (https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-metrics-in-unreal-engine).
+- D3D12 budget at 90% and `PoolSizeVRAMPercentage=70` → about 63% (https://forums.unrealengine.com/t/dx12-vram-budget/2616586).
+- Nanite streaming pool:
+  - default 512 MB, with 128 KB streaming pages and 32 KB root pages that are always resident, inside a ~2 GB buffer limit on NVIDIA (https://forums.unrealengine.com/t/preventing-nanite-pop-in-issues-in-2d-rendering-use-cases/2512906),
+  - an undersized pool gives "cache thrashing where clusters continuously stream in and out, even for a static view" (https://forums.unrealengine.com/t/scaling-nanite-streamingpoolsize-vram-usage-via-scalability-settings-or-at-runtime/2712963),
+  - runtime resize: double allocation on the normal path, commit/decommit on the reserved path; apply at load screens, in quantized steps (https://forums.unrealengine.com/t/is-changing-r-nanite-streaming-streamingpoolsize-at-runtime-production-safe/2836829).
+- Meshes share the texture pool by default, and textures drop first (https://forums.unrealengine.com/t/skeletal-mesh-streaming-failing-to-stream-in-higher-lods/2733138).
+
+**id Software:**
+
+- id Tech 5 megatexture: feedback-driven, a fixed physical page cache, global feedback LOD bias with water marks, upsample-then-blend to hide LOD snaps, no blocking (https://mrelusive.com/publications/papers/Software-Virtual-Textures.pdf ; https://mrelusive.com/publications/presentations/2009_siggraph/05-JP_id_Tech_5_Challenges.pdf).
+- id Tech 7 (Doom Eternal) dropped megatexture for "a high performance image streaming solution" (https://www.digitalfoundry.net/articles/digitalfoundry-2020-doom-eternal-tech-review). A frame analysis points out the flaw of the old feedback approach: "once a texture is on screen, it's basically already too late" (https://simoncoenen.com/blog/programming/graphics/DoomEternalStudy).
+- Doom Eternal exposes "Texture Pool Size", each step about 500 MB to 1 GB, with little frame-rate effect (https://www.pcgamer.com/doom-eternal-best-settings/).
+
+**Frostbite.** FrameGraph transient aliasing, as in idea 10. On DX12 PC it uses best-fit heap pools with placed resources cached across frames. On PS4 it tracks the high-watermark history of the last N frames to shrink or grow the physical pool (talk transcript: https://www.youtube.com/watch?v=1Sb3s7Xie4M).
+
+**Decima (Guerrilla), via the Horizon Forbidden West interview.** "We don't have a fixed budget for streaming textures … we need to scale the texture streaming budget even on PS4 or PS5." Nixxes added its memory manager to keep the game from running out of VRAM (https://www.digitalfoundry.net/articles/digitalfoundry-2024-the-big-horizon-forbidden-west-pc-tech-interview).
+
+**Insomniac / Nixxes (Spider-Man):**
+
+- A custom non-unified memory manager that ranks allocations and uses "distance to 512 MB" to choose what to move to system RAM (https://www.gamedeveloper.com/marketing/gdc-how-marvel-s-spider-man-weaved-an-optimized-web-for-pc-gamers).
+- "On PC, that feels like it is always the primary concern" (https://www.digitalfoundry.net/articles/digitalfoundry-2022-inside-marvels-spider-man-remastered-on-pc-the-nixxes-tech-interview).
+- Criticism: Ghost of Tsushima is sensitive to PCIe bandwidth, and Digital Foundry asked for a VRAM meter or an automatic system like Avatar's (https://www.digitalfoundry.net/articles/digitalfoundry-2024-ghost-of-tsushima-on-pc-delivers-impressive-upgrades-over-ps5).
+
+**Snowdrop (Avatar: Frontiers of Pandora).** No texture-quality setting. The game "handles mip streaming quality, utilising DX12 tiled resources in an automated way, based on available GPU memory. This minimally degrades textures if it needs to and never allows the user to tank their performance" (Digital Foundry, same Ghost of Tsushima article). GDC 2024 covers a residency manager plus tiled-resource streaming "to free large amount of memory while minimizing quality loss" (https://gdcvault.com/play/1034288/Advanced-Graphics-Summit-DX12-Memory). *Inference: this is the closest published model to what AC EVO needs.*
+
+**Naughty Dog / Iron Galaxy, The Last of Us Part I:**
+
+- 1.0.4.0 added a "Texture Streaming Rate" setting (https://feedback.naughtydog.com/hc/en-us/articles/14993933992084-The-Last-of-Us-Part-I-v1-0-4-0-Patch-Notes-for-PC).
+- 1.0.5.0 "Reduced the VRAM impact of texture quality settings" (https://feedback.naughtydog.com/hc/en-us/articles/15404598599444-The-Last-of-Us-Part-I-v1-0-5-0-Patch-Notes-for-PC).
+- Digital Foundry: at "normal", "the texture cache size is smaller, thus freeing up more VRAM but keeping the texture quality the same in the view frustum", with late streaming on fast camera moves. Medium textures got new mips (https://www.digitalfoundry.net/articles/digitalfoundry-2023-the-last-of-us-part-1-is-much-improved-on-pc-but-big-issues-remain-unaddressed).
+- About 1.5 GB less VRAM on average (https://wccftech.com/the-last-of-us-part-i-pc-textures-cpu-usage-better-new-shader-compilation-stutters/).
+- *Inference: "cache of not-visible textures" is the first thing to give up on small cards.*
+
+**Hogwarts Legacy (UE4).** The 8 Mar 2023 patch says "Improve VRAM usage, especially for video cards with reduced memory" and "Fixed several memory leaks", without details (https://portkeygamessupport.wbgames.com/hc/en-us/articles/14626305979923-Hogwarts-Legacy-PC-Patch-Notes-3-8-2023).
+
+**Call of Duty.** `VideoMemoryScale` (default ~0.55 in recent titles) is the fraction of VRAM the streamer may use. Setting it to 1 is reported to cause stutter, and lowering it fixed stutter for some high-VRAM users *(weak, community)* (https://www.reddit.com/r/CodAW/comments/2shh7k/i_finally_found_out_what_r_videomemoryscale_does/ ; https://steamcommunity.com/sharedfiles/filedetails/?id=3217810419).
+
+**Respawn, Titanfall 2.** Coverage-histogram priority, mip-by-mip add and drop, per-frame caps, and "don't drop unless loading more important" (idea 3 link).
+
+**Ubisoft, Far Cry 4.** Adaptive virtual texture (idea 9 link).
+
+**Unity.** A budget that includes non-streamed textures; priority as a mip offset; a Max Level Reduction floor; the Viking Village demo saves 25 to 30% of texture memory (https://docs.unity3d.com/2023.2/Documentation/Manual/TextureStreaming.html).
+
+**Racing titles:**
+
+- **Forza Horizon 5** shows "Low streaming bandwidth" and "Low video memory X/Y GB" warnings. No engineering source found *(weak)* (https://steamcommunity.com/app/1551360/discussions/0/3816284554969739100/).
+- **iRacing** has a manual `VidMemToUseMB` cap at 80% of maximum. Too low gives blurry wheel displays, paints and ads (https://support.iracing.com/support/solutions/articles/31000172032-manually-setting-ram-and-vram-allocated-to-the-sim).
+- **Le Mans Ultimate (rF2 engine)** added texture streaming in 2025, which users say mainly avoids crashes on cards under 8 GB *(weak)* (https://www.reddit.com/r/LeMansUltimateWEC/comments/1q0ppc3/texture_streaming/).
+- **ACC and rFactor 2:** nothing engineering-level found.
+
+### 2.2 Platform guidance (Microsoft, NVIDIA, AMD)
+
+**Budget API:**
+
+- `QueryVideoMemoryInfo` returns Budget, CurrentUsage, AvailableForReservation and CurrentReservation. Over budget, "the application may incur stuttering" (https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/ns-dxgi1_4-dxgi_query_video_memory_info ; https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-queryvideomemoryinfo).
+- The budget is imposed under pressure, and D3D12 apps handle it themselves (https://learn.microsoft.com/en-us/windows-hardware/drivers/display/process-residency-budgets).
+
+**Residency:**
+
+- `MakeResident` is ref-counted, synchronous and must be fence-ordered. Evicted objects keep their VA, so descriptors stay valid. Handle failures (https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device-makeresident).
+- `EnqueueMakeResident` is asynchronous, signals a fence, and can deny going over budget (https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device3-enqueuemakeresident).
+- Evict is a promise; VidMM "will try really hard not to evict it if it doesn't need to" (https://learn.microsoft.com/en-us/samples/microsoft/directx-graphics-samples/d3d12-residency-starter-library-win32/).
+- "Destruction of heaps is a more reliable technique to free up residency". Create heaps on background threads. "Even simple applications are strongly recommended to watch for negative budget changes and destroy unused API objects roughly once a frame" (https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency).
+- The Residency Starter Library gives D3D11-style management for D3D12. It "is explicitly designed to address the second problem" (unmanaged heaps), not over-use (starter library link above).
+
+**Over-budget behaviour:**
+
+- The process is intermittently frozen and creation may fail (Microsoft residency page).
+- Whole heaps are migrated, not pages (https://gpuopen.com/download/MemoryManagementInAPEX_v2.pdf).
+- "the allocation may succeed, but take long time (even a significant fraction of a second) … even a crash of the entire graphics driver" (https://gpuopen-librariesandsdks.github.io/D3D12MemoryAllocator/html/optimal_allocation.html).
+- Allocations can be promoted back when pressure eases, but that is "a last resort" (https://hvonck.com/blog/series/from-committed-to-demoted/fctd-11-advanced-i-lied/).
+
+**Placed versus committed versus reserved:**
+
+- Placed resources use 64 KB alignment (4 KB for small textures, 4 MB for MSAA). Reserved resources allow partial mip residency without new descriptors (https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency).
+- NVIDIA (https://developer.nvidia.com/blog/advanced-api-performance-memory-and-resources/):
+  - create resources off the critical path,
+  - use `CreateHeap` + placed or reserved resources to reuse memory,
+  - align to 2 MB,
+  - `UpdateTileMappings` on the async copy queue,
+  - avoid create/destroy patterns.
+- NVIDIA's older Do's and Don'ts: committed where possible, placed for streaming heaps; split command lists so referenced memory fits the budget (mirror: https://blog.csdn.net/pizi0475/article/details/104849651).
+- Streaming with reserved resources: map tiles, upload, then widen the SRV's `MostDetailedMip`. To stream out, narrow the SRV first and unmap after the fence (https://hvonck.com/blog/series/from-committed-to-demoted/fctd-06-tiled-resources/).
+
+**Heap tiers and aliasing.** Check `D3D12_RESOURCE_HEAP_TIER` and `TILED_RESOURCES_TIER`. Unmapped tiles read zero on Tier 2 and above (Vonck ch. 6). For aliasing, use `DiscardResource` or a clear as the first operation, plus aliasing barriers (Frostbite talk).
+
+### 2.3 Texture streaming design
+
+**Feedback-driven streaming:**
+
+- Sampler Feedback demo: "524,288 versus 51,584 kilobytes!" committed for bad versus accurate feedback, about 10× (https://devblogs.microsoft.com/directx/coming-to-directx-12-sampler-feedback-some-useful-once-hidden-data-unlocked/).
+- Intel's SFS sample (https://github.com/GameTechDev/SamplerFeedbackStreaming ; https://www.intel.com/content/dam/develop/external/us/en/documents/pdf/july-gdc-2021-sampler-feedback-texture-space-shading-direct-storage.pdf):
+  - "350GB of texture resources … ~200MB of a 1GB heap",
+  - 64 KB tiles (BC7 256 × 256),
+  - packed mips always resident,
+  - a residency map clamps sampling,
+  - evictions are delayed and can be rescued,
+  - known cracks because feedback lags a frame,
+  - a fragmentation slowdown on non-Intel GPUs.
+- *Inference: AC EVO's 0.7 "GPU feedback" streamer plus a tile pool already resembles this design. The gaps are budget following, degradation policy and blocking, not the feedback itself.*
+
+**Priority metrics:**
+
+- Mip distance between desired and resident, then sample count (id).
+- Coverage ÷ texel count from precomputed histograms (Titanfall 2).
+- Screen-size-wanted mip with per-texture priority offset (Unity, Unreal).
+
+**Hysteresis:**
+
+- Water marks (id), safety pool (Unreal), drop grace period (AC EVO 0.10), delayed eviction with rescue (SFS), never dropping for an equal or less important load (Titanfall 2).
+
+**Eviction:** finest first, then LRU (id); cached before visible (Unreal).
+
+**Graceful degradation:**
+
+- Even global bias (id) versus per-texture bias where the budget needs it (Unreal `UsePerTextureBias`).
+- TLOU's smaller cache at "normal".
+- Avatar's automatic tiled-resource degradation.
+
+**Pool follows budget:** Unreal `AdjustTexturePoolSizeBasedOnBudget`; Vonck's rolling minimum and headroom; Frostbite's high-watermark history.
+
+**Never block:** id ("no blocking allowed"), SFS (no GPU sync on copy completion), Titanfall 2 (deferred plans, failures return memory).
+
+### 2.4 DirectStorage
+
+See idea 5 for the guidance and the port history. Additional points:
+
+- Intel's Expanse demo: 128 MB staging plus ~230 MB texture space streaming from 350 GB, at 4972 MB/s from disk (https://game.intel.com/wp-content/uploads/2024/02/GameDev2023_DirectStorage_v1.pdf).
+- DirectStorage 1.4 Zstd: keep requests at or under 256 KiB uncompressed (DeveloperGuidance). Not relevant unless content is repacked.
+- Don't use DirectStorage for dependency chains: "waiting 8ms for a single 512-KiB read … 64MB/s" (DeveloperGuidance).
+
+### 2.5 Specific tricks that cut VRAM
+
+**BCn formats** (https://reedbeta.com/blog/understanding-bcn-texture-compression-formats/):
+
+| Format | Rate | Good for |
+|---|---|---|
+| BC1 | 0.5 B/px | most colour maps |
+| BC4 | 0.5 B/px | gloss, height, masks |
+| BC5 | 1 B/px | normal maps (BC1 normals "if memory is tight") |
+| BC7 | 1 B/px | high-quality colour and alpha |
+
+*Inference: a mod cannot re-encode 32 GB of shipped content at runtime. This matters only as a note for Kunos, or for small hot sets.*
+
+**Drop the top mip.** It is 75% of a texture's memory. AMD calls this "~70%" with little visual difference (GDC 2017 link).
+
+**Mip bias with upscalers:** idea 8. **Terrain virtual texturing:** idea 9.
+
+**Shadows, cubemaps, mirrors:** idea 10. The Doom Eternal trade of shadows for texture pool appears there too.
+
+**DLSS memory:** about 86 to 119 MB at 1080p depending on preset (idea 7). The transformer model "consumes just 40% more memory than the CNN model" after the 310.3 optimisation: 85.77 MB versus 60.83 MB at 1080p (https://www.tomshardware.com/pc-components/gpus/nvidias-latest-dlss-revision-reduces-vram-usage-by-20-percent-for-upscaling-optimizations-reduce-overhead-of-more-powerful-transformer-model).
+
+**Transient aliasing:** 45 to 55% render-target savings at the same resolution (Frostbite, idea 10).
+
+### 2.6 What is known about AC EVO itself
+
+**Engine history from patch notes:**
+
+- 0.7: streamer "changed entirely … to use GPU feedback"; a texture quality option "to control texture pool drops and GPU bandwidth usage"; "switched to d3d12ma, using separate mesh pools" (https://ac-evo.de/2026/06/03/version-0-7-update/ ; https://assettocorsa.gg/assetto-corsa-evo-early-access-0-7-now-available/).
+- 0.8: "dynamically resizable texture and mesh streaming pools operate against a real-time VRAM budget"; VRAM tracking for non-streamed car resources (https://steamcommunity.com/app/3058630/allnews/).
+- 0.10 (https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/):
+  - hysteresis fix,
+  - DirectStorage staging changes (aligned with the DirectStorage specs, plus chunking of huge files),
+  - a new pool sizing strategy and safe margin on lower-end cards,
+  - "a residency policy for resources … defers allocation",
+  - the GI, motion blur and vehicle-light-mask VRAM cuts,
+  - the TextureSharpness mip-bias slider,
+  - Streamline 2.12 and DLSS 4.5.
+- 0.10.1: free-roam mega servers and less server-list memory (same allnews link).
+
+**Free roam reports:**
+
+- PCGH: performance "drops sharply in the freely explorable Eifel", with Adenau among the lowest (RTX 5070 Ti, 16 GB) (https://www.pcgameshardware.de/Assetto-Corsa-EVO-Spiel-75046/Specials/Assetto-Corsa-EVO-Early-Access-010-Free-Roam-Eifel-Hands-on-Review-DLSS-5-1562206/).
+- PC Games: crashes while loading and exploring, and objects loading late (https://www.pcgames.de/Assetto-Corsa-EVO-Spiel-75046/Specials/Nordschleife-Open-World-Spielwelt-Freeroam-Eifel-1562115/).
+- Steam *(weak)*: stutters with GPU use dropping from 99% to 0% at specific Nordschleife sections in free roam, an RX 9070 XT user with micro-stutter in free roam only, and device-hung errors in file and upload stores (https://steamcommunity.com/app/3058630/discussions/0/572682981909559295/).
+
+**Older reports, before 0.10** *(weak)*:
+
+- 6 GB RTX 3060 laptop at 100% VRAM (Jan 2025, https://steamcommunity.com/app/3058630/discussions/0/756142351544506443/).
+- Low texture pool removing a stutter every 3 s (https://www.reddit.com/r/assettocorsaevo/comments/1iyhf36/low_texture_memory_size_increases_fps_and_removes/).
+- VRAM full regardless of settings (https://www.reddit.com/r/assettocorsaevo/comments/1rg5wex/vram_usage/).
+- Blurry banners on 12 GB cards or smaller (https://www.reddit.com/r/assettocorsaevo/comments/1xc2rej/what_is_this_graphics/).
+- Textures stuck low (https://steamcommunity.com/app/3058630/discussions/0/573795560006573450/).
+
+**Nothing found:** no Kunos developer post on 0.10 free-roam VRAM on 6 or 8 GB cards, and no independent free-roam VRAM benchmark yet.
+
+---
+
+## 3. Checks that need no game launch, and what to log later
+
+These are things to look for in code and existing logs, ahead of any launch the owner chooses:
+
+1. **DirectStorage.** The DS runtime version the game loads. Whether it uses `CreateQueue` or `CreateQueue1`. Queue capacities and priorities. Requests broken down by `CompressionFormat` (idea 5).
+2. **Pool sizing.** Where the `remainder × 0.4` sizing reads its "free" value, whether from `QueryVideoMemoryInfo` or D3D12MA `GetBudget`, and whether anything calls it again to grow (ideas 1 and 4).
+3. **The exit hang.** The wait site and whether a fence value is available at the free-list push (idea 2).
+4. **Upload heaps.** Heap types: any GPU_UPLOAD or custom L1 CPU-visible heaps (idea 11).
+5. **DLSS.** The DLSS presets passed to `slDLSSSetOptions` (idea 7).
+
+**Log lines worth adding**, one summary per second rather than per frame:
+
+- smoothed budget and raw budget,
+- CurrentUsage,
+- each pool's used and capacity (texture, mesh, tile),
+- the count of deferred or failed slot acquires,
+- DirectStorage queue fill level and submits per frame.
+
+These turn "700 MB unused" into a known pool and cause.
+
+---
+
+## 4. Source list
+
+**Microsoft:**
+
+- https://learn.microsoft.com/en-us/windows/win32/direct3d12/residency
+- https://learn.microsoft.com/en-us/windows/win32/direct3d12/memory-management-strategies
+- https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device-makeresident
+- https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device3-enqueuemakeresident
+- https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_residency_flags
+- https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device1-setresidencypriority
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-queryvideomemoryinfo
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/ns-dxgi1_4-dxgi_query_video_memory_info
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-registervideomemorybudgetchangenotificationevent
+- https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-setvideomemoryreservation
+- https://learn.microsoft.com/en-us/windows-hardware/drivers/display/process-residency-budgets
+- https://learn.microsoft.com/en-us/samples/microsoft/directx-graphics-samples/d3d12-residency-starter-library-win32/
+- https://github.com/microsoft/DirectX-Graphics-Samples/blob/master/Samples/Desktop/D3D12Residency/src/D3D12Residency.cpp
+- https://devblogs.microsoft.com/directx/coming-to-directx-12-sampler-feedback-some-useful-once-hidden-data-unlocked/
+
+**DirectStorage:**
+
+- https://github.com/microsoft/DirectStorage/blob/main/Docs/DeveloperGuidance.md
+- https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ns-dstorage-dstorage_configuration
+- https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/nf-dstorage-idstoragefactory-setstagingbuffersize
+- https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ns-dstorage-dstorage_request_options
+- https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ne-dstorage-dstorage_priority
+- https://devblogs.microsoft.com/directx/directstorage-1-3-is-now-available/
+- https://developer.nvidia.com/blog/accelerating-load-times-for-directx-games-and-apps-with-gdeflate-for-directstorage/
+- https://www.intel.com/content/www/us/en/developer/articles/news/directstorage-on-intel-gpus.html
+- https://game.intel.com/wp-content/uploads/2024/02/GameDev2023_DirectStorage_v1.pdf
+- https://gpuopen.com/download/GDC-2023-DirectStorage-optimizing-load-time-and-streaming.pdf
+
+**NVIDIA:**
+
+- https://developer.nvidia.com/blog/advanced-api-performance-memory-and-resources/
+- https://developer.download.nvidia.com/gameworks/events/GDC2016/AdvancedRenderingwithDirectX11andDirectX12.pdf
+- https://blog.csdn.net/pizi0475/article/details/104849651 (mirror of NVIDIA DX12 Do's and Don'ts)
+- https://raw.githubusercontent.com/NVIDIA/DLSS/main/doc/DLSS_Programming_Guide_Release.pdf
+- https://www.nvidia.com/en-us/geforce/news/dlss-4-5-super-resolution-available-now/
+- https://github.com/NVIDIA-RTX/Streamline/blob/main/include/sl_dlss.h
+- https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md
+
+**AMD:**
+
+- https://gpuopen-librariesandsdks.github.io/D3D12MemoryAllocator/html/optimal_allocation.html
+- https://gpuopen.com/download/MemoryManagementInAPEX_v2.pdf
+- https://gpuopen.com/download/GDC2017-D3D12-And-Vulkan-Done-Right.pdf
+- https://gpuopen.com/download/Practical_DX12_Programming_Model_and_Hardware_Capabilities.pdf
+- https://gpuopen.com/learn/using-d3d12-heap-type-gpu-upload/
+
+**Engines and studios:**
+
+- https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-configuration-in-unreal-engine
+- https://dev.epicgames.com/documentation/unreal-engine/texture-streaming-metrics-in-unreal-engine
+- https://forums.unrealengine.com/t/dx12-vram-budget/2616586
+- https://unrealdirective.com/resources/console-variables/d3d12-adjusttexturepoolsizebasedonbudget/
+- https://forums.unrealengine.com/t/preventing-nanite-pop-in-issues-in-2d-rendering-use-cases/2512906
+- https://forums.unrealengine.com/t/scaling-nanite-streamingpoolsize-vram-usage-via-scalability-settings-or-at-runtime/2712963
+- https://forums.unrealengine.com/t/is-changing-r-nanite-streaming-streamingpoolsize-at-runtime-production-safe/2836829
+- https://forums.unrealengine.com/t/skeletal-mesh-streaming-failing-to-stream-in-higher-lods/2733138
+- https://forums.unrealengine.com/t/mutable-vram-consumption-and-mesh-streaming/2715770
+- https://mrelusive.com/publications/papers/Software-Virtual-Textures.pdf
+- https://mrelusive.com/publications/presentations/2009_siggraph/05-JP_id_Tech_5_Challenges.pdf
+- https://www.digitalfoundry.net/articles/digitalfoundry-2020-doom-eternal-tech-review
+- https://simoncoenen.com/blog/programming/graphics/DoomEternalStudy
+- https://www.pcgamer.com/doom-eternal-best-settings/
+- https://www.slideshare.net/slideshow/framegraph-extensible-rendering-architecture-in-frostbite/72795495
+- https://www.gdcvault.com/play/1024612/FrameGraph-Extensible-Rendering-Architecture-in
+- https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2015/presentations/Chen_Ka_AdaptiveVirtualTexture.pdf
+- https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2017/Presentations/Barb_Chad_EfficientTextureStreaming.pdf
+- https://gdcvault.com/play/1034288/Advanced-Graphics-Summit-DX12-Memory
+- https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Simmons_Joshua_Upgrading_the_Snowdrop.pdf
+- https://docs.unity3d.com/2023.2/Documentation/Manual/TextureStreaming.html
+- https://docs.unity3d.com/2023.2/Documentation/Manual/TextureStreaming-API.html
+- https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/textures/texture-loading/texture-streaming/introduction
+- https://www.youtube.com/watch?v=1Sb3s7Xie4M (FrameGraph talk video)
+- https://github.com/GameTechDev/SamplerFeedbackStreaming
+- https://www.intel.com/content/dam/develop/external/us/en/documents/pdf/july-gdc-2021-sampler-feedback-texture-space-shading-direct-storage.pdf
+- https://reedbeta.com/blog/understanding-bcn-texture-compression-formats/
+
+**Nixxes, ports and postmortems:**
+
+- https://hvonck.com/blog/series/from-committed-to-demoted/fctd-12-advanced-budgets-and-demotion/
+- https://hvonck.com/blog/series/from-committed-to-demoted/fctd-06-tiled-resources/
+- https://hvonck.com/blog/series/from-committed-to-demoted/fctd-11-advanced-i-lied/
+- https://graphicsprogrammingconference.com/archive/2024/
+- https://www.gamedeveloper.com/marketing/gdc-how-marvel-s-spider-man-weaved-an-optimized-web-for-pc-gamers
+- https://www.digitalfoundry.net/articles/digitalfoundry-2022-inside-marvels-spider-man-remastered-on-pc-the-nixxes-tech-interview
+- https://www.digitalfoundry.net/articles/digitalfoundry-2024-the-big-horizon-forbidden-west-pc-tech-interview
+- https://www.digitalfoundry.net/articles/digitalfoundry-2024-ghost-of-tsushima-on-pc-delivers-impressive-upgrades-over-ps5
+- https://www.digitalfoundry.net/articles/digitalfoundry-2023-ratchet-and-clank-rift-apart-pc-tech-analysis
+- https://www.digitalfoundry.net/articles/digitalfoundry-2023-can-ratchet-and-clank-rift-apart-on-pc-match-and-exceed-the-ps5-experience
+- https://www.nixxes.com/project/ratchet-clank-rift-apart/
+- https://www.tomshardware.com/news/directstorage-bug-destroys-frame-rates-in-ratchet-and-clank-rift-apart
+- https://www.computerbase.de/artikel/gaming/ratchet-und-clank-rift-apart-benchmark-test.85001/seite-4
+- https://www.pcgamingwiki.com/wiki/Ratchet_%26_Clank%3A_Rift_Apart
+- https://www.tomshardware.com/pc-components/gpus/testing-directstorage-with-gpu-decompression-do-blackwell-gpus-have-the-upper-hand (paywalled; snippet)
+- https://www.digitalfoundry.net/articles/digitalfoundry-2023-forspoken-pc-tech-review
+- https://feedback.naughtydog.com/hc/en-us/articles/14993933992084-The-Last-of-Us-Part-I-v1-0-4-0-Patch-Notes-for-PC
+- https://feedback.naughtydog.com/hc/en-us/articles/15404598599444-The-Last-of-Us-Part-I-v1-0-5-0-Patch-Notes-for-PC
+- https://www.digitalfoundry.net/articles/digitalfoundry-2023-the-last-of-us-part-1-is-much-improved-on-pc-but-big-issues-remain-unaddressed
+- https://wccftech.com/the-last-of-us-part-i-pc-textures-cpu-usage-better-new-shader-compilation-stutters/
+- https://portkeygamessupport.wbgames.com/hc/en-us/articles/14626305979923-Hogwarts-Legacy-PC-Patch-Notes-3-8-2023
+- https://www.techspot.com/news/110835-dlss-45-improved-visuals-come-20-performance-cost.html
+- https://www.digitalfoundry.net/features/dlss-4-5-preset-l-tested-how-good-can-a-4k-upscale-from-720p-look
+- https://www.tomshardware.com/pc-components/gpus/nvidias-latest-dlss-revision-reduces-vram-usage-by-20-percent-for-upscaling-optimizations-reduce-overhead-of-more-powerful-transformer-model
+
+**Racing and community** *(mostly weak)*:
+
+- https://support.iracing.com/support/solutions/articles/31000172032-manually-setting-ram-and-vram-allocated-to-the-sim
+- https://www.reddit.com/r/LeMansUltimateWEC/comments/1q0ppc3/texture_streaming/
+- https://steamcommunity.com/app/1551360/discussions/0/3816284554969739100/
+- https://www.reddit.com/r/CodAW/comments/2shh7k/i_finally_found_out_what_r_videomemoryscale_does/
+- https://steamcommunity.com/sharedfiles/filedetails/?id=3217810419
+
+**AC EVO:**
+
+- https://traxion.gg/assetto-corsa-evo-v0-10-patch-notes-free-roam-is-finally-here/
+- https://store.steampowered.com/app/3058630/Assetto_Corsa_EVO/
+- https://steamcommunity.com/app/3058630/allnews/
+- https://ac-evo.de/2026/06/03/version-0-7-update/
+- https://assettocorsa.gg/assetto-corsa-evo-early-access-0-7-now-available/
+- https://www.pcgameshardware.de/Assetto-Corsa-EVO-Spiel-75046/Specials/Assetto-Corsa-EVO-Early-Access-010-Free-Roam-Eifel-Hands-on-Review-DLSS-5-1562206/
+- https://www.pcgames.de/Assetto-Corsa-EVO-Spiel-75046/Specials/Nordschleife-Open-World-Spielwelt-Freeroam-Eifel-1562115/
+- https://steamcommunity.com/app/3058630/discussions/0/572682981909559295/
+- https://steamcommunity.com/app/3058630/discussions/0/756142351544506443/
+- https://steamcommunity.com/app/3058630/discussions/0/573795560006573450/
+- https://www.reddit.com/r/assettocorsaevo/comments/1iyhf36/low_texture_memory_size_increases_fps_and_removes/
+- https://www.reddit.com/r/assettocorsaevo/comments/1rg5wex/vram_usage/
+- https://www.reddit.com/r/assettocorsaevo/comments/1xc2rej/what_is_this_graphics/
+- https://github.com/ecstra/ACEvoPerf

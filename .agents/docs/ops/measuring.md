@@ -1,0 +1,73 @@
+---
+name: measuring
+kind: doc
+description: how to record a run with the development build and PresentMon so frame times and memory line up
+updated: 2026-12-13
+links: []
+author: ecstra
+editor: ecstra
+---
+
+# Measuring
+
+How to record a run with the development build and PresentMon, so frame times and memory can be read side by side.
+
+## The development build
+
+- `cargo build -p acevo-dstorage --release --locked --features diag` builds `target/release/dstorage.dll` with the diagnostics in it. A player build leaves `--features diag` out and carries none of them.
+- With the game closed, the game's own `dstorage.dll` is copied aside once, into `logs/stock-dstorage/`, and the development DLL is copied over it. Copying the stock file back undoes it.
+- The DLL writes `acevo_perf.log`, `acevo_diag.csv` and `acevo_pools.csv` in the game folder, all fresh at each launch.
+- An optional `acevo_experiment.txt` in the game folder changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
+
+## acevo_diag.csv
+
+- Four rows a second, from a thread of the mod's own.
+- `counter` is the performance counter, the clock PresentMon stamps frames with.
+- `time` is the local time, as in the game's log and the mod's.
+- `video_used_mb` and `video_budget_mb` are the video memory the game uses on its GPU and the budget Windows gives it there, which is what the game sizes its pools from.
+- `shared_used_mb` is the system memory the game uses through the GPU.
+- `commit_mb` and `working_set_mb` are the process's committed memory and working set.
+- A value that could not be read is left empty, and the log names the first failure.
+- Every 10 s the log gets one line with the video memory in use, the budget and the peak in those 10 s.
+
+## acevo_pools.csv
+
+- Four rows a second beside the diagnostics CSV, with the same `counter` and `time`.
+- `tiles_used`, `tiles_total` and `tiles_peak` are the texture tile pool's 64 KB tiles, read from the objects the game hands its pool sizing at startup.
+- `mesh_budget_mb` is the mesh streamer's budget, and `tile_waits` the passes texture loads made through the wait for a free tile since the row before, each a moment the pool was full.
+- `mesh_w80` to `mesh_wb8` are raw words of the mesh budget block, kept while the meshes' use is still to be found.
+- Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile.
+
+## Exceptions in the log
+
+- The development build logs every exception raised in the game's process to `acevo_perf.log`, one line each, within a quarter second of the raise and stamped with the time it was written.
+- A line names the C++ type where the exception is a C++ `throw`, its code otherwise, the thread by its name, and the return addresses from the raise down as module and RVA, the newest first.
+- The handler records and passes every exception on, so the game's own crash logger still sees it. Windows' notices for thread names and debug output are left out.
+- NVIDIA's camera overlay raises two C++ exceptions at every startup, so a log with none means the handler did not run.
+- Where exceptions come faster than 256 a quarter second, the oldest are lost and one line says how many.
+
+## PresentMon
+
+- PresentMon is Intel's frame timing tool (github.com/GameTechDev/PresentMon), signed by Intel, and it reads the frames from Windows without touching the game. Version 2.5.1 measured 0.9.1 alongside the C++ mod and agreed with it.
+- Start it before the game, writing into the session folder. It runs without elevation, but lists the game as `<unknown>`, so it records every process and the game's rows are picked by process id afterwards.
+
+```powershell
+PresentMon-2.5.1-x64.exe --output_file <session>\presentmon.csv --qpc_time --v2_metrics --session_name acevo --stop_existing_session --no_console_stats
+```
+
+- `--qpc_time` writes each frame's start as a performance counter value, so its rows line up with the CSV's `counter`.
+- It is stopped after the game quits with `--session_name acevo --terminate_existing_session`, which also flushes its file. The file reads short while it runs.
+- The NVIDIA overlay runs a PresentMon session of its own, which `--stop_existing_session` takes over.
+- Where it reports that access is denied, it runs from an elevated prompt.
+
+## The GPU's clocks and heat
+
+- NVIDIA's `nvidia-smi`, which ships with the driver, logs the GPU's graphics clock, temperature, power, load and slowdown reasons once a second without touching the game, so a slow launch can be told apart from a hot laptop.
+- Its own `-l 1 -f <file>` holds the lines back and loses them when stopped, so a small loop asks once a second and appends each answer as it comes, into `<session>\gpu.csv`, with `--query-gpu=timestamp,temperature.gpu,clocks.gr,clocks.mem,power.draw,power.limit,pstate,utilization.gpu,memory.used,clocks_event_reasons.active,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_slowdown,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown --format=csv,noheader`.
+- On 2026-12-13 the reference machine's GPU held 1747 MHz at 64 to 86 C with no slowdown through two to four minute drives.
+
+## After the run
+
+- The session's files, `acevo_perf.log`, `acevo_diag.csv`, `acevo_pools.csv`, `presentmon.csv`, `gpu.csv`, the game's newest log and any Steam screenshots, go into `logs/<session>/` in the repository before the next launch writes over them. Git ignores that folder. A game log names the player's Steam account, so it is never committed.
+- `acevo-tools frames <session>` sums it up per stretch, frame rate, 1 percent low, GPU busy, video memory, the tile pool and the GPU's clocks, picking the game's process by itself or taking `--pid`.
+- A frame belongs to the quarter second whose CSV row has the last `counter` before its start. The local time lines the CSV up with the game's log, such as its load and pool sizing lines.

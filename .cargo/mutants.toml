@@ -1,0 +1,40 @@
+# cargo-mutants' settings for the mutants gate.
+
+# Code that only calls into Windows, the game's DirectStorage core or the
+# game itself, which no unit test can reach. The owner's launch with the
+# mod's log proves it, as the project's rules say for any change to the mod.
+exclude_globs = [
+  # the DLL's exports and their setup, called by the game alone
+  "crates/acevo-dstorage/src/lib.rs",
+  # LoadLibraryExW, GetProcAddress and the core's entry points
+  "crates/acevo-hook/src/dstorage/loader.rs",
+  # GetLocalTime and QueryPerformanceCounter
+  "crates/acevo-hook/src/clock.rs",
+  # CreateDXGIFactory1 and the adapters' vtables
+  "crates/acevo-hook/src/dxgi.rs",
+  # GetProcessMemoryInfo, ReadProcessMemory and the module and thread lookups
+  "crates/acevo-hook/src/process.rs",
+  # AddVectoredExceptionHandler, RtlCaptureStackBackTrace and the handler
+  # Windows calls on an exception
+  "crates/acevo-hook/src/exceptions.rs",
+  # VirtualQuery, VirtualAlloc, VirtualProtect and the writes into the
+  # game's code
+  "crates/acevo-hook/src/patch.rs",
+  # the slot wait's install and the callback the game's workers call
+  "crates/acevo-hook/src/tile_wait.rs",
+  # EnumWindows and IsHungAppWindow
+  "crates/acevo-hook/src/window.rs",
+  # the pool capture's install and the write of the game's setting, beside
+  # the pool reads its tests run against memory laid out as the game's
+  "crates/acevo-hook/src/pools.rs",
+  # the experiment file's reading and its calls into the game and DirectStorage
+  "crates/acevo-diag/src/experiment_apply.rs",
+  # the tools' command line entry, which only hands the parsed command on
+  "crates/acevo-tools/src/main.rs",
+  # the tile wait's install and the callback the game's workers call
+  "crates/acevo-tile-wait/src/lib.rs",
+  # the memory sampler's thread and files, which run inside the game alone
+  "crates/acevo-diag/src/sampler.rs",
+  # the exception log's thread, which runs inside the game alone
+  "crates/acevo-diag/src/exception_log.rs",
+]

@@ -1,0 +1,51 @@
+---
+name: docs-index
+kind: doc
+description: index of the knowledge library, one line per doc
+updated: 2026-12-13
+links: [INDEX.md]
+---
+
+# Docs Index
+
+The knowledge library, one line per doc, grouped by category folder.
+Built by the brain tool from the folder it lists.
+
+## foundation
+
+- [proxy-load-order](foundation/proxy-load-order.md), how the game loads dstorage.dll as a forwarder to dstoragecore.dll, what the old proxy wrapped and when each part ran, with the 0.10.1 timing
+
+## history
+
+- [what-the-c-mod-learned-on-0-9-1](history/what-the-c-mod-learned-on-0-9-1.md), the C++ mod's findings on 0.9.0 and 0.9.1, topic by topic, with what 0.10 changed and whether each still applies
+
+## ops
+
+- [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1
+- [measuring](ops/measuring.md), how to record a run with the development build and PresentMon so frame times and memory line up
+- [reading-the-game-s-code-and-memory](ops/reading-the-game-s-code-and-memory.md), how the debugger and acevo-tools read a hung game, a dump and the exe, as the hang and the pool sizing were read
+- [where-the-game-keeps-its-files](ops/where-the-game-keeps-its-files.md), the game's install, package, settings, logs and caches, with no personal path, and what the old tools read
+
+## research
+
+- [engine-practices-for-open-world-frame-rate](research/engine-practices-for-open-world-frame-rate.md), what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
+- [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
+- [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
+- [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
+- [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
+- [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
+
+## systems
+
+- [content-package](systems/content-package.md), the content.kspkg layout, its 64 MB table, slot format, hash and XOR key, which still read on 0.10.1
+- [directstorage-and-video-memory](systems/directstorage-and-video-memory.md), the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
+- [engine-flags](systems/engine-flags.md), the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
+- [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
+- [session-leak](systems/session-leak.md), the reference cycle that kept every finished session in memory on 0.9.1, how the C++ fix broke it, and how to check 0.10
+- [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
+- [texture-streamer](systems/texture-streamer.md), how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
+- [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
+
+## writeups
+
+- [the-hang-when-leaving-free-roam](writeups/the-hang-when-leaving-free-roam.md), a dated write-up for players and Kunos of why 0.10.1 could hang leaving free roam, how it was found and how ACEvoPerf deals with it

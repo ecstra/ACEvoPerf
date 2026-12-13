@@ -1,0 +1,25 @@
+---
+name: build-specs-index
+kind: doc
+description: index of the build specs, one per branch, open first
+updated: 2026-12-13
+links: [INDEX.md]
+---
+
+# Build Specs Index
+
+One build spec per branch, what it builds and how it proves it, open first.
+Built by the brain tool from the folder it lists.
+
+## Draft
+
+- [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
+
+## Closed
+
+- [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
+- [BUILD-002](BUILD-002-pass-through-proxy.md), the entry crate's dstorage.dll hands every DirectStorage call to the game's own runtime and logs what it found
+- [BUILD-003](BUILD-003-memory-diagnostics.md), a development build samples the game's video memory and the process's memory four times a second, lined up with PresentMon
+- [BUILD-004](BUILD-004-exception-diagnostics.md), a development build logs every exception in the game's process with its type, thread and throw site, to name what leaves the scheduler's lock taken
+- [BUILD-005](BUILD-005-cancel-a-tile-wait-once-the-game-has-stopped.md), a texture load stuck waiting on the full tile pool is cancelled through the game's own cancel path once frames have stopped for 10 s and the window reads as hung, ending the hang after free roam
+- [BUILD-006](BUILD-006-tile-pool-diagnostics-and-a-size-experiment.md), a development build logs how full the texture tile pool runs while driving, and an experiment build makes it 1280 MB, to show whether a bigger pool clears the blur
