@@ -48,6 +48,17 @@ Every tool the work runs is a command of one Rust program in the workspace, `ace
 - `brain gates` green, with tests on files built in the test and laid out as the game's: a small package with ciphered and plain entries and a folder, a settings file and a schema with nested messages and enums, an exe image with sections, an exception directory, a thunk and a vtable with its RTTI, and PresentMon and diagnostics CSVs.
 - The ported commands give the same answers as the Python tools on the real game files: the package's entry count and a file's bytes, the owner's settings shown and one value set and restored on a copy, and this session's RVAs, strings and callers.
 
+## Progress
+
+Paused on 2026-12-13 when the session's budget ran out, before the move to the `0.5` branch.
+
+- The command line parser, `crates/acevo-tools/src/cli.rs`, is in the crate with 17 tests, and every planted bug is caught. `main.rs` is a stub that only parses.
+- The other parts were ported in four scratch crates of their own, each following `logs/tools-port/RULES.md`, and copied to `logs/tools-port/` on the reference machine, which git ignores. Each holds its own `Cargo.toml` with the workspace's lints.
+- `pkg`, `glob.rs` and `pkg.rs`. 67 tests pass, fmt and clippy are clean, and `glob.rs` catches every planted bug. `pkg.rs` still lets one through, the chunk size shift at line 40, and one times out at line 297. The comparison with `kspkg.py` on the real package was not run.
+- `settings`, `wire.rs` and `schema.rs`. 59 tests pass and clippy was clean before `schema.rs` was added. `settings.rs` and `texture.rs` are one line stubs still to write. Fmt and the planted bugs were never run.
+- `exe`, `pe.rs`. 36 tests pass, the checks on the real exe pass, and its flags table matches `flags_scan.py` line for line. Clippy and the planted bugs were not run, and `examples/pe_cli.rs` is a scratch helper to drop.
+- `frames`, `csv.rs`, `frames.rs` and `hang.rs`. 43 tests passed before one test in `csv.rs` changed, and clippy has 6 errors open. The planted bugs and the comparison with `pm_analyse.py` on the real session folders were not run.
+- To pick up, each part is finished in its scratch crate first, its tests, clippy and planted bugs clean, then its files are copied into `crates/acevo-tools/src/`, declared in `lib.rs` and wired into `main.rs`, with `acevo-core` added back to the crate's dependencies for the exe stamp. The answers are then compared with the Python tools in the old repository, which stays until they match.
 ## Steps
 
 | # | Step | Points at | By | Status |
