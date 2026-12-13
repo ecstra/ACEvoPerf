@@ -20,7 +20,8 @@ Every tool the work runs is a command of one Rust program in the workspace, `ace
 - `acevo-tools pkg info|list|extract|cat|verify|stats` reads the game's `content.kspkg` as the old `kspkg.py` did. The table of contents is the last 64 MB of the package, or 32 MB on older builds, in 256 byte slots sorted by an FNV-1a 64 hash of the path in UTF-16LE, each a NUL padded path of `0xE4` bytes, `u16` flags (bit 0 a folder, bit 8 a ciphered payload), `u16` path length, then `u64` hash, size and offset. The table and the ciphered payloads are XORed with the key `c1 35 11 7d a9 21 97 9f` indexed by the offset inside the entry. Extract never writes outside its output folder, and a slot that cannot be read is left out with a warning.
 - `acevo-tools settings show|set|restore` reads and writes the game's protobuf settings files, `video.videosettings` by default, with the schema the exe carries, as the old `acevo_settings.py` and `protodesc.py` did. It finds each embedded `FileDescriptorProto` by its `.proto` name, reads the messages, fields and enums it needs from the wire format, prints a settings file as text, sets a field by its dotted path, and writes it back with every field it does not touch kept byte for byte. Every write and restore keeps a dated backup first. The old tool's settings profiles stay behind, since a menu setting is the player's own choice.
 - `acevo-tools exe stamp|strings|refs|callers|rtti|flags|bytes` reads the game's exe as the analysis scripts of this rewrite's sessions did: the build stamp, a string's RVA and the code that references it, the calls to a function through its jump thunks, the RTTI name behind a vtable, the gflags registrations with their storage and defaults, and the bytes at an RVA.
-- `acevo-tools frames` lines PresentMon's CSV up with the diagnostics' CSV by the performance counter and gives each named stretch its frame rate, 1 percent low, frame and GPU busy medians, and the video memory and commit it held.
+- `acevo-tools texture <name>` reads a cooked texture's header from the package, its `TextureMetadata` protobuf, as the old `texture_mips.py` did: its size, format and mip count, and from its tiling information where each mip's 64 KB tiles sit in the `.texturemips` payload, so a texture's cost in the tile pool is known by mip.
+- `acevo-tools frames` sums up one session folder as the old `telemetry_report.py` did for the C++ mod, from this rewrite's files: PresentMon's CSV lined up with the diagnostics' CSV by the performance counter, the pools file, the GPU's clocks, temperature, power and slowdown reasons logged once a second from `nvidia-smi`, and the load lines of the game's log. Each named stretch gets its frame rate, 1 percent low, frame and GPU busy medians, the video memory and commit it held, the tile pool's use and the GPU's clock and slowdown reasons.
 - `acevo-tools hang` drives Microsoft's `cdb` against a running game or a dump, as the session's PowerShell script did: the threads' stacks, and the resource manager worker caught in the tile wait with the pool and the flag it reads.
 - The game folder comes from `ACEVO_GAME_DIR` or a path option, never from a guessed path.
 
@@ -32,7 +33,8 @@ Every tool the work runs is a command of one Rust program in the workspace, `ace
 
 ## Out of scope
 
-- The old `telemetry_report.py` and `texture_mips.py`, which served the C++ mod's telemetry and texture checks.
+- The old `texture_mips.py`'s cutting of a mip chain, a 0.9.1 fix for the trackside screens that 0.10 fixed itself.
+- The old `telemetry_report.py`'s reading of the C++ mod's own telemetry files, which the rewrite does not write.
 - A disassembler. `cdb` stays the tool for code, driven by the `hang` command.
 
 ## Decisions
