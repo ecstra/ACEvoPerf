@@ -4,5 +4,8 @@
 
 pub mod exception_log;
 pub mod exceptions;
+pub mod experiment;
+pub mod experiment_apply;
 pub mod memory;
+pub mod pools;
 pub mod sampler;

@@ -35,4 +35,34 @@ pub mod v0_10_1 {
     /// In the streaming object, the pointer to the renderer's frame counter,
     /// which picks the list a freed slot waits in until its frame comes round.
     pub const FRAME_COUNTER_POINTER: usize = 0xC0_D6A8;
+
+    /// The renderer handing itself (`rcx`) and the mesh streamer's budget
+    /// block (`r8`) to the pool sizing at RVA `0x1ED5E50`,
+    /// `lea r8,[r15+13B8h]`, `lea rdx,[r15+1190h]`, `mov rcx,[r15+8]`,
+    /// `call`.
+    pub const POOL_SIZING_HANDOFF: usize = 0x1F5_8E68;
+    pub const POOL_SIZING_HANDOFF_BYTES: [u8; 23] = [
+        0x4D, 0x8D, 0x87, 0xB8, 0x13, 0x00, 0x00, 0x49, 0x8D, 0x97, 0x90, 0x11, 0x00, 0x00, 0x49,
+        0x8B, 0x4F, 0x08, 0xE8, 0x77, 0x86, 0x14, 0xFE,
+    ];
+    /// Where the call starts in that run.
+    pub const POOL_SIZING_CALL_AT: usize = 18;
+    /// The thunk the call goes to, which jumps to the sizing.
+    pub const POOL_SIZING_THUNK: usize = 0xA_14F6;
+
+    /// In the renderer, the pointer to the streaming object.
+    pub const RENDERER_STREAMING: usize = 0x10;
+
+    /// In the streaming object, the pointer to the texture tile pool, whose
+    /// size in tiles, tiles in use and peak follow from `+0x08`.
+    pub const STREAMING_TILE_POOL: usize = 0xD3C0;
+    pub const TILE_POOL_COUNTS: usize = 0x08;
+
+    /// In the mesh streamer's budget block, the budget in bytes the sizing
+    /// stores.
+    pub const MESH_BUDGET: usize = 0x98;
+
+    /// The game's `tile_pool_mb` setting, an `i32` the game reads when it
+    /// makes the tile pool, 0 for its own sizing.
+    pub const TILE_POOL_MB_SETTING: usize = 0x720_3520;
 }

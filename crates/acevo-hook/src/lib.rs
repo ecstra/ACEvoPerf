@@ -13,6 +13,7 @@ pub mod dxgi;
 pub mod exceptions;
 pub mod guard;
 pub mod patch;
+pub mod pools;
 pub mod process;
 pub mod tile_wait;
 pub mod window;

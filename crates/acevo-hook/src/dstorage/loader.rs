@@ -135,6 +135,13 @@ impl Core {
         unsafe { (self.set_configuration)(configuration) }
     }
 
+    /// Hands the core a configuration of the mod's own, which takes effect
+    /// where it comes before the game's first factory call.
+    pub fn configure(&self, configuration: &DStorageConfiguration1) -> HRESULT {
+        // SAFETY: the configuration is a live struct of the mod's own for the length of the call, and the core only reads it.
+        unsafe { (self.set_configuration)(configuration) }
+    }
+
     /// Hands the game's `DStorageCreateCompressionCodec` call to the core.
     ///
     /// # Safety
