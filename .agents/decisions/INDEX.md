@@ -2,7 +2,7 @@
 name: decisions-index
 kind: doc
 description: index of every decision taken, newest first
-updated: 2026-10-30
+updated: 2026-12-13
 links: [INDEX.md]
 ---
 
@@ -11,4 +11,7 @@ links: [INDEX.md]
 Every decision taken, newest first.
 Built by the brain tool from the folder it lists.
 
-Nothing here yet.
+- [DEC-004](DEC-004-no-frame-warp-until-its-runtime-can-ship.md), Reflex 2 Frame Warp waits until NVIDIA ships a runtime the mod may redistribute
+- [DEC-003](DEC-003-diagnostics-live-in-their-own-crate.md), probes, traces and samplers live in acevo-diag, which player builds leave out, and offline tools in their own crate
+- [DEC-002](DEC-002-dstorage-dll-stays-the-entry-point.md), the mod keeps loading as dstorage.dll, with the entry in one crate the rest of the mod never depends on
+- [DEC-001](DEC-001-rewrite-the-mod-in-rust-for-0-10.md), the mod is rewritten from scratch in Rust for 0.10, aiming at fixes, smoothness, quality of life, frame rate and 6 GB cards
