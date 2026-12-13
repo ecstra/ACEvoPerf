@@ -11,6 +11,7 @@ links: [INDEX.md]
 Every decision taken, newest first.
 Built by the brain tool from the folder it lists.
 
+- [DEC-005](DEC-005-findings-are-written-up-and-published-with-each-release.md), each proven root cause and fix gets a dated plain write-up kept in the repository and published with its release, and a report to Kunos waits for the owner
 - [DEC-004](DEC-004-no-frame-warp-until-its-runtime-can-ship.md), Reflex 2 Frame Warp waits until NVIDIA ships a runtime the mod may redistribute
 - [DEC-003](DEC-003-diagnostics-live-in-their-own-crate.md), probes, traces and samplers live in acevo-diag, which player builds leave out, and offline tools in their own crate
 - [DEC-002](DEC-002-dstorage-dll-stays-the-entry-point.md), the mod keeps loading as dstorage.dll, with the entry in one crate the rest of the mod never depends on

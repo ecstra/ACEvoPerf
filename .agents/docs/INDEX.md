@@ -26,6 +26,7 @@ Built by the brain tool from the folder it lists.
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
 - [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
+- [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
 
 ## systems
 
