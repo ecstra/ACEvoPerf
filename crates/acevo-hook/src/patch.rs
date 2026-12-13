@@ -95,21 +95,32 @@ impl Image {
 /// lives as long as the process.
 #[derive(Debug)]
 pub struct Cave {
-    address: usize,
+    memory: *mut u8,
+    len: usize,
 }
 
 impl Cave {
-    /// Copies `code` into fresh memory below the exe and makes it executable.
-    pub fn place(image: Image, code: &[u8]) -> Result<Cave, PatchError> {
-        let memory = free_memory_below(image.base, code.len()).ok_or(PatchError::NoCave)?;
-        // SAFETY: the memory is fresh, read and write, and at least the code's length, and nothing else knows of it yet.
-        unsafe { ptr::copy_nonoverlapping(code.as_ptr(), memory, code.len()) };
+    /// Fresh read and write memory for `len` bytes below the exe, which
+    /// `fill` turns into code.
+    pub fn reserve(image: Image, len: usize) -> Result<Cave, PatchError> {
+        let memory = free_memory_below(image.base, len).ok_or(PatchError::NoCave)?;
+        Ok(Cave { memory, len })
+    }
+
+    /// Copies `code` into the cave and makes it executable, after which it
+    /// is read only.
+    pub fn fill(&self, code: &[u8]) -> Result<(), PatchError> {
+        if code.len() > self.len {
+            return Err(PatchError::NoCave);
+        }
+        // SAFETY: the memory is the cave's own, read and write until this fill, and holds at least the code's length.
+        unsafe { ptr::copy_nonoverlapping(code.as_ptr(), self.memory, code.len()) };
         let mut old = 0;
-        // SAFETY: the range is the memory allocated above.
+        // SAFETY: the range is the cave's own memory.
         let protected = unsafe {
             VirtualProtect(
-                memory.cast_const().cast(),
-                code.len(),
+                self.memory.cast_const().cast(),
+                self.len,
                 PAGE_EXECUTE_READ,
                 &raw mut old,
             )
@@ -117,34 +128,27 @@ impl Cave {
         if protected == 0 {
             return Err(PatchError::Protect);
         }
-        flush(memory.addr(), code.len());
-        Ok(Cave {
-            address: memory.expose_provenance(),
-        })
+        flush(self.address(), self.len);
+        Ok(())
     }
 
     pub fn address(&self) -> usize {
-        self.address
+        self.memory.addr()
     }
 
     /// Registers the function table entry at `entry_at` in the cave, whose
     /// addresses count from the cave's start, so a stack walk can pass
     /// through the cave's code.
     pub fn register_unwind(&self, entry_at: usize) -> bool {
-        let Some(entry) = self.address.checked_add(entry_at) else {
+        if entry_at.saturating_add(size_of::<IMAGE_RUNTIME_FUNCTION_ENTRY>()) > self.len {
+            return false;
+        }
+        let Ok(base) = u64::try_from(self.address()) else {
             return false;
         };
-        let Ok(base) = u64::try_from(self.address) else {
-            return false;
-        };
-        // SAFETY: the entry and the unwind data it names were written with the code and stay for the life of the process, read only.
-        let added = unsafe {
-            RtlAddFunctionTable(
-                ptr::with_exposed_provenance::<IMAGE_RUNTIME_FUNCTION_ENTRY>(entry),
-                1,
-                base,
-            )
-        };
+        let entry = self.memory.wrapping_add(entry_at);
+        // SAFETY: the entry and the unwind data it names were written by fill and stay for the life of the process, read only.
+        let added = unsafe { RtlAddFunctionTable(entry.cast_const().cast(), 1, base) };
         added != 0
     }
 }
@@ -157,13 +161,22 @@ pub fn redirect_call(
     expected: usize,
     target: usize,
 ) -> Result<(), PatchError> {
-    let differ = PatchError::BytesDiffer { rva };
     let site = image.address(rva).ok_or(PatchError::OutOfReach)?;
+    let expected = image.address(expected).ok_or(PatchError::OutOfReach)?;
+    retarget_call(site, rva, expected, target)
+}
+
+/// Points the call at `site` at `target`, after checking it still goes to
+/// `expected`. `rva` names the site in an error.
+fn retarget_call(
+    site: usize,
+    rva: usize,
+    expected: usize,
+    target: usize,
+) -> Result<(), PatchError> {
     let mut call = [0; CALL_LEN];
-    if !process::read_memory(site, &mut call)
-        || code::call_target(site, &call) != image.address(expected)
-    {
-        return Err(differ);
+    if !process::read_memory(site, &mut call) || code::call_target(site, &call) != Some(expected) {
+        return Err(PatchError::BytesDiffer { rva });
     }
     let next = site.checked_add(CALL_LEN).ok_or(PatchError::OutOfReach)?;
     let displacement = code::rel32(next, target).ok_or(PatchError::OutOfReach)?;
@@ -246,4 +259,109 @@ fn flush(address: usize, len: usize) {
     let this_process = unsafe { GetCurrentProcess() };
     // SAFETY: flushing takes plain values and reads nothing at the address.
     unsafe { FlushInstructionCache(this_process, ptr::without_provenance(address), len) };
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use super::*;
+
+    static FIRST_OLD: AtomicU32 = AtomicU32::new(0);
+    static FIRST_NEW: AtomicU32 = AtomicU32::new(0);
+    static SECOND_OLD: AtomicU32 = AtomicU32::new(0);
+
+    extern "system" fn first_old() {
+        FIRST_OLD.fetch_add(1, Ordering::SeqCst);
+    }
+
+    extern "system" fn first_new() {
+        FIRST_NEW.fetch_add(1, Ordering::SeqCst);
+    }
+
+    extern "system" fn second_old() {
+        SECOND_OLD.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Where a caller's call starts.
+    const CALL_AT: usize = 4;
+
+    /// A function for a cave that makes room for the call's shadow space on
+    /// the ABI's alignment, calls `target` at `CALL_AT` and returns.
+    fn caller(cave: &Cave, target: usize) -> Vec<u8> {
+        let call_end = cave.address() + CALL_AT + CALL_LEN;
+        let mut code = vec![0x48, 0x83, 0xEC, 0x28, 0xE8];
+        code.extend_from_slice(&code::rel32(call_end, target).unwrap().to_le_bytes());
+        code.extend_from_slice(&[0x48, 0x83, 0xC4, 0x28, 0xC3]);
+        code
+    }
+
+    fn run(cave: &Cave) {
+        // SAFETY: the cave holds a whole function of the system ABI that takes and answers nothing.
+        let function = unsafe { std::mem::transmute::<*mut u8, extern "system" fn()>(cave.memory) };
+        function();
+    }
+
+    #[test]
+    fn the_exe_reads_as_a_pe_image_with_a_stamp() {
+        let image = Image::main().unwrap();
+        assert!(image.holds(0, b"MZ"));
+        assert!(!image.holds(0, b"ZM"));
+        assert!(image.stamp().is_some());
+    }
+
+    #[test]
+    fn a_check_names_the_first_run_that_differs() {
+        let image = Image::main().unwrap();
+        assert!(image.check(&[(0, b"MZ")]).is_ok());
+        assert!(matches!(
+            image.check(&[(0, b"MZ"), (1, b"Q")]),
+            Err(PatchError::BytesDiffer { rva: 1 })
+        ));
+    }
+
+    #[test]
+    fn a_retargeted_call_runs_its_new_target() {
+        let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
+        cave.fill(&caller(&cave, first_old as extern "system" fn() as usize))
+            .unwrap();
+        run(&cave);
+        let site = cave.address() + CALL_AT;
+        retarget_call(
+            site,
+            CALL_AT,
+            first_old as extern "system" fn() as usize,
+            first_new as extern "system" fn() as usize,
+        )
+        .unwrap();
+        run(&cave);
+        assert_eq!(FIRST_OLD.load(Ordering::SeqCst), 1);
+        assert_eq!(FIRST_NEW.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_call_that_goes_elsewhere_is_left_alone() {
+        let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
+        cave.fill(&caller(&cave, second_old as extern "system" fn() as usize))
+            .unwrap();
+        let site = cave.address() + CALL_AT;
+        let result = retarget_call(
+            site,
+            CALL_AT,
+            first_new as extern "system" fn() as usize,
+            first_old as extern "system" fn() as usize,
+        );
+        assert!(matches!(
+            result,
+            Err(PatchError::BytesDiffer { rva: CALL_AT })
+        ));
+        run(&cave);
+        assert_eq!(SECOND_OLD.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn code_longer_than_the_cave_is_refused() {
+        let cave = Cave::reserve(Image::main().unwrap(), 4).unwrap();
+        assert!(matches!(cave.fill(&[0xC3; 5]), Err(PatchError::NoCave)));
+    }
 }

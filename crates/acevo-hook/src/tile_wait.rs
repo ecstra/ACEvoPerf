@@ -100,7 +100,8 @@ pub fn install(policy: Policy) -> Result<Installed, InstallError> {
         .address(build::YIELD_THUNK)
         .ok_or(PatchError::OutOfReach)?;
     let callback = on_slot_wait as extern "system" fn(usize, usize, usize);
-    let cave = Cave::place(image, &stub::cave(callback as usize, original))?;
+    let cave = Cave::reserve(image, stub::CAVE_LEN)?;
+    cave.fill(&stub::cave(callback as usize, original))?;
     let unwind_registered = cave.register_unwind(stub::FUNCTION_ENTRY_AT);
     let call = build::SLOT_WAIT_YIELD + build::SLOT_WAIT_YIELD_CALL_AT;
     redirect_call(image, call, build::YIELD_THUNK, cave.address())?;
@@ -115,4 +116,87 @@ extern "system" fn on_slot_wait(_yield_context: usize, flag: usize, streamer: us
             policy(&SlotWait { flag, streamer });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::arch::asm;
+    use std::ptr;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    #[test]
+    fn the_frame_counter_is_read_through_the_streaming_object() {
+        let counter: u32 = 0x73BC;
+        let mut object = vec![0_u8; build::FRAME_COUNTER_POINTER + 8];
+        object[build::FRAME_COUNTER_POINTER..]
+            .copy_from_slice(&(&raw const counter).addr().to_le_bytes());
+        let wait = SlotWait {
+            flag: 0,
+            streamer: object.as_ptr().addr(),
+        };
+        assert_eq!(wait.frame_counter(), Some(0x73BC));
+    }
+
+    #[test]
+    fn a_streaming_object_that_cannot_be_read_gives_no_counter() {
+        let wait = SlotWait {
+            flag: 0,
+            streamer: 0x1000,
+        };
+        assert_eq!(wait.frame_counter(), None);
+    }
+
+    #[test]
+    fn cancelling_sets_the_loop_s_flag() {
+        let mut flag = 0_u8;
+        let wait = SlotWait {
+            flag: (&raw mut flag).addr(),
+            streamer: 0,
+        };
+        assert!(wait.cancel());
+        // SAFETY: the flag is a live local, written through the process's memory functions above.
+        assert_eq!(unsafe { ptr::read_volatile(&raw const flag) }, 1);
+    }
+
+    static SEEN: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
+
+    fn record(wait: &SlotWait) {
+        SEEN[0].store(wait.flag, Ordering::SeqCst);
+        SEEN[1].store(wait.streamer, Ordering::SeqCst);
+    }
+
+    extern "system" fn fake_yield(context: usize) {
+        SEEN[2].store(context, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn the_stub_hands_the_policy_the_flag_and_the_object_then_yields_with_the_context() {
+        POLICY.set(record).unwrap();
+        let cave = Cave::reserve(Image::main().unwrap(), stub::CAVE_LEN).unwrap();
+        let callback = on_slot_wait as extern "system" fn(usize, usize, usize);
+        let original = fake_yield as extern "system" fn(usize);
+        cave.fill(&stub::cave(callback as usize, original as usize))
+            .unwrap();
+        assert!(cave.register_unwind(stub::FUNCTION_ENTRY_AT));
+        let (context, flag, streamer) = (0x1111_usize, 0x2222_usize, 0x3333_usize);
+        // SAFETY: the stub keeps every register the ABI says a call keeps and uses only the shadow space made for it here, as the game's loop does before its call.
+        unsafe {
+            asm!(
+                "sub rsp, 0x20",
+                "call {stub}",
+                "add rsp, 0x20",
+                stub = in(reg) cave.address(),
+                in("rcx") context,
+                in("rdi") flag,
+                in("r14") streamer,
+                clobber_abi("system"),
+            );
+        }
+        assert_eq!(
+            SEEN.each_ref().map(|seen| seen.load(Ordering::SeqCst)),
+            [flag, streamer, context]
+        );
+    }
 }

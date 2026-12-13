@@ -38,3 +38,7 @@ Built by the brain tool from the folder it lists.
 - [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
 - [texture-streamer](systems/texture-streamer.md), how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
 - [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
+
+## writeups
+
+- [the-hang-when-leaving-free-roam](writeups/the-hang-when-leaving-free-roam.md), a dated write-up for players and Kunos of why 0.10.1 could hang leaving free roam, how it was found and how ACEvoPerf deals with it

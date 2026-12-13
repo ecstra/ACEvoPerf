@@ -6,9 +6,10 @@ updated: 2026-12-13
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/hang-after-free-roam
 born: 2026-12-13
+done: 2026-12-13
 ---
 
 ## Goal
@@ -51,6 +52,7 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 - `brain gates` green.
 - Unit tests for the rule (no cancel before 10 s, none while the window answers, none while frames move, cancel at once after the first in a stop, a moving counter ending the stop), the stub's bytes for given addresses, and the byte check standing down on any mismatch.
 - A safety launch with a development build set to 0.5 s and no hung window check, so loads cancel some first tiers. The owner looks for black or missing textures after a Nürburgring load, a free roam load and a return to the menu.
+- Tests that run the real stub on the processor, through the cave, the unwind registration and a retargeted call, with the game's registers set as its loop sets them, and read a frame counter and write a flag laid out as the game's are, through the process's memory functions.
 - A fix launch with the player settings. The owner drives free roam and quits to the menu and to the desktop until four exits pass, where three of six hung before, and the log names any stop it ended.
 
 ## Steps
@@ -63,5 +65,5 @@ The game never hangs when leaving free roam or quitting (BUG-001). A texture loa
 | 4 | The rule and its wiring in acevo-tile-wait and the entry crate | | agent | done |
 | 5 | The gates green | | agent | done |
 | 6 | The owner's safety launch | | agent | done |
-| 7 | The owner's fix launch | | agent | pending |
+| 7 | The owner's fix launch | | agent | done |
 

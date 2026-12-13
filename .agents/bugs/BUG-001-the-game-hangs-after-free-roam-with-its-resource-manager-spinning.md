@@ -6,7 +6,7 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: breaks
 area: stability
 reported: 2026-12-13
@@ -39,6 +39,12 @@ Read from the dumps and the live snapshots with the 0.10.1 exe, RVAs from the ex
 - 19:47, quitting free roam to the desktop after three clean quits to the menu, it hung again, with the game thread in its main loop as at 18:50. A loading thread read live sat in the same allocation loop under the same terrain task. The pool at `this+0xD3C0` held 16,384 of 16,384 units in use, peak 16,384, one size class, over a 1 GB heap named at `this+0xD3B8`, so it is the 1024 MB texture tile pool in 64 KB tiles, full. The cancel flag the loop checks is a local of its caller at RVA `0x1E75C50`, on the fiber's own stack, and read 0. The reads are in `logs/hang3-20261213/read/`.
 - 20:12, the safety launch of the tile wait fix at 0.5 s with no window check: a Nürburgring session, two free roam visits and quits to the menu and the desktop all ran clean with no black or missing textures. No stop happened, so the cancel path did not run.
 - 20:24, the fix launch with the player rule: a Nürburgring session and two free roam visits, quitting to the menu and to the desktop, ran clean. Leaving the first visit, texture loads passed through the tile wait 150,723 times in 10 s while frames stood still for 3.7 s, measured with PresentMon, and then the game moved on by itself, under the rule's 10 s, so the fix rightly did nothing. The stub is reached, and what the rule reads of the frame counter is not yet shown.
+- 20:38, a check launch with the player rule and the frame stops logged: three free roam visits, quitting to the menu twice and to the desktop, ran clean, and no load waited on the tile pool at all, so the log had nothing to show. Tests then ran the real stub on the processor with the game's registers and read a frame counter laid out as the game's, which showed the reading right without a launch.
+- Since the fix went in, seven exits from free roam over three launches ran clean, where three of six sessions hung before. None reached the fix's 10 s, so it has not yet been seen acting in the game.
+
+## Fix
+
+The cause is a wait the game thread and a terrain task hold on each other. Leaving free roam, the game thread waits for a terrain task, that task waits for a slot in the full 1 GB texture tile pool, and slots come back only as the game thread draws frames. BUILD-005 points the slot loop's yield call at a stub of the mod's own, and once frames have stood still 10 s with the game thread's window reading as hung, it sets the cancel flag the loop already checks, so the game's own cancel path gives the tiles back and the teardown carries on. It is in `acevo-tile-wait` and the patch support in `acevo-hook`, commit dc0d1bd and the commits after it on `fix/hang-after-free-roam`.
 
 ## Steps
 
