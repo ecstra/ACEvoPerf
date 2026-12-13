@@ -6,9 +6,10 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/memory-diagnostics
 born: 2026-12-13
+done: 2026-12-13
 ---
 
 ## Goal
@@ -58,5 +59,5 @@ A development build of the mod records the game's video memory and the process's
 | 2 | The DXGI and process memory bindings and their safe wrappers | | agent | done |
 | 3 | The sampler thread and the entry crate's diag feature | | agent | done |
 | 4 | The measuring doc and the gates green | | agent | done |
-| 5 | The owner's launch with PresentMon beside it | | agent | pending |
+| 5 | The owner's launch with PresentMon beside it | | agent | done |
 
