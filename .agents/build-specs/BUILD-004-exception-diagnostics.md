@@ -6,7 +6,7 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/exception-diagnostics
 born: 2026-12-13
 ---
