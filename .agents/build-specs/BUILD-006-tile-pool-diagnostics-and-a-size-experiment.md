@@ -53,7 +53,7 @@ Show how full the texture tile pool runs while driving, and whether a bigger poo
 | 2 | The offsets in acevo-sys and the stub, the reads and the setting write in acevo-hook | | agent | done |
 | 3 | The pools file, the summary line and the experiment file in acevo-diag | | agent | done |
 | 4 | The gates green | | agent | done |
-| 5 | The owner's two launches at the game's own sizes | | agent | pending |
+| 5 | The owner's two launches at the game's own sizes | | agent | done |
 | 6 | The owner's two launches at 1280 MB | | agent | pending |
 | 7 | The owner's launch with GPU decompression off | | agent | pending |
 
