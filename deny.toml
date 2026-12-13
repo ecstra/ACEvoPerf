@@ -35,21 +35,22 @@ allow-wildcard-paths = true
 # after a check on crates.io. While the list is empty every crate passes.
 # Once it holds one, any crate in the dependency graph missing from it
 # fails, the crates an approved crate pulls in among them, so approving a
-# crate means listing those too.
-# allow-workspace stays off, since it lets the project's own crates past
-# the deny list below. So the first crate approved starts the list with
-# the project's own crates too.
-allow-workspace = false
+# crate means listing those too. The project's own crates need no entry.
+# The direction they depend in is held by the crate direction test in
+# acevo-core, since cargo-deny refuses a crate named both here and on a
+# deny list with wrappers.
+allow-workspace = true
 allow = [
-]
-# The direction the project's own crates depend in. Each entry names the
-# only crates allowed to depend on that crate directly, so raw bindings
-# stay inside acevo-hook and diagnostics stay out of every working crate.
-# A feature crate gets an entry here, with the entry crate as its only
-# wrapper, so no feature depends on another.
-deny = [
-  { crate = "acevo-sys", wrappers = ["acevo-hook"] },
-  { crate = "acevo-diag", wrappers = ["acevo-dstorage"] },
+  # Microsoft's Win32 bindings, approved 2026-12-13
+  "windows-sys",
+  "windows-link",
+  # error types, approved 2026-12-13
+  "thiserror",
+  "thiserror-impl",
+  "proc-macro2",
+  "quote",
+  "syn",
+  "unicode-ident",
 ]
 
 [sources]

@@ -1,3 +1,12 @@
 //! Safe wrappers over `acevo-sys` for hooks, COM objects, memory patches and
 //! typed views of the game's structures. Feature crates reach the game only
 //! through this crate.
+
+#![expect(
+    unsafe_code,
+    reason = "the safe wrappers over the raw bindings in acevo-sys"
+)]
+
+pub mod clock;
+pub mod dstorage;
+pub mod guard;

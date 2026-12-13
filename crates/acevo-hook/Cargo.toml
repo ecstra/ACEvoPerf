@@ -6,5 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[dependencies]
+acevo-core.workspace = true
+acevo-sys.workspace = true
+thiserror.workspace = true
+
 [lints]
 workspace = true

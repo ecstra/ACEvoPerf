@@ -10,5 +10,9 @@ publish.workspace = true
 name = "dstorage"
 crate-type = ["cdylib"]
 
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
 [lints]
 workspace = true
