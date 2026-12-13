@@ -42,4 +42,4 @@ The package with the most reach is 1, 2, 3 and 6, the memory used, no hang, even
 - DLSS 4.5 preset costs, NVIDIA's DLSS programming guide, techspot.com/news/110835, digitalfoundry.net.
 - The game's own patch notes, where 0.7 moved the streamer to GPU feedback, 0.8 made the pools resizable against a live budget, 0.10 changed the texture pool sizing on lower end cards and added a resident tier priority bonus and a drop grace period.
 
-The full report with every source is kept outside the repository, in the session's scratch folder.
+The full report with every source is `research/sources/video-memory-practices-report.txt`, with its raw notes beside it, kept as plain text since it is the research pass's own writing.

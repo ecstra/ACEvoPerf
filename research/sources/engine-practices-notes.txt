@@ -1,0 +1,252 @@
+# Raw notes — engine research for ACEvoPerf (AC EVO 0.10.1 free roam)
+
+## Decima
+
+- HZD GPU procedural placement (Jaap van Muijden, GDC 2017). https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn ; transcript https://www.youtube.com/watch?v=_ooDLiU-o6c
+  - Density map per layer (shader graph) -> ordered dithering (generalised Bayer pattern of explicit sample points scaled to "footprint") -> placement step makes world matrices.
+  - ~100,000 objects placed at any time; GPU backend evaluates 500-1000 procedural functions; whole system ~250 microseconds GPU at full speed.
+  - Trees placed in 128 m blocks, grass in 32 m blocks; density map always 64x64 per job. Footprint: trees 6 m apart, undergrowth 1 m.
+  - World data maps 2-4 MB per km^2, BC7 compressed, disk budget = input maps not objects.
+  - Results copied back to CPU memory to work with in engine.
+- Decima Visibility in HZD (Will Vale, GCAP 2017) https://www.guerrilla-games.com/media/News/Files/GCAP2017_DecimaVisibility.pdf
+  - StaticScene: static geometry only, culled in async compute. Tiles from streaming; split if >24K instances, small ones (<1K) into "orphan" tile. Clusters min 4K instances, sort key = filter bits + max LOD range + Morton.
+  - CPU culls clusters, dispatches one compute job per visible cluster, CPU waits (short wait).
+  - Uber shader ~1500 instructions, specialised variants to reduce registers.
+  - Two-level LOD (parent/child), LOD fade state updated in the query shader. Checks mesh streaming availability.
+  - Batching moved into query: max batch = wavefront size (64-fold saving); "removing about two thirds of the work from the render pipeline without changing query times much".
+  - 500K to 1.5M instances potentially visible per camera position.
+- HFW deferred texturing for foliage (2022) https://www.guerrilla-games.com/read/adventures-with-deferred-texturing-in-horizon-forbidden-west — visibility buffer prepass + compute shading, software VRS, overlaps G-buffer + CSM on compute pipes. NOT kept on PC (Nixxes: "didn't translate well to PC", used traditional GBuffer) https://www.digitalfoundry.net/articles/digitalfoundry-2024-the-big-horizon-forbidden-west-pc-tech-interview
+- HFW PC (Nixxes DF interview, same URL):
+  - Memory manager (since Spider-Man): when near VRAM out, moves data back to system RAM (perf cost) choosing stuff not needed for the scene.
+  - Job system made dynamic width; "run jobs while we are waiting on the GPU"; removed spin locking because Windows preempts spinning threads.
+  - DirectStorage CPU decompression with LZ4, not GDeflate: GDeflate "adds a lot of stress to the GPU", "GPU scheduling issues... frame-rate can become unpredictable".
+  - PSOs: QA collected weekly into database; front-load compute shaders for placement (unique per tile) because late ones cause streaming issues; one PSO once took 150 s. Startup burn ~30 s big CPU, ~1 min small CPU (DF hands-on https://www.digitalfoundry.net/articles/digitalfoundry-2024-horizon-forbidden-west-hands-on-with-the-eagerly-anticipated-pc-port), remaining compile in background on spare cores.
+  - DF: 8 GB cards at 1800p -> paging to system memory, big drops; Nixxes keeps texture quality, pulls from sysmem.
+- Tom's Hardware HFW: 8 GB cards very high 1080p: RTX 4060 1% low 94 -> 27 fps medium vs very high; high preset 77 avg / 65 1% low. https://www.tomshardware.com/video-games/pc-gaming/horizon-forbidden-west-pc-port-analysis-another-game-that-can-exceed-8gb-vram-use
+- HZD vegetation (Gilbert Sanders GDC 2018) https://media.gdcvault.com/gdc2018/presentations/gilbert_sanders_between_tech_and.pdf
+- Decima SIGGRAPH 2017 AA: SMAA up to 2.08 ms looking at grass vs 0.66 sky on PS4; FXAA+TAA 0.99 ms. https://www.guerrilla-games.com/media/News/Files/DecimaSiggraph2017.pdf
+- Death Stranding PC: DX12; model detail pushes LODs, minimal hit. https://www.digitalfoundry.net/articles/digitalfoundry-2020-death-stranding-pc-60fps-was-the-original-vision
+- mamoniem DS frame breakdown: grass vertex format R16G16B16A16_FLOAT pos; observed no early occlusion culling in GBuffer, lots of hidden foliage drawn. https://mamoniem.com/behind-the-pretty-frames-death-stranding/
+- HFW packaging (Jan-Jaap Fahner GDC 2023) https://www.guerrilla-games.com/read/space-efficient-content-packaging-for-horizon-forbidden-west
+
+## Northlight (Alan Wake 2)
+- Erik Jansson, Digital Dragons 2024 https://www.youtube.com/watch?v=EtX7WnFhxtQ — numbers on Xbox Series X:
+  - scene 200M triangles, 200K instances, 4M meshlets before culling; after GPU culling 10.6M.
+  - no culling G-buffer 42.4 ms; with frustum + contribution culling ~10.6 ms (reduction 31.8 ms); occlusion (two-pass HZB, previous frame occluders) another -2.2 ms -> 12.3M tris; HZB build with SPD 50 us.
+  - meshlets 64 tri / 64 verts via meshoptimizer; skinned veg bounds update 0.2 ms + 0.1 ms cones.
+  - Mesh shader vs vertex shader on PC up to ~2x, mostly because of meshlet-level culling.
+  - Per-primitive culling: loss on NVIDIA, wash RDNA3, +1.8 ms RDNA2, +0.8 ms Series X, +1.67 ms Series S.
+  - Render thread is one core.
+- Remedy article https://www.remedygames.com/article/how-northlight-makes-alan-wake-2-shine — ~300,000 bones for vegetation in Cauldron Lake per frame, GPU skinning.
+
+## Ghost of Tsushima grass (Sucker Punch, GDC 2021, Eric Wohllaib)
+- https://www.youtube.com/watch?v=Ibe1JBF5i5Y ; slides https://archive.thedatadungeon.com/ghost_of_tsushima_2020/documents/gdc_2021/gdc_2021_procedural_grass_in_got.pdf
+- Scene: just over 1 million blades considered, ~83,000 rendered, ~2.5 ms end to end (PS4).
+- Per render tile one compute shader: lane -> jittered grid pos, distance + frustum cull, sample type/height textures (512x512 per tile, ~39 cm/texel), drop empty, occlusion cull ("small performance [win] in the majority of shots").
+- 16 floats per blade instance; second 1-wave compute writes indirect draw args; vertex shader no vertex streams (instanced indexed draw), high LOD 15 verts, low LOD 7 verts; high LOD blends toward low LOD shape; low LOD tiles twice size with same blade count -> drops 3 of 4 blades before transition.
+- Instance buffer holds 8 tiles: compute 4 while drawing previous 4 (double buffer) to save memory.
+- Tricks: tilt normals outward (rounded look, cheaper than more verts); thicken blades in view space when edge-on (less thin-triangle raster cost, fuller look); short grass folds verts into two blades.
+- Shadows for grass via "very simple imposters".
+
+## Octahedral impostors (Ryan Brucks / Epic, Fortnite)
+- https://shaderbits.com/blog/octahedral-impostors : 12x12 frames for pine; 8x8 for smaller trees; impostor HLOD saved ~270K verts always loaded, cost ~600 draw calls viewing whole island; Lonely Lodge HLOD 13K tris -> half; "Standing in wailing woods, enabling impostors saved around 500k triangles from rendering. This can be a several milliseconds on some hardware." Texture: 2048 basecolor/alpha + 1024 normal/depth = 6.8 MB per tree, 12 trees ~81 MB (streamable).
+- UE docs https://dev.epicgames.com/documentation/unreal-engine/impostor-baker-plugin-in-unreal-engine : impostor = 8 tris/9 verts vs 9-card billboard 72 tris/81 verts; FNBR uses upper hemisphere impostors for all trees when Nanite disabled; 12x12 frames.
+
+## Far Cry 5 terrain (Jeremy Moore GDC 2018)
+- https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2018/presentations/TerrainRenderingFarCry5.pdf ; Chinese summary https://wolfand11.github.io/blogs/graphics/TerrainRenderingInFarCry5.html
+- Target ~2 ms GPU full-screen terrain; achieved typically 1.5-2 ms.
+- 10x10 km, 64 m sectors 160x160, 0.5 m height res; quadtree 6 LODs, ~500 nodes resident of tens of thousands; lowest LOD always resident.
+- GPU quadtree traversal + patch culling (frustum, occlusion via HZB—on PC from CPU software-rasterised occlusion buffer uploaded, backface cone culling) ~0.1 ms/frame, mostly async compute "almost free".
+- Virtual texture cache of terrain material: 6 pages/frame (256x256 + border), BC-compressed with compute on async compute; ~1 ms/frame total. Feedback UAV 1/8 res, jitter over 64 frames, CPU readback.
+- Terrain detail textures limited to 32 per type in arrays (~70 MB).
+- Far grass LOD: compute places quads sampling terrain colour, one indirect draw.
+- Holes via NaN vertex position.
+
+## AC Unity / RedLynx GPU-driven (Haar & Aaltonen SIGGRAPH 2015)
+- https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf
+- ACU: ~10x instances vs previous AC; CPU ~75% of previous; 1-2 orders of magnitude fewer drawcalls. GPU: 20-40% triangles culled, "only small overall gain: <10% of geometry rendering"; 30-80% shadow triangles culled. Static triangle backface culling 10-30%.
+- Occlusion: 300 best occluders 600 us, downsample 512x256 100 us, reprojection 50 us, hierarchy 50 us (PS4). Shadow cascades: camera depth reprojection 70 us.
+- Haar quote: needed async compute to hide stalls of dependent compute jobs (https://www.dsogaming.com/news/ubisoft-details-anvilnext-improvements-10x-more-objects-1-2-orders-of-magnitude-less-drawcalls/); "Shadow occlusion culling saves a significant amount of shadow rendering time".
+- RedLynx benchmark Xbox One 1080p: 250,000 moving objects, total 2.3 ms; G-buffer draw 1.60 ms; CPU 0.2 ms single Jaguar core.
+
+## Forza Horizon 5 PC (DF)
+- https://www.digitalfoundry.net/articles/digitalfoundry-2021-forza-horizon-5-pc-best-settings-series-x-compared : one shader compile at first load ("best way"); LOD and draw distance tied to internal resolution (CPU cost scales with res); Extreme shadows (penumbra soft) significant cost; performance mode drops "trackside density" via environment geometry setting; crowds update at 30 fps on all platforms.
+- Series X scaling: DRS, variable draw distances, robust LOD https://www.digitalfoundry.net/articles/digitalfoundry-2021-how-forza-horizon-5-scales-across-the-generations
+
+## Clouds time slicing
+- HZD clouds SIGGRAPH 2015 (Schneider & Vos) https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf : full approach ~20 ms; quarter-res buffer updating 1 of 16 pixels per 4x4 block per frame + reprojection -> "10x faster or more", target ~2 ms PS4, 20 MB RAM.
+- Toft/Bowles/Zimmermann arXiv 1609.05344 https://arxiv.org/abs/1609.05344 : GTX 1080 1080p: Full 128 steps 297.7 ms; half 128 steps 128 ms; half 8 steps 2.3 ms; quarter 8 steps jitter+TAA 2.4 ms. Jitter costs cache misses (7.5 ms at half).
+- Umea thesis: 1/16 update -> ~1/10 render time due to reprojection overhead https://urn.kb.se/resolve?urn=urn%3Anbn%3Ase%3Aumu%3Adiva-149700
+
+## Shadows caching
+- Crysis 2: far cascades updated every other frame (c0de517e 2011) http://c0de517e.blogspot.com/2011/03/stable-cascaded-shadow-maps-ideas.html ; c0de517e 2012: caching wasn't a win when bandwidth/resolve dominated http://c0de517e.blogspot.com/2012/08/service-update-cached-shadowmaps.html
+- Insomniac CSM scrolling (SIGGRAPH 2012) https://advances.realtimerendering.com/s2012/insomniac/Acton-CSM_Scrolling(Siggraph2012).pdf : "Do not render ~70% of 'static' geometry in to CSM".
+- Cyberpunk 2077 (SIGGRAPH 2021) https://dl.acm.org/doi/fullHtml/10.1145/3450623.3464679 : up to 4 cascaded + 4 distant shadow levels; distant shadows refreshed periodically over several frames (every few seconds), last covers 256 km^2; local shadows throttled per frame, static/dynamic slices cached.
+- CryEngine cached shadows https://www.cryengine.com/docs/static/engines/cryengine-5/categories/23756816/pages/26215322 : cascades from N rendered once and kept; recentre when camera near border (can stall a frame); >16 km range; ~130 MB VRAM default; DynamicDistanceShadows per-entity.
+- Mainframe engine docs (small engine, but numbers) https://engine.mainframe.games/docs/design/shadow-system/ : staggered cascades 60/30/15/15 Hz; every cascade every frame 15 ms vs staggered 3.7-4.0 ms shadow pass in their forest bench (weak source).
+
+## Shader delivery / PSO
+- Advanced Shader Delivery: https://learn.microsoft.com/en-us/windows/win32/direct3d12/advanced-shader-delivery ; sample/readme https://github.com/microsoft/DirectX-Graphics-Samples/blob/master/Samples/Desktop/D3D12AdvancedShaderDelivery/readme.md : Agility SDK 1.619.5+, Win11 24H2, SODB capture via d3dconfig (manual capture, no engine change), compile to PSDB with D3D12StateObjectCompiler.exe, register locally with `d3dconfig.exe device precompiled-db-path=...` (testing path). ≥90% hit rate good.
+- Broadly available 2026-10-21: NVIDIA all RTX GPUs, driver 621.01+ https://devblogs.microsoft.com/directx/advanced-shader-delivery-is-available-now-across-hardware/
+- UE 5.8 ASDTool https://dev.epicgames.com/documentation/unreal-engine/generating-a-state-object-database-for-advanced-shader-delivery?lang=en-US : ASD complements PSO precaching; driver loads PSO from PSDB instead of compiling.
+- Steam shader pre-caching: Vulkan/OpenGL only (Fossilize), no help for D3D12 on Windows https://jumbojelly.com/glossary/shader-pre-caching/ (secondary; cites Valve 2017 release notes); Steam forum https://steamcommunity.com/discussions/forum/10/597413835511551501/
+
+## Loading / DirectStorage
+- Forspoken GDC 2022 (Teppei Ono) transcript https://www.youtube.com/watch?v=MlTohmB4Gh4 : ~20,000 files / ~5 GB scenes; M.2+DS ~1 s range; bottlenecks moved to decompression and asset initialisation; LZ4HC CPU decompression parallel with thread count tuned; multiple DS queues with separate priorities (level data first, texture/mesh streaming lower); mimalloc to fix allocator bottleneck; preload on title screen.
+  - PC Gamer numbers https://www.pcgamer.com/thanks-to-directstorage-forspoken-loads-in-only-one-second/ : M.2 2.2 s / 1.9 s; SATA 4.6/3.7; HDD 24.6/21.5. DS IO 4,839 MB/s vs Win32 2,826 MB/s but load 1.9 s vs 2.1 s.
+- AMD GDC 2023 DirectStorage (David Ziman) https://gpuopen.com/download/GDC-2023-DirectStorage-optimizing-load-time-and-streaming.pdf ; talk https://www.youtube.com/watch?v=fyfpLp_ecmE : queue depth 1 ~923 MiB/s; sweet spot QD ~32+ and >=64 KiB requests; QD64 at 128-256 KiB near max. Read->read dependencies (header->data->mips) stall; decouple metadata. Sample: 2.7 GiB textures <400 ms GPU decomp, <800 ms CPU decomp, >1 s no DS; ~15-20% frame perf loss during GPU decompression (short).
+- DirectStorage 1.4 + GACL 1.2 GA 2026-12-01 https://devblogs.microsoft.com/directx/directstorage-1-4-and-the-game-asset-conditioning-library-1-2-are-now-available/ : Zstd CPU/GPU; GACL shuffle up to 10% / BLER up to 50% smaller. Swapping DLLs in an existing game does NOT enable it (Larry Chen comment on https://devblogs.microsoft.com/directx/directstorage-1-4-release-adds-support-for-zstandard/). 1.4 adds global D3D12 CreatorID via DStorageSetConfiguration2 for queue grouping/scheduling. 1.3 introduced EnqueueRequests.
+- Ratchet & Clank PC (DF https://www.digitalfoundry.net/articles/digitalfoundry-2023-ratchet-and-clank-rift-apart-pc-tech-analysis): GDeflate GPU decompression for high-res assets, LZ4 CPU for low-res mips; loads limited by single-thread CPU speed (1.9 GHz 41.6 s vs 3.9 GHz 36 s).
+  - ComputerBase https://www.computerbase.de/artikel/gaming/ratchet-und-clank-rift-apart-benchmark-test.85001/seite-4 : RTX 4080 4K DLSS Q: deleting DS DLLs avg +9%, 1% low +26% (85 -> 107.4); with RT 58.3 -> 75.8 1% low; SATA SSD + DS: -23% avg / -32% 1% low at 1080p. Radeon unaffected. 537.09 hotfix did not fully fix (update).
+  - PCGamingWiki: GPU decompression used only at Very High textures; still worse on all but most powerful GeForce https://www.pcgamingwiki.com/wiki/Ratchet_%26_Clank%3A_Rift_Apart
+  - Nixxes: adaptive streaming based on live measured bandwidth https://www.nixxes.com/project/ratchet-clank-rift-apart/
+
+## Tiled resources costs
+- NVIDIA Advanced API Performance: Memory and Resources https://developer.nvidia.com/blog/advanced-api-performance-memory-and-resources/ : move all UpdateTileMappings to async copy queue to hide OS scheduling/submit cost; avoid explicit unmap (NULL heap / RANGE_FLAG_NULL) — forces driver to iterate over all mappings; align updates to 2 MB granularity (compression); create reserved resources off critical path.
+- Intel SamplerFeedbackStreaming https://github.com/GameTechDev/SamplerFeedbackStreaming : on some non-Intel drivers UpdateTileMappings CPU time grows over time as tile allocations fragment in one big heap -> streaming stalls; workaround many small heaps (32 MB x127).
+- gamedev.net repro thread (old, GTX 1070): contiguous mapping ~0.9 ms, random scattered mappings 260-480 ms average per test batch https://gamedev.net/forums/topic/684968-updatetilemappingscopytilemappings-performance-requesting-repro-attempts/
+
+## PSO / shader compile evidence
+- NVIDIA Advanced API Performance: PSOs https://developer.nvidia.com/blog/advanced-api-performance-pipeline-state-objects/ : create PSOs on worker threads async; generic first then specialised; driver shader disk cache; use PSO libraries; idle priority if no hurry; don't use FXC/DXBC in DX12 (extra translation); don't serialise hundreds of thousands at once — "miss and update".
+- AMD RDNA perf guide https://gpuopen.com/learn/rdna-performance-guide/ : driver does not spawn extra compile threads; compiling pipelines using the same shaders simultaneously may serialise by lock contention; DX12 use pipeline libraries not cached blobs (fast path); PSOs use VRAM.
+- GameDev.net (Hodgman 2023) https://gamedev.net/blogs/entry/2277163-d3d12-pipeline-state-object-caching/ : CachedPSO only a few % faster than plain create (driver cache hot); GetCachedBlob population super slow; PipelineLibrary load ~3x slower than no caching in his test -> "don't bother".
+- vkd3d-proton keeps its own DXIL->SPIR-V cache; ID3D12PipelineLibrary becomes dummy https://github.com/HansKristian-Work/vkd3d-proton/blob/753e42d0/README.md
+- Open-source engine measurements (weaker, 2026 GitHub issues):
+  - Flint dxil_cache https://docs.chaps.dev/flint/api/flint_render/dxil_cache/index.html : "The driver caches its own step (NVIDIA's DXCache)" but DXC ran every launch; caches DXIL keyed by HLSL + all DXC args + DXC build + adapter/driver.
+  - ponko issue https://github.com/ponkoengine/ponko/issues/678 : private game ~1,200 pipelines: first world frame 125-150 s with DXC every start vs 23-31 s Vulkan with warm pipeline cache; DXC parallelises (wall halves with parallel builds), FXC mostly serial.
+  - photocraft https://github.com/storytold/photocraft/issues/6419 : DX12+DXC later runs 1.6-1.7 s vs Vulkan cached 0.05 s; DXC compile not cached between launches.
+  - xcl issue (RTX 3050) https://github.com/ivall/xcl/issues/1096 : DXC ~2 ms per (console) instruction; driver compile of huge CS ~100 s, independent of DXC -O level; -O0 halves DXC time.
+
+## HZD vegetation (Gilbert Sanders GDC 2018) transcript https://www.youtube.com/watch?v=wavnKZNSYqU ; slides https://media.gdcvault.com/gdc2018/presentations/gilbert_sanders_between_tech_and.pdf
+- Early geometry-grass prototype "took up the entire frame" -> simplified to as few triangles as possible + dedicated grass shader.
+- All alpha-tested meshes rendered twice: depth-only pass with alpha test first (early occluders), then geometry pass with depth-equal and NO alpha test. In forest frame: depth prime ~10% + geometry ~11.5% = 21.3% of frame; without depth-only pass "huge difference".
+- Removed in-shader alpha adjust (distance enlarging) -> precomputed coverage-preserving mip chain (alpha-to-coverage preserving mip scaling): shadow ~9% -> ~7%, depth prime 6% -> ~5%.
+- Keep alpha small enough to fit cache for grasses: "huge win".
+
+## Snowdrop
+- Division 2 (GDC 2019, Lejdfors + AMD) https://gpuopen.com/download/gdc-2019-agtd1-efficient-rendering-in-the-division-2.pdf : 50-60 submits, 3-6K draws, 3-6M primitives per frame; queue manager thread to hide ExecuteCommandLists/Close/Reset cost (custom driver thread); async compute for not-urgent work incl. grass/vegetation updates, fog/volumetrics, GI relighting; pair unlike workloads (memory-bound with ALU-bound); async compute can stall gfx pipe; per-instance 4 uints uploaded once per queue; shaders read from GPU-local buffers only (copy from upload) -> "not faster, but more stable frame".
+- Avatar Frontiers of Pandora (GDC 2024 Simmons) https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Simmons_Joshua_Upgrading_the_Snowdrop.pdf : console GPU budget: terrain 1.3 ms, depth prepass 1.7, GBuffer 3.1, RTGI 2.2, RT refl 1.7, upscaling 1.8, post 1.2; async compute clouds 0.7 ms, depth downsample 0.4, volumetric scatter 0.6. Streaming adds objects in parallel, time sliced max 1.2 ms; destroy objects 1 ms. Fillers & micro-detail stochastically added at stream time against sector object limits: target object count Low 1750 / Med 3000 / High 5000; microdetail 0/1500/3000. Static mesh system packs objects at stream time into groups + GPU-driven culling.
+
+## Unity HDRP/URP GPU Resident Drawer
+- Knights of U test (35K foliage objects): 43.5K draw calls -> 128 https://theknightsofu.com/boost-performance-of-your-game-in-unity-6-with-gpu-resident-drawer/ ; ~100 MB memory.
+- Procedural Pixels RTX 3060 village bench: GRD slower on CPU and GPU (+0.15 ms GPU) though draws 2155 -> 689; custom occlusion -0.38 ms https://www.proceduralpixels.com/blog/custom-occlusion-culling-faster-than-unity
+- Unity docs: GRD slightly increases GPU workload; if GPU-bound, frame time may increase; merges can raise overdraw https://docs.unity.com/en-us/engine/6000.5/manual/analysis/graphics-performance-profiling/in-urp/reduce-draw-calls-urp/reduce-rendering-work-on-cpu/gpu-resident-drawer-performance
+
+## Draw submission costs
+- NVIDIA command buffers https://developer.nvidia.com/blog/advanced-api-performance-command-buffers/ : aim 5-10 ExecuteCommandLists per frame; OS takes 50-80 us to schedule after previous ECL -> bubbles if lists are short; use ExecuteIndirect count buffer; port culling to GPU.
+- Microbenchmark (GitHub issue, RTX 4090, weak source) https://github.com/larpcity/larp/issues/4301 : 4,900 tiny launches ~0.1 ms GPU; graphics<->compute round trip ~6-7 us each (610 round trips 0.10 -> 4.2 ms).
+- Foliage opaque vs masked (blog, RTX 3070, UE5 Nanite, weak) https://vitchalany.com/articles/grown-not-placed-01-speedtree-to-nanite-foliage/ : disabling shadow casting on grass + capping smallest species cull distance 16.8 -> 11.9 ms.
+
+## RE Engine (REAC 2025, Hitoshi Mishima, Capcom) https://enginearchitecture.org/downloads/REAC_2025_Capcom.pdf ; Q&A https://enginearchitecture.org/downloads/REAC_2025_Capcom_QA.pdf
+- Previous pipeline: MDI + GPU occlusion culling (instance-based; large background meshes split into 256-tri sections), artist-made occluders.
+- DD2/MH Wilds: meshlets (128v/128t), two-phase occlusion culling, visibility buffer, software raster for small meshlets; meshlet LOD data streamed with reserved (tiled) resources.
+- Meshlet size test RTX 4090: v128/t128 visibility 882 us (cluster culling 168, HW raster 158) vs v64/t64 1002 us.
+- MH Wilds dev build PS5: meshlet pipeline off/on: render commands 8,589 -> 6,940; CPU 8.981 -> 5.228 ms; GPU 34.212 -> 27.605 ms; VRAM 5.290 -> 5.177 GB.
+- Shadows: depth reprojection of camera depth onto shadow map as occluders (64x64 mip structure per cascade): 3 cascades 13.54M tris 6.71 ms (frustum only) -> 7.93M tris 4.83 ms. MH Wilds 3 CSM + 1 spot: depth reprojection 10.65M tris 3.19 ms; + previous shadow map as occluder (artifacts) 2.71M 1.91 ms; + two-phase 3.30M 2.28 ms.
+- Q&A: foliage clusters - grass/leaves low poly density, cluster bounds not much smaller than instance bounds -> cluster culling pointless; they bypass cluster culling based on size ratio. Declined to explain why DD2/MH Wilds run worse than RE4 on mid hardware.
+- Visibility+GBuffer PS5 1664p: DD2 9.63 ms, MH Wilds 9.06 ms.
+
+## Gran Turismo 7 (Polyphony)
+- Precomputed PVS "vision lists" from thousands of camera samples along the track, Voronoi-clustered zones; NeuralPVS (CEDEC 2025) per-region tiny MLP with Fourier features, int8 quantised, SSE CPU inference ~33 us per query; PS5 Grand Valley CPU avg 4.552 -> 4.256 ms, max 6.378 -> 5.849 ms; Eiger CPU 3.944 -> 3.758, GPU -0.026 ms. Not yet live in GT7 (as of the article). https://www.gtplanet.net/inside-the-ai-powered-rendering-tech-polyphony-digital-is-building-for-gran-turismos-future/ ; session https://cedil.cesa.or.jp/cedil_sessions/view/3189 ; slides at https://www.polyphony.co.jp/publications/
+- CEDEC 2022 GT7 rendering: RT, sky simulation (LUT based), mesoscale shaders for road/grass https://cedec.cesa.or.jp/2022/session/detail/101.html
+
+## Kingdom Come Deliverance 2 (CryEngine, DX12)
+- DF https://www.digitalfoundry.net/articles/digitalfoundry-2025-kingdom-come-deliverance-2-is-an-old-school-technical-success-on-pc : no shader comp stutter, no traversal stutter; PSO caching in loading screens or async in background with delayed visibility of a shader if not ready; plant physics/animation at 30 fps at 60 fps (half rate) and water interactions at 30 fps; Experimental preset mostly longer draw distances, big CPU cost.
+- PC Gamer https://www.pcgamer.com/hardware/kingdom-come-deliverance-2-performance-analysis-scalable-frame-rates-decent-graphics-and-barely-a-stutter-in-sight/ : Shadows Experimental -45% avg / -62% 1% low vs all-low; vegetation next biggest; object quality only -11%, GI -27%. Recommends lowering shadows and vegetation detail first.
+- Warhorse: "larger size is not much of an issue when you have a good streaming engine" https://wccftech.com/kingdom-come-deliverance-2-qa-half-of-the-voiced-lines-arent-related-to-the-story-at-all/
+
+## Spider-Man 2 PC (Nixxes, Insomniac engine)
+- GPU decompression (GDeflate) via DirectStorage hurts perf: RTX 4090 disabling DS +10% avg 4K, +3% 1080p, 1% lows +18-25% (secondary summary https://borecraft.com/findings/helix-zstd-directstorage-findings.html) ; PC Gamer https://www.pcgamer.com/hardware/graphics-cards/spider-man-2s-pc-launch-woes-are-woe-ier-than-you-think-as-it-looks-like-gpu-powered-directstorage-is-hobbling-performance/ ; Club386: forcing ReBAR +5.9%, deleting DS DLLs +1.6% more on RTX 4090 https://www.club386.com/spider-man-2-performance-issues-partly-stem-from-directstorage/
+- DSOGaming: RTX 2080 Ti / 3080 awful minimums (3080 1440p avg 65 min 12) non-RT max, unchanged when forcing CPU decompression https://www.dsogaming.com/pc-performance-analyses/marvels-spider-man-2-benchmarks-pc-performance-analysis/
+- Nixxes tuning: LOD distance, traffic density, crowd density settings to cut CPU/GPU https://support.nixxes.com/hc/en-us/articles/49284471919635-Marvel-s-Spider-Man-2-PC-Performance-Tuning
+
+## Far Cry 4 Adaptive Virtual Textures (Ka Chen GDC 2015) https://ubm-twvideo01.s3.amazonaws.com/o1/vault/gdc2015/presentations/Chen_Ka_AdaptiveVirtualTexture.pdf ; transcript https://gameindustrylibrary.com/documents/adaptive-virtual-texture-rendering-in-far-cry-4
+- 10x10 km, 64 m sectors; virtual image size per sector by distance (64K^2 near = 10 texels/cm, down to 1K^2); virtual 512K^2, indirection 2K^2, physical 9K^2 (BC-compressed at runtime by compute).
+- Up/downscaling a sector's virtual image reuses cached pages by remapping indirection (shift mips), only new mip0 rendered.
+- Page ID feedback buffer 1/8 x 1/8 res (1/64 memory), early-stencil so occluded pixels don't write.
+- "Distributed rendering": sort requested pages low mip -> high, cap per-frame VT cost (~1 ms), rest postponed -> blur-to-sharp over ~4 frames, unnoticed; needed for vehicles/wingsuit.
+- PS4: static scene 0.2 ms CPU + 0.1 ms GPU; dynamic (caching) 0.5-1 ms CPU + 0.5-1 ms GPU; memory 220 MB (physical 202 MB). Equivalent deferred decals would be >10 ms.
+- Frostbite procedural VT (Widmark 2012) splats terrain into VT at runtime.
+
+## Racing sims
+- LMU Performance guide https://guide.lemansultimate.com/hc/en-gb/articles/15769559223439-Performance-Optimization-Guide : Visible Vehicles <20 (10-15) biggest CPU gain; shadow/reflection quality; shader compilation on first visit to a track (one-time).
+- rFactor 2 Shadow Groups doc https://docs.studio-397.com/pages/viewpage.action?pageId=37945514 : per-object shadow groups by quality level; "Shadow Out" per-object shadow draw distance (cones 100-200 m); textured (alpha) shadows expensive, separate from solid casters.
+- rFactor 2 Object Optimisation https://docs.studio-397.com/display/DG/Object+Optimisation : draw calls = materials; atlas; group similar objects, group covers ~25-33% of draw distance; LOD rules (half tris, at least double distance); reduce alpha overdraw by cutting polygons to opaque area; detail meshes with shorter draw distance.
+
+## Anvil (AC Shadows)
+- REAC 2025 https://enginearchitecture.org/downloads/REAC_2025_Anvil.pdf ; GDC 2025 "Rendering AC Shadows" transcript https://gameindustrylibrary.com/documents/rendering-assassin-s-creed-shadows
+- LOD grids short/main/long range; "fake entity" grid (decimated + aggregated) to 4 km; point cloud mass impostor quads for trees to 8 km; terrain vista beyond.
+- Three pipelines: BatchRenderer (ACU, MDI clusters), GPU Instance Renderer (bindless, batching per shader at load time, culls millions of instances; frame culling then per-pass culling; per-cascade occlusion for sun shadows), Micropolygon (Nanite-like; static opaque only; geometry ~half memory of GPUIR).
+- Forest scene: 3 million instances culled to 30,000 rendered; 1.5 billion tris before culling -> 7 million rendered. Q2 city: 28,000 MPH instances 34M tris, 90% software rasterised.
+- DF: micropolygon not yet for vegetation https://www.digitalfoundry.net/articles/digitalfoundry-2025-assassins-creed-shadows-tech-qa-rtgi-shader-compilation-taa-and-more
+
+## DLSS 4.5 on RTX 20/30
+- NVIDIA: Models M/L use FP8; RTX 20/30 lack FP8 -> heavier; may prefer Model K https://www.nvidia.com/en-us/geforce/news/dlss-4-5-dynamic-multi-frame-gen-6x-2nd-gen-transformer-super-res/
+- RTX 3060 DLAA (user report): no AA 56, preset K 52, L/M 38 fps https://videocardz.com/newz/nvidia-dlss-4-5-costs-2-3-performance-on-rtx-50-rtx-20-30-may-be-hit-with-20-drops
+- 3060 Ti 1440p: Perf mode K->M +10% cost, K->L +16%; Quality mode K->M 17%, K->L 23% https://www.youtube.com/watch?v=sTaqPIHRFsU
+- RTX 3080 Ti CP2077 1440p no RT: 108 -> 86 fps (K -> M) https://www.tomshardware.com/pc-components/gpus/community-tests-confirm-dlss-4-5-yields-20-percent-performance-loss-on-older-rtx-30-and-20-series-gpus-compared-to-dlss-4-0-nvidia-warnings-ring-true-following-rollout
+
+## Small triangles
+- Fatahalian et al. "Reducing Shading on GPUs using Quad-Fragment Merging" (SIGGRAPH 2010) https://graphics.stanford.edu/papers/fragmerging/shade_sig10.pdf : pixel-sized triangles -> each covered pixel shaded >8 times; 10-pixel triangles still ~4 shaded fragments/pixel; a ~2-pixel triangle causes 12 fragments shaded.
+- Micropolygon raster: fixed-function setup ~1 tri/clock per raster unit limits small triangles (Barrio et al. 2010 https://dl.acm.org/doi/10.1007/s00371-010-0492-4); only 6% of candidate samples inside micropolygons (Fatahalian/Lund slides https://fileadmin.cs.lth.se/graphics/tmp/jrk/micropolygons.pdf).
+
+## Frame generation
+- FSR 3 FG VRAM ~200 MB at 1080p vs DLSS FG ~600 MB (TechPowerUp Forspoken FSR3 review https://www.techpowerup.com/review/forspoken-fsr-3/); FSR3 FG runs on async compute, cost varies; needs vsync/limit for pacing (FSR3.0).
+- FSR 3.1 decoupled FG usable with DLSS; identical results on RTX 3060 https://www.techpowerup.com/review/amd-fidelity-fx-fsr-3-1/
+
+## NVIDIA shader cache
+- Default now 16 GB (Driver Default) per NVIDIA support https://nvidia.custhelp.com/app/answers/detail/a_id/5735/~/deleting-nvidia-shader-cache-files ; installing a new driver deletes the cache (NVIDIA CP help, quoted at https://techfuelhq.com/gaming/shader-cache-size-nvidia-2026/); NVIDIA app 11.0.7 Automatic Shader Compilation (beta) rebuilds DX12 shaders when idle after driver updates.
+
+## AC EVO 0.10 patch notes (what the engine ALREADY does) https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-0-10-update-steam-51 ; SteamDB https://steamdb.info/patchnotes/27201243/
+- Per-category view distance applied in the cull as a cap on authored lodOut ("a'la Arma").
+- Hi-Z occlusion culling exists (fix: screen-space margin + permissive tolerance on non-grass + pyramid lookup) -> grass already Hi-Z tested.
+- Depth prepass with alpha-to-coverage (A2C sample mask rotated per primitive/pixel) for foliage.
+- "Stable LOD technique replacing static LOD settings"; "tweaked grass generation for FR"; vegetation, wind, material quality options; reduced mirror and cubemap vegetation cost; visual wind fade-out distance and excluded from velocity pass in FR.
+- DirectStorage staging buffer changed (aligned with DS specs, chunks huge files); texture pool sizing strategy + safe margin on lower-end cards; residency policy defers allocation; texture streamer hysteresis fix.
+- Streamline 2.12; DLSS FG/MFG; AMD FSR Frame Generation via ffx-api 2.2 (usable on RTX 30); Reflex; DLSS 4.5; "DLSS5 Neural Rendering".
+- RAM: vegetation scratch reserves dropped (-8.7 GB) etc.
+- Overtake summary https://www.overtake.gg/news/assetto-corsa-evos-first-iteration-of-the-400km%C2%B2-freeroam-map-is-here-full-v0-10-patch-notes.5116/ : terrain streaming, particle processing, car audio distribution adjusted to reduce stutter; Eifel LOD/culling refinements.
+
+## Async compute / sync (NVIDIA)
+- https://developer.nvidia.com/blog/advanced-api-performance-async-compute-and-overlap/ : pair by unit throughput; compute-over-compute efficient on Ampere; WFI from subchannel switches, UAV barriers, descriptor heap changes; >2 queues serialise without HAGS; queue priorities don't affect warp priority.
+- https://developer.nvidia.com/blog/advanced-api-performance-synchronization/ : async tasks <0.2 ms unlikely to benefit (fence resolve cost pre-HAGS); multiple async compute queues won't overlap without HAGS.
+- NVIDIA GDC19 P3 method https://developer.download.nvidia.com/video/GDC-19/NSIGHT_GPU_TRACE_Bavoil.pdf : Metro Exodus async 1.83 -> 1.30 ms; shadow maps overlap HBAO+SSR+light cull 2.45 -> 2.15 ms; bad pairing 5.89 -> 6.12 ms (L2 hit rate drop).
+
+## GPU upload heaps / ReBAR
+- MS spec https://microsoft.github.io/DirectX-Specs/d3d/D3D12GPUUploadHeaps.html ; retail since Agility 1.613 (Win11 build 26080+) https://devblogs.microsoft.com/directx/preview-agility-sdk-1-710-0/
+- AMD guidance https://gpuopen.com/learn/using-d3d12-heap-type-gpu-upload/ : GPU reads as fast as DEFAULT; never CPU-read; counts against VRAM budget.
+- NVIDIA blog https://developer.nvidia.com/blog/optimizing-dx12-resource-uploads-to-the-gpu-using-gpu-upload-heaps/ : WD Legion UI VB in upload heap 0.2 ms -> <0.01 ms (0.9% frame) when moved to GPU upload heap.
+- vkd3d-proton upload_hvv: HZD 83-84 -> 92-94 fps (~12%) putting UPLOAD heap in host-visible VRAM https://github.com/HansKristian-Work/vkd3d-proton/pull/741
+
+## Godot 4.4 ubershaders https://docs.godotengine.org/en/4.4/tutorials/performance/pipeline_compilations.html ; PR https://github.com/godotengine/godot/pull/90400
+- Ubershader pipeline compiled at load (spec constants read from push constants), specialised pipeline compiled in background; draw with ubershader until ready. Pipeline precompile during mesh load on background threads. Driver cache deleted on driver update.
+
+## iRacing: DX11 forward renderer today; new DX12 deferred engine "Spark" vertical slice done Feb 2026, rollout planned https://www.iracing.com/iracing-development-update-february-2026/ ; https://www.iracing.com/iracing-development-update-may-2026/ ; physics MT: full field CPU usage halves.
+
+## Forza Horizon 6 (ForzaTech, 2026)
+- DF optimised settings https://www.digitalfoundry.net/features/forza-horizon-6-pc-our-optimised-settings-for-mainstream-mid-range-and-high-end-systems : RTX 3070 1440p DLSS Balanced Extreme 58 fps -> optimised mainstream 91 (+57%); env geometry Extreme->High ~10% (distant detail, foliage/grass density); shadows cheap; night shadows extreme 5-6%; volumetric fog off only 3%; live preview of settings with CPU/GPU frame time + VRAM.
+- Shader compile ~1.5 min first boot (R5 5600) https://www.youtube.com/watch?v=sbXRoQnyYvk ; TechPowerUp ~3 min, only on first launch or after GPU/driver change https://www.techpowerup.com/review/forza-horizon-6-performance-benchmark/9.html ; VRAM 1080p very low ~5 GB, 1080p Extreme ~9.2 GB.
+- Wccftech: some PSOs missed by precompile -> stutter first ~30 min https://wccftech.com/how-to/forza-horizon-6-pc-performance-analysis-tuning-guide/
+
+## DirectStorage developer guidance https://github.com/microsoft/DirectStorage/blob/main/Docs/DeveloperGuidance.md
+- Staging buffer size key to bandwidth and CPU; enum 32 MB not a limit (SetStagingBufferSize). Too small -> requests wait for staging memory.
+- Queue full -> Enqueue suspends thread "several milliseconds"; size queues ~2x max in flight. Read >= 32 KiB per request. Zstd <= 256 KiB uncompressed per request for GPU decomp.
+- Dependency chains bad: 8 ms per 512 KiB read = 64 MB/s.
+- NumSubmitThreads (default 1; more on Win10 for bandwidth); NumBuiltInCpuDecompressionThreads; DSTORAGE_CONFIGURATION must be set before factory creation.
+- DSTORAGE_CONFIGURATION has DisableGpuDecompression and DisableGpuDecompressionMetacommand https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage/ns-dstorage-dstorage_configuration
+- Request destination TILES for tiled resources (CopyTiles layout).
+
+## VRS
+- The Coalition Gears Tier 2: up to 14% (6900 XT 4K Ultra 13.3 -> 12.3 ms quality); "resolutions of 1080p or lower saw generally diminishing returns"; quick upper bound: RSSetShadingRate 2x2 at start of all command lists, expect 30-50% of that from proper Tier 2 https://devblogs.microsoft.com/directx/gears-vrs-tier2/
+- Gears Tactics Tier 1: up to 18.9% at 4K on RTX 2080 Super https://devblogs.microsoft.com/directx/gears-tactics-vrs/
+- NVIDIA Adaptive Shading Wolfenstein Youngblood: +6..17% at 4K RTX 2080 Ti https://www.nvidia.com/en-us/geforce/news/nvidia-adaptive-shading-a-deep-dive/
+
+## Other racing engines
+- EGO: DX12 since F1 2015 work (GDC 2016, ROV, conservative raster) https://wccftech.com/codemasters-ego-engine-is-dx12-enabled-features-raster-ordered-views-conservative-rasterization/ ; GRID 2019 Forward+, DX12 VRS for per-pixel cost, memory management, async compute https://devmesh.platformos.com/projects/advanced-graphics-summit-grid-2019-building-the-world-of-grid ; F1 25 path tracing GDC https://gdcvault.com/play/1035693/EA-Sports-F1-25-Path
+- Madness (Project CARS 3): clustered forward lighting, SSR; no DX12 https://wccftech.com/project-cars-3-tech-q-no-ray-tracing-or-crossplay-planned/
+
+## Original Assetto Corsa (Kunos) had cubemap "faces per frame" setting https://steamcommunity.com/app/244210/discussions/0/35221584450559712/ ; CSP local cubemaps: dynamic faces updated once every couple of frames, STATIC_FACES https://docs.assetto.cn/en/track/local-cubemaps ; Unity time slicing individual faces over 14 frames https://docs.unity.com/en-us/engine/7000.0/manual/lighting-overview/reflections/ref-probe-performance
+
+## Work graphs (AMD GDC 2024) https://gpuopen.com/learn/gdc-2024-workgraphs-drawcalls/ : mesh nodes; ExecuteIndirect 1.64x slower than WG in procedural demo (RX 7900 XTX). Dense grass detailed tile 49,152 tris vs sparse LOD 512 tris (2 tris per patch) https://gpuopen.com/learn/work_graphs_mesh_nodes/work_graphs_mesh_nodes-procedural_generation/
+## Geometry clipmaps GPU Gems 2 ch.2 https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry
+## meshoptimizer meshopt_simplify generates a new index buffer over existing vertices https://github.com/zeux/meshoptimizer
