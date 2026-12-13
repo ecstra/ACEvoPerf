@@ -6,9 +6,10 @@ updated: 2026-12-13
 links: []
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/passthrough-proxy
 born: 2026-12-13
+done: 2026-12-13
 ---
 
 ## Goal
@@ -66,5 +67,5 @@ The entry crate's `dstorage.dll` loads into 0.10.1, hands every DirectStorage ca
 | 2 | The bindings, the core loader and the logger | | agent | done |
 | 3 | The four exports in the entry crate, and the rule's line on its unsafe code | | agent | done |
 | 4 | The gates green and the exports listed | | agent | done |
-| 5 | The owner's launch | | agent | pending |
+| 5 | The owner's launch | | agent | done |
 

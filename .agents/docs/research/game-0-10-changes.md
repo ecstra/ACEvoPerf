@@ -47,6 +47,14 @@ built 2026-12-11, exe `TimeDateStamp` `0x6B1BDFE2`, Steam app 3058630.
 - Neither grew back that session. A free roam load right after finished its last profiler line, then
   hung with the frame counter still running until the game was force closed.
 
+## A clean session for comparison
+
+- On 2026-12-13 at 18:22, with the pass through `dstorage.dll`, warm shader caches, no settings change
+  in the session, motion blur off and FXAA on, the pools came out at 1118 MB each, a free roam load
+  took 26.75 s, and the owner saw 50 to 80 fps in free roam against 15 to 50 before. The pass through
+  changes nothing in the game, so the gain is the settings, the caches and the pools at full size,
+  in a share no run has measured yet.
+
 ## Video memory
 
 - Budget 5226 MB on the 6 GB card. Startup logs `[Tile Pool] sized to 1024 MB`, then a remainder of

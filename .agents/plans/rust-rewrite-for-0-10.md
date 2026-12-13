@@ -26,7 +26,7 @@ The owner set it in these words.
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | the foundation, Agent Setup as a project, the rules, slim docs and an empty workspace | BUILD-001 | owner | done |
-| 2 | The proxy passing everything through on 0.10.1, with the diagnostics crate and a log of the game's DLSS calls | | owner | pending |
+| 2 | The proxy passing everything through on 0.10.1, with the diagnostics crate and a log of the game's DLSS calls | | owner | done |
 | 3 | Measure free roam on plain 0.10.1, frame times, 1 percent lows, loading phases and video memory | | owner | pending |
 | 4 | Video memory on 6 GB cards, pools sized from what is free at each load or settings change and never growing back, and the free roam load hang after it | | owner | pending |
 | 5 | Shorter loads, free roam first | | owner | pending |
