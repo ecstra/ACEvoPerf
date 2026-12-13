@@ -12,12 +12,17 @@ dependencies = [
 [[package]]
 name = "acevo-diag"
 version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
 
 [[package]]
 name = "acevo-dstorage"
 version = "0.0.0"
 dependencies = [
  "acevo-core",
+ "acevo-diag",
  "acevo-hook",
 ]
 

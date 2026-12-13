@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-003](BUILD-003-memory-diagnostics.md), a development build samples the game's video memory and the process's memory four times a second, lined up with PresentMon
 

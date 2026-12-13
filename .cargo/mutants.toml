@@ -8,6 +8,12 @@ exclude_globs = [
   "crates/acevo-dstorage/src/lib.rs",
   # LoadLibraryExW, GetProcAddress and the core's entry points
   "crates/acevo-hook/src/dstorage/loader.rs",
-  # GetLocalTime
+  # GetLocalTime and QueryPerformanceCounter
   "crates/acevo-hook/src/clock.rs",
+  # CreateDXGIFactory1 and the adapters' vtables
+  "crates/acevo-hook/src/dxgi.rs",
+  # GetProcessMemoryInfo
+  "crates/acevo-hook/src/process.rs",
+  # the memory sampler's thread and files, which run inside the game alone
+  "crates/acevo-diag/src/sampler.rs",
 ]

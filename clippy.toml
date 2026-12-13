@@ -10,7 +10,7 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 
 # Product names the docs use as plain words, on top of clippy's own list.
-doc-valid-idents = ["DirectStorage", ".."]
+doc-valid-idents = ["DirectStorage", "PresentMon", ".."]
 
 # Calls banned project wide. A real exception takes
 # #[expect(clippy::disallowed_methods, reason = "...")] on the item.

@@ -18,6 +18,7 @@ Built by the brain tool from the folder it lists.
 ## ops
 
 - [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1
+- [measuring](ops/measuring.md), how to record a run with the development build and PresentMon so frame times and memory line up
 
 ## research
 
