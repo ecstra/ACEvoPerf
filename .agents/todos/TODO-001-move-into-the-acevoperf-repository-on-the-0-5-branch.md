@@ -29,10 +29,15 @@ The rewrite moves into the ACEvoPerf repository on GitHub as its next version, t
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | A history doc of what the C++ mod learned on 0.9.1, and a doc of where the game keeps its files, with no personal paths | | agent | pending |
+| 1 | A history doc of what the C++ mod learned on 0.9.1, and a doc of where the game keeps its files, with no personal paths | | agent | done |
 | 2 | The old tools still in use ported to Rust, so nothing reads from the old folder | | agent | pending |
-| 3 | The owner's go and the version branch's name | | agent | pending |
-| 4 | The move, the push and the rule change | | agent | pending |
+| 3 | The owner's go and the version branch's name | | agent | done |
+| 4 | The move, the push and the rule change | | agent | done |
+
+## Notes
+
+- 2026-12-13, the move is done. `0.5` is on GitHub with both histories, the old branch is gone there, and `main` carries the readme line. What is left is the old folder, which waits for the tools crate's answers to match the Python tools (BUILD-007), then this folder's rename to `ACEvoPerf`.
+- The mutants gate diffs from `main`, so on a branch cut from `0.5` it plants mutants in the whole workspace, slower but sound, until `0.5` merges into `main` at the release.
 
 ## Done when
 
