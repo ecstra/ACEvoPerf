@@ -2,7 +2,7 @@
 name: docs-index
 kind: doc
 description: index of the knowledge library, one line per doc
-updated: 2026-10-30
+updated: 2026-12-13
 links: [INDEX.md]
 ---
 
@@ -11,4 +11,26 @@ links: [INDEX.md]
 The knowledge library, one line per doc, grouped by category folder.
 Built by the brain tool from the folder it lists.
 
-Nothing here yet.
+## foundation
+
+- [proxy-load-order](foundation/proxy-load-order.md), how the game loads dstorage.dll as a forwarder to dstoragecore.dll, what the old proxy wrapped and when each part ran, with the 0.10.1 timing
+
+## ops
+
+- [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1
+
+## research
+
+- [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
+- [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
+
+## systems
+
+- [content-package](systems/content-package.md), the content.kspkg layout, its 64 MB table, slot format, hash and XOR key, which still read on 0.10.1
+- [directstorage-and-video-memory](systems/directstorage-and-video-memory.md), the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
+- [engine-flags](systems/engine-flags.md), the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
+- [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
+- [session-leak](systems/session-leak.md), the reference cycle that kept every finished session in memory on 0.9.1, how the C++ fix broke it, and how to check 0.10
+- [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
+- [texture-streamer](systems/texture-streamer.md), how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
+- [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards

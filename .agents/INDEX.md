@@ -28,7 +28,7 @@ rather than this one.
 
 ## The knowledge
 
-- [docs/INDEX.md](docs/INDEX.md), the knowledge library: empty
+- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 12 docs
 
 ## The trackers
 
@@ -41,5 +41,5 @@ rather than this one.
 
 ## Memory and the handover
 
-- [memory/INDEX.md](memory/INDEX.md), project facts: empty
+- [memory/INDEX.md](memory/INDEX.md), project facts: 3 facts
 - .handover/, the notes brain handover leaves for the next session, which the session start hook reads once and removes

@@ -1,0 +1,85 @@
+---
+name: directstorage-and-video-memory
+kind: doc
+description: the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
+updated: 2026-12-13
+links: []
+author: ecstra
+editor: ecstra
+---
+
+# DirectStorage and video memory
+
+Most of this was learned on 0.9.0 and 0.9.1, so each fact needs rechecking on 0.10 unless it sits
+under the 0.10.1 heading at the end.
+
+## Queues
+
+- Three queues, all at capacity 8192 (the maximum), priority normal, no compression on any request.
+  - `FileToMemory Queue`: package to CPU memory, XOR decoded on the CPU after, one whole package
+    entry per request. The largest are audio banks of up to about 96 MB.
+  - `GpuUpload Memory Queue`: CPU memory to buffers and texture regions, one subresource per request.
+  - `GpuUpload File Queue`: package straight into reserved texture tiles.
+- The package's table of contents never goes through DirectStorage. The engine reads it with plain
+  file reads at startup.
+
+## The staging buffer
+
+- 0.9.x called `SetStagingBufferSize(1024 MB)` once after creating the factory and never called
+  `DStorageSetConfiguration`. The runtime kept two buffers of that size in video memory and two on
+  the CPU side, per factory and device. On a 6 GB card those 2 GB starved the pools.
+- The old mod capped it at 128 MB, which fixed vanishing menu icons and crashes at startup and on
+  car or track change. A request larger than the staging buffer fails, so a cap must stay above the
+  largest request.
+
+## Tiled textures
+
+- Textures are cooked as 64 KB tiled resources (`TextureMetadata.TilingInfo`) in BC formats and
+  stored plain in the package, so DirectStorage writes tiles straight into the pool.
+- The tile pool is one fixed heap, 16,384 tiles at 1024 MB. The tile queue carries whole standard
+  mips and the file to memory queue carries the packed tail.
+- A dropped mip's tiles go back to a first in first out free list two frames later with no unmap, so
+  a reload always lands on new slots.
+- Nothing in the game writes into a streamed texture at run time, only DirectStorage does.
+
+## How the pools are sized
+
+- After its own allocations the engine (`DeviceAllocator.cpp`) takes what is left of the video memory
+  budget, the remainder, and sets the texture pool to 0.4 of it and the mesh budget to
+  `max(256, 0.4 x remainder)` with no ceiling.
+- Sizing runs when video settings are applied. On 0.9.0 that happened at the menu, the race load and
+  a restart while the old scene was still resident, so the pool shrank from 1117 to 633 and 526 MB.
+  On 0.9.1 it ran once per launch.
+- `force_canonical_pool_sizes` swaps the formula for the `texturePoolSize` define, 1433, 2048, 3072 or
+  6144 MB for Low to Ultra, and unset means Low. `tile_pool_mb` fixes the tile pool whatever that
+  flag says, so with both set the canonical flag only sets the mesh budget.
+- On a 6 GB card the game's 1024 MB staging buffers left both pools near 400 MB, the blurry texture
+  bug. With 128 MB they came out near 1115 MB.
+
+## The mesh streamer
+
+- No hysteresis. A mesh with no demand last frame drops to its coarsest tier at once.
+- The drawn level is the coarser of the distance level and the finest loaded tier, so a bigger budget
+  never draws finer than the distance rule asks. The cost of a 1433 MB budget on 0.9.1 was authored
+  LOD0 and LOD1 detail being drawn, not an engine fault.
+- `-log_info=meshStreamer` on the command line makes it log `tracked N, used N MB, budget N MB`.
+
+## Seen on 0.10.1
+
+- With no mod the game logs `[DirectStorage] staging buffer 128 MB`, the same cap the old mod applied.
+- Video memory budget 5226 MB on the 6 GB card. At startup `[Tile Pool] sized to 1024 MB`, then
+  `[Mesh Streamer] remainder 2897 MB -> mesh budget 1158 MB` and
+  `[Tile Pool] remainder 2897 MB -> texture pool 1158 MB (was 1024)`, the same 0.4 factor.
+- On 2026-12-12 a later load in the same session logged `remainder 2007 MB -> mesh budget 802 MB`, so
+  0.10 still sizes from what is left at each load.
+- Applying video settings mid session sizes again from what is free right then, and the pools never
+  grow back that session. Turning DLSS on after a start without it gave a 1120 MB remainder, a 448 MB
+  mesh budget and a 512 MB texture pool, and the free roam load after it hung.
+- With the old mod's flags applied, `force_canonical_pool_sizes` forced a 1433 MB mesh budget.
+- The patch notes claim a staging buffer that follows the DirectStorage spec and chunks large files,
+  new pool sizing with a safe margin on lower end cards, a residency policy that holds back
+  allocations while loading, and big RAM and VRAM savings.
+
+Sources are the C++ mod's brain, `docs/systems/directstorage-streaming.md`,
+`docs/research/mesh-level-of-detail-2026-09-14.md` and `memory/game-requests-1gb-staging-buffer.md`.
+

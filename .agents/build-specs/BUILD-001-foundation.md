@@ -53,7 +53,7 @@ The repository is ready for the rewrite. Agent Setup is installed as a project, 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The project's rules, the general one and the one for code inside the game | | agent | pending |
+| 1 | The project's rules, the general one and the one for code inside the game | | agent | done |
 | 2 | The slim reference docs and memories from the C++ mod's brain | | agent | pending |
 | 3 | The workspace, the toolchain pin, the lints and the configs | | agent | pending |
 | 4 | The gates green | | agent | pending |

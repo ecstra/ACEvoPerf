@@ -1,0 +1,78 @@
+---
+name: ui-engine
+kind: doc
+description: the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
+updated: 2026-12-13
+links: []
+author: ecstra
+editor: ecstra
+---
+
+# UI engine
+
+Everything here was learned on 0.9.1 with Cohtml 1.61.0.3, so each fact needs rechecking on 0.10,
+whose patch notes claim UI responsiveness and HUD hover stutter fixes.
+
+## The library
+
+- The menus, the HUD and the car displays are HTML documents rendered by Coherent Gameface,
+  `cohtml.WindowsDesktop.dll` with V8 9.4.146 and the Renoir renderer, plain DLLs next to the exe.
+- The exe imports one entry point, `Library::Initialize`, and reaches everything else through
+  vtables. Gameface can be updated without the exe changing, so a patch to it needs its own check.
+- Cohtml and V8 are static imports mapped before the mod loads, and a same name proxy of either was
+  judged not to work. Import table hooks already reach every function.
+- On 0.9.1 there were four views, the menu and HUD view and three car display views.
+- Cohtml makes no threads. It hands resource work (type 0) and style and layout work (type 1) to the
+  game through `OnWorkAvailable(userData, type, family)`. The game posts a job, and its frame thread
+  runs queued jobs while it waits at the UI frame end, so the frame waits for the whole UI job.
+- `View::AddInitialScript` (slot 61) runs a script before every new document's own scripts, which is
+  how page fixes went in without replacing a file.
+
+## The view rotation
+
+- `GameUi::PostFrame` advances and paints every view every frame only in the main menu showroom and
+  in pause or a stopped replay. Otherwise it updates one view a frame in turn, the main view and the
+  car displays.
+- So the HUD and every menu opened in a session ran at a third of the frame rate, with input up to two
+  frames late. On the HUD this put a 1 ms ripple on every third frame at the Red Bull Ring GP, and
+  keeping the main view every frame removed it for 0.02 ms a frame.
+
+## Selector matching
+
+- Rules are filed by the first simple selector of their rightmost compound. Rules starting with a
+  tag, an id or anything but a class land in one list the full matcher runs over for every element,
+  2,142 rules on 0.9.1.
+- Matching a tag against a custom element (the `ks-` elements) copied and upper cased the element's
+  name on every compare.
+- Complex selector styling is on and 88.6 percent of the rules need it, since Cohtml counts the
+  descendant combinator as complex.
+- An interaction restyle cost about 50 to 60 µs per element on the page.
+
+## Invalidation
+
+- A selector part with `:hover` or `:focus` that matches an element with the state ignored flags it
+  as state dependent, and every hover change restyles each flagged ancestor's whole subtree. The
+  game's generic `div:hover`, `div:focus` and `.component-body:hover` parts flagged nearly every
+  container, so one hover restyled 1,100 to 1,300 elements for 50 to 65 ms.
+- With any sibling combinator rule in the page, a change walks every later sibling whatever changed.
+- Removing a child invalidates the parent's whole subtree. A hidden HUD part restyled 879 nodes for
+  21 to 24 ms when it went away.
+- Every document load reads and parses the 1.2 MB of stylesheets again, while the 2.3 MB script
+  bundle is read once.
+- Layout reads such as `getBoundingClientRect` never force a layout in Gameface. They return the last
+  solved values.
+
+## Hazards
+
+- The view only advances while the game window is active. When another window takes activation the
+  UI clock stands still and no frame callback runs until a real input event reaches the window, which
+  reads as a frozen menu.
+- The V8 sampling profiler, started through the inspector, crashes the game within seconds.
+- A script left running across a page change can throw every frame and jam the UI, so injected
+  scripts must stop themselves when their page goes away.
+- Inside pages `performance.now()` is frozen for the whole frame.
+
+Sources are the C++ mod's brain, `docs/systems/responsive-ui.md`,
+`docs/research/ui-lag-deepdive-2026-09-14.md`, `docs/research/ui-lag-hunt-2026-09-06.md`,
+`docs/research/responsive-ui-rounds-2026-09-15.md` and `memory/handled-faults-stall-the-game.md`.
+
