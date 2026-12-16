@@ -2,14 +2,15 @@
 name: TODO-001-move-into-the-acevoperf-repository-on-the-0-5-branch
 kind: todo
 description: the rewrite replaces the C++ mod on a 0.5 version branch of the ACEvoPerf repository, with both histories kept, on the owner's go
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: project
 born: 2026-12-13
+done: 2026-12-16
 ---
 
 ## What
@@ -30,7 +31,7 @@ The rewrite moves into the ACEvoPerf repository on GitHub as its next version, t
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | A history doc of what the C++ mod learned on 0.9.1, and a doc of where the game keeps its files, with no personal paths | | agent | done |
-| 2 | The old tools still in use ported to Rust, so nothing reads from the old folder | | agent | pending |
+| 2 | The old tools still in use ported to Rust, so nothing reads from the old folder | | agent | done |
 | 3 | The owner's go and the version branch's name | | agent | done |
 | 4 | The move, the push and the rule change | | agent | done |
 
@@ -42,3 +43,5 @@ The rewrite moves into the ACEvoPerf repository on GitHub as its next version, t
 ## Done when
 
 The version branch is on GitHub with both histories, work continues there, and the old folder is gone.
+
+Done on 2026-12-16. The move is cd333b0 and f5f1c90 on `0.5`, and the old folder was deleted once the tools crate, 548296a on `feat/tools-crate`, gave the same answers as its Python tools. Renaming this folder to `ACEvoPerf` waits for a moment no session runs in it.

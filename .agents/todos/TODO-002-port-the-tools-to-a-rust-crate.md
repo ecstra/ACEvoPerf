@@ -2,14 +2,15 @@
 name: TODO-002-port-the-tools-to-a-rust-crate
 kind: todo
 description: the package reader, the settings tool, the exe analysis scripts and the frame time analysis move into a Rust command line crate that never ships
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: tooling
 born: 2026-12-13
+done: 2026-12-16
 ---
 
 ## What
@@ -28,9 +29,11 @@ The tools the work still runs move into a Rust crate of the workspace, a command
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | A build spec for the owner's ack, naming any outside crate it would want, such as one for command line arguments | | agent | pending |
-| 2 | The port, with tests on files laid out as the game's | | agent | pending |
+| 1 | A build spec for the owner's ack, naming any outside crate it would want, such as one for command line arguments | | agent | done |
+| 2 | The port, with tests on files laid out as the game's | | agent | done |
 
 ## Done when
 
 Every tool the work runs is a command of the Rust crate, and no step reads from the old repository.
+
+Done on 2026-12-16 with BUILD-007, the crate in 548296a and the docs in 50aa609 on `feat/tools-crate`.
