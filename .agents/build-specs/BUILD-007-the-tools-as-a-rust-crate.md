@@ -2,11 +2,11 @@
 name: BUILD-007-the-tools-as-a-rust-crate
 kind: build-spec
 description: the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
-updated: 2026-12-13
+updated: 2026-12-16
 links: [todos/TODO-002-port-the-tools-to-a-rust-crate.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/tools-crate
 born: 2026-12-13
 ---

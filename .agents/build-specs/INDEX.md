@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
 
