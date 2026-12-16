@@ -2,7 +2,7 @@
 name: TODO-003-one-structured-log-for-players-and-a-session-folder-for-development
 kind: todo
 description: every line names its feature and level, a header and an exit summary say what ran, old logs are kept, and development files leave the game folder
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -32,7 +32,7 @@ The mod's logging, designed rather than grown. The owner agreed the shape on 202
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | A build spec for the owner's ack | | agent | pending |
+| 1 | A build spec for the owner's ack | | agent | done |
 | 2 | The logger in acevo-core and every crate moved onto it | | agent | pending |
 | 3 | The development build's session folder | | agent | pending |
 

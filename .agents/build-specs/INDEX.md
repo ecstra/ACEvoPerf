@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Acked
 
 - [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
+- [BUILD-009](BUILD-009-one-structured-log-for-players-and-a-session-folder-for-development.md), every log line names its level and feature, a header and an exit summary say what ran, the last log is kept, and development files leave the game folder
 
 ## Closed
 
