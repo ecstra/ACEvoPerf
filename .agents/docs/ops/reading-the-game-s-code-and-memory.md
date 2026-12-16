@@ -2,7 +2,7 @@
 name: reading-the-game-s-code-and-memory
 kind: doc
 description: how the debugger and acevo-tools read a hung game, a dump and the exe, as the hang and the pool sizing were read
-updated: 2026-12-13
+updated: 2026-12-16
 links: [docs/ops/measuring.md, bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md]
 author: ecstra
 editor: ecstra
@@ -32,11 +32,12 @@ How the game's code and memory are read when a bug needs it, as the hang after f
 `acevo-tools exe` answers from the exe file alone.
 
 - `stamp` gives the build. Every offset the mod uses names the build it was read from.
-- `strings <text>` and `string-refs <text>` find a log line's format string and the functions that use it, which names a function by what it logs.
+- `strings <text>` finds a log line's format string and the code that loads it, which names a function by what it logs.
 - `callers <rva>` finds the calls to a function, through the five byte jump thunks an incremental link puts in front of almost every call.
 - `rtti <vtable rva>` names the class behind a vtable from the exe's RTTI. The vtables a function writes name the constructor or destructor it is.
 - `refs <rva>` finds the code reading a global, such as a gflags setting's value.
-- `flags` lists the gflags registrations with their defaults and where each value lives.
+- `flags [filter]` lists the gflags registrations with their source file, type, default and help.
+- `flag <name>` gives where one flag keeps its value and its default, and the code pointing at each.
 - `bytes <rva> <len>` shows the bytes a patch checks before it writes.
 
 ## What these found

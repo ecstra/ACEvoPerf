@@ -2,7 +2,7 @@
 name: content-package
 kind: doc
 description: the content.kspkg layout, its 64 MB table, slot format, hash and XOR key, which still read on 0.10.1
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -48,8 +48,9 @@ already holds on 0.10.1.
 - The public extractors (ntpopgetdope/ace-kspkg, Nenkai/ACEvo.Package, sa413x/kspkg-viewer) read the
   table as the last 32 MB, which lands mid table on these builds and finds nothing. Their entry
   layout, key and hash still match.
-- The old `tools/kspkg.py` tries 64 MB first and falls back to 32 MB. Its `info` command prints the
-  slot count, the quick check after a game update, and `verify` recomputes every hash.
+- This repository's `acevo-tools pkg` tries 64 MB first and falls back to 32 MB, as the old
+  `kspkg.py` did. Its `info` command prints the slot count, the quick check after a game update, and
+  `verify` recomputes every hash.
 - Community tooling reports that with `content.kspkg` absent the game reads the same paths from a
   `content\` folder next to the exe. Never verified.
 - Repacking works in principle by appending data before the table and writing the table again at the
@@ -57,11 +58,11 @@ already holds on 0.10.1.
 
 ## Seen on 0.10.1
 
-- The unchanged old `kspkg.py` lists the 0.10.1 package fine, so the 64 MB table and the slot format
-  hold.
+- The unchanged old `kspkg.py` listed the 0.10.1 package fine, and `acevo-tools pkg` reads the same
+  151,838 entries with no hash mismatch, so the 64 MB table and the slot format hold.
 - Free roam loads `content\tracks\eifel\eifel.scene`, a path the 0.9 packages did not have.
 
 Sources are the C++ mod's brain, `docs/systems/content-package.md`,
 `docs/systems/package-override-layer.md`, `memory/community-tools-assume-32mb-toc.md` and the
-docstring of `tools/kspkg.py`.
+docstring of its old `tools/kspkg.py`.
 

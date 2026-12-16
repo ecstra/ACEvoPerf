@@ -1,8 +1,8 @@
 ---
 name: where-the-game-keeps-its-files
 kind: doc
-description: the game's install, package, settings, logs and caches, with no personal path, and what the old tools read
-updated: 2026-12-13
+description: the game's install, package, settings, logs and caches, with no personal path, and how acevo-tools reads them
+updated: 2026-12-16
 links: [docs/ops/measuring.md, docs/systems/settings-files.md]
 author: ecstra
 editor: ecstra
@@ -58,7 +58,7 @@ The folder is flat, with no subfolders.
 ## The content package
 
 - `content.kspkg` is one file. Data comes first, then the table of contents in the last 64 MB, at `size - 0x4000000`. Older builds used 32 MB, and the public extractors still read 32 MB and find nothing.
-- The table is 262,144 slots of 256 bytes, sorted by hash, unused slots all zero, and ciphered like an entry. On 0.10.1 151,838 slots are used, 145,968 files and 5,870 directories, against 122,398 on 0.9.0. `kspkg.py info` prints the count, the first check after a game update.
+- The table is 262,144 slots of 256 bytes, sorted by hash, unused slots all zero, and ciphered like an entry. On 0.10.1 151,838 slots are used, 145,968 files and 5,870 directories, against 122,398 on 0.9.0. `acevo-tools pkg info` prints the count, the first check after a game update.
 - A slot holds `path[0xE4]` in UTF-8, NUL padded, then a u16 of flags at 0xE4 (bit 0 a directory, bit 8 XOR ciphered), a u16 path length at 0xE6, then a u64 hash, a u64 size and a u64 offset, all little endian.
 - The hash is FNV-1a 64 over the path encoded as UTF-16LE, offset basis `0xcbf29ce484222325`, prime `0x100000001b3`, over the path as stored, with backslashes.
 - The cipher is XOR with the 8 byte key `C1 35 11 7D A9 21 97 9F`. Byte `i` of an entry is XORed with `key[i mod 8]`, so the phase restarts at every entry. The table starts on an 8 byte boundary, so for the table the entry and file offsets agree.
@@ -76,7 +76,7 @@ The folder is flat, with no subfolders.
 
 | File | Message | Notes |
 |---|---|---|
-| `video.videosettings` | `VideoSettings` | checked, the one the tools edit |
+| `video.videosettings` | `VideoSettings` | checked, the one `acevo-tools settings` edits by default |
 | `vr.videosettings` | not checked | VR video settings |
 | `audio.audiosettings` | `AudioSettingsData` by name | |
 | `input_devices.inputdeviceconfiguration` | `InputDeviceConfiguration` by name | controller buttons |
@@ -96,7 +96,7 @@ The folder is flat, with no subfolders.
 - A fresh account that keeps graphics and controls is every file deleted except `video.videosettings` and the three input files.
 - `crashdumps\dump-<build>-<date and time>.dmp` comes from the game's own crash handler, `CrashGuard.cpp` with the flags `dumplevel` (2) and `veh_crashdumps`. A 0.9.1 dump was 116 MB.
 - The 0.9.0 ghost car flag wrote `GhostCar\ACEVO__<car>_<layout>.ghost`.
-- The old settings tool left `<file>.bak-YYYYmmdd-HHMMSS` copies beside the files it wrote.
+- `acevo-tools settings` leaves `<file>.bak-YYYYmmdd-HHMMSS` copies beside the files it writes or restores, named as the old settings tool named them.
 
 ## The settings format
 
@@ -125,24 +125,26 @@ The folder is flat, with no subfolders.
 - Steam's own cache for the app is under `shadercache\3058630`, as above.
 - Caches are cleared with the game closed. A free roam load took 31.35 s right after the shader caches were cleared, against 22 to 27 s warm.
 
-## How the old tools read the game
+## How acevo-tools reads the game
 
-- **Package:** `kspkg.py` reads the last 64 MB of `content.kspkg`, XORs it with the key from offset 0, and parses 256 byte slots until the zero tail. It takes the first slot as proof of the layout when its offset and size fit inside the file, and falls back to 32 MB otherwise. An entry is read in 8 MB chunks and XORed with the phase of its position inside the entry.
-- **Schema:** `protodesc.py` reads the whole exe and finds each descriptor by its first field, the file name ending in `.proto`, with the byte pattern `\x0a[\x01-\x7f]([\x20-\x7e]{3,120}?\.proto)[\x12\x1a\x22\x2a\x32]`. It cuts each one where its fields stop parsing, field numbers up to 12 and wire types 0 and 2 only, parses it as a `FileDescriptorProto`, and loads them all into one descriptor pool in dependency order, reporting and leaving out any the pool refuses.
-- **Settings:** `acevo_settings.py` builds a message class from that pool, `VideoSettings` unless told another, parses the file, prints it as protobuf text format, and applies `path=value` edits by merging text format. Every write first copies the file to a timestamped backup.
-- **Textures:** `texture_mips.py` decodes a `.texture` and its `.texturemips` by running `kspkg.py cat` into a temporary folder, then reads the header with its own small protobuf wire parser and cuts the mip chain to a byte for byte prefix.
+`acevo-tools` is this repository's command line program for working on the mod, never shipped with it. `cargo build -p acevo-tools --release --locked` builds `target\release\acevo-tools.exe`, and every command takes the game folder from `--game` or `ACEVO_GAME_DIR`. The commands are listed in its usage text, and the ones that read the exe or a hung game are in the doc on reading the game's code and memory.
 
-## The old tools and what a Rust port needs
+- **Package:** `pkg` reads the last 64 MB of `content.kspkg`, XORs it with the key from offset 0, and parses 256 byte slots until the zero tail. It takes the first slot as proof of the layout when it reads and lies inside the file, and falls back to 32 MB otherwise. An entry is read in 8 MB chunks and XORed with the phase of its position inside the entry. A glob matches as Python's `fnmatch` does on Windows, letter case ignored, `/` taken as `\` and `[...]` classes included.
+- **Schema:** `settings` reads the whole exe and finds each descriptor by its first field, the file name ending in `.proto`, with the byte pattern `\x0a[\x01-\x7f]([\x20-\x7e]{3,120}?\.proto)[\x12\x1a\x22\x2a\x32]` the old `protodesc.py` used. It cuts each one where its fields stop parsing, field numbers up to 12 and wire types 0 and 2 only, and reads it as a `FileDescriptorProto` by hand, with no protobuf package. A byte run that only looked like a descriptor is left out, and a file found twice counts once.
+- **Settings:** `settings show` prints a file as protobuf text format, `VideoSettings` unless `--message` names another. `set PATH=VALUE` changes a field by its dotted path and keeps every other field's bytes as they were. Every write and restore first copies the file to a timestamped backup, and both refuse while the game runs.
+- **Textures:** `texture` reads a `.texture` header straight from the package, prints it as `texture_mips.py show` did, then the 64 KB tiles each mip takes in the tile pool.
 
-All lived in `tools/` of the C++ repository and need Python 3.10 or newer. The only package beyond the standard library is Google's `protobuf`, needed by the settings tool and its schema library. They ran against the 0.10.1 exe and package on 2026-12-13 under Python 3.15 with protobuf 7.37.0. The game itself was built against the protobuf 3.11 C++ runtime, as read on 0.9.0.
+## The old Python tools
 
-- **kspkg.py:** lists, extracts, prints, verifies the hashes of and counts the entries of `content.kspkg`, 276 lines. Standard library only (`struct`, `fnmatch`, `argparse`). It uses no compression format, only the XOR cipher and FNV-1a 64. A Rust port needs nothing beyond the standard library, with a small glob matcher of its own.
-- **texture_mips.py:** shows a cooked `.texture` header with its tiling and cuts its mip chain to N levels, writing a header and payload pair for an override folder, 274 lines. Standard library only, with its own protobuf wire parser, and it runs `kspkg.py` in a subprocess. A Rust port needs nothing extra and calls the package reader directly.
-- **acevo_settings.py:** shows and edits any settings file with the schema pulled from the exe, with named profiles and a backup before every write, 205 lines. Needs `protobuf` for dynamic message classes and text format. The Rust port reads the descriptors and the wire format by hand, with no crate, as the tools build spec plans.
-- **protodesc.py:** the library behind the settings tool that finds the embedded descriptors and loads them into one pool, 99 lines. Needs `protobuf`, its `descriptor_pb2`, `descriptor_pool` and `message_factory.GetMessageClass`, which old 3.x releases lack. A Rust port shares the settings tool's crate.
-- **gamedir.py:** reads `ACEVO_GAME_DIR` for the other tools, 22 lines. Standard library only.
-- **telemetry_report.py:** summarised the C++ mod's timeline and frames CSVs, an `nvidia-smi` sampler file and the game log into percentiles, slow clusters and per second figures. Standard library only. Its session summary moves into the Rust tools' `frames` command, reading this repository's PresentMon, diagnostics and `nvidia-smi` files.
-- **data files:** `gflags_full.tsv` lists every 0.9.0 engine flag with its source file, name, type, default and help, 216 rows. `proto_schema.txt` is a text dump of the 0.9.0 schema. `acevo_frames.wprp` is a lean Windows Performance Recorder profile for frame stalls. The first two are read from the game and belong to its makers, so a port regenerates them from the player's own exe rather than shipping them.
+The C++ mod's tools lived in `tools/` of its repository, needed Python 3.10 or newer, and used Google's `protobuf` for the settings tool and its schema library. They stay in the ACEvoPerf repository's history under the `v0.4` tags. `acevo-tools` replaces them and the session scripts of this rewrite, and its answers matched theirs on the real game files. The game itself was built against the protobuf 3.11 C++ runtime, as read on 0.9.0.
 
-Sources are the C++ mod's notes and tools in the ACEvoPerf repository's history as of 2026-12-04, this repository's notes, and a read only check of the 0.10.1 install on 2026-12-13, the Steam manifest, the game folder's file versions, the package's table through `kspkg.py info` and the exe's descriptors through `protodesc.py`.
+- **kspkg.py:** became `acevo-tools pkg`, with the same commands and output.
+- **texture_mips.py:** became `acevo-tools texture`. Its cutting of the mip chain, a 0.9.1 fix that 0.10 made unneeded, was left out.
+- **acevo_settings.py and protodesc.py:** became `acevo-tools settings`. The old named profiles were left out on purpose, since a menu setting is the player's own choice.
+- **gamedir.py:** became the `--game` option and `ACEVO_GAME_DIR`, read by every command.
+- **telemetry_report.py:** summarised the C++ mod's own CSVs, which the rewrite does not write. `acevo-tools frames` sums up this repository's session files instead.
+- **session scripts:** `str_refs.py`, `rip_refs.py`, `callers.py`, `pe_rtti.py`, the flags scan and `flag_refs.py` became the `exe` commands, `pm_analyse.py` became `frames`, and `hang-read.ps1` became `hang`.
+- **data files:** `gflags_full.tsv` listed every 0.9.0 engine flag with its source file, name, type, default and help, and `acevo-tools exe flags` now prints that table from the player's own exe. `proto_schema.txt` was a text dump of the 0.9.0 schema, which `settings show` no longer needs since it reads the schema straight from the exe. `acevo_frames.wprp` was a lean Windows Performance Recorder profile for frame stalls. All three live on only in the repository's history.
+
+Sources are the C++ mod's notes and tools in the ACEvoPerf repository's history as of 2026-12-04, this repository's notes, and a read only check of the 0.10.1 install on 2026-12-13, the Steam manifest, the game folder's file versions, the package's table through the old `kspkg.py info` and the exe's descriptors through the old `protodesc.py`.
 

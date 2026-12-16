@@ -2,7 +2,7 @@
 name: settings-files
 kind: doc
 description: where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -31,11 +31,13 @@ Most of this was learned on 0.9.1, so each fact needs rechecking on 0.10 unless 
 
 - Each settings file is a bare protobuf message with no wrapper. `video.videosettings` parses as
   `VideoSettings`.
-- The schema is embedded in the exe as serialized `FileDescriptorProto` blobs. The old
-  `tools/protodesc.py` finds each one by its `.proto` name field, cuts it where its fields stop
-  parsing, and loads them all into one descriptor pool in dependency order.
-- The old `tools/acevo_settings.py` reads and writes any settings file with that schema, pulled from
-  the exe at run time, and backs the file up before every write. The game must be closed first.
+- The schema is embedded in the exe as serialized `FileDescriptorProto` blobs.
+  `acevo-tools settings` finds each one by its `.proto` name field and cuts it where its fields stop
+  parsing, as the old `protodesc.py` did.
+- `acevo-tools settings show`, `set` and `restore` read and write any settings file with that
+  schema, pulled from the exe at run time, and back the file up before every write and restore. The
+  game must be closed first, and the tool refuses to write while it runs. How it reads them is in
+  the doc on where the game keeps its files.
 - Scene overrides (`.graphicsoverride` files referenced from `SceneGraphicsSettings`) let a scene
   override AA, shadows, LOD, clouds, exposure and sun position. They live inside the package.
 
@@ -60,8 +62,8 @@ Most of this was learned on 0.9.1, so each fact needs rechecking on 0.10 unless 
   (mode, multiplier), `neural_rendering`, `rain.quality`, `textureSharpness`, `photoLook`,
   `shadow.vehicleShadowQuality` and `stableShadowCascades`, `mirror.disable_smoothing`,
   `upscaling.fsr_preset` and VR quad views.
-- The old `acevo_settings.py` still reads and writes the 0.10 file with the schema it pulls from the
-  0.10 exe.
+- `acevo-tools settings` reads and writes the 0.10 file with the schema it pulls from the 0.10 exe,
+  giving the same output and bytes as the old `acevo_settings.py`.
 - The game prints its full video settings as JSON in its log at every startup, the easiest way to see
   the live values.
 - Post processing presets in the 0.10 package are the folders `natural1`, `natural1_cold`,
@@ -74,5 +76,6 @@ Most of this was learned on 0.9.1, so each fact needs rechecking on 0.10 unless 
   machine), and Windows keeps a D3D cache folder for the game under `%LOCALAPPDATA%\D3DSCache`.
 
 Sources are the C++ mod's brain, `docs/systems/settings-files.md` and
-`bugs/BUG-006-distant-objects-pop-in.md`, plus `tools/acevo_settings.py` and `tools/protodesc.py`.
+`bugs/BUG-006-distant-objects-pop-in.md`, plus its old `tools/acevo_settings.py` and
+`tools/protodesc.py`.
 

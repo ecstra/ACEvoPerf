@@ -2,7 +2,7 @@
 name: game-0-10-changes
 kind: doc
 description: what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -83,8 +83,9 @@ built 2026-12-11, exe `TimeDateStamp` `0x6B1BDFE2`, Steam app 3058630.
 ## Settings and caches
 
 - `video.videosettings` carries `major_version` 4 and the first launch reset graphics to Medium. The
-  old `acevo_settings.py` still reads and writes it. The settings files doc lists the fields that came
-  and went. The game prints its full video settings as JSON in its log at every startup.
+  old `acevo_settings.py` read and wrote it, and `acevo-tools settings` does the same. The settings
+  files doc lists the fields that came and went. The game prints its full video settings as JSON in
+  its log at every startup.
 - `%USERPROFILE%\Saved Games\ACE\pipeline.library` is the game's pipeline manifest, KSPL version 5, a
   count and 557 eight byte pipeline keys with no driver blobs, 571 by that evening as it grows. `enable_pso_cache` is on by default and
   preloads every pipeline in it at each launch, which held the menu 18.7 to 34.6 s in the logs, and
