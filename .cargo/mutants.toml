@@ -43,6 +43,8 @@ exclude_globs = [
   "crates/acevo-diag/src/sampler.rs",
   # the exception log's thread, which runs inside the game alone
   "crates/acevo-diag/src/exception_log.rs",
+  # the session folder's making and the threads it starts inside the game
+  "crates/acevo-diag/src/session_start.rs",
 ]
 
 # Planted bugs that cannot change what the code does, so no test can catch

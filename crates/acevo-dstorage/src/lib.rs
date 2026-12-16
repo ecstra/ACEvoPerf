@@ -57,15 +57,14 @@ fn setup() -> Option<Core> {
     write_header(&exe);
     watch_for_close();
     #[cfg(feature = "diag")]
-    {
-        acevo_diag::exception_log::start();
-        acevo_diag::sampler::start(folder);
-    }
+    let diag_home = acevo_diag::session_start::start();
     acevo_tile_wait::install();
     match Core::load(folder) {
         Ok(core) => {
             #[cfg(feature = "diag")]
-            acevo_diag::experiment_apply::apply(folder, &core);
+            if let Some(home) = &diag_home {
+                acevo_diag::experiment_apply::apply(home, &core);
+            }
             match core.sdk_version() {
                 Some(version) => DSTORAGE.info(&format!(
                     "the game's own core, SDK version {version:#X}, every call handed to it unchanged"

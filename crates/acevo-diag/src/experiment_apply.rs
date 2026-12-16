@@ -12,11 +12,11 @@ use acevo_hook::pools;
 use crate::LOG;
 use crate::experiment::{self, Experiment};
 
-/// The experiment file's name, in the game folder.
+/// The experiment file's name, in the development build's home folder.
 const FILE: &str = "acevo_experiment.txt";
 
-/// Reads the experiment file in `folder` and applies it. A missing file
-/// applies nothing.
+/// Reads the experiment file in `folder`, the development build's home,
+/// and applies it. A missing file applies nothing.
 pub fn apply(folder: &Path, core: &Core) {
     let experiment = match fs::read_to_string(folder.join(FILE)) {
         Ok(text) => experiment::parse(&text),

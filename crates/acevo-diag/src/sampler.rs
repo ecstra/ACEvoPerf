@@ -36,7 +36,7 @@ struct Running {
 
 static SAMPLER: OnceLock<Running> = OnceLock::new();
 
-/// Starts the sampler, writing beside the mod's log in `folder`, and points
+/// Starts the sampler, writing into the session folder `folder`, and points
 /// the game's pool sizing at the stub that shows the sampler its pools.
 pub fn start(folder: &Path) {
     match acevo_hook::pools::install_capture() {

@@ -2,9 +2,9 @@
 //! launch, each line opening with the local time the way the game's own log
 //! does, so the two line up.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::scrub::Scrub;
@@ -49,9 +49,30 @@ pub fn format_line(at: WallClock, message: &str) -> String {
 /// A log file, the clock its lines are stamped with and what each line is
 /// scrubbed of.
 pub struct Log {
-    file: Mutex<Option<File>>,
+    files: Mutex<Files>,
+    path: PathBuf,
     clock: fn() -> WallClock,
     scrub: Scrub,
+}
+
+/// The log and its copy, behind one lock, so a line reaches both or a copy
+/// starts between two lines and never inside one.
+struct Files {
+    log: Option<File>,
+    copy: Option<File>,
+}
+
+impl Files {
+    /// Writes `text` to each file, dropping a file that refuses it.
+    fn write(&mut self, text: &str) {
+        for file in [&mut self.log, &mut self.copy] {
+            if let Some(open) = file.as_mut()
+                && open.write_all(text.as_bytes()).is_err()
+            {
+                *file = None;
+            }
+        }
+    }
 }
 
 impl Log {
@@ -63,22 +84,33 @@ impl Log {
     /// Creates the file at `path`, every line scrubbed with `scrub`.
     pub fn create_scrubbed(path: &Path, clock: fn() -> WallClock, scrub: Scrub) -> io::Result<Log> {
         Ok(Log {
-            file: Mutex::new(Some(File::create(path)?)),
+            files: Mutex::new(Files {
+                log: Some(File::create(path)?),
+                copy: None,
+            }),
+            path: path.to_path_buf(),
             clock,
             scrub,
         })
+    }
+
+    /// Copies what the log holds so far to `copy`, and writes every later
+    /// line there too.
+    pub fn copy_to(&self, copy: &Path) -> io::Result<()> {
+        let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+        std::fs::copy(&self.path, copy)?;
+        files.copy = Some(OpenOptions::new().append(true).open(copy)?);
+        Ok(())
     }
 
     /// Writes one line. A file that refuses a write is dropped, and the mod
     /// goes on without its log rather than failing the game's call.
     pub fn line(&self, message: &str) {
         let text = format_line((self.clock)(), &self.scrub.apply(message));
-        let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(open) = file.as_mut()
-            && open.write_all(text.as_bytes()).is_err()
-        {
-            *file = None;
-        }
+        self.files
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .write(&text);
     }
 }
 
@@ -115,6 +147,15 @@ pub fn open(path: &Path, clock: fn() -> WallClock) -> Result<(), OpenError> {
 
 /// The name of the log's own lines.
 const ITSELF: Feature = Feature::new("log");
+
+/// Copies the process's log to `copy` and writes every later line there
+/// too, as a development build keeps one in its session folder.
+pub fn copy_to(copy: &Path) -> io::Result<()> {
+    match LOG.get() {
+        Some(log) => log.copy_to(copy),
+        None => Err(io::Error::other("the log is not open")),
+    }
+}
 
 /// How much a line matters to someone reading the log after a problem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +292,15 @@ mod tests {
              [14:42:30.312] info [tile-wait] a note\n\
              [14:42:30.312] error [diag] a fault\n"
         );
+
+        let copy = first.with_extension("copy.log");
+        copy_to(&copy).unwrap();
+        Feature::new("diag").info("after the copy");
+        assert_eq!(
+            std::fs::read_to_string(&copy).unwrap(),
+            std::fs::read_to_string(&first).unwrap()
+        );
+        std::fs::remove_file(copy).unwrap();
     }
 
     #[test]
@@ -315,6 +365,35 @@ mod tests {
         assert_eq!(
             written,
             "[14:42:30.312] read %USERPROFILE%\\x for %USERNAME%\n"
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_holds_the_lines_written_before_it_and_every_line_after() {
+        let folder = folder("copy");
+        let path = folder.join("acevo_perf.log");
+        let copy = folder.join("session-copy.log");
+        let log = Log::create(&path, half_past_two).unwrap();
+        log.line("before the copy");
+        log.copy_to(&copy).unwrap();
+        log.line("after the copy");
+        let expected = "[14:42:30.312] before the copy\n[14:42:30.312] after the copy\n";
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), expected);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_into_a_folder_that_is_not_there_fails_and_the_log_goes_on() {
+        let folder = folder("copy-fails");
+        let path = folder.join("acevo_perf.log");
+        let log = Log::create(&path, half_past_two).unwrap();
+        assert!(log.copy_to(&folder.join("nope").join("copy.log")).is_err());
+        log.line("still here");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "[14:42:30.312] still here\n"
         );
         std::fs::remove_dir_all(folder).unwrap();
     }

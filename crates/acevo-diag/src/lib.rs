@@ -9,6 +9,8 @@ pub mod experiment_apply;
 pub mod memory;
 pub mod pools;
 pub mod sampler;
+pub mod session;
+pub mod session_start;
 
 use acevo_core::log::Feature;
 
