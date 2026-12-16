@@ -5,11 +5,12 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
+use acevo_core::header::Gpu;
 use acevo_sys::dxgi::{
     CreateDxgiFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
     DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, DxgiAdapterDesc1,
     DxgiQueryVideoMemoryInfo, IDxgiAdapter3Vtbl, IDxgiFactory1Vtbl, IID_IDXGI_ADAPTER3,
-    IID_IDXGI_FACTORY1, IUnknownVtbl,
+    IID_IDXGI_DEVICE, IID_IDXGI_FACTORY1, IUnknownVtbl,
 };
 use acevo_sys::win32::{
     GetLastError, GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -50,6 +51,30 @@ impl Adapter {
 
     pub fn is_software(&self) -> bool {
         self.software
+    }
+
+    /// The driver's version, the four parts Windows shows for it, where the
+    /// driver answers. DXGI hands it out through `CheckInterfaceSupport`.
+    pub fn driver_version(&self) -> Option<[u16; 4]> {
+        let mut version = 0_i64;
+        // SAFETY: the adapter is a live IDXGIAdapter3, and the id and the version outlive the call.
+        let result = unsafe {
+            (self.vtbl().check_interface_support)(
+                self.this.as_ptr(),
+                &IID_IDXGI_DEVICE,
+                &raw mut version,
+            )
+        };
+        if result < 0 {
+            return None;
+        }
+        let [a1, a2, b1, b2, c1, c2, d1, d2] = version.to_be_bytes();
+        Some([
+            u16::from_be_bytes([a1, a2]),
+            u16::from_be_bytes([b1, b2]),
+            u16::from_be_bytes([c1, c2]),
+            u16::from_be_bytes([d1, d2]),
+        ])
     }
 
     /// The process's use of the adapter's own video memory.
@@ -94,6 +119,20 @@ impl Drop for Adapter {
     fn drop(&mut self) {
         release(self.this);
     }
+}
+
+/// Every hardware GPU for the log's header, with its driver and its budget,
+/// each of those unknown where the driver does not answer.
+pub fn gpus() -> Result<Vec<Gpu>, DxgiError> {
+    Ok(adapters()?
+        .iter()
+        .filter(|adapter| !adapter.is_software())
+        .map(|adapter| Gpu {
+            name: adapter.name().to_owned(),
+            driver: adapter.driver_version(),
+            budget_mb: adapter.local().ok().map(|info| info.budget / (1024 * 1024)),
+        })
+        .collect())
 }
 
 /// Every adapter DXGI lists that offers `IDXGIAdapter3`.

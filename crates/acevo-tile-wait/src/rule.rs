@@ -5,6 +5,8 @@
 
 use std::time::{Duration, Instant};
 
+use acevo_core::log::Level;
+
 /// How long frames must stand still, and whether the window must read as
 /// hung, before a wait is cancelled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,21 +62,43 @@ pub enum Note {
 }
 
 impl Note {
+    /// A stop the guard could not act on is worth a warning, and the rest
+    /// are the guard doing its work.
+    pub fn level(&self) -> Level {
+        match self {
+            Note::Stopped { .. } | Note::Moved { .. } => Level::Info,
+            Note::NoWindow => Level::Warning,
+        }
+    }
+
     pub fn line(&self) -> String {
         match self {
             Note::Stopped { after } => format!(
-                "tile wait: the game's frames stopped for {:.1} s with a texture load waiting on the full tile pool, so the load is cancelled",
+                "the game's frames stopped for {:.1} s with a texture load waiting on the full tile pool, so the load is cancelled",
                 after.as_secs_f64()
             ),
             Note::Moved {
                 stopped_for,
                 cancelled,
             } => format!(
-                "tile wait: the game moved on after {:.1} s, with {cancelled} texture loads cancelled",
+                "the game moved on after {:.1} s, with {cancelled} texture loads cancelled",
                 stopped_for.as_secs_f64()
             ),
-            Note::NoWindow => "tile wait: the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled".to_owned(),
+            Note::NoWindow => "the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled".to_owned(),
         }
+    }
+}
+
+/// The guard's line for the log's summary at the end of a session.
+pub fn summary(stops: u64, cancelled: u64, longest_still: Duration) -> String {
+    let still = format!(
+        "frames stood still at most {:.1} s while a load waited",
+        longest_still.as_secs_f64()
+    );
+    if stops == 0 {
+        format!("no stop on the full tile pool needed a cancel, {still}")
+    } else {
+        format!("{stops} stops on the full tile pool, {cancelled} stuck loads cancelled, {still}")
     }
 }
 
@@ -408,7 +432,7 @@ mod tests {
         };
         assert_eq!(
             note.line(),
-            "tile wait: the game's frames stopped for 10.2 s with a texture load waiting on the full tile pool, so the load is cancelled"
+            "the game's frames stopped for 10.2 s with a texture load waiting on the full tile pool, so the load is cancelled"
         );
     }
 
@@ -420,15 +444,45 @@ mod tests {
         };
         assert_eq!(
             note.line(),
-            "tile wait: the game moved on after 12.5 s, with 3 texture loads cancelled"
+            "the game moved on after 12.5 s, with 3 texture loads cancelled"
         );
+    }
+
+    #[test]
+    fn the_summary_counts_the_stops_and_the_loads_cancelled() {
+        assert_eq!(
+            summary(2, 5, Duration::from_millis(10_840)),
+            "2 stops on the full tile pool, 5 stuck loads cancelled, frames stood still at most 10.8 s while a load waited"
+        );
+    }
+
+    #[test]
+    fn a_session_with_no_stop_says_nothing_was_cancelled() {
+        assert_eq!(
+            summary(0, 0, Duration::from_millis(1_250)),
+            "no stop on the full tile pool needed a cancel, frames stood still at most 1.2 s while a load waited"
+        );
+    }
+
+    #[test]
+    fn a_stop_with_no_window_to_ask_is_a_warning_and_the_rest_are_info() {
+        let stopped = Note::Stopped {
+            after: Duration::from_secs(10),
+        };
+        let moved = Note::Moved {
+            stopped_for: Duration::from_secs(12),
+            cancelled: 1,
+        };
+        assert_eq!(stopped.level(), Level::Info);
+        assert_eq!(moved.level(), Level::Info);
+        assert_eq!(Note::NoWindow.level(), Level::Warning);
     }
 
     #[test]
     fn a_missing_window_reads_as_why_nothing_was_cancelled() {
         assert_eq!(
             Note::NoWindow.line(),
-            "tile wait: the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled"
+            "the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled"
         );
     }
 }

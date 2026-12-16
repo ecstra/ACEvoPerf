@@ -16,13 +16,21 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acevo_core::{game_build, log};
-use acevo_hook::clock;
+use acevo_core::game_build;
+use acevo_core::header::{self, Facts, GameBuild};
+use acevo_core::log::{self, Feature};
 use acevo_hook::dstorage::{
     Core, DStorageCompressionFormat, DStorageConfiguration, DStorageConfiguration1, E_FAIL, GUID,
     HRESULT,
 };
 use acevo_hook::guard::guard;
+use acevo_hook::{clock, dxgi, exit_hook, system};
+
+/// The name of the lines about the mod as a whole, its load and the game build.
+const MOD: Feature = Feature::new("mod");
+
+/// The name of the lines about the DirectStorage calls the mod hands on.
+const DSTORAGE: Feature = Feature::new("dstorage");
 
 /// The game's core, or `None` where it could not be loaded, set up once by
 /// whichever export the game calls first.
@@ -42,37 +50,29 @@ fn setup() -> Option<Core> {
     let exe = std::env::current_exe().ok()?;
     let folder = exe.parent()?;
     open_log(folder);
-    log::line(&format!(
-        "ACEvoPerf {} loaded into {}",
-        env!("CARGO_PKG_VERSION"),
-        exe.file_name()
-            .map_or_else(|| "the game".into(), |name| name.to_string_lossy())
-    ));
-    log_build(&exe);
+    write_header(&exe);
+    catch_exit();
     #[cfg(feature = "diag")]
-    {
-        acevo_diag::exception_log::start();
-        acevo_diag::sampler::start(folder);
-    }
+    let diag_home = acevo_diag::session_start::start();
     acevo_tile_wait::install();
     match Core::load(folder) {
         Ok(core) => {
             #[cfg(feature = "diag")]
-            acevo_diag::experiment_apply::apply(folder, &core);
+            if let Some(home) = &diag_home {
+                acevo_diag::experiment_apply::apply(home, &core);
+            }
             match core.sdk_version() {
-                Some(version) => log::line(&format!(
-                    "DirectStorage: the game's own core, SDK version {version:#X}, every call handed to it unchanged"
+                Some(version) => DSTORAGE.info(&format!(
+                    "the game's own core, SDK version {version:#X}, every call handed to it unchanged"
                 )),
                 None => {
-                    log::line("DirectStorage: the game's own core, which reports no SDK version");
+                    DSTORAGE.warning("the game's own core, which reports no SDK version");
                 }
             }
             Some(core)
         }
         Err(error) => {
-            log::line(&format!(
-                "DirectStorage: {error}, so every DirectStorage call fails"
-            ));
+            DSTORAGE.error(&format!("{error}, so every DirectStorage call fails"));
             None
         }
     }
@@ -87,23 +87,60 @@ fn open_log(folder: &Path) {
     }
 }
 
-fn log_build(exe: &Path) {
-    match game_build::read_exe_stamp(exe) {
+/// Opens the log with what ran and on what: the mod, the game build, the
+/// system and each GPU, before any feature writes its own line.
+fn write_header(exe: &Path) {
+    let game = match game_build::read_exe_stamp(exe) {
         Ok(stamp) => match game_build::known_build(stamp) {
-            Some(name) => log::line(&format!("game build {name}, exe stamp {stamp:#010X}")),
-            None => log::line(&format!(
-                "unknown game build, exe stamp {stamp:#010X}, and the pass through works the same"
-            )),
+            Some(name) => GameBuild::Known { name, stamp },
+            None => GameBuild::Unknown { stamp },
         },
-        Err(error) => log::line(&format!("could not read the game's build stamp, {error}")),
+        Err(error) => GameBuild::Unread {
+            error: error.to_string(),
+        },
+    };
+    let (gpus, unlisted) = match dxgi::gpus() {
+        Ok(gpus) => (gpus, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let facts = Facts {
+        version: env!("CARGO_PKG_VERSION"),
+        commit: env!("ACEVO_COMMIT"),
+        game,
+        system: system::system(),
+        gpus,
+    };
+    for (level, line) in header::lines(&facts) {
+        MOD.write(level, &line);
     }
+    if let Some(error) = unlisted {
+        MOD.warning(&format!("{error}, so no GPU is named"));
+    }
+}
+
+/// Catches the game's exit calls, which end the process with no window
+/// closing first, so the log can end with its summary.
+fn catch_exit() {
+    match exit_hook::install(write_summary) {
+        Ok(caught) => MOD.info(&format!(
+            "the summary is written when the game calls {}",
+            caught.join(" or ")
+        )),
+        Err(error) => MOD.warning(&format!("{error}, so the log ends with no summary")),
+    }
+}
+
+/// What each part did this session, written once as the game exits.
+fn write_summary() {
+    MOD.info("the game is exiting, so here is what each part did this session");
+    acevo_tile_wait::write_summary();
 }
 
 /// Logs an export's first call and its result, once per export.
 fn log_first_call(logged: &AtomicBool, export: &str, result: HRESULT) {
     if !logged.swap(true, Ordering::Relaxed) {
         guard((), || {
-            log::line(&format!(
+            DSTORAGE.info(&format!(
                 "{export} first called, the core answered {result:#010X}"
             ));
         });

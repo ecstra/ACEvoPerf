@@ -1,5 +1,6 @@
 //! The experiment file a development build reads at setup,
-//! `acevo_experiment.txt` in the game folder, as `key = value` lines.
+//! `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf`, as `key = value`
+//! lines.
 
 use std::ops::RangeInclusive;
 

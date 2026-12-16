@@ -1,17 +1,24 @@
 //! The exception log's thread, which drains the exceptions the handler
-//! recorded four times a second and writes one line each to the mod's log.
-//! It only calls into Windows, so a launch of the game proves it, not a unit
-//! test.
+//! recorded four times a second and writes one line each to
+//! `exceptions.log` in the session folder, so the mod's own log stays
+//! readable. It only calls into Windows, so a launch of the game proves it,
+//! not a unit test.
 
+use std::fs::File;
+use std::io::Write;
+use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use acevo_core::log;
+use acevo_core::log::format_line;
+use acevo_core::scrub::Scrub;
+use acevo_hook::clock;
 use acevo_hook::exceptions::{self, ring::Record, ring::SLOTS};
 use acevo_hook::process;
 
+use crate::LOG;
 use crate::exceptions::{CPP_EXCEPTION, cpp_type_name, exception_line, frame_text};
 
 /// How often the ring is drained.
@@ -26,16 +33,18 @@ struct Running {
 
 static DRAIN: OnceLock<Running> = OnceLock::new();
 
-/// Installs the exception handler and starts draining it into the log.
-pub fn start() {
+/// Installs the exception handler and starts draining it into
+/// `exceptions.log` in the session folder.
+pub fn start(session: &Path) {
     if let Err(error) = exceptions::install() {
-        log::line(&format!("diagnostics: {error}, so exceptions go unlogged"));
+        LOG.warning(&format!("{error}, so exceptions go unlogged"));
         return;
     }
+    let path = session.join("exceptions.log");
     let (stop, stopped) = mpsc::sync_channel(1);
     let spawned = thread::Builder::new()
         .name("acevo-diag exceptions".to_owned())
-        .spawn(move || run(&stopped));
+        .spawn(move || run(&path, &stopped));
     match spawned {
         Ok(thread) => {
             let running = Running {
@@ -44,18 +53,28 @@ pub fn start() {
             };
             // A second start drops its own sender here, which stops its thread at once.
             if DRAIN.set(running).is_err() {
-                log::line("diagnostics: the exception log was already running");
+                LOG.warning("the exception log was already running");
                 return;
             }
-            log::line("diagnostics: every exception in the game's process is logged");
+            LOG.info("every exception in the game's process goes to exceptions.log in the session folder");
         }
-        Err(error) => log::line(&format!(
-            "diagnostics: could not start the exception log, {error}, so exceptions go unlogged"
+        Err(error) => LOG.warning(&format!(
+            "could not start the exception log, {error}, so exceptions go unlogged"
         )),
     }
 }
 
-fn run(stopped: &Receiver<()>) {
+fn run(path: &Path, stopped: &Receiver<()>) {
+    let mut file = match File::create(path) {
+        Ok(file) => file,
+        Err(error) => {
+            LOG.warning(&format!(
+                "could not create exceptions.log, {error}, so exceptions go unlogged"
+            ));
+            return;
+        }
+    };
+    let scrub = Scrub::from_environment();
     let mut records = Vec::with_capacity(SLOTS);
     loop {
         match stopped.recv_timeout(PERIOD) {
@@ -64,12 +83,18 @@ fn run(stopped: &Receiver<()>) {
         }
         let lost = exceptions::drain(&mut records);
         if lost > 0 {
-            log::line(&format!(
-                "diagnostics: {lost} exceptions came too fast to log and were lost"
+            LOG.warning(&format!(
+                "{lost} exceptions came too fast to log and were lost"
             ));
         }
         for record in records.drain(..) {
-            log::line(&line(&record));
+            let text = format_line(clock::local_time(), &scrub.apply(&line(&record)));
+            if let Err(error) = file.write_all(text.as_bytes()) {
+                LOG.warning(&format!(
+                    "exceptions.log stopped taking lines, {error}, so exceptions go unlogged"
+                ));
+                return;
+            }
         }
     }
 }

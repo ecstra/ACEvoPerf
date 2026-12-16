@@ -6,14 +6,19 @@
 
 pub mod rule;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use acevo_core::{events, log};
+use acevo_core::events;
+use acevo_core::log::Feature;
 use acevo_hook::tile_wait::{self, SlotWait};
 use acevo_hook::window;
 
-use crate::rule::{Rule, Watch};
+use crate::rule::{Note, Rule, Watch};
+
+/// The name this crate's lines carry in the mod's log.
+const LOG: Feature = Feature::new("tile-wait");
 
 /// The rule this build cancels by.
 const RULE: Rule = if cfg!(feature = "safety-test") {
@@ -30,12 +35,27 @@ const GAME_THREAD: &str = "GameThread";
 /// it sits behind a lock of the mod's own, held only for one decision.
 static WATCH: Mutex<Watch> = Mutex::new(Watch::new());
 
+/// The session's totals for the log's summary, counted without a lock so
+/// a worker never waits on another for them.
+static STOPS: AtomicU64 = AtomicU64::new(0);
+static CANCELLED: AtomicU64 = AtomicU64::new(0);
+static LONGEST_STILL_MS: AtomicU64 = AtomicU64::new(0);
+
+/// Writes the session's totals, for the summary at the end of the log.
+pub fn write_summary() {
+    LOG.info(&rule::summary(
+        STOPS.load(Ordering::Relaxed),
+        CANCELLED.load(Ordering::Relaxed),
+        Duration::from_millis(LONGEST_STILL_MS.load(Ordering::Relaxed)),
+    ));
+}
+
 /// Watches the tile pool's slot wait, where the game is 0.10.1.
 pub fn install() {
     match tile_wait::install(on_wait) {
         Ok(installed) => {
-            log::line(&format!(
-                "tile wait: watching the texture tile pool's wait, cancelling a stuck load once frames stop for {:.1} s{}",
+            LOG.info(&format!(
+                "watching the texture tile pool's wait, cancelling a stuck load once frames stop for {:.1} s{}",
                 RULE.stopped_after.as_secs_f64(),
                 if RULE.needs_hung_window {
                     " and the game thread's window reads as hung"
@@ -44,13 +64,13 @@ pub fn install() {
                 }
             ));
             if !installed.unwind_registered {
-                log::line(
-                    "tile wait: the stub's unwind data was not registered, so a stack walk stops at it",
+                LOG.warning(
+                    "the stub's unwind data was not registered, so a stack walk stops at it",
                 );
             }
         }
-        Err(error) => log::line(&format!(
-            "tile wait: {error}, so the guard against the hang after free roam stands down"
+        Err(error) => LOG.warning(&format!(
+            "{error}, so the guard against the hang after free roam stands down"
         )),
     }
 }
@@ -72,10 +92,18 @@ fn on_wait(wait: &SlotWait) {
     });
     drop(watch);
     events::TILE_WAIT_LONGEST_STOP_MS.report(stopped_ms);
-    if step.cancel && !wait.cancel() {
-        log::line("tile wait: the load's cancel flag could not be written, so it keeps waiting");
+    LONGEST_STILL_MS.fetch_max(stopped_ms, Ordering::Relaxed);
+    if step.cancel {
+        if wait.cancel() {
+            CANCELLED.fetch_add(1, Ordering::Relaxed);
+        } else {
+            LOG.error("the load's cancel flag could not be written, so it keeps waiting");
+        }
     }
     if let Some(note) = step.note {
-        log::line(&note.line());
+        if matches!(note, Note::Stopped { .. }) {
+            STOPS.fetch_add(1, Ordering::Relaxed);
+        }
+        LOG.write(note.level(), &note.line());
     }
 }
