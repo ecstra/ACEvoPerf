@@ -40,7 +40,7 @@ Every tool the work runs is a command of one Rust program in the workspace, `ace
 ## Decisions
 
 - No new outside crate. The command line, the CSV and the protobuf wire format are read by hand, as each is small, and errors use `thiserror`.
-- `acevo-tools` depends on `acevo-core` alone, for the exe stamp reader, and nothing depends on it, so the crate direction test holds it with no change.
+- `acevo-tools` depends on `acevo-core`, for the exe stamp reader, and on `acevo-hook`, for the local date a backup is named by, and nothing depends on it, so the crate direction test holds it with no change.
 - Its output goes through `std::io::Write` on the standard streams, since the workspace denies `print!`.
 
 ## Proof
@@ -48,25 +48,32 @@ Every tool the work runs is a command of one Rust program in the workspace, `ace
 - `brain gates` green, with tests on files built in the test and laid out as the game's: a small package with ciphered and plain entries and a folder, a settings file and a schema with nested messages and enums, an exe image with sections, an exception directory, a thunk and a vtable with its RTTI, and PresentMon and diagnostics CSVs.
 - The ported commands give the same answers as the Python tools on the real game files: the package's entry count and a file's bytes, the owner's settings shown and one value set and restored on a copy, and this session's RVAs, strings and callers.
 
+## Changes
+
+- 2026-12-16, `exe flag NAME` ports the session's `flag_refs.py`, which prints where a flag keeps its value and its default and the code that points at each, since `exe flags` keeps `flags_scan.py`'s five columns and shows no storage. The `string-refs` command is gone, as `exe strings` already prints each string with the code that references it.
+- 2026-12-16, `texture` prints the tiles each mip takes in the tile pool after the old tool's lines, which the Behaviour line asks for and `texture_mips.py show` never printed.
+- 2026-12-16, the package globs read `[...]` classes as Python's `fnmatch` does, which the first port left out.
+- 2026-12-16, `acevo-tools` depends on `acevo-hook` too, as Decisions says, for `local_date_time`, which `acevo-hook` gains beside `local_time` and `acevo-core` gains the `LocalDateTime` it returns.
+- 2026-12-16, the `hang` command is wired to cdb but not run against a hung game, since none was at hand. Its parsing is tested on the saved cdb output of the 2026-12-13 hangs.
+
 ## Progress
 
-Paused on 2026-12-13 when the session's budget ran out, before the move to the `0.5` branch.
+Done on 2026-12-16 in `crates/acevo-tools`, every part in the crate and wired into `main.rs`. Checked against the Python tools on the real game files.
 
-- The command line parser, `crates/acevo-tools/src/cli.rs`, is in the crate with 17 tests, and every planted bug is caught. `main.rs` is a stub that only parses.
-- The other parts were ported in four scratch crates of their own, each following `logs/tools-port/RULES.md`, and copied to `logs/tools-port/` on the reference machine, which git ignores. Each holds its own `Cargo.toml` with the workspace's lints.
-- `pkg`, `glob.rs` and `pkg.rs`. 67 tests pass, fmt and clippy are clean, and `glob.rs` catches every planted bug. `pkg.rs` still lets one through, the chunk size shift at line 40, and one times out at line 297. The comparison with `kspkg.py` on the real package was not run.
-- `settings`, `wire.rs` and `schema.rs`. 59 tests pass and clippy was clean before `schema.rs` was added. `settings.rs` and `texture.rs` are one line stubs still to write. Fmt and the planted bugs were never run.
-- `exe`, `pe.rs`. 36 tests pass, the checks on the real exe pass, and its flags table matches `flags_scan.py` line for line. Clippy and the planted bugs were not run, and `examples/pe_cli.rs` is a scratch helper to drop.
-- `frames`, `csv.rs`, `frames.rs` and `hang.rs`. 43 tests passed before one test in `csv.rs` changed, and clippy has 6 errors open. The planted bugs and the comparison with `pm_analyse.py` on the real session folders were not run.
-- To pick up, each part is finished in its scratch crate first, its tests, clippy and planted bugs clean, then its files are copied into `crates/acevo-tools/src/`, declared in `lib.rs` and wired into `main.rs`, with `acevo-core` added back to the crate's dependencies for the exe stamp. The answers are then compared with the Python tools in the old repository, which stays until they match.
+- `pkg info`, `stats` and `verify` give the same output as `kspkg.py` on the real package, 151,838 entries and 0 hash mismatches, and `list`, `cat` and `extract` matched byte for byte in the port's own run.
+- `settings show` gives the same 179 lines as `acevo_settings.py show` on the owner's settings, and setting two values on a copy gives the same bytes as the Python tool. A restore gives back the original bytes.
+- `texture` gives the same lines as `texture_mips.py show`, with the tile lines after them.
+- `exe stamp`, `strings`, `refs`, `callers`, `rtti` and `flags` match the session's scripts on the 0.10.1 exe, and `exe flag tile_pool_mb` names its value at RVA `0x7203520`, which the pool sizing reads.
+- `frames` matches `pm_analyse.py` byte for byte and the numbers recorded for the five pool launches of 2026-12-13.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Tests for the package, the settings, the exe and the frames readers, failing first | | agent | pending |
-| 2 | The package and the exe readers | | agent | pending |
-| 3 | The settings reader and writer | | agent | pending |
-| 4 | The frames and hang commands and the command line | | agent | pending |
+| 1 | Tests for the package, the settings, the exe and the frames readers, failing first | | agent | done |
+| 2 | The package and the exe readers | | agent | done |
+| 3 | The settings reader and writer | | agent | done |
+| 4 | The frames and hang commands and the command line | | agent | done |
 | 5 | The gates green | | agent | pending |
-| 6 | The answers checked against the Python tools on the real game files | | agent | pending |
+| 6 | The answers checked against the Python tools on the real game files | | agent | done |
 

@@ -11,6 +11,8 @@ name = "acevo-tools"
 path = "src/main.rs"
 
 [dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
 thiserror.workspace = true
 
 [lints]

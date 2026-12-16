@@ -16,6 +16,15 @@ pub struct WallClock {
     pub millis: u16,
 }
 
+/// A local date with its time of day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalDateTime {
+    pub year: u16,
+    pub month: u16,
+    pub day: u16,
+    pub time: WallClock,
+}
+
 /// One line of the log, as the game's own log writes its time.
 pub fn format_line(at: WallClock, message: &str) -> String {
     format!(

@@ -29,7 +29,9 @@ exclude_globs = [
   "crates/acevo-hook/src/pools.rs",
   # the experiment file's reading and its calls into the game and DirectStorage
   "crates/acevo-diag/src/experiment_apply.rs",
-  # the tools' command line entry, which only hands the parsed command on
+  # the tools' command line entry, which hands the parsed command on and does
+  # the file and process work around it, tasklist, cdb and the clock, which
+  # only a run against the real game shows working
   "crates/acevo-tools/src/main.rs",
   # the tile wait's install and the callback the game's workers call
   "crates/acevo-tile-wait/src/lib.rs",
