@@ -1,0 +1,27 @@
+---
+name: TODO-005-keep-the-mod-working-through-game-updates-such-as-0-10-2
+kind: todo
+description: how the mod stays a permanent mod when Kunos ships 0.10.2 and later updates, to be discussed with the owner
+updated: 2026-12-16
+links: []
+author: ecstra
+editor: ecstra
+status: open
+by: owner
+area: stability
+born: 2026-12-16
+---
+
+## What
+
+The owner's words on 2026-12-16.
+
+"Kunos said 0.10.2 will come as a hotfix addressing the critical bugs. We don't know yet what it will do. So, for this to stay as a permanent mod, we have to do something about it. We shall discuss this later."
+
+## Why
+
+Every patch, hook and offset names the game build it was read from and stands down on any other build, so each game update turns the mod's fixes off until they are read again from the new exe.
+
+## Done when
+
+The owner and the agent have agreed how the mod keeps working across game updates such as 0.10.2, and the agreed way is filed as a plan step or a build spec.

@@ -2,7 +2,7 @@
 name: todos-index
 kind: doc
 description: the work tracker's index, open items first
-updated: 2026-12-13
+updated: 2026-12-16
 links: [INDEX.md]
 ---
 
@@ -25,6 +25,10 @@ Built by the brain tool from the folder it lists.
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
+
+### stability
+
+- [TODO-005](TODO-005-keep-the-mod-working-through-game-updates-such-as-0-10-2.md), how the mod stays a permanent mod when Kunos ships 0.10.2 and later updates, to be discussed with the owner
 
 ### tooling
 
