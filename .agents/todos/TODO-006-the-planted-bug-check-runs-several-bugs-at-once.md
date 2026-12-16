@@ -6,10 +6,11 @@ updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: owner
 area: tooling
 born: 2026-12-16
+done: 2026-12-16
 ---
 
 ## What
@@ -25,3 +26,5 @@ Cargo mutants 27.1 refuses a `jobs` key in `.cargo/mutants.toml`, and the gate's
 ## Done when
 
 A gate run with `CARGO_MUTANTS_JOBS` set passes and reports its time.
+
+Done on 2026-12-16. With it at 8, the tools branch's last gate run tested 876 planted bugs in 15 minutes, every one caught, against about half an hour at one at a time, and passed whole.

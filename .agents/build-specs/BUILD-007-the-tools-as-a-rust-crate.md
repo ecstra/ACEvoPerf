@@ -6,9 +6,10 @@ updated: 2026-12-16
 links: [todos/TODO-002-port-the-tools-to-a-rust-crate.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/tools-crate
 born: 2026-12-13
+done: 2026-12-16
 ---
 
 ## Goal
@@ -74,6 +75,6 @@ Done on 2026-12-16 in `crates/acevo-tools`, every part in the crate and wired in
 | 2 | The package and the exe readers | | agent | done |
 | 3 | The settings reader and writer | | agent | done |
 | 4 | The frames and hang commands and the command line | | agent | done |
-| 5 | The gates green | | agent | pending |
+| 5 | The gates green | | agent | done |
 | 6 | The answers checked against the Python tools on the real game files | | agent | done |
 
