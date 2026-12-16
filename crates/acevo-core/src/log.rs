@@ -7,6 +7,19 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
+use crate::scrub::Scrub;
+
+/// Moves the last launch's log at `path` to `<name>.previous.log`, replacing
+/// the one before it, and answers whether there was one to move.
+fn keep_previous(path: &Path) -> io::Result<bool> {
+    if !path.exists() {
+        return Ok(false);
+    }
+    // Windows' rename replaces a file already at the new name.
+    std::fs::rename(path, path.with_extension("previous.log"))?;
+    Ok(true)
+}
+
 /// A local time of day to the millisecond.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WallClock {
@@ -33,25 +46,33 @@ pub fn format_line(at: WallClock, message: &str) -> String {
     )
 }
 
-/// A log file and the clock its lines are stamped with.
+/// A log file, the clock its lines are stamped with and what each line is
+/// scrubbed of.
 pub struct Log {
     file: Mutex<Option<File>>,
     clock: fn() -> WallClock,
+    scrub: Scrub,
 }
 
 impl Log {
     /// Creates the file at `path`, emptying the last launch's.
     pub fn create(path: &Path, clock: fn() -> WallClock) -> io::Result<Log> {
+        Self::create_scrubbed(path, clock, Scrub::new())
+    }
+
+    /// Creates the file at `path`, every line scrubbed with `scrub`.
+    pub fn create_scrubbed(path: &Path, clock: fn() -> WallClock, scrub: Scrub) -> io::Result<Log> {
         Ok(Log {
             file: Mutex::new(Some(File::create(path)?)),
             clock,
+            scrub,
         })
     }
 
     /// Writes one line. A file that refuses a write is dropped, and the mod
     /// goes on without its log rather than failing the game's call.
     pub fn line(&self, message: &str) {
-        let text = format_line((self.clock)(), message);
+        let text = format_line((self.clock)(), &self.scrub.apply(message));
         let mut file = self.file.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(open) = file.as_mut()
             && open.write_all(text.as_bytes()).is_err()
@@ -75,12 +96,25 @@ static LOG: OnceLock<Log> = OnceLock::new();
 
 /// Opens the process's log at `path`. Only the first open takes.
 pub fn open(path: &Path, clock: fn() -> WallClock) -> Result<(), OpenError> {
-    let log = Log::create(path, clock)?;
+    let kept = keep_previous(path);
+    let log = Log::create_scrubbed(path, clock, Scrub::from_environment())?;
     match LOG.set(log) {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            // A last log that could not be moved is written over, so this
+            // launch still gets its log, and the line says the old one is lost.
+            if let Err(error) = kept {
+                ITSELF.warning(&format!(
+                    "the last launch's log could not be kept as the previous one, {error}"
+                ));
+            }
+            Ok(())
+        }
         Err(_second) => Err(OpenError::AlreadyOpen),
     }
 }
+
+/// The name of the log's own lines.
+const ITSELF: Feature = Feature::new("log");
 
 /// How much a line matters to someone reading the log after a problem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,7 +225,12 @@ mod tests {
     fn the_process_log_takes_its_first_open_and_refuses_a_second() {
         let first = std::env::temp_dir().join("acevo-core-the-process-log-first.log");
         let second = std::env::temp_dir().join("acevo-core-the-process-log-second.log");
+        std::fs::write(&first, "the last launch's lines\n").unwrap();
         open(&first, half_past_two).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(first.with_extension("previous.log")).unwrap(),
+            "the last launch's lines\n"
+        );
         assert!(matches!(
             open(&second, half_past_two),
             Err(OpenError::AlreadyOpen)
@@ -226,6 +265,58 @@ mod tests {
                 text
             );
         }
+    }
+
+    /// A fresh folder of the test's own.
+    fn folder(name: &str) -> std::path::PathBuf {
+        let folder = std::env::temp_dir().join(format!("acevo-core-{name}-{}", std::process::id()));
+        if folder.exists() {
+            std::fs::remove_dir_all(&folder).unwrap();
+        }
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn the_last_log_becomes_the_previous_one_replacing_the_one_before() {
+        let folder = folder("previous");
+        let log = folder.join("acevo_perf.log");
+        let previous = folder.join("acevo_perf.previous.log");
+        std::fs::write(&previous, "two launches ago\n").unwrap();
+        std::fs::write(&log, "the last launch\n").unwrap();
+        assert!(keep_previous(&log).unwrap());
+        assert_eq!(
+            std::fs::read_to_string(&previous).unwrap(),
+            "the last launch\n"
+        );
+        assert!(!log.exists());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn with_no_last_log_there_is_nothing_to_keep() {
+        let folder = folder("no-previous");
+        let log = folder.join("acevo_perf.log");
+        assert!(!keep_previous(&log).unwrap());
+        assert!(!folder.join("acevo_perf.previous.log").exists());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_scrubbed_log_writes_each_line_without_the_players_names() {
+        let folder = folder("scrubbed");
+        let path = folder.join("acevo_perf.log");
+        let scrub = Scrub::new()
+            .path(Some(r"C:\Users\jo"), "%USERPROFILE%")
+            .word(Some("jo"), "%USERNAME%");
+        let log = Log::create_scrubbed(&path, half_past_two, scrub).unwrap();
+        log.line(r"read C:\Users\jo\x for jo");
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            written,
+            "[14:42:30.312] read %USERPROFILE%\\x for %USERNAME%\n"
+        );
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

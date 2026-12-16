@@ -4,3 +4,4 @@
 pub mod events;
 pub mod game_build;
 pub mod log;
+pub mod scrub;
