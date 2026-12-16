@@ -74,17 +74,17 @@ impl Note {
     pub fn line(&self) -> String {
         match self {
             Note::Stopped { after } => format!(
-                "tile wait: the game's frames stopped for {:.1} s with a texture load waiting on the full tile pool, so the load is cancelled",
+                "the game's frames stopped for {:.1} s with a texture load waiting on the full tile pool, so the load is cancelled",
                 after.as_secs_f64()
             ),
             Note::Moved {
                 stopped_for,
                 cancelled,
             } => format!(
-                "tile wait: the game moved on after {:.1} s, with {cancelled} texture loads cancelled",
+                "the game moved on after {:.1} s, with {cancelled} texture loads cancelled",
                 stopped_for.as_secs_f64()
             ),
-            Note::NoWindow => "tile wait: the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled".to_owned(),
+            Note::NoWindow => "the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled".to_owned(),
         }
     }
 }
@@ -419,7 +419,7 @@ mod tests {
         };
         assert_eq!(
             note.line(),
-            "tile wait: the game's frames stopped for 10.2 s with a texture load waiting on the full tile pool, so the load is cancelled"
+            "the game's frames stopped for 10.2 s with a texture load waiting on the full tile pool, so the load is cancelled"
         );
     }
 
@@ -431,7 +431,7 @@ mod tests {
         };
         assert_eq!(
             note.line(),
-            "tile wait: the game moved on after 12.5 s, with 3 texture loads cancelled"
+            "the game moved on after 12.5 s, with 3 texture loads cancelled"
         );
     }
 
@@ -453,7 +453,7 @@ mod tests {
     fn a_missing_window_reads_as_why_nothing_was_cancelled() {
         assert_eq!(
             Note::NoWindow.line(),
-            "tile wait: the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled"
+            "the game's frames stopped with a texture load waiting, and the game thread has no window to ask, so nothing is cancelled"
         );
     }
 }
