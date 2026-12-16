@@ -3,3 +3,14 @@
 //! session logs a launch leaves.
 
 pub mod cli;
+pub mod csv;
+pub mod frames;
+pub mod game;
+pub mod glob;
+pub mod hang;
+pub mod pe;
+pub mod pkg;
+pub mod schema;
+pub mod settings;
+pub mod texture;
+pub mod wire;

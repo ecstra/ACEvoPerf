@@ -80,7 +80,7 @@ pub enum SettingsAction {
 pub enum ExeAction {
     Stamp,
     Strings { needle: String },
-    StringRefs { needle: String },
+    Flag { name: String },
     Refs { rva: u32 },
     Callers { rva: u32 },
     Rtti { vtable: u32 },
@@ -298,8 +298,8 @@ fn exe(words: &mut Words) -> Result<Command, CliError> {
         "strings" => ExeAction::Strings {
             needle: words.next("the text to find")?,
         },
-        "string-refs" => ExeAction::StringRefs {
-            needle: words.next("the text to find")?,
+        "flag" => ExeAction::Flag {
+            name: words.next("a flag's name")?,
         },
         "refs" => ExeAction::Refs {
             rva: rva(&words.next("an RVA")?)?,
@@ -468,6 +468,19 @@ mod tests {
                 action: ExeAction::Bytes {
                     rva: 0x1E8_2BC5,
                     len: 13,
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn exe_flag_takes_a_flags_name() {
+        assert_eq!(
+            parse_words("exe flag tile_pool_mb").unwrap().command,
+            Command::Exe {
+                exe: None,
+                action: ExeAction::Flag {
+                    name: "tile_pool_mb".to_owned(),
                 },
             }
         );

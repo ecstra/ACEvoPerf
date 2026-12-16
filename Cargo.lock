@@ -55,6 +55,8 @@ dependencies = [
 name = "acevo-tools"
 version = "0.0.0"
 dependencies = [
+ "acevo-core",
+ "acevo-hook",
  "thiserror",
 ]
 
