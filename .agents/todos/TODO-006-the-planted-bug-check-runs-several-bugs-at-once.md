@@ -14,10 +14,14 @@ born: 2026-12-16
 
 ## What
 
-The owner asked for it on 2026-12-16, in his words "yeah add the parallel setting on the next branch."
+The owner asked for it on 2026-12-16, in his words "yeah add the parallel setting on the next branch", then for it at once, "add paralllization as well so its faster now itself?"
 
-The planted bug check in the gates runs one planted bug at a time, so the tools branch's 903 took about half an hour on a 16 core machine. A `jobs` setting in `.cargo/mutants.toml` lets cargo mutants build and test several at once, each in its own copy of the tree.
+The planted bug check in the gates runs one planted bug at a time, so the tools branch's 903 took about half an hour on a 16 thread machine. Cargo mutants can build and test several at once, each in its own copy of the tree.
+
+## How
+
+Cargo mutants 27.1 refuses a `jobs` key in `.cargo/mutants.toml`, and the gate's command is Agent Setup's Rust rule, which the project never edits. So the count comes from the `CARGO_MUTANTS_JOBS` environment variable, set for the user on each machine that runs the gates, at about half its threads where memory allows, since each job holds a build of its own.
 
 ## Done when
 
-`.cargo/mutants.toml` sets the jobs, the gates still pass, and a gate run on the next branch reports its time.
+A gate run with `CARGO_MUTANTS_JOBS` set passes and reports its time.

@@ -40,3 +40,11 @@ exclude_globs = [
   # the exception log's thread, which runs inside the game alone
   "crates/acevo-diag/src/exception_log.rs",
 ]
+
+# Planted bugs that cannot change what the code does, so no test can catch
+# them.
+exclude_re = [
+  # the settings writer's rebuild compares with > only when no field has the
+  # number it places, so >= picks the same place
+  "replace > with >= in rebuild",
+]

@@ -547,14 +547,29 @@ pub fn stamp(year: u16, month: u16, day: u16, hour: u16, minute: u16, second: u1
     format!("{year:04}{month:02}{day:02}-{hour:02}{minute:02}{second:02}")
 }
 
+/// The most backups of one file a single second takes before a write gives
+/// up, far more than a person makes, so a file system that calls every name
+/// taken fails the write rather than spinning.
+const BACKUPS_PER_SECOND: u32 = 1000;
+
 /// Copies `file` to `<file>.bak-<stamp>`, or with `-1`, `-2` and so on after
 /// the stamp where that name is taken, and answers where.
 pub fn backup(file: &Path, stamp: &str) -> io::Result<PathBuf> {
     let mut copy = backup_name(file, stamp);
-    let mut suffix = 1_u32;
-    while copy.exists() {
+    for suffix in 1..BACKUPS_PER_SECOND {
+        if !copy.exists() {
+            break;
+        }
         copy = backup_name(file, &format!("{stamp}-{suffix}"));
-        suffix += 1;
+    }
+    if copy.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!(
+                "{} and every backup numbered before it are taken",
+                copy.display()
+            ),
+        ));
     }
     fs::copy(file, &copy)?;
     Ok(copy)
@@ -569,9 +584,10 @@ fn backup_name(file: &Path, stamp: &str) -> PathBuf {
 
 /// The newest of `file`'s backups by name, where it has one.
 pub fn latest_backup(file: &Path) -> io::Result<Option<PathBuf>> {
-    let folder = match file.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
-        Some(_) | None => Path::new("."),
+    // A bare file name has an empty parent, which the absolute path fills in.
+    let absolute = std::path::absolute(file)?;
+    let Some(folder) = absolute.parent() else {
+        return Ok(None);
     };
     let prefix = format!(
         "{}.bak-",

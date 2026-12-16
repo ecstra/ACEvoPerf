@@ -120,7 +120,8 @@ pub fn read_varint(data: &[u8], at: usize) -> Result<(u64, usize), WireError> {
 
 /// Appends `value` as a varint.
 pub fn write_varint(mut value: u64, out: &mut Vec<u8>) {
-    loop {
+    // A u64 takes at most ten bytes, so the loop returns before its bound runs out.
+    for _ in 0..MAX_VARINT_BYTES {
         let [low, ..] = value.to_le_bytes();
         value >>= 7;
         if value == 0 {
@@ -169,7 +170,9 @@ pub fn read_tag(data: &[u8], at: usize) -> Result<(u32, WireType, usize), WireEr
 
 /// Appends the tag for field `number` of wire type `wire`.
 pub fn write_tag(number: u32, wire: WireType, out: &mut Vec<u8>) {
-    write_varint((u64::from(number) << 3) | u64::from(wire.bits()), out);
+    // The shift leaves the low three bits free, so adding the wire type is the
+    // same as or-ing it in.
+    write_varint((u64::from(number) << 3) + u64::from(wire.bits()), out);
 }
 
 /// Appends field `number` holding `value`, tag included.
@@ -220,7 +223,12 @@ pub fn read_field(data: &[u8], at: usize) -> Result<RawField<'_>, WireError> {
 pub fn fields(data: &[u8]) -> Result<Vec<RawField<'_>>, WireError> {
     let mut found = Vec::new();
     let mut at = 0;
-    while at < data.len() {
+    // Each field takes at least two bytes, so a message holds fewer fields
+    // than it has bytes and the bound never cuts a good read short.
+    for _ in 0..data.len() {
+        if at >= data.len() {
+            break;
+        }
         let field = read_field(data, at)?;
         at += field.encoded.len();
         found.push(field);
@@ -240,7 +248,12 @@ pub fn packed(data: &[u8], wire: WireType) -> Result<Vec<u64>, WireError> {
         WireType::Varint => {
             let mut values = Vec::new();
             let mut at = 0;
-            while at < data.len() {
+            // Each varint takes at least one byte, so a run holds no more
+            // values than bytes.
+            for _ in 0..data.len() {
+                if at >= data.len() {
+                    break;
+                }
                 let (value, next) = read_varint(data, at)?;
                 values.push(value);
                 at = next;

@@ -207,18 +207,12 @@ impl Schema {
     /// left out, and a file found twice counts once, the first one found.
     pub fn from_exe(exe: &[u8]) -> Self {
         let mut schema = Self::default();
-        let mut at = 0;
-        while let Some(offset) = exe
-            .get(at..)
-            .and_then(|rest| rest.iter().position(|&byte| byte == 0x0a))
-        {
-            let start = at + offset;
+        for (start, _) in exe.iter().enumerate().filter(|&(_, &byte)| byte == 0x0a) {
             if let Some(file) = descriptor_at(exe, start)
                 && !schema.files.iter().any(|known| known.name == file.name)
             {
                 schema.add_file(file);
             }
-            at = start + 1;
         }
         schema
     }
@@ -357,11 +351,17 @@ fn looks_like_a_name(bytes: &[u8]) -> bool {
 /// Where the descriptor starting at `start` stops, the first byte that is not one of its fields.
 fn descriptor_end(data: &[u8], start: usize) -> usize {
     let mut at = start;
-    while let Ok(field) = wire::read_field(data, at)
-        && field.number <= HIGHEST_FILE_FIELD
-        && matches!(field.value, Value::Varint(_) | Value::Len(_))
-    {
-        at += field.encoded.len();
+    // Each field takes at least two bytes, so the walk ends well inside this bound.
+    for _ in start..data.len() {
+        match wire::read_field(data, at) {
+            Ok(field)
+                if field.number <= HIGHEST_FILE_FIELD
+                    && matches!(field.value, Value::Varint(_) | Value::Len(_)) =>
+            {
+                at += field.encoded.len();
+            }
+            Ok(_) | Err(_) => break,
+        }
     }
     at
 }
