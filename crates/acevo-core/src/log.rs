@@ -82,8 +82,62 @@ pub fn open(path: &Path, clock: fn() -> WallClock) -> Result<(), OpenError> {
     }
 }
 
-/// Writes one line to the process's log, where it is open.
-pub fn line(message: &str) {
+/// How much a line matters to someone reading the log after a problem.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Info,
+    Warning,
+    Error,
+}
+
+/// A part of the mod, named in every line it writes, so a log points at the
+/// part that misbehaved. Each crate keeps its own as a constant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Feature {
+    name: &'static str,
+}
+
+impl Feature {
+    pub const fn new(name: &'static str) -> Self {
+        Feature { name }
+    }
+
+    pub fn name(self) -> &'static str {
+        self.name
+    }
+
+    pub fn info(self, message: &str) {
+        self.write(Level::Info, message);
+    }
+
+    pub fn warning(self, message: &str) {
+        self.write(Level::Warning, message);
+    }
+
+    pub fn error(self, message: &str) {
+        self.write(Level::Error, message);
+    }
+
+    /// Writes one line at `level` to the process's log, where it is open.
+    pub fn write(self, level: Level, message: &str) {
+        line(&entry(level, self, message));
+    }
+}
+
+/// An entry's text after its time, the level then the feature then the
+/// message.
+pub fn entry(level: Level, feature: Feature, message: &str) -> String {
+    let level = match level {
+        Level::Info => "info",
+        Level::Warning => "warning",
+        Level::Error => "error",
+    };
+    format!("{level} [{}] {message}", feature.name)
+}
+
+/// Writes one line to the process's log, where it is open. Other crates
+/// write through a [`Feature`], so every line names its level and its part.
+fn line(message: &str) {
     if let Some(log) = LOG.get() {
         log.line(message);
     }
@@ -146,5 +200,36 @@ mod tests {
         let written = std::fs::read_to_string(&first).unwrap();
         std::fs::remove_file(&second).unwrap();
         assert_eq!(written, "[14:42:30.312] through the process log\n");
+
+        Feature::new("dstorage").warning("through a feature");
+        Feature::new("tile-wait").info("a note");
+        Feature::new("diag").error("a fault");
+        let written = std::fs::read_to_string(&first).unwrap();
+        assert_eq!(
+            written,
+            "[14:42:30.312] through the process log\n\
+             [14:42:30.312] warning [dstorage] through a feature\n\
+             [14:42:30.312] info [tile-wait] a note\n\
+             [14:42:30.312] error [diag] a fault\n"
+        );
+    }
+
+    #[test]
+    fn an_entry_names_its_level_then_its_feature() {
+        for (level, text) in [
+            (Level::Info, "info [tile-wait] the load is cancelled"),
+            (Level::Warning, "warning [tile-wait] the load is cancelled"),
+            (Level::Error, "error [tile-wait] the load is cancelled"),
+        ] {
+            assert_eq!(
+                entry(level, Feature::new("tile-wait"), "the load is cancelled"),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn a_feature_knows_its_name() {
+        assert_eq!(Feature::new("dstorage").name(), "dstorage");
     }
 }

@@ -8,10 +8,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use acevo_core::log;
 use acevo_hook::exceptions::{self, ring::Record, ring::SLOTS};
 use acevo_hook::process;
 
+use crate::LOG;
 use crate::exceptions::{CPP_EXCEPTION, cpp_type_name, exception_line, frame_text};
 
 /// How often the ring is drained.
@@ -29,7 +29,7 @@ static DRAIN: OnceLock<Running> = OnceLock::new();
 /// Installs the exception handler and starts draining it into the log.
 pub fn start() {
     if let Err(error) = exceptions::install() {
-        log::line(&format!("diagnostics: {error}, so exceptions go unlogged"));
+        LOG.warning(&format!("{error}, so exceptions go unlogged"));
         return;
     }
     let (stop, stopped) = mpsc::sync_channel(1);
@@ -44,13 +44,13 @@ pub fn start() {
             };
             // A second start drops its own sender here, which stops its thread at once.
             if DRAIN.set(running).is_err() {
-                log::line("diagnostics: the exception log was already running");
+                LOG.warning("the exception log was already running");
                 return;
             }
-            log::line("diagnostics: every exception in the game's process is logged");
+            LOG.info("every exception in the game's process is logged");
         }
-        Err(error) => log::line(&format!(
-            "diagnostics: could not start the exception log, {error}, so exceptions go unlogged"
+        Err(error) => LOG.warning(&format!(
+            "could not start the exception log, {error}, so exceptions go unlogged"
         )),
     }
 }
@@ -64,12 +64,12 @@ fn run(stopped: &Receiver<()>) {
         }
         let lost = exceptions::drain(&mut records);
         if lost > 0 {
-            log::line(&format!(
-                "diagnostics: {lost} exceptions came too fast to log and were lost"
+            LOG.warning(&format!(
+                "{lost} exceptions came too fast to log and were lost"
             ));
         }
         for record in records.drain(..) {
-            log::line(&line(&record));
+            LOG.info(&line(&record));
         }
     }
 }

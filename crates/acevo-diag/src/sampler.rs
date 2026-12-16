@@ -11,10 +11,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use acevo_core::{events, log};
+use acevo_core::events;
 use acevo_hook::dxgi::{self, Adapter};
 use acevo_hook::{clock, process};
 
+use crate::LOG;
 use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
@@ -39,8 +40,8 @@ static SAMPLER: OnceLock<Running> = OnceLock::new();
 /// the game's pool sizing at the stub that shows the sampler its pools.
 pub fn start(folder: &Path) {
     match acevo_hook::pools::install_capture() {
-        Ok(()) => log::line("diagnostics: the pools are read from the game's next pool sizing on"),
-        Err(error) => log::line(&format!("diagnostics: {error}, so the pools go unread")),
+        Ok(()) => LOG.info("the pools are read from the game's next pool sizing on"),
+        Err(error) => LOG.warning(&format!("{error}, so the pools go unread")),
     }
     let path = folder.join("acevo_diag.csv");
     let (stop, stopped) = mpsc::sync_channel(1);
@@ -55,12 +56,10 @@ pub fn start(folder: &Path) {
             };
             // A second start drops its own sender here, which stops its thread at once.
             if SAMPLER.set(running).is_err() {
-                log::line("diagnostics: the memory sampler was already running");
+                LOG.warning("the memory sampler was already running");
             }
         }
-        Err(error) => log::line(&format!(
-            "diagnostics: could not start the memory sampler, {error}"
-        )),
+        Err(error) => LOG.warning(&format!("could not start the memory sampler, {error}")),
     }
 }
 
@@ -70,20 +69,18 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     {
         Ok(csv) => csv,
         Err(error) => {
-            log::line(&format!(
-                "diagnostics: could not create acevo_diag.csv, {error}, so the memory sampler stops"
+            LOG.warning(&format!(
+                "could not create acevo_diag.csv, {error}, so the memory sampler stops"
             ));
             return;
         }
     };
-    log::line("diagnostics: the memory sampler writes acevo_diag.csv four times a second");
+    LOG.info("the memory sampler writes acevo_diag.csv four times a second");
     let mut pools_csv = create_pools_csv(&path.with_file_name("acevo_pools.csv"));
     let mut pool_window = PoolWindow::default();
     let mut waits_in_window = 0_u64;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
-        log::line(&format!(
-            "diagnostics: {error}, so video memory goes unread"
-        ));
+        LOG.warning(&format!("{error}, so video memory goes unread"));
         Vec::new()
     });
     let mut picked: Option<&Adapter> = None;
@@ -98,10 +95,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
         if picked.is_none() {
             picked = pick(&adapters);
             if let Some(adapter) = picked {
-                log::line(&format!(
-                    "diagnostics: video memory read on {}",
-                    adapter.name()
-                ));
+                LOG.info(&format!("video memory read on {}", adapter.name()));
             }
         }
         let (video, shared_mb) = read_video(picked, &mut failure_logged);
@@ -115,8 +109,8 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             working_set_mb: memory.map(|memory| megabytes(memory.working_set)),
         };
         if let Err(error) = csv.write_all(csv_row(&sample).as_bytes()) {
-            log::line(&format!(
-                "diagnostics: acevo_diag.csv stopped taking rows, {error}, so the memory sampler stops"
+            LOG.warning(&format!(
+                "acevo_diag.csv stopped taking rows, {error}, so the memory sampler stops"
             ));
             return;
         }
@@ -136,8 +130,8 @@ fn run(path: &Path, stopped: &Receiver<()>) {
         if let Some(file) = pools_csv.as_mut()
             && let Err(error) = file.write_all(pools_row(&pool_sample).as_bytes())
         {
-            log::line(&format!(
-                "diagnostics: acevo_pools.csv stopped taking rows, {error}, so the pools go unwritten"
+            LOG.warning(&format!(
+                "acevo_pools.csv stopped taking rows, {error}, so the pools go unwritten"
             ));
             pools_csv = None;
         }
@@ -145,16 +139,16 @@ fn run(path: &Path, stopped: &Receiver<()>) {
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
             if let Some(line) = window.summary() {
-                log::line(&line);
+                LOG.info(&line);
             }
             if let Some(line) = pool_window.summary() {
-                log::line(&line);
+                LOG.info(&line);
             }
             let waits = std::mem::take(&mut waits_in_window);
             let unread = events::TILE_WAIT_COUNTER_UNREAD.take();
             let longest_ms = events::TILE_WAIT_LONGEST_STOP_MS.take();
             if waits > 0 {
-                log::line(&format!(
+                LOG.info(&format!(
                     "tile pool: full for {waits} passes of texture loads waiting on a tile in the last 10 s, frames stood still at most {:.1} s meanwhile, the frame counter unread in {unread}",
                     Duration::from_millis(longest_ms).as_secs_f64()
                 ));
@@ -171,8 +165,8 @@ fn create_pools_csv(path: &Path) -> Option<File> {
     {
         Ok(csv) => Some(csv),
         Err(error) => {
-            log::line(&format!(
-                "diagnostics: could not create acevo_pools.csv, {error}, so the pools go unwritten"
+            LOG.warning(&format!(
+                "could not create acevo_pools.csv, {error}, so the pools go unwritten"
             ));
             None
         }
@@ -203,7 +197,7 @@ fn read_video(
     let local = adapter.local();
     let shared = adapter.non_local();
     if !*failure_logged && let Some(error) = local.as_ref().err().or(shared.as_ref().err()) {
-        log::line(&format!("diagnostics: {error}, so that value stays empty"));
+        LOG.warning(&format!("{error}, so that value stays empty"));
         *failure_logged = true;
     }
     let video = local.ok().map(|info| VideoMemory {

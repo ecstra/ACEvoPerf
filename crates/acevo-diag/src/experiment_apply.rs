@@ -6,10 +6,10 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use acevo_core::log;
 use acevo_hook::dstorage::{Core, DStorageConfiguration1};
 use acevo_hook::pools;
 
+use crate::LOG;
 use crate::experiment::{self, Experiment};
 
 /// The experiment file's name, in the game folder.
@@ -22,19 +22,19 @@ pub fn apply(folder: &Path, core: &Core) {
         Ok(text) => experiment::parse(&text),
         Err(error) if error.kind() == ErrorKind::NotFound => Experiment::default(),
         Err(error) => {
-            log::line(&format!(
-                "diagnostics: {FILE} could not be read, {error}, so the launch changes nothing"
+            LOG.warning(&format!(
+                "{FILE} could not be read, {error}, so the launch changes nothing"
             ));
             return;
         }
     };
-    log::line(&experiment.describe());
+    LOG.info(&experiment.describe());
     if let Some(size) = experiment.tile_pool_mb {
         match pools::set_tile_pool_mb(size) {
-            Ok(()) => log::line(&format!(
+            Ok(()) => LOG.info(&format!(
                 "experiment: the game's tile_pool_mb setting is {size}, so it makes its tile pool at that size"
             )),
-            Err(error) => log::line(&format!(
+            Err(error) => LOG.warning(&format!(
                 "experiment: {error}, so the tile pool keeps the game's own size"
             )),
         }
@@ -45,7 +45,7 @@ pub fn apply(folder: &Path, core: &Core) {
             ..DStorageConfiguration1::default()
         };
         let result = core.configure(&configuration);
-        log::line(&format!(
+        LOG.info(&format!(
             "experiment: DirectStorage told to leave GPU decompression off, and it answered {result:#010X}"
         ));
     }

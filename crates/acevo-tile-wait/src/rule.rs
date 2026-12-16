@@ -5,6 +5,8 @@
 
 use std::time::{Duration, Instant};
 
+use acevo_core::log::Level;
+
 /// How long frames must stand still, and whether the window must read as
 /// hung, before a wait is cancelled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +62,15 @@ pub enum Note {
 }
 
 impl Note {
+    /// A stop the guard could not act on is worth a warning, and the rest
+    /// are the guard doing its work.
+    pub fn level(&self) -> Level {
+        match self {
+            Note::Stopped { .. } | Note::Moved { .. } => Level::Info,
+            Note::NoWindow => Level::Warning,
+        }
+    }
+
     pub fn line(&self) -> String {
         match self {
             Note::Stopped { after } => format!(
@@ -422,6 +433,20 @@ mod tests {
             note.line(),
             "tile wait: the game moved on after 12.5 s, with 3 texture loads cancelled"
         );
+    }
+
+    #[test]
+    fn a_stop_with_no_window_to_ask_is_a_warning_and_the_rest_are_info() {
+        let stopped = Note::Stopped {
+            after: Duration::from_secs(10),
+        };
+        let moved = Note::Moved {
+            stopped_for: Duration::from_secs(12),
+            cancelled: 1,
+        };
+        assert_eq!(stopped.level(), Level::Info);
+        assert_eq!(moved.level(), Level::Info);
+        assert_eq!(Note::NoWindow.level(), Level::Warning);
     }
 
     #[test]
