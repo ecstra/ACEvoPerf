@@ -46,15 +46,16 @@ impl Single {
 /// The pattern's pieces, read as `fnmatch` reads them.
 fn tokens(pattern: &[char]) -> Vec<Token> {
     let mut tokens = Vec::new();
-    let mut at = 0;
-    while let Some(&char) = pattern.get(at) {
-        at += 1;
+    // Each pass takes at least one character off the front, so the walk always ends.
+    let mut left = pattern;
+    while let Some((&char, after)) = left.split_first() {
+        left = after;
         tokens.push(match char {
             '*' => Token::Star,
             '?' => Token::One(Single::Any),
-            '[' => match class(pattern.get(at..).unwrap_or_default()) {
+            '[' => match class(after) {
                 Some((class, used)) => {
-                    at += used;
+                    left = after.get(used..).unwrap_or_default();
                     Token::One(class)
                 }
                 None => Token::One(Single::Char('[')),

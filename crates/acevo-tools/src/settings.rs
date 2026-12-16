@@ -292,11 +292,8 @@ fn python_layout(scientific: &str) -> String {
         } else {
             format!(".{rest}")
         };
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        format!(
-            "{first}{fraction}e{exponent_sign}{:02}",
-            exponent.unsigned_abs()
-        )
+        // A sign always, then two digits at least, as Python writes 1e+16 and 1e-05.
+        format!("{first}{fraction}e{exponent:+03}")
     } else if point <= 0 {
         let zeros = "0".repeat(usize::try_from(-point).unwrap_or_default());
         format!("0.{zeros}{digits}")
