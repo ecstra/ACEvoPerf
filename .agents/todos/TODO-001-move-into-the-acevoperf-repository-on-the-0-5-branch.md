@@ -44,4 +44,4 @@ The rewrite moves into the ACEvoPerf repository on GitHub as its next version, t
 
 The version branch is on GitHub with both histories, work continues there, and the old folder is gone.
 
-Done on 2026-12-16. The move is cd333b0 and f5f1c90 on `0.5`, and the old folder was deleted once the tools crate, 548296a on `feat/tools-crate`, gave the same answers as its Python tools. Renaming this folder to `ACEvoPerf` waits for a moment no session runs in it.
+Done on 2026-12-16. The move is cd333b0 and 2e6bdf5 on `0.5`, and the old folder was deleted once the tools crate, 7b24407, gave the same answers as its Python tools. The folder was renamed to `ACEvoPerf` the same evening.

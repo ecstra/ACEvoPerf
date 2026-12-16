@@ -36,4 +36,4 @@ The tools the work still runs move into a Rust crate of the workspace, a command
 
 Every tool the work runs is a command of the Rust crate, and no step reads from the old repository.
 
-Done on 2026-12-16 with BUILD-007, the crate in 548296a and the docs in 50aa609 on `feat/tools-crate`.
+Done on 2026-12-16 with BUILD-007, the crate in 7b24407 and the docs in ed9c82b.
