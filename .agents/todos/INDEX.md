@@ -26,6 +26,10 @@ Built by the brain tool from the folder it lists.
 
 - [TODO-005](TODO-005-keep-the-mod-working-through-game-updates-such-as-0-10-2.md), how the mod stays a permanent mod when Kunos ships 0.10.2 and later updates, to be discussed with the owner
 
+### tooling
+
+- [TODO-006](TODO-006-the-planted-bug-check-runs-several-bugs-at-once.md), cargo mutants runs several jobs at once on the 16 core reference machine, so a gate run takes minutes
+
 ## Closed
 
 - project: 1 done, 0 dropped
