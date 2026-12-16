@@ -71,6 +71,11 @@ __pycache__/
 /target/
 /logs/
 
+# What cargo mutants writes when it runs in the root without --output. Its
+# debug log holds the paths of whoever ran it, so it never enters git.
+/mutants.out/
+/mutants.out.old/
+
 # The owner's personal preferences and the OpenCode config that loads
 # them. Personal, so they never enter the public repository.
 /.opencode/
