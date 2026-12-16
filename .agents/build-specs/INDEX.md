@@ -2,7 +2,7 @@
 name: build-specs-index
 kind: doc
 description: index of the build specs, one per branch, open first
-updated: 2026-12-13
+updated: 2026-12-16
 links: [INDEX.md]
 ---
 
@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
+- [BUILD-008](BUILD-008-the-planted-bug-test-output-leaves-git.md), the committed cargo mutants output leaves the repository and git ignores it from now on
 
 ## Closed
 
