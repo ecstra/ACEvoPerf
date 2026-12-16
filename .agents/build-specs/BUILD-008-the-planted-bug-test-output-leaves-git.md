@@ -6,9 +6,10 @@ updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: draft
+status: closed
 branch: fix/committed-test-output
 born: 2026-12-16
+done: 2026-12-16
 ---
 
 ## Goal

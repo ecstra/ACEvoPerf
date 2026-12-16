@@ -14,7 +14,6 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
-- [BUILD-008](BUILD-008-the-planted-bug-test-output-leaves-git.md), the committed cargo mutants output leaves the repository and git ignores it from now on
 
 ## Closed
 
@@ -24,3 +23,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-004](BUILD-004-exception-diagnostics.md), a development build logs every exception in the game's process with its type, thread and throw site, to name what leaves the scheduler's lock taken
 - [BUILD-005](BUILD-005-cancel-a-tile-wait-once-the-game-has-stopped.md), a texture load stuck waiting on the full tile pool is cancelled through the game's own cancel path once frames have stopped for 10 s and the window reads as hung, ending the hang after free roam
 - [BUILD-006](BUILD-006-tile-pool-diagnostics-and-a-size-experiment.md), a development build logs how full the texture tile pool runs while driving, and an experiment build makes it 1280 MB, to show whether a bigger pool clears the blur
+- [BUILD-008](BUILD-008-the-planted-bug-test-output-leaves-git.md), the committed cargo mutants output leaves the repository and git ignores it from now on
