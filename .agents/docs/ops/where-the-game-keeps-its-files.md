@@ -53,7 +53,7 @@ The folder is flat, with no subfolders.
 ### Files mods add
 
 - The C++ mod added `dstorage.dll` (its proxy), `acevo_dstoragecore.dll` (DirectStorage 1.3.0) with Microsoft's licence and notices, `acevo_perf.ini`, `README.txt`, `acevo_perf.log`, the CSVs `acevo_perf_timeline.csv`, `acevo_perf_frames.csv`, `acevo_perf_streaming.csv`, `acevo_perf_load_samples.csv` and `acevo_perf_memory.csv` when switched on, the generated `acevo_bigscreen.texture` and `acevo_uicomponents.css`, the `acevo_mods\` override folder, and up to 0.4 `dstorage_orig.dll`. Uninstalling it meant deleting `dstorage.dll`, every `acevo_` file and `dstorage_orig.dll`, then verifying the files in Steam.
-- This repository's development build writes `acevo_perf.log`, `acevo_diag.csv` and `acevo_pools.csv`, and reads an optional `acevo_experiment.txt`. A player build writes only `acevo_perf.log`.
+- This repository's builds write only `acevo_perf.log` into the game folder, and move the last launch's to `acevo_perf.previous.log`. A development build keeps its CSVs, its exception lines and its experiment file under `%LOCALAPPDATA%\ACEvoPerf\`, as the measuring doc says.
 
 ## The content package
 
@@ -112,7 +112,7 @@ The folder is flat, with no subfolders.
 
 - The game writes `%USERPROFILE%\Saved Games\ACE\Logs\log-YYMMDD-HHMMSS.txt`, one per launch. Its websocket lines carry `<account id>`, so a game log is never committed or published as it is. On 0.9.1 the files began with NUL bytes, so `grep` needs `-a`. The lines that matter are in the game logs doc.
 - `[crash] Exception Detected` with a stack is logged for every first chance exception in the process, even one a handler then catches.
-- The mod's own logs go in the game folder and never carry a user name or a path.
+- The mod's own log goes in the game folder, as above, scrubbed of the player's names and folders. How it reads is in the game logs doc.
 
 ## Pipeline and shader caches
 

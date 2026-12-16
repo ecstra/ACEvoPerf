@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-13
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -16,8 +16,11 @@ How to record a run with the development build and PresentMon, so frame times an
 
 - `cargo build -p acevo-dstorage --release --locked --features diag` builds `target/release/dstorage.dll` with the diagnostics in it. A player build leaves `--features diag` out and carries none of them.
 - With the game closed, the game's own `dstorage.dll` is copied aside once, into `logs/stock-dstorage/`, and the development DLL is copied over it. Copying the stock file back undoes it.
-- The DLL writes `acevo_perf.log`, `acevo_diag.csv` and `acevo_pools.csv` in the game folder, all fresh at each launch.
-- An optional `acevo_experiment.txt` in the game folder changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
+- In the game folder it writes only the log, as a player build does. How the log reads is in the game logs doc.
+- Its other files go into a folder of its own for each launch, `%LOCALAPPDATA%\ACEvoPerf\sessions\<YYYYmmdd-HHMMSS>\`, with `-1`, `-2` and so on after the name where two launches fall in one second. The folder holds a copy of `acevo_perf.log` that takes every later line too, `acevo_diag.csv`, `acevo_pools.csv` and `exceptions.log`. A `[diag]` line in the log names the folder.
+- Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
+- Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
+- An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
 
 ## acevo_diag.csv
 
@@ -38,21 +41,21 @@ How to record a run with the development build and PresentMon, so frame times an
 - `mesh_w80` to `mesh_wb8` are raw words of the mesh budget block, kept while the meshes' use is still to be found.
 - Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile.
 
-## Exceptions in the log
+## exceptions.log
 
-- The development build logs every exception raised in the game's process to `acevo_perf.log`, one line each, within a quarter second of the raise and stamped with the time it was written.
+- The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.
 - A line names the C++ type where the exception is a C++ `throw`, its code otherwise, the thread by its name, and the return addresses from the raise down as module and RVA, the newest first.
 - The handler records and passes every exception on, so the game's own crash logger still sees it. Windows' notices for thread names and debug output are left out.
-- NVIDIA's camera overlay raises two C++ exceptions at every startup, so a log with none means the handler did not run.
-- Where exceptions come faster than 256 a quarter second, the oldest are lost and one line says how many.
+- NVIDIA's camera overlay raises two C++ exceptions at every startup, so an `exceptions.log` with none means the handler did not run.
+- Where exceptions come faster than 256 a quarter second, the oldest are lost and one line in the mod's log says how many.
 
 ## PresentMon
 
 - PresentMon is Intel's frame timing tool (github.com/GameTechDev/PresentMon), signed by Intel, and it reads the frames from Windows without touching the game. Version 2.5.1 measured 0.9.1 alongside the C++ mod and agreed with it.
-- Start it before the game, writing into the session folder. It runs without elevation, but lists the game as `<unknown>`, so it records every process and the game's rows are picked by process id afterwards.
+- Start it before the game, writing into the run's folder in the repository, `logs/<session>/`. It runs without elevation, but lists the game as `<unknown>`, so it records every process and the game's rows are picked by process id afterwards.
 
 ```powershell
-PresentMon-2.5.1-x64.exe --output_file <session>\presentmon.csv --qpc_time --v2_metrics --session_name acevo --stop_existing_session --no_console_stats
+PresentMon-2.5.1-x64.exe --output_file logs\<session>\presentmon.csv --qpc_time --v2_metrics --session_name acevo --stop_existing_session --no_console_stats
 ```
 
 - `--qpc_time` writes each frame's start as a performance counter value, so its rows line up with the CSV's `counter`.
@@ -63,11 +66,11 @@ PresentMon-2.5.1-x64.exe --output_file <session>\presentmon.csv --qpc_time --v2_
 ## The GPU's clocks and heat
 
 - NVIDIA's `nvidia-smi`, which ships with the driver, logs the GPU's graphics clock, temperature, power, load and slowdown reasons once a second without touching the game, so a slow launch can be told apart from a hot laptop.
-- Its own `-l 1 -f <file>` holds the lines back and loses them when stopped, so a small loop asks once a second and appends each answer as it comes, into `<session>\gpu.csv`, with `--query-gpu=timestamp,temperature.gpu,clocks.gr,clocks.mem,power.draw,power.limit,pstate,utilization.gpu,memory.used,clocks_event_reasons.active,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_slowdown,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown --format=csv,noheader`.
+- Its own `-l 1 -f <file>` holds the lines back and loses them when stopped, so a small loop asks once a second and appends each answer as it comes, into `logs\<session>\gpu.csv`, with `--query-gpu=timestamp,temperature.gpu,clocks.gr,clocks.mem,power.draw,power.limit,pstate,utilization.gpu,memory.used,clocks_event_reasons.active,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_slowdown,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown --format=csv,noheader`.
 - On 2026-12-13 the reference machine's GPU held 1747 MHz at 64 to 86 C with no slowdown through two to four minute drives.
 
 ## After the run
 
-- The session's files, `acevo_perf.log`, `acevo_diag.csv`, `acevo_pools.csv`, `presentmon.csv`, `gpu.csv`, the game's newest log and any Steam screenshots, go into `logs/<session>/` in the repository before the next launch writes over them. Git ignores that folder. A game log names the player's Steam account, so it is never committed.
-- `acevo-tools frames <session>` sums it up per stretch, frame rate, 1 percent low, GPU busy, video memory, the tile pool and the GPU's clocks, picking the game's process by itself or taking `--pid`.
+- Once the game has quit, the files in the launch's folder under `%LOCALAPPDATA%\ACEvoPerf\sessions\`, the newest one there, are copied into `logs/<session>/` beside `presentmon.csv` and `gpu.csv`, with the game's newest log and any Steam screenshots. Git ignores that folder. A game log names the player's Steam account, so it is never committed.
+- `acevo-tools frames logs/<session>` sums it up per stretch, frame rate, 1 percent low, GPU busy, video memory, the tile pool and the GPU's clocks, picking the game's process by itself or taking `--pid`.
 - A frame belongs to the quarter second whose CSV row has the last `counter` before its start. The local time lines the CSV up with the game's log, such as its load and pool sizing lines.

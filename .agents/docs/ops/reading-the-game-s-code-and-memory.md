@@ -19,7 +19,7 @@ How the game's code and memory are read when a bug needs it, as the hang after f
 
 ## Reading a hung game
 
-1. The session's logs are copied first, since the game's own log stops in its buffer at a hang.
+1. The game's newest log and the mod's files are copied into `logs/<session>/` first, as the measuring doc says, since the game's own log stops in its buffer at a hang.
 2. A dump without stopping the game, `.dump /mhit <file>`, keeps every thread's stack and the memory they point at, about 1 MB.
 3. Every thread's stack, `~*k 40`, shows which threads work and which wait. The game's threads carry names, `GameThread`, `Resource Manager Worker 0` and so on.
 4. Several live snapshots a few seconds apart tell a stuck lock from a loop that keeps going. One snapshot of the first hang read as a lock left taken, and four snapshots of the second showed threads that kept moving.

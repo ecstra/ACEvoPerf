@@ -21,7 +21,7 @@ Built by the brain tool from the folder it lists.
 
 ## ops
 
-- [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1
+- [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1, and how the mod's own log reads
 - [measuring](ops/measuring.md), how to record a run with the development build and PresentMon so frame times and memory line up
 - [reading-the-game-s-code-and-memory](ops/reading-the-game-s-code-and-memory.md), how the debugger and acevo-tools read a hung game, a dump and the exe, as the hang and the pool sizing were read
 - [where-the-game-keeps-its-files](ops/where-the-game-keeps-its-files.md), the game's install, package, settings, logs and caches, with no personal path, and how acevo-tools reads them

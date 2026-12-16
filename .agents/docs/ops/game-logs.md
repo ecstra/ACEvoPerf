@@ -1,8 +1,8 @@
 ---
 name: game-logs
 kind: doc
-description: where the game keeps its logs and which lines matter, checked on 0.10.1
-updated: 2026-12-13
+description: where the game keeps its logs and which lines matter, checked on 0.10.1, and how the mod's own log reads
+updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
@@ -51,11 +51,39 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
 - The `Request session start` memory reading sat 0 to 306 MB above the settled menu value on 0.9.1,
   so it is a poor memory figure.
 
+## The mod's log
+
+- `acevo_perf.log` in the game folder, one per launch, from a player build and a development build
+  alike. At each launch the last one moves to `acevo_perf.previous.log`, replacing the one before,
+  so a relaunch after a crash or a hang keeps the log it happened in. Where the move fails, the new
+  log is written over the old one and its first line says so.
+- Every line reads `[HH:MM:SS.mmm] <level> [<feature>] <message>`. The level is `info`, `warning` or
+  `error`. The feature names the part that wrote it, `mod` for the load, the header and the summary,
+  `dstorage` for the DirectStorage calls, `tile-wait`, `diag` in a development build, and `log` for
+  the log's own lines.
+- It opens with a header from `[mod]`. First come the mod's version and the commit it was built
+  from, then the game build and the exe's stamp, then the system, then one line per hardware GPU with
+  its driver version and the video memory budget DXGI reports. Each feature's own start lines follow.
+- The system is Windows' name and version. Under Wine or Proton it is the Wine version and the host
+  Wine reports, such as `Wine 9.0 on Linux 6.12.1`, and the Windows version Wine pretends to be is
+  left out. Under Wine each GPU line says its budget is not trusted. A value that cannot be read
+  reads `unknown`.
+- Where the game quits cleanly, the log ends with a summary of what each part did, written when the
+  game thread's window goes away, which a thread of the mod's own checks four times a second. The
+  tile wait gives its stops on the full tile pool, the stuck loads it cancelled and the longest the
+  frames stood still while a load waited. A crash or a killed game leaves no summary.
+- Every line is scrubbed before it is written. The profile folder becomes `%USERPROFILE%`, the user
+  name `%USERNAME%` and the computer name `%COMPUTERNAME%`. Under Proton the Linux home folder becomes
+  `$HOME`, in both its `/home/<name>` and `Z:\home\<name>` spellings, and the Linux user `$USER`.
+  Folders match in any letter case with slashes either way, and names only as whole words.
+- A development build also keeps a copy in its session folder, as the measuring doc says.
+
 ## Lining up with the proxy's log
 
 - On 2026-12-12 the proxy's own log started at `14:42:30.312` and the game's at `14:42:30.553`. Both
   use the wall clock, so their lines can be lined up directly.
 
 Sources are the C++ mod's brain, `docs/ops/telemetry.md`, `memory/handled-faults-stall-the-game.md`
-and `docs/research/texture-streamer-flip-2026-09-13.md`, plus the 0.10.1 logs.
+and `docs/research/texture-streamer-flip-2026-09-13.md`, plus the 0.10.1 logs. The mod's log is
+described from this repository's code, `crates/acevo-core/src/log.rs` and the files beside it.
 

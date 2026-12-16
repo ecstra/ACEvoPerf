@@ -58,11 +58,11 @@ The mod's logging is designed rather than grown (TODO-003). A player build write
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The line format, the levels and the feature names in acevo-core, every crate moved onto them | | agent | pending |
-| 2 | The previous log and the scrub of personal paths | | agent | pending |
-| 3 | The header, its Windows, Wine, GPU and driver readings in acevo-hook and the commit from a build script | | agent | pending |
-| 4 | The summary when the main window goes | | agent | pending |
-| 5 | The development build's session folder and its experiment file under LOCALAPPDATA | | agent | pending |
+| 1 | The line format, the levels and the feature names in acevo-core, every crate moved onto them | | agent | done |
+| 2 | The previous log and the scrub of personal paths | | agent | done |
+| 3 | The header, its Windows, Wine, GPU and driver readings in acevo-hook and the commit from a build script | | agent | done |
+| 4 | The summary when the main window goes | | agent | done |
+| 5 | The development build's session folder and its experiment file under LOCALAPPDATA | | agent | done |
 | 6 | The docs and the measuring steps brought up to the new places | | agent | pending |
 | 7 | The gates green | | agent | pending |
 | 8 | The owner's launches of a player build and a development build | | agent | pending |
