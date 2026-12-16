@@ -9,6 +9,8 @@ use windows_sys::core::{GUID, HRESULT};
 
 pub const IID_IDXGI_FACTORY1: GUID = GUID::from_u128(0x770a_ae78_f26f_4dba_a829_253c_83d1_b387);
 pub const IID_IDXGI_ADAPTER3: GUID = GUID::from_u128(0x6459_67a4_1392_4310_a798_8053_ce3e_93fd);
+/// `IDXGIDevice`, which `CheckInterfaceSupport` answers with the driver's version.
+pub const IID_IDXGI_DEVICE: GUID = GUID::from_u128(0x54ec_77fa_1377_44e6_8c32_88fd_5f44_c84c);
 
 pub const DXGI_ERROR_NOT_FOUND: HRESULT = 0x887A_0002_u32.cast_signed();
 pub const DXGI_ADAPTER_FLAG_SOFTWARE: u32 = 2;
@@ -95,7 +97,13 @@ pub struct IDxgiFactory1Vtbl {
 pub struct IDxgiAdapter3Vtbl {
     pub unknown: IUnknownVtbl,
     pub object: [Unused; 4],
-    pub adapter: [Unused; 3],
+    pub enum_outputs: Unused,
+    pub get_desc: Unused,
+    pub check_interface_support: unsafe extern "system" fn(
+        this: *mut c_void,
+        interface: *const GUID,
+        umd_version: *mut i64,
+    ) -> HRESULT,
     pub get_desc1:
         unsafe extern "system" fn(this: *mut c_void, desc: *mut DxgiAdapterDesc1) -> HRESULT,
     pub get_desc2: Unused,
@@ -112,5 +120,6 @@ const SLOT: usize = size_of::<usize>();
 const _: () = assert!(size_of::<DxgiAdapterDesc1>() == 312);
 const _: () = assert!(size_of::<DxgiQueryVideoMemoryInfo>() == 32);
 const _: () = assert!(offset_of!(IDxgiFactory1Vtbl, enum_adapters1) == 12 * SLOT);
+const _: () = assert!(offset_of!(IDxgiAdapter3Vtbl, check_interface_support) == 9 * SLOT);
 const _: () = assert!(offset_of!(IDxgiAdapter3Vtbl, get_desc1) == 10 * SLOT);
 const _: () = assert!(offset_of!(IDxgiAdapter3Vtbl, query_video_memory_info) == 14 * SLOT);

@@ -6,6 +6,7 @@
 pub mod dstorage;
 pub mod dxgi;
 pub mod game;
+pub mod ntdll;
 
 /// The parts of Microsoft's Win32 bindings the mod uses.
 pub mod win32 {

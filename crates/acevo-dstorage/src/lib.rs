@@ -17,13 +17,14 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acevo_core::game_build;
+use acevo_core::header::{self, Facts, GameBuild};
 use acevo_core::log::{self, Feature};
-use acevo_hook::clock;
 use acevo_hook::dstorage::{
     Core, DStorageCompressionFormat, DStorageConfiguration, DStorageConfiguration1, E_FAIL, GUID,
     HRESULT,
 };
 use acevo_hook::guard::guard;
+use acevo_hook::{clock, dxgi, system};
 
 /// The name of the lines about the mod as a whole, its load and the game build.
 const MOD: Feature = Feature::new("mod");
@@ -49,13 +50,7 @@ fn setup() -> Option<Core> {
     let exe = std::env::current_exe().ok()?;
     let folder = exe.parent()?;
     open_log(folder);
-    MOD.info(&format!(
-        "ACEvoPerf {} loaded into {}",
-        env!("CARGO_PKG_VERSION"),
-        exe.file_name()
-            .map_or_else(|| "the game".into(), |name| name.to_string_lossy())
-    ));
-    log_build(&exe);
+    write_header(&exe);
     #[cfg(feature = "diag")]
     {
         acevo_diag::exception_log::start();
@@ -92,15 +87,34 @@ fn open_log(folder: &Path) {
     }
 }
 
-fn log_build(exe: &Path) {
-    match game_build::read_exe_stamp(exe) {
+/// Opens the log with what ran and on what: the mod, the game build, the
+/// system and each GPU, before any feature writes its own line.
+fn write_header(exe: &Path) {
+    let game = match game_build::read_exe_stamp(exe) {
         Ok(stamp) => match game_build::known_build(stamp) {
-            Some(name) => MOD.info(&format!("game build {name}, exe stamp {stamp:#010X}")),
-            None => MOD.warning(&format!(
-                "unknown game build, exe stamp {stamp:#010X}, and the pass through works the same"
-            )),
+            Some(name) => GameBuild::Known { name, stamp },
+            None => GameBuild::Unknown { stamp },
         },
-        Err(error) => MOD.warning(&format!("could not read the game's build stamp, {error}")),
+        Err(error) => GameBuild::Unread {
+            error: error.to_string(),
+        },
+    };
+    let (gpus, unlisted) = match dxgi::gpus() {
+        Ok(gpus) => (gpus, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let facts = Facts {
+        version: env!("CARGO_PKG_VERSION"),
+        commit: env!("ACEVO_COMMIT"),
+        game,
+        system: system::system(),
+        gpus,
+    };
+    for (level, line) in header::lines(&facts) {
+        MOD.write(level, &line);
+    }
+    if let Some(error) = unlisted {
+        MOD.warning(&format!("{error}, so no GPU is named"));
     }
 }
 
