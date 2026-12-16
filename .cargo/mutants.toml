@@ -53,4 +53,7 @@ exclude_re = [
   # the settings writer's rebuild compares with > only when no field has the
   # number it places, so >= picks the same place
   "replace > with >= in rebuild",
+  # a session folder failing for a reason other than its name being taken,
+  # after its parent folder was made, cannot be staged in a test on Windows
+  "replace match guard error.kind\\(\\) == io::ErrorKind::AlreadyExists with true in create",
 ]

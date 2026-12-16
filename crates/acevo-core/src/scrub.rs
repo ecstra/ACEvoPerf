@@ -40,7 +40,11 @@ impl Scrub {
     /// The scrub for this process, from the variables Windows sets and the
     /// ones Wine passes through from Linux.
     pub fn from_environment() -> Self {
-        let variable = |name| std::env::var(name).ok();
+        Self::from_variables(|name| std::env::var(name).ok())
+    }
+
+    /// The scrub from whatever `variable` answers for each name.
+    pub fn from_variables(variable: impl Fn(&str) -> Option<String>) -> Self {
         Self::new()
             .path(variable("USERPROFILE").as_deref(), "%USERPROFILE%")
             .path(variable("HOME").as_deref(), "$HOME")
@@ -171,6 +175,38 @@ mod tests {
             scrub.apply(r"C:\Users\jo\AppData\x and C:\Users\jo\y"),
             r"%APPDATA%\x and %USERPROFILE%\y"
         );
+    }
+
+    #[test]
+    fn each_variable_becomes_its_own_placeholder() {
+        let scrub = Scrub::from_variables(|name| {
+            match name {
+                "USERPROFILE" => Some(r"C:\Users\jo"),
+                "HOME" => Some("/home/sam"),
+                "USERNAME" => Some("jo"),
+                "USER" => Some("sam"),
+                "COMPUTERNAME" => Some("RIG"),
+                _ => None,
+            }
+            .map(str::to_owned)
+        });
+        assert_eq!(
+            scrub.apply(r"C:\Users\jo\x /home/sam/y jo sam rig"),
+            r"%USERPROFILE%\x $HOME/y %USERNAME% $USER %COMPUTERNAME%"
+        );
+    }
+
+    #[test]
+    fn the_real_profile_folder_is_read_from_the_environment() {
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            assert_eq!(Scrub::from_environment().apply(&profile), "%USERPROFILE%");
+        }
+    }
+
+    #[test]
+    fn a_letter_whose_lowercase_takes_fewer_bytes_keeps_the_text_whole() {
+        let scrub = Scrub::new().word(Some("jo"), "%USERNAME%");
+        assert_eq!(scrub.apply("\u{212a} jo"), "\u{212a} %USERNAME%");
     }
 
     #[test]
