@@ -14,10 +14,6 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
-### logging
-
-- [TODO-003](TODO-003-one-structured-log-for-players-and-a-session-folder-for-development.md), every line names its feature and level, a header and an exit summary say what ran, old logs are kept, and development files leave the game folder
-
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
@@ -28,5 +24,6 @@ Built by the brain tool from the folder it lists.
 
 ## Closed
 
+- logging: 1 done, 0 dropped
 - project: 1 done, 0 dropped
 - tooling: 2 done, 0 dropped

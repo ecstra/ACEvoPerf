@@ -6,9 +6,10 @@ updated: 2026-12-16
 links: [todos/TODO-003-one-structured-log-for-players-and-a-session-folder-for-development.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/structured-log
 born: 2026-12-16
+done: 2026-12-16
 ---
 
 ## Goal
@@ -69,5 +70,5 @@ The mod's logging is designed rather than grown (TODO-003). A player build write
 | 5 | The development build's session folder and its experiment file under LOCALAPPDATA | | agent | done |
 | 6 | The docs and the measuring steps brought up to the new places | | agent | done |
 | 7 | The gates green | | agent | done |
-| 8 | The owner's launches of a player build and a development build | | agent | pending |
+| 8 | The owner's launches of a player build and a development build | | agent | done |
 

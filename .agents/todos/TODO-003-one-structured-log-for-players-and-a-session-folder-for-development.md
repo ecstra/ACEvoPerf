@@ -6,10 +6,11 @@ updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: logging
 born: 2026-12-13
+done: 2026-12-16
 ---
 
 ## What
@@ -33,9 +34,11 @@ The mod's logging, designed rather than grown. The owner agreed the shape on 202
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | A build spec for the owner's ack | | agent | done |
-| 2 | The logger in acevo-core and every crate moved onto it | | agent | pending |
-| 3 | The development build's session folder | | agent | pending |
+| 2 | The logger in acevo-core and every crate moved onto it | | agent | done |
+| 3 | The development build's session folder | | agent | done |
 
 ## Done when
 
 A player's `acevo_perf.log` names the build, the machine's GPU and budget, and each feature's state and doings, and a development launch leaves nothing in the game folder but that log.
+
+Done on 2026-12-16 with BUILD-009 on `feat/structured-log`, 92be073 to 5ca7bd0. The owner's launches that day showed it. A player build's log opened with the version, commit, game build, Windows 11 and both GPUs with their drivers and budgets, every line named its part, and the log ended with the summary at a menu quit. A development build's files went to its session folder under `%LOCALAPPDATA%\ACEvoPerf\sessions\`, with only the log and the previous one in the game folder.
