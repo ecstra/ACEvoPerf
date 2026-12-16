@@ -14,6 +14,9 @@ exclude_globs = [
   "crates/acevo-hook/src/dxgi.rs",
   # RtlGetVersion and Wine's own ntdll exports, read for the log's header
   "crates/acevo-hook/src/system.rs",
+  # the exe's import slots pointed at the exit hooks, and the hooks the game
+  # calls as it ends
+  "crates/acevo-hook/src/exit_hook.rs",
   # the entry crate's build script, which asks git for the commit at build time
   "crates/acevo-dstorage/build.rs",
   # GetProcessMemoryInfo, ReadProcessMemory and the module and thread lookups

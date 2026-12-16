@@ -15,20 +15,16 @@ use std::ffi::c_void;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
-use std::thread::{self, JoinHandle};
-use std::time::Duration;
 
 use acevo_core::game_build;
 use acevo_core::header::{self, Facts, GameBuild};
 use acevo_core::log::{self, Feature};
-use acevo_core::session::WindowWatch;
 use acevo_hook::dstorage::{
     Core, DStorageCompressionFormat, DStorageConfiguration, DStorageConfiguration1, E_FAIL, GUID,
     HRESULT,
 };
 use acevo_hook::guard::guard;
-use acevo_hook::{clock, dxgi, system, window};
+use acevo_hook::{clock, dxgi, exit_hook, system};
 
 /// The name of the lines about the mod as a whole, its load and the game build.
 const MOD: Feature = Feature::new("mod");
@@ -55,7 +51,7 @@ fn setup() -> Option<Core> {
     let folder = exe.parent()?;
     open_log(folder);
     write_header(&exe);
-    watch_for_close();
+    catch_exit();
     #[cfg(feature = "diag")]
     let diag_home = acevo_diag::session_start::start();
     acevo_tile_wait::install();
@@ -122,63 +118,21 @@ fn write_header(exe: &Path) {
     }
 }
 
-/// The game's main thread, whose window going away means the game quits.
-const GAME_THREAD: &str = "GameThread";
-
-/// How often the watch looks for the window, often enough to see it go
-/// before the process ends.
-const WATCH_PERIOD: Duration = Duration::from_millis(250);
-
-/// The running watch. Its owner keeps the sender, so the thread runs until
-/// the process ends, and a send or a drop of the sender stops it.
-struct Closing {
-    _stop: SyncSender<()>,
-    _thread: JoinHandle<()>,
-}
-
-static CLOSING: OnceLock<Closing> = OnceLock::new();
-
-/// Starts the thread that writes the summary when the game's window goes.
-fn watch_for_close() {
-    let (stop, stopped) = mpsc::sync_channel(1);
-    let spawned = thread::Builder::new()
-        .name("acevo summary".to_owned())
-        .spawn(move || watch(&stopped));
-    match spawned {
-        Ok(thread) => {
-            let running = Closing {
-                _stop: stop,
-                _thread: thread,
-            };
-            // A second start drops its own sender here, which stops its thread at once.
-            if CLOSING.set(running).is_err() {
-                MOD.warning("the summary's watch was already running");
-            }
-        }
-        Err(error) => MOD.warning(&format!(
-            "could not start the summary's watch, {error}, so the log ends with no summary"
+/// Catches the game's exit calls, which end the process with no window
+/// closing first, so the log can end with its summary.
+fn catch_exit() {
+    match exit_hook::install(write_summary) {
+        Ok(caught) => MOD.info(&format!(
+            "the summary is written when the game calls {}",
+            caught.join(" or ")
         )),
+        Err(error) => MOD.warning(&format!("{error}, so the log ends with no summary")),
     }
 }
 
-fn watch(stopped: &Receiver<()>) {
-    let mut window = WindowWatch::default();
-    loop {
-        match stopped.recv_timeout(WATCH_PERIOD) {
-            Err(RecvTimeoutError::Timeout) => {}
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
-        }
-        let present = window::thread_window_hung(GAME_THREAD).is_some();
-        if window.went_away(present) {
-            guard((), write_summary);
-        }
-    }
-}
-
-/// What each part did this session. A window the game makes again writes
-/// another, and the last one in the log is the session's.
+/// What each part did this session, written once as the game exits.
 fn write_summary() {
-    MOD.info("the game's window closed, so here is what each part did this session");
+    MOD.info("the game is exiting, so here is what each part did this session");
     acevo_tile_wait::write_summary();
 }
 

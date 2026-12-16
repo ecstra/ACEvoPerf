@@ -68,8 +68,9 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   Wine reports, such as `Wine 9.0 on Linux 6.12.1`, and the Windows version Wine pretends to be is
   left out. Under Wine each GPU line says its budget is not trusted. A value that cannot be read
   reads `unknown`.
-- Where the game quits cleanly, the log ends with a summary of what each part did, written when the
-  game thread's window goes away, which a thread of the mod's own checks four times a second. The
+- Where the game quits cleanly, the log ends with a summary of what each part did, written once as
+  the game calls its exit, `TerminateProcess` on itself or the C runtime's `exit` or `_exit`, which
+  hooks on the exe's import slots catch, since the game ends itself with no window closing first. The
   tile wait gives its stops on the full tile pool, the stuck loads it cancelled and the longest the
   frames stood still while a load waited. A crash or a killed game leaves no summary.
 - Every line is scrubbed before it is written. The profile folder becomes `%USERPROFILE%`, the user

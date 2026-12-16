@@ -11,7 +11,7 @@ pub mod ntdll;
 /// The parts of Microsoft's Win32 bindings the mod uses.
 pub mod win32 {
     pub use windows_sys::Win32::Foundation::{
-        CloseHandle, E_FAIL, FARPROC, GetLastError, HMODULE, HWND, LPARAM, LocalFree,
+        CloseHandle, E_FAIL, FARPROC, GetLastError, HANDLE, HMODULE, HWND, LPARAM, LocalFree,
         STATUS_STACK_OVERFLOW, SYSTEMTIME,
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
@@ -34,8 +34,8 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetThreadDescription,
-        OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
+        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetProcessId,
+        GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindowThreadProcessId, IsHungAppWindow,
