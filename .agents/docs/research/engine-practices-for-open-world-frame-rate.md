@@ -2,7 +2,7 @@
 name: engine-practices-for-open-world-frame-rate
 kind: doc
 description: what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
-updated: 2026-12-13
+updated: 2026-12-16
 links: [docs/research/video-memory-practices-for-4-to-6-gb-cards.md, docs/research/performance-leads-on-0-10-1.md]
 author: ecstra
 editor: ecstra
@@ -20,8 +20,8 @@ The 0.10 patch notes list Hi-Z occlusion culling with grass in it, a foliage dep
 
 0. **Measure first.** GPU timestamps the mod places around each command list batch and each run of draws sharing a pipeline and target, with a log of the CPU side streaming calls, show what fills free roam's extra 6 to 7 ms over a race track. It decides the order of 2, 4, 6 and 7.
 1. **A free roam profile of the game's own settings**, applied when free roam loads and put back after it: vegetation, tree and object distances, shadow LOD, cloud resolution and time slicing, GI rate, the traffic cap. An estimated 1.5 to 4 ms, at the cost of more pop in. Forza Horizon's tuned settings ran 57 percent faster than its top preset on an RTX 3070, and Horizon Zero Dawn's clouds got ten times cheaper by updating a sixteenth of their pixels each frame. Whether a profile of menu settings counts as a fix is the owner's call.
-2. **A cheaper tundra grass.** A simplified index buffer over the same 4,143 triangle mesh, thinned by distance, where the measurement shows grass costs. Ghost of Tsushima draws 83,000 blades of 7 to 15 vertices in 2.5 ms.
-3. **A cache for the run time shader compiler.** The NVIDIA driver caches its own step, but nothing caches the HLSL to DXIL step in `dxcompiler.dll`, which is likely most of the 19 to 35 s startup preload. Hooking the compile and keying its output by a hash of its whole input keeps every shader byte the same.
+2. **A cheaper tundra grass.** A simplified index buffer over the same 4,143 triangle mesh, thinned by distance, where the measurement shows grass costs. Ghost of Tsushima draws 83,000 blades of 7 to 15 vertices in 2.5 ms. A read of the package on 2026-12-16 found the tundra grass already lean, its full mesh drawn only within 3 m, cards from 35 m and density 0.2, so this lead has little room left, as `docs/research/lighter-content-through-the-package.md` says.
+3. **A cache for the run time shader compiler.** Dropped on 2026-12-16. The game compiles no shaders at run time, since the compile path in `dxcompiler.dll` is dead code and every shader is embedded in the exe, so the startup preload is the driver building pipelines, as `docs/systems/shaders-and-pipelines.md` says. Building them on worker threads is the lead now, in `docs/research/loading-and-stutter-leads.md`.
 4. **Cheaper far shadows.** Settings first, then updating the far cascades every second to fourth frame with their matrices held, as Crysis 2, Cyberpunk and CryEngine do. The game's stable cascades snap to whole texels, which makes that viable. An estimated 0.5 to 2 ms.
 5. **DirectStorage set by the proxy itself**: staging buffer, queue capacity, threads, a high priority queue for the player's car, and GPU decompression off where it runs while driving. Removing DirectStorage lifted Ratchet & Clank's 1 percent low 26 percent and Spider-Man 2's 18 to 25 percent.
 6. **The stalls behind the 1 percent lows**, 35 to 43 ms frames: tile mapping updates, fence waits, readbacks, pipeline and resource creation during play. NVIDIA advises tile mapping updates on a copy queue and no unmaps to a null heap.

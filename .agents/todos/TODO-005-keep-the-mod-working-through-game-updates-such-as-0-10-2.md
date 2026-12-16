@@ -25,3 +25,7 @@ Every patch, hook and offset names the game build it was read from and stands do
 ## Done when
 
 The owner and the agent have agreed how the mod keeps working across game updates such as 0.10.2, and the agreed way is filed as a plan step or a build spec.
+
+## Progress
+
+On 2026-12-16 the owner set the direction in DEC-007, a mod that replaces the game's slow parts with its own and stands down clearly on an unknown build. The mechanism for that is recommended in `docs/research/staying-working-across-game-updates.md`. The plan step waits for the owner to say the build continues.

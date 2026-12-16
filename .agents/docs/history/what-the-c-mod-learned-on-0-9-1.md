@@ -2,7 +2,7 @@
 name: what-the-c-mod-learned-on-0-9-1
 kind: doc
 description: the C++ mod's findings on 0.9.0 and 0.9.1, topic by topic, with what 0.10 changed and whether each still applies
-updated: 2026-12-13
+updated: 2026-12-16
 links: [docs/research/game-0-10-changes.md, docs/research/tried-and-dropped.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md]
 author: ecstra
 editor: ecstra
@@ -180,7 +180,7 @@ The old notes numbered their bugs and decisions in a series that clashes with th
 - `PSO Cache: N pipeline requests never completed, re-enabling them` appears at scene loads with the flag off too, so it is not the glitch.
 - `log_pso_on_creation` prints nothing in a release build. `-log_debug=rendering` lists what the cache does.
 - The NVIDIA driver's own cache serves repeat compiles across runs whatever the game does.
-- **On 0.10:** the flag is on by default, its help reading "Enable the pipeline manifest and the startup pso preload". `pipeline.library` is now a manifest of 8 byte pipeline keys with no driver blobs, and every launch compiles them all up front through the shipped `dxcompiler.dll`.
+- **On 0.10:** the flag is on by default, its help reading "Enable the pipeline manifest and the startup pso preload". `pipeline.library` is now a manifest of 8 byte pipeline keys with no driver blobs, and every launch has the driver build them all up front from the DXIL embedded in the exe, as `docs/systems/shaders-and-pipelines.md` says.
 - **Verdict:** the old glitch mechanism most likely no longer applies, since the file holds no blobs to hand back. Whether any material glitch came back on 0.10 is unknown. A shader cache of the mod's own must give bit identical output, be keyed by its whole input and the compiler's version, and be checked by eye on more than one card family, since the old glitches showed mostly on cards the owner does not have.
 
 ## DLSS

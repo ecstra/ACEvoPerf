@@ -29,7 +29,7 @@ The folder is flat, with no subfolders.
 | `content.kspkg` | every asset in one package | 98.2 GiB |
 | `dstorage.dll` | Microsoft's DirectStorage forwarder, the file the mod replaces | 1.2.3, file version 1.2.2407.1501, 206,880 bytes |
 | `dstoragecore.dll` | the DirectStorage runtime, which the exe loads by name | 1.2.3 |
-| `dxcompiler.dll` | Microsoft's shader compiler, used at run time through `DxcCreateInstance` | 10.0.19041.685 |
+| `dxcompiler.dll` | Microsoft's shader compiler, which the exe uses through `DxcCreateInstance` only to read the layout of its embedded shaders, never to compile | 10.0.19041.685 |
 | `sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`, `sl.dlss_nr.dll`, `sl.reflex.dll`, `sl.pcl.dll` | NVIDIA Streamline | 2.14.16 |
 | `nvngx_dlss.dll`, `nvngx_dlssg.dll`, `nvngx_dlssnr.dll` | DLSS, DLSS frame generation, neural rendering | 310.9.16 |
 | `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll` | AMD FidelityFX through ffx-api | loader 2.2, frame generation 4.0, upscaler 4.1 |

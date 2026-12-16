@@ -31,7 +31,12 @@ Built by the brain tool from the folder it lists.
 - [engine-practices-for-open-world-frame-rate](research/engine-practices-for-open-world-frame-rate.md), what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
 - [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
+- [lighter-content-through-the-package](research/lighter-content-through-the-package.md), how the mod could hand the engine lighter versions of its own meshes and materials, the free roam forests first, built on the player's machine, from the 2026-12-16 research
+- [loading-and-stutter-leads](research/loading-and-stutter-leads.md), what could shorten the startup wait and loads and remove hitches during play on 0.10.1, ranked, from the 2026-12-16 research
 - [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
+- [replacing-render-steps](research/replacing-render-steps.md), which of the game's render steps a mod could replace or make cheaper, how it finds them with no markers, and what other games measured, from the 2026-12-16 research
+- [staying-working-across-game-updates](research/staying-working-across-game-updates.md), how long lived mods survive frequent game updates and tell players when they cannot, and the mechanism recommended for ACEvoPerf, from the 2026-12-16 research
+- [streaming-ahead-of-the-car](research/streaming-ahead-of-the-car.md), the road and racing line data the game ships, where a predicted position could enter its streamers, and what that fixes, from the 2026-12-16 research
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
 - [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
 
@@ -43,6 +48,7 @@ Built by the brain tool from the folder it lists.
 - [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
 - [session-leak](systems/session-leak.md), the reference cycle that kept every finished session in memory on 0.9.1, how the C++ fix broke it, and how to check 0.10
 - [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
+- [shaders-and-pipelines](systems/shaders-and-pipelines.md), where the game's 1,619 shaders live, what dxcompiler.dll really does, how pipelines are built at startup and during play, and what a replaced shader needs, read on 0.10.1
 - [texture-streamer](systems/texture-streamer.md), how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
 - [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
 
