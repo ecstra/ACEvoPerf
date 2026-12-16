@@ -76,14 +76,15 @@ fn class(rest: &[char]) -> Option<(Single, usize)> {
     let close = search + rest.get(search..)?.iter().position(|&char| char == ']')?;
     let body = rest.get(start..close)?;
     let mut ranges = Vec::new();
-    let mut at = 0;
-    while let Some(&low) = body.get(at) {
-        if let (Some('-'), Some(&high)) = (body.get(at + 1), body.get(at + 2)) {
-            ranges.push((low, high));
-            at += 3;
+    // Each pass takes one member off the front, so the walk always ends.
+    let mut left = body;
+    while let Some((&low, after)) = left.split_first() {
+        if let ['-', high, rest @ ..] = after {
+            ranges.push((low, *high));
+            left = rest;
         } else {
             ranges.push((low, low));
-            at += 1;
+            left = after;
         }
     }
     Some((Single::Class { negated, ranges }, close + 1))
