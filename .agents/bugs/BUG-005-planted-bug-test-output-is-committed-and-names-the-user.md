@@ -6,7 +6,7 @@ updated: 2026-12-16
 links: []
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: bug
 area: tooling
 reported: 2026-12-16
@@ -22,3 +22,11 @@ The folders `mutants.out/` and `mutants.out.old/` are in git on `0.5` and on Git
 - They came in with commit 4474f27 on 2026-12-13, from a run of `cargo mutants` in the repository's root without `--output`, which writes `mutants.out/` there and moves the last one to `mutants.out.old/`.
 - `.gitignore` names neither folder, so a `git add -A` took them.
 - `mutants.out.old/debug.log` names the user's folder in the paths of the cargo registry and the temp copy cargo mutants builds in.
+
+## Fix
+
+The cause is a `cargo mutants` run in the root without `--output` and an ignore file that left its folders out. Commit 5c04828 on `fix/committed-test-output` takes both folders out of git and off the disk and adds `/mutants.out/` and `/mutants.out.old/` to `.gitignore`. The old commits on GitHub still hold the files until the owner decides on rewriting `0.5`'s history.
+
+## Verification
+
+`git ls-files mutants.out mutants.out.old` lists nothing on the branch, and `git check-ignore` names the new lines for both folders.

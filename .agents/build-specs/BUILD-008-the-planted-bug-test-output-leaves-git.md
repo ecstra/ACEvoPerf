@@ -41,6 +41,6 @@ The `cargo mutants` output committed by accident leaves the repository, and git 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | take the folders out and ignore them | BUG-005 | agent | pending |
+| 1 | take the folders out and ignore them | BUG-005 | agent | done |
 | 2 | The gates green | | agent | pending |
 
