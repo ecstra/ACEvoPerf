@@ -89,6 +89,19 @@ impl Note {
     }
 }
 
+/// The guard's line for the log's summary at the end of a session.
+pub fn summary(stops: u64, cancelled: u64, longest_still: Duration) -> String {
+    let still = format!(
+        "frames stood still at most {:.1} s while a load waited",
+        longest_still.as_secs_f64()
+    );
+    if stops == 0 {
+        format!("no stop on the full tile pool needed a cancel, {still}")
+    } else {
+        format!("{stops} stops on the full tile pool, {cancelled} stuck loads cancelled, {still}")
+    }
+}
+
 /// What the waits have seen of the frame counter so far.
 #[derive(Debug, Default)]
 pub struct Watch {
@@ -432,6 +445,22 @@ mod tests {
         assert_eq!(
             note.line(),
             "the game moved on after 12.5 s, with 3 texture loads cancelled"
+        );
+    }
+
+    #[test]
+    fn the_summary_counts_the_stops_and_the_loads_cancelled() {
+        assert_eq!(
+            summary(2, 5, Duration::from_millis(10_840)),
+            "2 stops on the full tile pool, 5 stuck loads cancelled, frames stood still at most 10.8 s while a load waited"
+        );
+    }
+
+    #[test]
+    fn a_session_with_no_stop_says_nothing_was_cancelled() {
+        assert_eq!(
+            summary(0, 0, Duration::from_millis(1_250)),
+            "no stop on the full tile pool needed a cancel, frames stood still at most 1.2 s while a load waited"
         );
     }
 
