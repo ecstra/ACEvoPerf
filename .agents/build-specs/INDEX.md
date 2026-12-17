@@ -2,7 +2,7 @@
 name: build-specs-index
 kind: doc
 description: index of the build specs, one per branch, open first
-updated: 2026-12-16
+updated: 2026-12-17
 links: [INDEX.md]
 ---
 
@@ -10,6 +10,10 @@ links: [INDEX.md]
 
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
+
+## Draft
+
+- [BUILD-010](BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md), a development build times each command list the game submits on the GPU, names it, writes it beside PresentMon's frames, and acevo-tools prints each step's cost per frame
 
 ## Closed
 

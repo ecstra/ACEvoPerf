@@ -2,7 +2,7 @@
 name: rust-rewrite-for-0-10
 kind: plan
 description: rewrite ACEvoPerf in Rust against 0.10, aiming at fixes, smoothness, quality of life, frame rate and 6 GB cards
-updated: 2026-12-13
+updated: 2026-12-17
 links: []
 author: ecstra
 editor: ecstra
@@ -51,6 +51,7 @@ The ranked leads are in the performance leads doc.
 | 7 | DLSS smearing around the car and its antennas in chase cam | | owner | pending |
 | 8 | DLSS frame generation on RTX 20 and 30 cards as a separate opt in add-on, once the owner gives the go | | owner | pending |
 | 9 | The release, readme, changelog and zip, then this history appended to the ACEvoPerf repository with the C++ files dropped | | owner | pending |
+| 10 | time each render step on the GPU in the development build, first in the order DEC-007 set | BUILD-010 | agent | pending |
 
 ## Done when
 

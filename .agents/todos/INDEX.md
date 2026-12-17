@@ -2,7 +2,7 @@
 name: todos-index
 kind: doc
 description: the work tracker's index, open items first
-updated: 2026-12-16
+updated: 2026-12-17
 links: [INDEX.md]
 ---
 
@@ -17,6 +17,10 @@ Built by the brain tool from the folder it lists.
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
+
+### render
+
+- [TODO-007](TODO-007-time-each-render-step-on-the-gpu-in-the-development-build.md), a development launch measures the GPU time of each of the game's render steps, so the leads of DEC-007 are ranked on ACE's own numbers
 
 ### stability
 

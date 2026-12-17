@@ -2,7 +2,7 @@
 name: agent-index
 kind: doc
 description: the spine of the agent directory, what exists and where
-updated: 2026-12-16
+updated: 2026-12-17
 links: [README.md, house-rules.md]
 ---
 
@@ -33,8 +33,8 @@ rather than this one.
 ## The trackers
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 1 open
-- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 9 closed
-- [todos/INDEX.md](todos/INDEX.md), the work tracker: 4 done, 2 open
+- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 9 closed, 1 draft
+- [todos/INDEX.md](todos/INDEX.md), the work tracker: 4 done, 3 open
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 3 open (3 bug), 2 fixed
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 7 standing
 - [reviews/INDEX.md](reviews/INDEX.md), code review ledgers: empty
