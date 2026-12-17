@@ -6,6 +6,8 @@ pub mod exception_log;
 pub mod exceptions;
 pub mod experiment;
 pub mod experiment_apply;
+pub mod gpu_steps;
+pub mod gpu_timing;
 pub mod memory;
 pub mod pools;
 pub mod sampler;

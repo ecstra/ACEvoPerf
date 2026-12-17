@@ -36,6 +36,11 @@ pub enum Command {
         pid: Option<u32>,
         stretches: Vec<String>,
     },
+    Steps {
+        session: PathBuf,
+        pid: Option<u32>,
+        stretches: Vec<String>,
+    },
     Hang {
         target: HangTarget,
         out: PathBuf,
@@ -214,6 +219,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Invocation, CliEr
         "settings" => settings(&mut words)?,
         "exe" => exe(&mut words)?,
         "frames" => Command::Frames {
+            pid: words
+                .option("--pid")?
+                .map(|pid| number(&pid, 10))
+                .transpose()?,
+            session: PathBuf::from(words.next("a session folder")?),
+            stretches: std::mem::take(&mut words.words),
+        },
+        "steps" => Command::Steps {
             pid: words
                 .option("--pid")?
                 .map(|pid| number(&pid, 10))
@@ -504,6 +517,31 @@ mod tests {
                 session: PathBuf::from("logs\\pools-4"),
                 pid: Some(144_964),
                 stretches: vec!["fr=21:41:46-21:44:14".to_owned()],
+            }
+        );
+    }
+
+    #[test]
+    fn steps_takes_a_folder_a_pid_and_stretches() {
+        assert_eq!(
+            parse_words("steps logs\\timing-1 fr=21:41:46-21:44:14 nur=21:50:00-21:52:00 --pid 7")
+                .unwrap()
+                .command,
+            Command::Steps {
+                session: PathBuf::from("logs\\timing-1"),
+                pid: Some(7),
+                stretches: vec![
+                    "fr=21:41:46-21:44:14".to_owned(),
+                    "nur=21:50:00-21:52:00".to_owned()
+                ],
+            }
+        );
+        assert_eq!(
+            parse_words("steps logs\\timing-1").unwrap().command,
+            Command::Steps {
+                session: PathBuf::from("logs\\timing-1"),
+                pid: None,
+                stretches: Vec::new(),
             }
         );
     }

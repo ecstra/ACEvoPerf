@@ -48,6 +48,15 @@ exclude_globs = [
   "crates/acevo-diag/src/exception_log.rs",
   # the session folder's making and the threads it starts inside the game
   "crates/acevo-diag/src/session_start.rs",
+  # the GPU timer's hooks on DirectStorage's CreateQueue and Direct3D 12's
+  # ExecuteCommandLists and its calls into the runtime, beside the arithmetic
+  # in gpu_timer/plan.rs, which its tests run, and the test run by hand
+  # against a real GPU
+  "crates/acevo-hook/src/gpu_timer.rs",
+  "crates/acevo-hook/src/gpu_timer/com.rs",
+  # the GPU timer's thread and file inside the game, beside gpu_steps.rs,
+  # which its tests run
+  "crates/acevo-diag/src/gpu_timing.rs",
 ]
 
 # Planted bugs that cannot change what the code does, so no test can catch

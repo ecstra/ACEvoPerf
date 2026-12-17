@@ -170,7 +170,7 @@ struct Texts<'a> {
     game_log: Option<&'a str>,
 }
 
-fn read(path: &Path) -> Result<String, FramesError> {
+pub(crate) fn read(path: &Path) -> Result<String, FramesError> {
     match fs::read(path) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(source) => Err(FramesError::Read {
@@ -299,7 +299,7 @@ fn summarise(
 
 /// One row of `acevo_diag.csv`.
 #[derive(Debug)]
-struct DiagRow {
+pub(crate) struct DiagRow {
     counter: i64,
     time: TimeOfDay,
     video_used: Option<u64>,
@@ -307,7 +307,7 @@ struct DiagRow {
     commit: Option<u64>,
 }
 
-fn read_diag(text: &str) -> Result<Vec<DiagRow>, FramesError> {
+pub(crate) fn read_diag(text: &str) -> Result<Vec<DiagRow>, FramesError> {
     let csv = parse(DIAG, text)?;
     let counter = column(&csv, DIAG, "counter")?;
     let time = column(&csv, DIAG, "time")?;
@@ -330,7 +330,7 @@ fn read_diag(text: &str) -> Result<Vec<DiagRow>, FramesError> {
 /// The session's wall clock: the performance counter's rate, and the time
 /// of day a counter value stands for.
 #[derive(Debug)]
-struct Clock {
+pub(crate) struct Clock {
     /// The counter and the time of day of the diag CSV's second row, which
     /// the Python tool anchored on.
     counter: i64,
@@ -339,14 +339,14 @@ struct Clock {
     rate: f64,
     /// The diag CSV's first row.
     start_counter: i64,
-    start: TimeOfDay,
+    pub(crate) start: TimeOfDay,
     /// The diag CSV's last row.
     end_counter: i64,
-    end: TimeOfDay,
+    pub(crate) end: TimeOfDay,
 }
 
 impl Clock {
-    fn new(diag: &[DiagRow]) -> Result<Self, FramesError> {
+    pub(crate) fn new(diag: &[DiagRow]) -> Result<Self, FramesError> {
         let (Some(first), Some(anchor), Some(last)) = (diag.first(), diag.get(1), diag.last())
         else {
             return Err(FramesError::DiagClock);
@@ -371,16 +371,16 @@ impl Clock {
     /// The time of day of a counter value, in seconds since midnight. A
     /// counter nowhere near the session's saturates and lands far outside
     /// every stretch.
-    fn seconds(&self, counter: i64) -> f64 {
+    pub(crate) fn seconds(&self, counter: i64) -> f64 {
         self.at + counts(counter.saturating_sub(self.counter)) / self.rate
     }
 }
 
 /// One frame as PresentMon wrote it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Present {
-    pid: u32,
-    counter: i64,
+pub(crate) struct Present {
+    pub(crate) pid: u32,
+    pub(crate) counter: i64,
     frame_ms: f64,
     cpu_busy: f64,
     gpu_busy: f64,
@@ -388,9 +388,9 @@ struct Present {
 
 /// Every process's frames, and each process's name.
 #[derive(Debug)]
-struct Presents {
-    frames: Vec<Present>,
-    names: BTreeMap<u32, String>,
+pub(crate) struct Presents {
+    pub(crate) frames: Vec<Present>,
+    pub(crate) names: BTreeMap<u32, String>,
 }
 
 /// The columns of `presentmon.csv` a frame is read from.
@@ -402,7 +402,7 @@ struct PresentColumns {
     gpu_busy: usize,
 }
 
-fn read_presentmon(text: &str) -> Result<Presents, FramesError> {
+pub(crate) fn read_presentmon(text: &str) -> Result<Presents, FramesError> {
     let csv = parse(PRESENTMON, text)?;
     let application = column(&csv, PRESENTMON, "Application")?;
     let columns = PresentColumns {
@@ -446,8 +446,8 @@ fn present(row: &Row<'_>, columns: &PresentColumns) -> Option<Present> {
 }
 
 /// The process taken for the game.
-struct Pick {
-    pid: u32,
+pub(crate) struct Pick {
+    pub(crate) pid: u32,
     /// Seconds from the diag CSV's first row to the process's first frame.
     after: f64,
     /// Its frames up to the diag CSV's last row.
@@ -457,7 +457,7 @@ struct Pick {
 /// The game is the process whose first frame comes after the diag CSV's
 /// first row, which the compositor's never does, and that has the most
 /// frames up to its last row.
-fn pick_game(presents: &Presents, clock: &Clock) -> Result<Pick, FramesError> {
+pub(crate) fn pick_game(presents: &Presents, clock: &Clock) -> Result<Pick, FramesError> {
     let mut processes: BTreeMap<u32, (i64, usize)> = BTreeMap::new();
     for present in &presents.frames {
         let (_, inside) = processes.entry(present.pid).or_insert((present.counter, 0));
@@ -821,16 +821,24 @@ fn load_line(load: &Load) -> String {
     line
 }
 
-fn parse(file: &'static str, text: &str) -> Result<Csv, FramesError> {
+pub(crate) fn parse(file: &'static str, text: &str) -> Result<Csv, FramesError> {
     Csv::parse(text).map_err(|source| FramesError::Csv { file, source })
 }
 
-fn column(csv: &Csv, file: &'static str, name: &'static str) -> Result<usize, FramesError> {
+pub(crate) fn column(
+    csv: &Csv,
+    file: &'static str,
+    name: &'static str,
+) -> Result<usize, FramesError> {
     csv.column(name)
         .ok_or(FramesError::Column { file, column: name })
 }
 
-fn required<T: FromStr>(file: &'static str, row: &Row<'_>, index: usize) -> Result<T, FramesError> {
+pub(crate) fn required<T: FromStr>(
+    file: &'static str,
+    row: &Row<'_>,
+    index: usize,
+) -> Result<T, FramesError> {
     number(file, row, row.at(index).unwrap_or_default())
 }
 
@@ -878,7 +886,7 @@ fn counts(difference: i64) -> f64 {
     clippy::cast_precision_loss,
     reason = "frame and sample counts stay far below 2^53, where every integer is exact"
 )]
-fn amount(count: usize) -> f64 {
+pub(crate) fn amount(count: usize) -> f64 {
     count as f64
 }
 
