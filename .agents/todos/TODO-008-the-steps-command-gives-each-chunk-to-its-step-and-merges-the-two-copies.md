@@ -6,10 +6,11 @@ updated: 2026-12-17
 links: [build-specs/BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md, docs/research/free-roam-gpu-steps-2026-12-17.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: tooling
 born: 2026-12-17
+done: 2026-12-17
 ---
 
 ## What

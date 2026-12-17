@@ -6,9 +6,10 @@ updated: 2026-12-17
 links: [todos/TODO-008-the-steps-command-gives-each-chunk-to-its-step-and-merges-the-two-copies.md, docs/research/free-roam-gpu-steps-2026-12-17.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/steps-by-step
 born: 2026-12-17
+done: 2026-12-17
 ---
 
 ## Goal
@@ -51,5 +52,5 @@ The first GPU timing launch needed a script to read by step (TODO-008). The step
 | 1 | The tests | | agent | done |
 | 2 | The copy marks and the chunks in the steps command | | agent | done |
 | 3 | The first launch's session read again | | agent | done |
-| 4 | The gates green | | agent | pending |
+| 4 | The gates green | | agent | done |
 
