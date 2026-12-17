@@ -417,6 +417,23 @@ mod tests {
     }
 
     #[test]
+    fn the_last_frame_ends_one_median_frame_gap_after_it_starts() {
+        // gaps of 100 to 500, so the median gap is 300 and the last frame,
+        // at 1500, takes steps up to 1800
+        let frames = [0, 100, 300, 600, 1000, 1500];
+        let row = |start, label: &str| StepRow {
+            start,
+            gpu_ms: 1.0,
+            label: label.to_owned(),
+        };
+        let steps = [row(1750, "late"), row(1850, "past"), row(-5, "early")];
+        let sums = frame_sums(&frames, &steps);
+        assert_eq!(sums.last().unwrap().get("late"), Some(&1.0));
+        assert!(sums.iter().all(|sums| !sums.contains_key("past")));
+        assert!(sums.iter().all(|sums| !sums.contains_key("early")));
+    }
+
+    #[test]
     fn changes_rank_by_how_far_each_mean_moved_either_way() {
         // sky grows fourfold but moves less than shadows, and fog falls the most
         let before = BTreeMap::from([("AO", 1.0), ("fog", 3.0), ("shadows", 2.2), ("sky", 0.5)]);
