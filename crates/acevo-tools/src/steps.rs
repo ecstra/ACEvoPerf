@@ -40,25 +40,105 @@ struct StepRow {
     label: String,
 }
 
+/// One row of `gpu_steps.csv` as written, before its copies merge and its
+/// chunks go to their steps.
+struct RawRow {
+    start: i64,
+    gpu_ms: f64,
+    queue: String,
+    step: String,
+}
+
+/// The name the game gives the lists a step's draws are split into.
+const CHUNK: &str = "drawcallChunk";
+
+/// The name of a list's step, its copy mark taken off: a trailing `#<n>`
+/// or `#<n>.<m>`, a trailing `[<n>]`, or one digit straight after a letter.
+/// A name that is nothing but its mark stays whole.
+fn step_name(name: &str) -> &str {
+    match hash_mark(name)
+        .or_else(|| bracket_mark(name))
+        .or_else(|| letter_digit_mark(name))
+    {
+        Some(step) if !step.is_empty() => step,
+        _ => name,
+    }
+}
+
+fn is_number(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn hash_mark(name: &str) -> Option<&str> {
+    let (step, mark) = name.rsplit_once('#')?;
+    let numbered = match mark.split_once('.') {
+        Some((copy, part)) => is_number(copy) && is_number(part),
+        None => is_number(mark),
+    };
+    numbered.then(|| step.trim_end())
+}
+
+fn bracket_mark(name: &str) -> Option<&str> {
+    let (step, copy) = name.strip_suffix(']')?.rsplit_once('[')?;
+    is_number(copy).then_some(step)
+}
+
+fn letter_digit_mark(name: &str) -> Option<&str> {
+    let bytes = name.as_bytes();
+    let last = bytes.last()?;
+    let before = bytes.get(bytes.len().checked_sub(2)?)?;
+    if last.is_ascii_digit() && before.is_ascii_alphabetic() {
+        name.get(..bytes.len() - 1)
+    } else {
+        None
+    }
+}
+
+/// The rows by step, in the order they started: copies merged, and each
+/// chunk counted toward the last list before it on its queue that is no
+/// chunk.
+fn by_step(mut rows: Vec<RawRow>) -> Vec<StepRow> {
+    rows.sort_by_key(|row| row.start);
+    let mut owners: BTreeMap<String, String> = BTreeMap::new();
+    rows.into_iter()
+        .map(|row| {
+            let name = step_name(&row.step);
+            let step = if name == CHUNK {
+                owners
+                    .get(&row.queue)
+                    .map_or(name, String::as_str)
+                    .to_owned()
+            } else {
+                owners.insert(row.queue.clone(), name.to_owned());
+                name.to_owned()
+            };
+            StepRow {
+                start: row.start,
+                gpu_ms: row.gpu_ms,
+                label: format!("{step} on {}", row.queue),
+            }
+        })
+        .collect()
+}
+
 fn read_steps(text: &str) -> Result<Vec<StepRow>, FramesError> {
     let csv = parse(STEPS, text)?;
     let start = column(&csv, STEPS, "start_counter")?;
     let gpu_ms = column(&csv, STEPS, "gpu_ms")?;
     let queue = column(&csv, STEPS, "queue")?;
     let step = column(&csv, STEPS, "step")?;
-    csv.rows()
+    let rows = csv
+        .rows()
         .map(|row| {
-            Ok(StepRow {
+            Ok(RawRow {
                 start: required(STEPS, &row, start)?,
                 gpu_ms: required(STEPS, &row, gpu_ms)?,
-                label: format!(
-                    "{} on {}",
-                    row.at(step).unwrap_or_default(),
-                    row.at(queue).unwrap_or_default()
-                ),
+                queue: row.at(queue).unwrap_or_default().to_owned(),
+                step: row.at(step).unwrap_or_default().to_owned(),
             })
         })
-        .collect()
+        .collect::<Result<Vec<RawRow>, FramesError>>()?;
+    Ok(by_step(rows))
 }
 
 fn summarise(
@@ -467,5 +547,86 @@ mod tests {
              \x20 sky 0.50 to 2.00, +1.50\n\
              \x20 AO 1.00 to 0.90, -0.10\n"
         );
+    }
+
+    #[test]
+    fn a_copy_mark_comes_off_the_name() {
+        for (name, step) in [
+            ("postProcessingUpdate #1", "postProcessingUpdate"),
+            ("volumetrics#0", "volumetrics"),
+            ("convolutionCommandList1", "convolutionCommandList"),
+            (
+                "renderState.beforeRenderUploadCommandLists[0]",
+                "renderState.beforeRenderUploadCommandLists",
+            ),
+            ("drawcallChunk #1.12", "drawcallChunk"),
+            ("csm 0cmdlist #1", "csm 0cmdlist"),
+            ("tileCulling#10", "tileCulling"),
+        ] {
+            assert_eq!(step_name(name), step, "{name}");
+        }
+    }
+
+    #[test]
+    fn digits_that_are_no_copy_mark_stay() {
+        for name in [
+            "reflectionProbe realtimeCubemap 0,1",
+            "renderTargetOpen for backbuffer 0",
+            "csm 0cmdlist",
+            "unnamed list 3",
+            "tileCulling",
+            "#3",
+            "[2]",
+            "x[]",
+            "list #",
+            "chunk #1.",
+            "7",
+        ] {
+            assert_eq!(step_name(name), name);
+        }
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp,
+        reason = "the milliseconds pass through untouched, so they compare exactly"
+    )]
+    fn chunks_count_toward_the_step_before_them_on_their_own_queue() {
+        let raw = |start, queue: &str, step: &str| RawRow {
+            start,
+            gpu_ms: 1.0,
+            queue: queue.to_owned(),
+            step: step.to_owned(),
+        };
+        let rows = by_step(vec![
+            raw(5, "q1", "drawcallChunk #0.0"),
+            raw(10, "q1", "ZPrepass dynamic #0"),
+            raw(30, "q1", "drawcallChunk #0.1"),
+            raw(20, "q1", "drawcallChunk #0.0"),
+            raw(25, "q2", "drawcallChunk #0.5"),
+            raw(40, "q1", "LBuffer Opaque #1"),
+            raw(50, "q1", "drawcallChunk #1.2"),
+            raw(45, "q2", "AO #1"),
+            raw(55, "q2", "drawcallChunk #1.3"),
+        ]);
+        let labels: Vec<(i64, &str)> = rows
+            .iter()
+            .map(|row| (row.start, row.label.as_str()))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                (5, "drawcallChunk on q1"),
+                (10, "ZPrepass dynamic on q1"),
+                (20, "ZPrepass dynamic on q1"),
+                (25, "drawcallChunk on q2"),
+                (30, "ZPrepass dynamic on q1"),
+                (40, "LBuffer Opaque on q1"),
+                (45, "AO on q2"),
+                (50, "LBuffer Opaque on q1"),
+                (55, "AO on q2"),
+            ]
+        );
+        assert!(rows.iter().all(|row| row.gpu_ms == 1.0));
     }
 }
