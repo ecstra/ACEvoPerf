@@ -1,14 +1,14 @@
-//! The game's video memory pools in 0.10.1, read for the diagnostics. At
-//! startup and after a video settings change the game hands its renderer
-//! and the mesh streamer's budget block to its pool sizing at RVA
-//! `0x1ED5E50`. That call is pointed at a stub that keeps both, so the
-//! texture tile pool and the mesh budget can be read from then on.
+//! The game's video memory pools, read for the diagnostics at each known
+//! build's own spots. At startup and after a video settings change the game
+//! hands its renderer and the mesh streamer's budget block to its pool
+//! sizing. That call is pointed at a stub that keeps both, so the texture
+//! tile pool and the mesh budget can be read from then on.
 
 mod stub;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use acevo_sys::game::v0_10_1 as build;
+use acevo_sys::game::{self, Build, layout};
 
 use crate::patch::{Cave, Image, PatchError, redirect_call};
 use crate::process;
@@ -37,9 +37,9 @@ pub struct Pools {
 impl Pools {
     /// The tile pool, read through the renderer's streaming object.
     pub fn tile_pool(&self) -> Option<TilePool> {
-        let streaming = read_pointer(self.renderer.checked_add(build::RENDERER_STREAMING)?)?;
-        let pool = read_pointer(streaming.checked_add(build::STREAMING_TILE_POOL)?)?;
-        let [capacity, used, peak] = read_words(pool.checked_add(build::TILE_POOL_COUNTS)?)?;
+        let streaming = read_pointer(self.renderer.checked_add(layout::RENDERER_STREAMING)?)?;
+        let pool = read_pointer(streaming.checked_add(layout::STREAMING_TILE_POOL)?)?;
+        let [capacity, used, peak] = read_words(pool.checked_add(layout::TILE_POOL_COUNTS)?)?;
         Some(TilePool {
             capacity,
             used,
@@ -49,7 +49,7 @@ impl Pools {
 
     /// The mesh budget in bytes.
     pub fn mesh_budget(&self) -> Option<u64> {
-        let [budget] = read_words(self.mesh_block.checked_add(build::MESH_BUDGET)?)?;
+        let [budget] = read_words(self.mesh_block.checked_add(layout::MESH_BUDGET)?)?;
         Some(budget)
     }
 
@@ -76,7 +76,7 @@ pub enum CaptureError {
     NoImage,
     #[error("the exe's build stamp could not be read")]
     NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not 0.10.1's")]
+    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
     OtherBuild(u32),
     #[error("the pools are already captured")]
     AlreadyInstalled,
@@ -90,24 +90,21 @@ pub fn install_capture() -> Result<(), CaptureError> {
     if INSTALLED.swap(true, Ordering::AcqRel) {
         return Err(CaptureError::AlreadyInstalled);
     }
-    let image = this_build().map_err(|error| match error {
+    let (image, build) = this_build().map_err(|error| match error {
         BuildError::NoImage => CaptureError::NoImage,
         BuildError::NoStamp => CaptureError::NoStamp,
         BuildError::Other(stamp) => CaptureError::OtherBuild(stamp),
     })?;
-    image.check(&[(
-        build::POOL_SIZING_HANDOFF,
-        &build::POOL_SIZING_HANDOFF_BYTES,
-    )])?;
+    image.check(&[(build.pool_sizing_handoff, &build.pool_sizing_handoff_bytes)])?;
     let original = image
-        .address(build::POOL_SIZING_THUNK)
+        .address(build.pool_sizing_thunk)
         .ok_or(PatchError::OutOfReach)?;
     let cave = Cave::reserve(image, stub::STUB_LEN)?;
     cave.fill(&stub::stub((&raw const SLOTS).addr(), original))?;
     redirect_call(
         image,
-        build::POOL_SIZING_HANDOFF + build::POOL_SIZING_CALL_AT,
-        build::POOL_SIZING_THUNK,
+        build.pool_sizing_handoff + game::POOL_SIZING_CALL_AT,
+        build.pool_sizing_thunk,
         cave.address(),
     )?;
     Ok(())
@@ -120,7 +117,7 @@ pub enum SettingError {
     NoImage,
     #[error("the exe's build stamp could not be read")]
     NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not 0.10.1's")]
+    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
     OtherBuild(u32),
     #[error("the game's tile pool setting could not be read")]
     Unreadable,
@@ -133,13 +130,13 @@ pub enum SettingError {
 /// Sets the game's own `tile_pool_mb` setting, which it reads when it makes
 /// the tile pool, so it makes the pool at that size and skips its sizing.
 pub fn set_tile_pool_mb(megabytes: i32) -> Result<(), SettingError> {
-    let image = this_build().map_err(|error| match error {
+    let (image, build) = this_build().map_err(|error| match error {
         BuildError::NoImage => SettingError::NoImage,
         BuildError::NoStamp => SettingError::NoStamp,
         BuildError::Other(stamp) => SettingError::OtherBuild(stamp),
     })?;
     let address = image
-        .address(build::TILE_POOL_MB_SETTING)
+        .address(build.tile_pool_mb_setting)
         .ok_or(SettingError::Unreadable)?;
     set_if_unset(address, megabytes)
 }
@@ -163,14 +160,12 @@ enum BuildError {
     Other(u32),
 }
 
-/// The exe, where it is 0.10.1.
-fn this_build() -> Result<Image, BuildError> {
+/// The exe and its build's patch spots, where the mod holds them.
+fn this_build() -> Result<(Image, &'static Build), BuildError> {
     let image = Image::main().ok_or(BuildError::NoImage)?;
-    match image.stamp() {
-        None => Err(BuildError::NoStamp),
-        Some(build::EXE_STAMP) => Ok(image),
-        Some(stamp) => Err(BuildError::Other(stamp)),
-    }
+    let stamp = image.stamp().ok_or(BuildError::NoStamp)?;
+    let build = game::build(stamp).ok_or(BuildError::Other(stamp))?;
+    Ok((image, build))
 }
 
 fn read_pointer(address: usize) -> Option<usize> {
@@ -206,16 +201,16 @@ mod tests {
     #[test]
     fn the_tile_pool_is_read_through_the_renderer_and_the_streaming_object() {
         let pool = words(&[0, 0x4000, 0x3F00, 0x4000]);
-        let mut streaming = vec![0_u8; build::STREAMING_TILE_POOL + 8];
+        let mut streaming = vec![0_u8; layout::STREAMING_TILE_POOL + 8];
         put(
             &mut streaming,
-            build::STREAMING_TILE_POOL,
+            layout::STREAMING_TILE_POOL,
             pool.as_ptr().addr(),
         );
-        let mut renderer = vec![0_u8; build::RENDERER_STREAMING + 8];
+        let mut renderer = vec![0_u8; layout::RENDERER_STREAMING + 8];
         put(
             &mut renderer,
-            build::RENDERER_STREAMING,
+            layout::RENDERER_STREAMING,
             streaming.as_ptr().addr(),
         );
         let pools = Pools {
