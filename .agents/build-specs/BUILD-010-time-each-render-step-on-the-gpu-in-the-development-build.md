@@ -63,6 +63,6 @@ Every lead DEC-007 names is ranked on other games' numbers. This gives ACE's own
 | 4 | The labels, rows and summaries in acevo-diag | | agent | done |
 | 5 | The steps command in acevo-tools | | agent | done |
 | 6 | The measuring doc | | agent | done |
-| 7 | The gates green | | agent | pending |
+| 7 | The gates green | | agent | done |
 | 8 | The owner's launch | | agent | pending |
 

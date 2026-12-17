@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Acked
 
 - [BUILD-010](BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md), a development build times each command list the game submits on the GPU, names it, writes it beside PresentMon's frames, and acevo-tools prints each step's cost per frame
+- [BUILD-011](BUILD-011-tell-the-player-once-when-the-game-version-is-unsupported.md), on a game version the mod does not know, one message box tells the player once that ACEvoPerf is off and the game runs normally, with the releases page
 
 ## Closed
 
