@@ -2,7 +2,7 @@
 name: BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full
 kind: bug
 description: other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
-updated: 2026-12-13
+updated: 2026-12-17
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
 author: ecstra
 editor: ecstra
@@ -32,6 +32,7 @@ In free roam, textures on other cars stay blurry and the ground under the grass 
 - 21:47, the launch with DirectStorage's GPU decompression disabled through the proxy before the game's first factory call, at the game's own sizing. The game's own memory report put its other objects at 120 MB at the menu against 380 MB in every launch before, and at 407 to 416 MB in free roam against 669 to 680 MB, so DirectStorage held about 260 MB for GPU decompression. The free roam load streamed its track resources in 14.21 s, no slower than before, so the game's requests do not use GPU decompression, which fits the package storing its streamed `.texturemips` files plain. With more free at startup the game's own rule gave a remainder of 3056 MB, so 1222 MB for textures and for meshes, past its 100 MB dead zone, and the tile pool was remade at 1222 MB, 19,552 tiles. It held 93 to 96 percent, full once with 300,495 passes in 10 s. Free roam ran 54.6 fps on average with a 26.9 fps 1 percent low and 17.4 ms GPU busy, as at 1024 MB, with video memory at 4.20 to 4.42 GB of a 4.82 to 5.06 GB budget and the GPU at 1747 MHz with no slowdown. The owner found it smoother, and two of his three screenshots show sharp ground at spots that were blurry in the launches at 1024 and 1280 MB. The logs are in `logs/pools-5-20261213/`.
 - So a bigger tile pool costs frame time only where it leaves the budget short, 1280 MB at 93 to 95 percent of the budget against 1222 MB with about 690 MB still free, and DirectStorage's GPU decompression memory is the room to grow it without that cost.
 - The mesh budget block's words at `+0x80` to `+0xB8` held two pointers, a third that came and went, the 1118 MB budget, a word of 10 and 2000, a 1, and two counts that moved while driving up to 1439 and 1035. None of them is the meshes' use in bytes.
+- 2026-12-17 on 0.10.2, the first graphics change in free roam logged `[Tile Pool] remainder 1407 MB -> texture pool 562 MB (was 1136)` and the next ones 512 MB, and the owner saw the textures go to mush at once, as `docs/research/free-roam-vegetation-split-2026-12-17.md` says. 0.10.2 still sizes the pool from what is free at the change and never grows it back.
 
 ## How the game sizes its pools
 
