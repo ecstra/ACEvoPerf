@@ -53,7 +53,7 @@ The ranked leads are in the performance leads doc.
 | 9 | The release, readme, changelog and zip, then this history appended to the ACEvoPerf repository with the C++ files dropped | | owner | pending |
 | 10 | time each render step on the GPU in the development build, first in the order DEC-007 set | BUILD-010 | agent | done |
 | 11 | tell the player once when the game version is unsupported, the message DEC-007 asks for | BUILD-011 | agent | done |
-| 12 | bring the mod's patches to 0.10.2 through a table per game build | BUILD-013 | agent | pending |
+| 12 | bring the mod's patches to 0.10.2 through a table per game build | BUILD-013 | agent | done |
 
 ## Done when
 

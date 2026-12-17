@@ -6,9 +6,10 @@ updated: 2026-12-17
 links: [todos/TODO-005-keep-the-mod-working-through-game-updates-such-as-0-10-2.md, docs/research/staying-working-across-game-updates.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/port-0-10-2
 born: 2026-12-17
+done: 2026-12-17
 ---
 
 ## Goal
@@ -51,6 +52,6 @@ born: 2026-12-17
 | 2 | The table per build in acevo-sys and the hooks reading it | | agent | done |
 | 3 | 0.10.2 added to the known builds | | agent | done |
 | 4 | The docs | | agent | done |
-| 5 | The gates green | | agent | pending |
-| 6 | The owner's launch | | agent | pending |
+| 5 | The gates green | | agent | done |
+| 6 | The owner's launch | | agent | done |
 
