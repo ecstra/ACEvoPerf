@@ -6,9 +6,10 @@ updated: 2026-12-17
 links: [todos/TODO-007-time-each-render-step-on-the-gpu-in-the-development-build.md, decisions/DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/gpu-step-timing
 born: 2026-12-17
+done: 2026-12-17
 ---
 
 ## Goal
@@ -53,6 +54,11 @@ Every lead DEC-007 names is ranked on other games' numbers. This gives ACE's own
 - `brain gates` green, with tests on the labels of named and unnamed lists, the row format, the GPU tick to counter conversion, the 10 s line and the exit summary from fixed timings, and `steps` on a small session the test builds.
 - The owner's development launch of free roam and the Nürburgring, with PresentMon running, leaves `gpu_steps.csv` in its session folder, the log names the steps, and `acevo-tools steps` prints both stretches. The launch also shows whether the game names its command lists.
 
+## Changes
+
+- 2026-12-17, the launch ran on 0.10.2, which the game updated to that day, since the timer hooks DirectStorage and Direct3D 12 and no game offset. The game names every list, and the timer caught about 96 percent of the GPU busy time, as `docs/research/free-roam-gpu-steps-2026-12-17.md` says. With the build unknown the exit hooks stood down, so the log had no GPU summary, and the 10 s lines and the CSV carried the run.
+- 2026-12-17, the game records its heaviest steps as `drawcallChunk` lists after the step they belong to, and names each step twice, `#0` and `#1`. The steps command lists those apart, so the first reading gave each chunk to its step with a script, and TODO-008 makes the command do it.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -64,5 +70,5 @@ Every lead DEC-007 names is ranked on other games' numbers. This gives ACE's own
 | 5 | The steps command in acevo-tools | | agent | done |
 | 6 | The measuring doc | | agent | done |
 | 7 | The gates green | | agent | done |
-| 8 | The owner's launch | | agent | pending |
+| 8 | The owner's launch | | agent | done |
 

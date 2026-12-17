@@ -2,7 +2,7 @@
 name: TODO-005-keep-the-mod-working-through-game-updates-such-as-0-10-2
 kind: todo
 description: how the mod stays a permanent mod when Kunos ships 0.10.2 and later updates, to be discussed with the owner
-updated: 2026-12-16
+updated: 2026-12-17
 links: []
 author: ecstra
 editor: ecstra
@@ -29,3 +29,5 @@ The owner and the agent have agreed how the mod keeps working across game update
 ## Progress
 
 On 2026-12-16 the owner set the direction in DEC-007, a mod that replaces the game's slow parts with its own and stands down clearly on an unknown build. The mechanism for that is recommended in `docs/research/staying-working-across-game-updates.md`. The plan step waits for the owner to say the build continues.
+
+0.10.2+release.122 came out on 2026-12-17. Every patch stood down on it as built, and BUILD-011 now tells the player once per unknown version, proven by the owner's launches that day, the box shown on the first and not on the second. Left is bringing the patches over to a new build, the port command the research recommends, which 0.10.2 is the first case for.

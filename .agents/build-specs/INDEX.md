@@ -11,11 +11,6 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Acked
-
-- [BUILD-010](BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md), a development build times each command list the game submits on the GPU, names it, writes it beside PresentMon's frames, and acevo-tools prints each step's cost per frame
-- [BUILD-011](BUILD-011-tell-the-player-once-when-the-game-version-is-unsupported.md), on a game version the mod does not know, one message box tells the player once that ACEvoPerf is off and the game runs normally, with the releases page
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -27,3 +22,5 @@ Built by the brain tool from the folder it lists.
 - [BUILD-007](BUILD-007-the-tools-as-a-rust-crate.md), the package reader, the settings tool, the exe analysis, the frame time analysis and the hang reading become commands of a Rust program that never ships
 - [BUILD-008](BUILD-008-the-planted-bug-test-output-leaves-git.md), the committed cargo mutants output leaves the repository and git ignores it from now on
 - [BUILD-009](BUILD-009-one-structured-log-for-players-and-a-session-folder-for-development.md), every log line names its level and feature, a header and an exit summary say what ran, the last log is kept, and development files leave the game folder
+- [BUILD-010](BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md), a development build times each command list the game submits on the GPU, names it, writes it beside PresentMon's frames, and acevo-tools prints each step's cost per frame
+- [BUILD-011](BUILD-011-tell-the-player-once-when-the-game-version-is-unsupported.md), on a game version the mod does not know, one message box tells the player once that ACEvoPerf is off and the game runs normally, with the releases page

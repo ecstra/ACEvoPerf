@@ -51,8 +51,8 @@ The ranked leads are in the performance leads doc.
 | 7 | DLSS smearing around the car and its antennas in chase cam | | owner | pending |
 | 8 | DLSS frame generation on RTX 20 and 30 cards as a separate opt in add-on, once the owner gives the go | | owner | pending |
 | 9 | The release, readme, changelog and zip, then this history appended to the ACEvoPerf repository with the C++ files dropped | | owner | pending |
-| 10 | time each render step on the GPU in the development build, first in the order DEC-007 set | BUILD-010 | agent | pending |
-| 11 | tell the player once when the game version is unsupported, the message DEC-007 asks for | BUILD-011 | agent | pending |
+| 10 | time each render step on the GPU in the development build, first in the order DEC-007 set | BUILD-010 | agent | done |
+| 11 | tell the player once when the game version is unsupported, the message DEC-007 asks for | BUILD-011 | agent | done |
 
 ## Done when
 

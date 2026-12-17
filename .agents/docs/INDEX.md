@@ -2,7 +2,7 @@
 name: docs-index
 kind: doc
 description: index of the knowledge library, one line per doc
-updated: 2026-12-16
+updated: 2026-12-17
 links: [INDEX.md]
 ---
 
@@ -30,6 +30,7 @@ Built by the brain tool from the folder it lists.
 
 - [engine-practices-for-open-world-frame-rate](research/engine-practices-for-open-world-frame-rate.md), what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
 - [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
+- [free-roam-gpu-steps-2026-12-17](research/free-roam-gpu-steps-2026-12-17.md), the GPU time of each render step on 0.10.2, the Nürburgring against free roam, from the first launch of the GPU timer, with the world's geometry passes holding most of the gap
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
 - [lighter-content-through-the-package](research/lighter-content-through-the-package.md), how the mod could hand the engine lighter versions of its own meshes and materials, the free roam forests first, built on the player's machine, from the 2026-12-16 research
 - [loading-and-stutter-leads](research/loading-and-stutter-leads.md), what could shorten the startup wait and loads and remove hitches during play on 0.10.1, ranked, from the 2026-12-16 research

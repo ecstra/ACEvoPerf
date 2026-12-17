@@ -28,13 +28,13 @@ rather than this one.
 
 ## The knowledge
 
-- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 27 docs
+- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 28 docs
 
 ## The trackers
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 1 open
-- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 9 closed, 2 acked
-- [todos/INDEX.md](todos/INDEX.md), the work tracker: 4 done, 3 open
+- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 11 closed
+- [todos/INDEX.md](todos/INDEX.md), the work tracker: 5 done, 3 open
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 3 open (3 bug), 2 fixed
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 7 standing
 - [reviews/INDEX.md](reviews/INDEX.md), code review ledgers: empty

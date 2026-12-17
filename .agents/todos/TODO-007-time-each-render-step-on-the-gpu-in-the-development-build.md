@@ -6,10 +6,11 @@ updated: 2026-12-17
 links: [decisions/DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: owner
 area: render
 born: 2026-12-17
+done: 2026-12-17
 ---
 
 ## What

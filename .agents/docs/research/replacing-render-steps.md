@@ -2,7 +2,7 @@
 name: replacing-render-steps
 kind: doc
 description: which of the game's render steps a mod could replace or make cheaper, how it finds them with no markers, and what other games measured, from the 2026-12-16 research
-updated: 2026-12-16
+updated: 2026-12-17
 links: [docs/systems/shaders-and-pipelines.md, docs/research/free-roam-baseline-2026-12-13.md, docs/research/performance-leads-on-0-10-1.md]
 author: ecstra
 editor: ecstra
@@ -10,7 +10,7 @@ editor: ecstra
 
 # Replacing render steps
 
-From two research passes on 2026-12-16, with reads of the 0.10.1 exe and the 2026-12-13 PresentMon run and no launch. No step has been timed on ACE, so every gain here is another game's or an estimate.
+From two research passes on 2026-12-16, with reads of the 0.10.1 exe and the 2026-12-13 PresentMon run and no launch. Every gain here is another game's or an estimate. The first timing of each step on ACE came on 2026-12-17, in `docs/research/free-roam-gpu-steps-2026-12-17.md`. It put the depth pre-pass and the main pass for solid objects at 4.8 ms of free roam's 7.5 ms gap, and all sun shadows at about 1 ms, so lead 1 below gains 0.7 ms at most and lead 4 and lead 5 come first.
 
 ## What the frame looks like
 
