@@ -24,19 +24,18 @@ The first launch of the development build's GPU timer, on 0.10.2+release.122 wit
 - The game names every command list it submits, so each step comes with its name, such as `ZPrepass dynamic #1` or `postProcessingUpdate #0`. Each step has two copies, `#0` and `#1`, which alternate between frames.
 - Its heaviest steps are recorded in parallel as `drawcallChunk #<copy>.<n>` lists that follow the step they belong to in the submission, so a chunk counts toward the named list before it.
 - The timed lists sum to 10.1 ms a frame on the Nürburgring and 17.6 ms in free roam, about 96 percent of the GPU busy time PresentMon measured. Everything ran on one direct queue. A DirectStorage compute queue was timed too and a DirectStorage copy queue passed through.
-- This first reading gave the chunks to their steps and merged the two copies with a script over `gpu_steps.csv`, which the steps command does not do yet.
+- The table comes from `acevo-tools steps`, which merges the two copies and gives each chunk to its step on its own queue since BUILD-012. A first reading by a script over `gpu_steps.csv` tracked the step across all queues at once, so about 0.4 ms a frame of the main pass's chunks in free roam went to `fastGpuBuffersBarriers` on the game's other direct queue. The numbers below are the command's.
 
 ## GPU ms a frame by part of the frame
 
 | Part of the frame | Steps | Nürburgring | Free roam | Gap |
 |---|---|---|---|---|
-| Main scene, solid objects | `LBuffer Opaque` and its chunks | 2.98 | 5.49 | +2.51 |
-| Depth pre-pass | `ZPrepass static`, `ZPrepass dynamic` and their chunks | 1.29 | 3.59 | +2.30 |
-| Sun shadows | `csm 0cmdlist` to `csm 3cmdlist` and their chunks | 0.28 | 0.98 | +0.69 |
-| Reflection probes | `reflectionProbe realtimeCubemap`, `convolutionCommandList` | 0.33 | 0.94 | +0.61 |
+| Main scene, solid objects | `LBuffer Opaque` and its chunks | 2.99 | 5.85 | +2.86 |
+| Depth pre-pass | `ZPrepass static`, `ZPrepass dynamic` and their chunks | 1.29 | 3.63 | +2.34 |
+| Sun shadows | `csm 0cmdlist` to `csm 3cmdlist` and their chunks | 0.28 | 0.98 | +0.70 |
+| Reflection probes | `reflectionProbe realtimeCubemap`, `convolutionCommandList` | 0.37 | 0.97 | +0.60 |
 | Mirrors | `mirror LBuffer Opaque`, `mirror LBuffer Transparent`, `mirror reproject` | 0.42 | 0.74 | +0.32 |
 | GPU culling | `instanceVisibilityBatch` | 0.19 | 0.45 | +0.26 |
-| Buffer barriers | `fastGpuBuffersBarriers` | 0.01 | 0.41 | +0.40 |
 | Transparent with order independence | `LBuffer OIT` | 0.01 | 0.31 | +0.30 |
 | Texture feedback | `TextureFeedback` | 0.10 | 0.31 | +0.21 |
 | UI | `gameUi` | 0.23 | 0.38 | +0.15 |
@@ -47,7 +46,7 @@ The first launch of the development build's GPU timer, on 0.10.2+release.122 wit
 
 ## What it means
 
-- Drawing the world's geometry is where free roam's cost goes. The depth pre-pass and the main pass for solid objects hold 4.8 ms of the 7.5 ms gap and 9.1 ms of the free roam frame. That is where the forests, the grass and the terrain are drawn, so the content leads in `docs/research/lighter-content-through-the-package.md` and the engine's own variable rate shading move to the top.
+- Drawing the world's geometry is where free roam's cost goes. The depth pre-pass and the main pass for solid objects hold 5.2 ms of the 7.5 ms gap and 9.5 ms of the free roam frame. That is where the forests, the grass and the terrain are drawn, so the content leads in `docs/research/lighter-content-through-the-package.md` and the engine's own variable rate shading move to the top.
 - Sun shadows cost about 1 ms in free roam, so caching them saves 0.7 ms at most, well under the 1 to 3 ms that `docs/research/replacing-render-steps.md` estimated from other games.
 - Post processing is the largest fixed step, about 2 ms on every track, and fog and clouds take 0.9 ms everywhere.
 - Which of the trees, the grass and the terrain fills the two geometry passes is still open. A launch with the `freeroam_fast_load` flag, which skips grass and tree instance sets, or with the game's own vegetation settings lowered, would split it.

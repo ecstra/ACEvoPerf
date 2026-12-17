@@ -11,6 +11,10 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
+## Acked
+
+- [BUILD-012](BUILD-012-the-steps-command-reads-chunks-and-copies-by-step.md), acevo-tools steps counts each drawcallChunk list toward the step before it and merges each step's two copies, so a launch reads straight off by step
+
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
