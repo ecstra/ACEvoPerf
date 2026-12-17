@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-010](BUILD-010-time-each-render-step-on-the-gpu-in-the-development-build.md), a development build times each command list the game submits on the GPU, names it, writes it beside PresentMon's frames, and acevo-tools prints each step's cost per frame
 

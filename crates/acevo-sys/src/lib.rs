@@ -3,6 +3,7 @@
 //! Nothing here is safe to call on its own. `acevo-hook` is the only crate
 //! that depends on this one, and it wraps every binding in a safe API.
 
+pub mod d3d12;
 pub mod dstorage;
 pub mod dxgi;
 pub mod game;
@@ -28,7 +29,9 @@ pub mod win32 {
         MEM_COMMIT, MEM_FREE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ,
         PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualProtect, VirtualQuery,
     };
-    pub use windows_sys::Win32::System::Performance::QueryPerformanceCounter;
+    pub use windows_sys::Win32::System::Performance::{
+        QueryPerformanceCounter, QueryPerformanceFrequency,
+    };
     pub use windows_sys::Win32::System::ProcessStatus::{
         K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
     };

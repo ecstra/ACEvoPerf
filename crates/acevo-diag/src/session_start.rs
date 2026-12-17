@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use acevo_core::log;
 use acevo_hook::clock;
 
-use crate::{LOG, exception_log, sampler, session};
+use crate::{LOG, exception_log, gpu_timing, sampler, session};
 
 /// Starts the session and answers the development build's home, where the
 /// experiment file lives, none where `LOCALAPPDATA` is not set.
@@ -31,6 +31,7 @@ pub fn start() -> Option<PathBuf> {
             ));
             exception_log::start(&folder);
             sampler::start(&folder);
+            gpu_timing::start(&folder);
         }
         Err(error) => LOG.warning(&format!(
             "could not make a session folder under {}, {error}, so the development files go nowhere",

@@ -6,7 +6,7 @@ updated: 2026-12-17
 links: [todos/TODO-007-time-each-render-step-on-the-gpu-in-the-development-build.md, decisions/DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/gpu-step-timing
 born: 2026-12-17
 ---
@@ -57,12 +57,12 @@ Every lead DEC-007 names is ranked on other games' numbers. This gives ACE's own
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The D3D12 and DirectStorage entries in acevo-sys | | agent | pending |
-| 2 | The DirectStorage factory hook that hands over the game's device | | agent | pending |
-| 3 | The queue hook that times the game's command lists | | agent | pending |
-| 4 | The labels, rows and summaries in acevo-diag | | agent | pending |
-| 5 | The steps command in acevo-tools | | agent | pending |
-| 6 | The measuring doc | | agent | pending |
+| 1 | The D3D12 and DirectStorage entries in acevo-sys | | agent | done |
+| 2 | The DirectStorage factory hook that hands over the game's device | | agent | done |
+| 3 | The queue hook that times the game's command lists | | agent | done |
+| 4 | The labels, rows and summaries in acevo-diag | | agent | done |
+| 5 | The steps command in acevo-tools | | agent | done |
+| 6 | The measuring doc | | agent | done |
 | 7 | The gates green | | agent | pending |
 | 8 | The owner's launch | | agent | pending |
 

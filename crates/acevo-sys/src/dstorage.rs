@@ -2,9 +2,11 @@
 //! `dstoragecore.dll`, laid out as `dstorage.h` 1.2 and the game's 1.2.2407
 //! core have them.
 
-use core::ffi::c_void;
+use core::ffi::{c_char, c_void};
 
 use windows_sys::core::{BOOL, GUID, HRESULT};
+
+use crate::dxgi::IUnknownVtbl;
 
 /// `DSTORAGE_CONFIGURATION`, what `DStorageSetConfiguration` takes.
 #[repr(C)]
@@ -56,3 +58,39 @@ pub type CreateCompressionCodecCore = unsafe extern "system" fn(
     riid: *const GUID,
     ppv: *mut *mut c_void,
 ) -> HRESULT;
+
+pub const IID_IDSTORAGE_FACTORY: GUID = GUID::from_u128(0x6924_ea0c_c3cd_4826_b10a_f64f_4ed9_27c1);
+pub const IID_IDSTORAGE_QUEUE: GUID = GUID::from_u128(0xcfdb_d83f_9e06_4fda_8ea5_6904_2137_f49b);
+
+/// `DSTORAGE_QUEUE_DESC`, whose source type is an enum with `UINT64`
+/// underneath and whose priority is one with `INT8` underneath.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct DStorageQueueDesc {
+    pub source_type: u64,
+    pub capacity: u16,
+    pub priority: i8,
+    pub name: *const c_char,
+    pub device: *mut c_void,
+}
+
+/// `IDStorageFactory::CreateQueue`, the slot the GPU timer hooks to learn
+/// the game's device.
+pub type CreateQueue = unsafe extern "system" fn(
+    this: *mut c_void,
+    desc: *const DStorageQueueDesc,
+    riid: *const GUID,
+    queue: *mut *mut c_void,
+) -> HRESULT;
+
+/// `IDStorageFactory` up to `CreateQueue`.
+#[repr(C)]
+pub struct IDStorageFactoryVtbl {
+    pub unknown: IUnknownVtbl,
+    pub create_queue: CreateQueue,
+}
+
+const _: () = assert!(size_of::<DStorageQueueDesc>() == 32);
+const _: () = assert!(core::mem::offset_of!(DStorageQueueDesc, name) == 16);
+const _: () = assert!(core::mem::offset_of!(DStorageQueueDesc, device) == 24);
+const _: () = assert!(core::mem::offset_of!(IDStorageFactoryVtbl, create_queue) == 3 * 8);

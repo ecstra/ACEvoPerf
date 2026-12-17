@@ -12,6 +12,7 @@ pub mod dstorage;
 pub mod dxgi;
 pub mod exceptions;
 pub mod exit_hook;
+pub mod gpu_timer;
 pub mod guard;
 pub mod imports;
 pub mod patch;

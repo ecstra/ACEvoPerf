@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-16
+updated: 2026-12-17
 links: []
 author: ecstra
 editor: ecstra
@@ -17,7 +17,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - `cargo build -p acevo-dstorage --release --locked --features diag` builds `target/release/dstorage.dll` with the diagnostics in it. A player build leaves `--features diag` out and carries none of them.
 - With the game closed, the game's own `dstorage.dll` is copied aside once, into `logs/stock-dstorage/`, and the development DLL is copied over it. Copying the stock file back undoes it.
 - In the game folder it writes only the log, as a player build does. How the log reads is in the game logs doc.
-- Its other files go into a folder of its own for each launch, `%LOCALAPPDATA%\ACEvoPerf\sessions\<YYYYmmdd-HHMMSS>\`, with `-1`, `-2` and so on after the name where two launches fall in one second. The folder holds a copy of `acevo_perf.log` that takes every later line too, `acevo_diag.csv`, `acevo_pools.csv` and `exceptions.log`. A `[diag]` line in the log names the folder.
+- Its other files go into a folder of its own for each launch, `%LOCALAPPDATA%\ACEvoPerf\sessions\<YYYYmmdd-HHMMSS>\`, with `-1`, `-2` and so on after the name where two launches fall in one second. The folder holds a copy of `acevo_perf.log` that takes every later line too, `acevo_diag.csv`, `acevo_pools.csv`, `gpu_steps.csv` and `exceptions.log`. A `[diag]` line in the log names the folder.
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
@@ -49,6 +49,16 @@ How to record a run with the development build and PresentMon, so frame times an
 - NVIDIA's camera overlay raises two C++ exceptions at every startup, so an `exceptions.log` with none means the handler did not run.
 - Where exceptions come faster than 256 a quarter second, the oldest are lost and one line in the mod's log says how many.
 
+## gpu_steps.csv
+
+- The development build times on the GPU each command list the game hands its graphics and compute queues, with timestamps it places between the game's own lists in the same submission. It learns the game's device from the first DirectStorage queue the game creates, then hooks `ExecuteCommandLists`. Copy queues pass through untimed.
+- One row per timed list, `start_counter` and `end_counter` the performance counter at its start and end on the GPU, the clock PresentMon stamps frames with, then `gpu_ms`, `queue` and `step`.
+- A step is the list's own debug name where the game gave it one, else `unnamed list <n>`, its place in its submission. A queue is its own name, else its kind and number, such as `direct queue 1`.
+- Every 10 s the log names the five steps with the most GPU time, as milliseconds of GPU time a second. At exit the summary gives every step its share of the timed GPU time, says how many lists the game named, and how many submissions went untimed.
+- A submission goes untimed where the timer has no room at once or another thread holds it, and the game's call goes on unchanged. The hook never waits.
+- Compute work overlaps graphics work, so the shares are of the summed GPU time, not of the frame.
+- A test in `acevo-hook`, run by hand with `cargo test -p acevo-hook --lib -- gpu_timer --ignored`, drives the timer against this machine's GPU and the game's `dstoragecore.dll` through `ACEVO_GAME_DIR`, with no launch.
+
 ## PresentMon
 
 - PresentMon is Intel's frame timing tool (github.com/GameTechDev/PresentMon), signed by Intel, and it reads the frames from Windows without touching the game. Version 2.5.1 measured 0.9.1 alongside the C++ mod and agreed with it.
@@ -74,3 +84,4 @@ PresentMon-2.5.1-x64.exe --output_file logs\<session>\presentmon.csv --qpc_time 
 - Once the game has quit, the files in the launch's folder under `%LOCALAPPDATA%\ACEvoPerf\sessions\`, the newest one there, are copied into `logs/<session>/` beside `presentmon.csv` and `gpu.csv`, with the game's newest log and any Steam screenshots. Git ignores that folder. A game log names the player's Steam account, so it is never committed.
 - `acevo-tools frames logs/<session>` sums it up per stretch, frame rate, 1 percent low, GPU busy, video memory, the tile pool and the GPU's clocks, picking the game's process by itself or taking `--pid`.
 - A frame belongs to the quarter second whose CSV row has the last `counter` before its start. The local time lines the CSV up with the game's log, such as its load and pool sizing lines.
+- `acevo-tools steps logs/<session> [NAME=HH:MM:SS-HH:MM:SS...]` gives each GPU step its mean and 95th percentile milliseconds a frame in each stretch, the whole session where none is given, and names the steps that differ most between the first two stretches, such as free roam against a track. A timed list counts toward the last frame that started at or before it. A stretch with no frames gives each step's total instead.

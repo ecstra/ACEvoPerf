@@ -134,6 +134,8 @@ fn catch_exit() {
 fn write_summary() {
     MOD.info("the game is exiting, so here is what each part did this session");
     acevo_tile_wait::write_summary();
+    #[cfg(feature = "diag")]
+    acevo_diag::gpu_timing::write_summary();
 }
 
 /// Logs an export's first call and its result, once per export.
@@ -163,6 +165,14 @@ pub unsafe extern "system" fn DStorageGetFactory(
     // SAFETY: the game's own arguments, handed on as they came.
     let result = unsafe { core.get_factory(riid, ppv) };
     log_first_call(&GET_FACTORY_LOGGED, "DStorageGetFactory", result);
+    #[cfg(feature = "diag")]
+    if result >= 0 && acevo_diag::gpu_timing::running() {
+        guard((), || {
+            // SAFETY: the core answered with success, so ppv holds the factory it made for the game.
+            let watched = unsafe { acevo_hook::gpu_timer::watch_factory(ppv) };
+            acevo_diag::gpu_timing::factory_watched(watched);
+        });
+    }
     result
 }
 

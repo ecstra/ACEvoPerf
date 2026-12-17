@@ -13,7 +13,7 @@ use acevo_tools::cli::{
     self, Command, ExeAction, HangTarget, Invocation, PkgAction, SettingsAction, SortBy,
 };
 use acevo_tools::schema::Schema;
-use acevo_tools::{frames, game, hang, pe, pkg, settings, texture};
+use acevo_tools::{frames, game, hang, pe, pkg, settings, steps, texture};
 
 type Failure = Box<dyn Error>;
 
@@ -27,6 +27,7 @@ usage: acevo-tools [--game DIR] <group> <command> ...
   exe [--exe FILE] stamp | strings TEXT | refs RVA | callers RVA | rtti RVA
       | flags [FILTER] | flag NAME | bytes RVA COUNT
   frames SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
+  steps SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
   hang [--pid PID | --dump FILE] [--out DIR] [--cdb FILE]
 
 The game folder is --game or ACEVO_GAME_DIR.";
@@ -107,6 +108,18 @@ fn run(invocation: Invocation, out: &mut dyn Write) -> Result<(), Failure> {
                 .map(|stretch| frames::parse_stretch(stretch))
                 .collect::<Result<Vec<_>, _>>()?;
             frames::run(&session, &stretches, pid, out)?;
+            Ok(())
+        }
+        Command::Steps {
+            session,
+            pid,
+            stretches,
+        } => {
+            let stretches = stretches
+                .iter()
+                .map(|stretch| frames::parse_stretch(stretch))
+                .collect::<Result<Vec<_>, _>>()?;
+            steps::run(&session, &stretches, pid, out)?;
             Ok(())
         }
         Command::Hang {

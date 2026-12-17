@@ -12,5 +12,6 @@ pub mod pe;
 pub mod pkg;
 pub mod schema;
 pub mod settings;
+pub mod steps;
 pub mod texture;
 pub mod wire;
