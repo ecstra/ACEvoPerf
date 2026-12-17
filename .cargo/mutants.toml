@@ -57,6 +57,11 @@ exclude_globs = [
   # the GPU timer's thread and file inside the game, beside gpu_steps.rs,
   # which its tests run
   "crates/acevo-diag/src/gpu_timing.rs",
+  # MessageBoxW
+  "crates/acevo-hook/src/dialog.rs",
+  # the thread inside the game that shows the box once and remembers the
+  # stamp, beside acevo-core's unsupported.rs, which its tests run
+  "crates/acevo-dstorage/src/unsupported.rs",
 ]
 
 # Planted bugs that cannot change what the code does, so no test can catch

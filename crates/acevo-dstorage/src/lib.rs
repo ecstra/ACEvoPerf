@@ -11,6 +11,8 @@
     reason = "the four exports the game calls, which hand its pointers to acevo-hook"
 )]
 
+mod unsupported;
+
 use std::ffi::c_void;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -50,7 +52,9 @@ fn setup() -> Option<Core> {
     let exe = std::env::current_exe().ok()?;
     let folder = exe.parent()?;
     open_log(folder);
-    write_header(&exe);
+    if let Some(stamp) = write_header(&exe) {
+        unsupported::tell(exe.clone(), stamp);
+    }
     catch_exit();
     #[cfg(feature = "diag")]
     let diag_home = acevo_diag::session_start::start();
@@ -88,8 +92,9 @@ fn open_log(folder: &Path) {
 }
 
 /// Opens the log with what ran and on what: the mod, the game build, the
-/// system and each GPU, before any feature writes its own line.
-fn write_header(exe: &Path) {
+/// system and each GPU, before any feature writes its own line. Answers the
+/// exe stamp where it is one the mod does not know.
+fn write_header(exe: &Path) -> Option<u32> {
     let game = match game_build::read_exe_stamp(exe) {
         Ok(stamp) => match game_build::known_build(stamp) {
             Some(name) => GameBuild::Known { name, stamp },
@@ -98,6 +103,10 @@ fn write_header(exe: &Path) {
         Err(error) => GameBuild::Unread {
             error: error.to_string(),
         },
+    };
+    let unknown = match game {
+        GameBuild::Unknown { stamp } => Some(stamp),
+        GameBuild::Known { .. } | GameBuild::Unread { .. } => None,
     };
     let (gpus, unlisted) = match dxgi::gpus() {
         Ok(gpus) => (gpus, None),
@@ -116,6 +125,7 @@ fn write_header(exe: &Path) {
     if let Some(error) = unlisted {
         MOD.warning(&format!("{error}, so no GPU is named"));
     }
+    unknown
 }
 
 /// Catches the game's exit calls, which end the process with no window

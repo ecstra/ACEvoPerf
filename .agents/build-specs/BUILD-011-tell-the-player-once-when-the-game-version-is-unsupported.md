@@ -52,10 +52,10 @@ DEC-007 accepts that the mod stands down on a game version it does not know, as 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The message, the version search and the remembered stamps in acevo-core | | agent | pending |
-| 2 | The message box in acevo-hook | | agent | pending |
-| 3 | The box's thread and its log lines in the entry crate | | agent | pending |
-| 4 | The docs | | agent | pending |
+| 1 | The message, the version search and the remembered stamps in acevo-core | | agent | done |
+| 2 | The message box in acevo-hook | | agent | done |
+| 3 | The box's thread and its log lines in the entry crate | | agent | done |
+| 4 | The docs | | agent | done |
 | 5 | The gates green | | agent | pending |
 | 6 | The owner's launches | | agent | pending |
 

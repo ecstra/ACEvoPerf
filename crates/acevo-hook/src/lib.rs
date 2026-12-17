@@ -8,6 +8,7 @@
 )]
 
 pub mod clock;
+pub mod dialog;
 pub mod dstorage;
 pub mod dxgi;
 pub mod exceptions;

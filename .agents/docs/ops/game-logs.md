@@ -2,7 +2,7 @@
 name: game-logs
 kind: doc
 description: where the game keeps its logs and which lines matter, checked on 0.10.1, and how the mod's own log reads
-updated: 2026-12-16
+updated: 2026-12-17
 links: []
 author: ecstra
 editor: ecstra
@@ -68,11 +68,18 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   Wine reports, such as `Wine 9.0 on Linux 6.12.1`, and the Windows version Wine pretends to be is
   left out. Under Wine each GPU line says its budget is not trusted. A value that cannot be read
   reads `unknown`.
+- On a game build the mod does not know, the header says every patch stands down and DirectStorage
+  only passes through. The first launch on that build also shows the player one message box saying
+  ACEvoPerf is off on this game version and an update will follow on the GitHub releases page, from a
+  thread of the mod's own so the game never waits on it. A `[mod]` line says whether the box showed
+  or the player was told before. The builds the player was told about are kept one exe stamp a line
+  in `%LOCALAPPDATA%\ACEvoPerf\unsupported_versions.txt`, and deleting it shows the box again.
 - Where the game quits cleanly, the log ends with a summary of what each part did, written once as
   the game calls its exit, `TerminateProcess` on itself or the C runtime's `exit` or `_exit`, which
   hooks on the exe's import slots catch, since the game ends itself with no window closing first. The
   tile wait gives its stops on the full tile pool, the stuck loads it cancelled and the longest the
-  frames stood still while a load waited. A crash or a killed game leaves no summary.
+  frames stood still while a load waited. A crash or a killed game leaves no summary, and so does a
+  game build the mod does not know, since the exit hooks stand down on it like every patch.
 - Every line is scrubbed before it is written. The profile folder becomes `%USERPROFILE%`, the user
   name `%USERNAME%` and the computer name `%COMPUTERNAME%`. Under Proton the Linux home folder becomes
   `$HOME`, in both its `/home/<name>` and `Z:\home\<name>` spellings, and the Linux user `$USER`.

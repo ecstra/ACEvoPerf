@@ -6,3 +6,4 @@ pub mod game_build;
 pub mod header;
 pub mod log;
 pub mod scrub;
+pub mod unsupported;
