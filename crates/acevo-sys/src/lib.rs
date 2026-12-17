@@ -41,7 +41,8 @@ pub mod win32 {
         GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowThreadProcessId, IsHungAppWindow,
+        EnumWindows, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONINFORMATION, MB_OK,
+        MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW,
     };
     pub use windows_sys::core::{BOOL, GUID, HRESULT, PWSTR};
 }

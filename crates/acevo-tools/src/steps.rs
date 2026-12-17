@@ -417,6 +417,26 @@ mod tests {
     }
 
     #[test]
+    fn a_step_starting_as_the_last_frame_ends_belongs_to_no_frame() {
+        let frames = [0, 100, 300, 600, 1000, 1500];
+        let steps = [
+            StepRow {
+                start: 1799,
+                gpu_ms: 1.0,
+                label: "inside".to_owned(),
+            },
+            StepRow {
+                start: 1800,
+                gpu_ms: 1.0,
+                label: "at the end".to_owned(),
+            },
+        ];
+        let sums = frame_sums(&frames, &steps);
+        assert_eq!(sums.last().unwrap().get("inside"), Some(&1.0));
+        assert!(sums.iter().all(|sums| !sums.contains_key("at the end")));
+    }
+
+    #[test]
     fn the_last_frame_ends_one_median_frame_gap_after_it_starts() {
         // gaps of 100 to 500, so the median gap is 300 and the last frame,
         // at 1500, takes steps up to 1800
