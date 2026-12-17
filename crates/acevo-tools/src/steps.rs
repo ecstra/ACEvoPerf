@@ -415,4 +415,20 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         folder
     }
+
+    #[test]
+    fn changes_rank_by_how_far_each_mean_moved_either_way() {
+        // sky grows fourfold but moves less than shadows, and fog falls the most
+        let before = BTreeMap::from([("AO", 1.0), ("fog", 3.0), ("shadows", 2.2), ("sky", 0.5)]);
+        let after = BTreeMap::from([("AO", 0.9), ("fog", 1.0), ("shadows", 4.0), ("sky", 2.0)]);
+        let mut out = Vec::new();
+        write_changes(&mut out, &before, &after).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "  fog 3.00 to 1.00, -2.00\n\
+             \x20 shadows 2.20 to 4.00, +1.80\n\
+             \x20 sky 0.50 to 2.00, +1.50\n\
+             \x20 AO 1.00 to 0.90, -0.10\n"
+        );
+    }
 }
