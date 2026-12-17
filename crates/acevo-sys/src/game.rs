@@ -115,3 +115,26 @@ pub mod layout {
     /// stores.
     pub const MESH_BUDGET: usize = 0x98;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_build_is_found_by_its_stamp() {
+        assert_eq!(
+            build(0x6B22_C5E3).map(|build| build.name),
+            Some("0.10.2+release.122")
+        );
+        assert_eq!(
+            build(0x6B1B_DFE2).map(|build| build.slot_wait_yield),
+            Some(0x1E8_2BC5)
+        );
+    }
+
+    #[test]
+    fn a_stamp_with_no_table_finds_none() {
+        assert!(build(0x6A9E_C72A).is_none());
+        assert!(build(0).is_none());
+    }
+}
