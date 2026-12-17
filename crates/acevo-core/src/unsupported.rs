@@ -13,8 +13,12 @@ pub const RELEASES: &str = "https://github.com/ecstra/ACEvoPerf/releases";
 /// What follows the version in the exe's text, as in `0.10.2+release.122`.
 const MARKER: &[u8] = b"+release.";
 
-/// How much of the exe is read at a time.
-const PIECE: usize = 1 << 20;
+/// How much of the exe is read at a time, a mebibyte.
+const PIECE: usize = 1_048_576;
+
+/// The most pieces read before the search gives up, 4 GiB of exe at a
+/// mebibyte a piece.
+const MOST_PIECES: usize = 4096;
 
 /// The bytes kept from one piece to the next, room for a version and its
 /// marker split between them.
@@ -41,8 +45,8 @@ pub fn version_in(reader: impl Read) -> io::Result<Option<String>> {
 
 fn version_in_pieces(mut reader: impl Read, piece: usize) -> io::Result<Option<String>> {
     let mut chunk = vec![0; piece.max(1)];
-    let mut window: Vec<u8> = Vec::with_capacity(chunk.len() + CARRY);
-    loop {
+    let mut window: Vec<u8> = Vec::new();
+    for _ in 0..MOST_PIECES {
         let read = reader.read(&mut chunk)?;
         if read == 0 {
             return Ok(None);
@@ -54,43 +58,41 @@ fn version_in_pieces(mut reader: impl Read, piece: usize) -> io::Result<Option<S
         let spent = window.len().saturating_sub(CARRY);
         window.drain(..spent);
     }
+    Ok(None)
 }
 
 /// The first version in `bytes` with a build number after its marker.
 fn find_version(bytes: &[u8]) -> Option<String> {
-    let mut from = 0;
-    while let Some(found) = bytes
-        .get(from..)?
+    bytes
         .windows(MARKER.len())
-        .position(|window| window == MARKER)
-    {
-        let at = from + found;
-        from = at + 1;
-        if !bytes.get(at + MARKER.len()).is_some_and(u8::is_ascii_digit) {
-            continue;
-        }
-        let before = bytes.get(..at).unwrap_or_default();
-        let begin = before
-            .iter()
-            .rposition(|&byte| !(byte.is_ascii_digit() || byte == b'.'))
-            .map_or(0, |index| index + 1);
-        let text = before.get(begin..).unwrap_or_default();
-        let digits = text
-            .iter()
-            .position(u8::is_ascii_digit)
-            .and_then(|first| text.get(first..))
-            .unwrap_or_default();
-        if is_version(digits) {
-            return Some(String::from_utf8_lossy(digits).into_owned());
-        }
+        .enumerate()
+        .filter(|&(_, window)| window == MARKER)
+        .find_map(|(at, _)| version_before(bytes, at))
+}
+
+/// The version that ends where the marker at `at` starts, where a build
+/// number follows the marker.
+fn version_before(bytes: &[u8], at: usize) -> Option<String> {
+    let (before, marked) = bytes.split_at_checked(at)?;
+    let build = marked.get(MARKER.len()..)?;
+    if !build.first().is_some_and(u8::is_ascii_digit) {
+        return None;
     }
-    None
+    let begin = before
+        .iter()
+        .rposition(|&byte| !(byte.is_ascii_digit() || byte == b'.'))
+        .map_or(0, |index| index + 1);
+    let text = before.get(begin..)?;
+    let dots = text.iter().take_while(|&&byte| byte == b'.').count();
+    let text = text.get(dots..)?;
+    is_version(text).then(|| String::from_utf8_lossy(text).into_owned())
 }
 
 /// Numbers joined by single dots, at least two of them.
 fn is_version(text: &[u8]) -> bool {
-    text.contains(&b'.')
+    text.first().is_some_and(u8::is_ascii_digit)
         && text.last().is_some_and(u8::is_ascii_digit)
+        && text.contains(&b'.')
         && !text.windows(2).any(|pair| pair == b"..")
 }
 
@@ -202,6 +204,43 @@ mod tests {
     fn a_remembered_line_is_read_back_as_its_stamp() {
         assert_eq!(remembered_line(0x6B22_C5E3), "0x6B22C5E3\n");
         assert!(told_before(&remembered_line(0x0000_00FF), 0xFF));
+    }
+
+    /// A reader that fails if asked again once it has reached its end.
+    struct EndsOnce {
+        inner: Cursor<&'static [u8]>,
+        ended: bool,
+    }
+
+    impl Read for EndsOnce {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if self.ended {
+                return Err(io::Error::other("read past the end"));
+            }
+            let read = self.inner.read(buffer)?;
+            self.ended = read == 0;
+            Ok(read)
+        }
+    }
+
+    #[test]
+    fn the_search_stops_at_the_end_of_the_exe() {
+        let reader = EndsOnce {
+            inner: Cursor::new(b"no version in here at all"),
+            ended: false,
+        };
+        assert_eq!(version_in_pieces(reader, 4).unwrap(), None);
+    }
+
+    #[test]
+    fn a_version_ends_in_a_digit() {
+        assert_eq!(version_in(Cursor::new(b" 1.2.+release.3")).unwrap(), None);
+        assert_eq!(
+            version_in(Cursor::new(b" 1.2.+release.3 x4.5+release.6"))
+                .unwrap()
+                .as_deref(),
+            Some("4.5")
+        );
     }
 
     #[test]
