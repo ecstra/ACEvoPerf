@@ -11,6 +11,10 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
+## Acked
+
+- [BUILD-013](BUILD-013-bring-the-mod-s-patches-to-0-10-2.md), the hang guard, the pool capture and the exit summary work on 0.10.2+release.122 again, through a table of patch spots per game build
+
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates

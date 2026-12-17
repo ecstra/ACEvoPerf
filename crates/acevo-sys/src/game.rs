@@ -2,53 +2,106 @@
 //! address is an RVA from the exe's base. Nothing here checks itself, so
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
-/// 0.10.1+release.112.
-pub mod v0_10_1 {
+/// The patch spots of one game build, each read from that build's exe.
+pub struct Build {
+    /// The build's name, as the exe writes it.
+    pub name: &'static str,
     /// The exe's link time stamp.
-    pub const EXE_STAMP: u32 = 0x6B1B_DFE2;
+    pub stamp: u32,
 
-    /// In the texture tile pool's slot loop (RVA `0x1E82A10`), the loading
-    /// of the yield context and the call to the fiber yield through its
-    /// thunk, `mov rax,[rbp+58h]`, `mov rcx,[rax+8]`, `call`.
-    pub const SLOT_WAIT_YIELD: usize = 0x1E8_2BC5;
-    pub const SLOT_WAIT_YIELD_BYTES: [u8; 13] = [
+    /// In the texture tile pool's slot loop, the loading of the yield
+    /// context and the call to the fiber yield through its thunk,
+    /// `mov rax,[rbp+58h]`, `mov rcx,[rax+8]`, `call`.
+    pub slot_wait_yield: usize,
+    pub slot_wait_yield_bytes: [u8; 13],
+    /// The thunk the call goes to, which jumps to the yield.
+    pub yield_thunk: usize,
+
+    /// The loop's head, which leaves the loop on a set cancel flag, with
+    /// `SLOT_WAIT_FLAG_CHECK_BYTES` there.
+    pub slot_wait_flag_check: usize,
+    /// The loop's take from the pool, with `SLOT_WAIT_POOL_READ_BYTES` there.
+    pub slot_wait_pool_read: usize,
+
+    /// The renderer handing itself (`rcx`) and the mesh streamer's budget
+    /// block (`r8`) to the pool sizing, `lea r8,[r15+13B8h]`,
+    /// `lea rdx,[r15+1190h]`, `mov rcx,[r15+8]`, `call`.
+    pub pool_sizing_handoff: usize,
+    pub pool_sizing_handoff_bytes: [u8; 23],
+    /// The thunk the call goes to, which jumps to the sizing.
+    pub pool_sizing_thunk: usize,
+
+    /// The game's `tile_pool_mb` setting, an `i32` the game reads when it
+    /// makes the tile pool, 0 for its own sizing.
+    pub tile_pool_mb_setting: usize,
+}
+
+/// Where the call starts in the slot wait's yield run.
+pub const SLOT_WAIT_YIELD_CALL_AT: usize = 8;
+/// `movzx ecx,byte ptr [rdi]`, `nop`, `test cl,cl`, `jne`.
+pub const SLOT_WAIT_FLAG_CHECK_BYTES: [u8; 8] = [0x0F, 0xB6, 0x0F, 0x90, 0x84, 0xC9, 0x0F, 0x85];
+/// `mov rcx,[r14+0D3C0h]`, which shows `r14` holds the streaming object.
+pub const SLOT_WAIT_POOL_READ_BYTES: [u8; 7] = [0x49, 0x8B, 0x8E, 0xC0, 0xD3, 0x00, 0x00];
+/// Where the call starts in the pool sizing handoff.
+pub const POOL_SIZING_CALL_AT: usize = 18;
+
+/// 0.10.1+release.112, its slot loop at RVA `0x1E82A10`, the yield at
+/// `0x2A78B10` and the pool sizing at `0x1ED5E50`.
+pub const V0_10_1: Build = Build {
+    name: "0.10.1+release.112",
+    stamp: 0x6B1B_DFE2,
+    slot_wait_yield: 0x1E8_2BC5,
+    slot_wait_yield_bytes: [
         0x48, 0x8B, 0x45, 0x58, 0x48, 0x8B, 0x48, 0x08, 0xE8, 0x64, 0xD7, 0x2F, 0xFE,
-    ];
-    /// Where the call starts in that run.
-    pub const SLOT_WAIT_YIELD_CALL_AT: usize = 8;
+    ],
+    yield_thunk: 0x18_0336,
+    slot_wait_flag_check: 0x1E8_2B50,
+    slot_wait_pool_read: 0x1E8_2B66,
+    pool_sizing_handoff: 0x1F5_8E68,
+    pool_sizing_handoff_bytes: [
+        0x4D, 0x8D, 0x87, 0xB8, 0x13, 0x00, 0x00, 0x49, 0x8D, 0x97, 0x90, 0x11, 0x00, 0x00, 0x49,
+        0x8B, 0x4F, 0x08, 0xE8, 0x77, 0x86, 0x14, 0xFE,
+    ],
+    pool_sizing_thunk: 0xA_14F6,
+    tile_pool_mb_setting: 0x720_3520,
+};
 
-    /// The thunk the call goes to, which jumps to the yield at RVA
-    /// `0x2A78B10`.
-    pub const YIELD_THUNK: usize = 0x18_0336;
+/// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
+/// whole, its yield at `0x2A96250` and the pool sizing at `0x1EF3710`.
+pub const V0_10_2: Build = Build {
+    name: "0.10.2+release.122",
+    stamp: 0x6B22_C5E3,
+    slot_wait_yield: 0x1EA_0485,
+    slot_wait_yield_bytes: [
+        0x48, 0x8B, 0x45, 0x58, 0x48, 0x8B, 0x48, 0x08, 0xE8, 0xFF, 0x11, 0x2E, 0xFE,
+    ],
+    yield_thunk: 0x18_1691,
+    slot_wait_flag_check: 0x1EA_0410,
+    slot_wait_pool_read: 0x1EA_0426,
+    pool_sizing_handoff: 0x1F7_65F8,
+    pool_sizing_handoff_bytes: [
+        0x4D, 0x8D, 0x87, 0xB8, 0x13, 0x00, 0x00, 0x49, 0x8D, 0x97, 0x90, 0x11, 0x00, 0x00, 0x49,
+        0x8B, 0x4F, 0x08, 0xE8, 0x76, 0xB6, 0x12, 0xFE,
+    ],
+    pool_sizing_thunk: 0xA_1C85,
+    tile_pool_mb_setting: 0x722_A760,
+};
 
-    /// The loop's head, `movzx ecx,byte ptr [rdi]`, `nop`, `test cl,cl`,
-    /// `jne`, which leaves the loop on a set cancel flag.
-    pub const SLOT_WAIT_FLAG_CHECK: usize = 0x1E8_2B50;
-    pub const SLOT_WAIT_FLAG_CHECK_BYTES: [u8; 8] =
-        [0x0F, 0xB6, 0x0F, 0x90, 0x84, 0xC9, 0x0F, 0x85];
+/// Every build the mod holds patch spots for.
+pub const BUILDS: [&Build; 2] = [&V0_10_1, &V0_10_2];
 
-    /// The loop's take from the pool, `mov rcx,[r14+0D3C0h]`, which shows
-    /// `r14` holds the streaming object.
-    pub const SLOT_WAIT_POOL_READ: usize = 0x1E8_2B66;
-    pub const SLOT_WAIT_POOL_READ_BYTES: [u8; 7] = [0x49, 0x8B, 0x8E, 0xC0, 0xD3, 0x00, 0x00];
+/// The patch spots of the build with `stamp`, where the mod holds them.
+pub fn build(stamp: u32) -> Option<&'static Build> {
+    BUILDS.into_iter().find(|build| build.stamp == stamp)
+}
 
+/// Where the game's structures keep what the mod reads, the same on every
+/// build above, since 0.10.2's code reads them through the same
+/// instructions as 0.10.1's.
+pub mod layout {
     /// In the streaming object, the pointer to the renderer's frame counter,
     /// which picks the list a freed slot waits in until its frame comes round.
     pub const FRAME_COUNTER_POINTER: usize = 0xC0_D6A8;
-
-    /// The renderer handing itself (`rcx`) and the mesh streamer's budget
-    /// block (`r8`) to the pool sizing at RVA `0x1ED5E50`,
-    /// `lea r8,[r15+13B8h]`, `lea rdx,[r15+1190h]`, `mov rcx,[r15+8]`,
-    /// `call`.
-    pub const POOL_SIZING_HANDOFF: usize = 0x1F5_8E68;
-    pub const POOL_SIZING_HANDOFF_BYTES: [u8; 23] = [
-        0x4D, 0x8D, 0x87, 0xB8, 0x13, 0x00, 0x00, 0x49, 0x8D, 0x97, 0x90, 0x11, 0x00, 0x00, 0x49,
-        0x8B, 0x4F, 0x08, 0xE8, 0x77, 0x86, 0x14, 0xFE,
-    ];
-    /// Where the call starts in that run.
-    pub const POOL_SIZING_CALL_AT: usize = 18;
-    /// The thunk the call goes to, which jumps to the sizing.
-    pub const POOL_SIZING_THUNK: usize = 0xA_14F6;
 
     /// In the renderer, the pointer to the streaming object.
     pub const RENDERER_STREAMING: usize = 0x10;
@@ -61,8 +114,4 @@ pub mod v0_10_1 {
     /// In the mesh streamer's budget block, the budget in bytes the sizing
     /// stores.
     pub const MESH_BUDGET: usize = 0x98;
-
-    /// The game's `tile_pool_mb` setting, an `i32` the game reads when it
-    /// makes the tile pool, 0 for its own sizing.
-    pub const TILE_POOL_MB_SETTING: usize = 0x720_3520;
 }

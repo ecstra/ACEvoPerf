@@ -12,10 +12,16 @@ pub struct KnownBuild {
 }
 
 /// Every build the mod has been read against.
-pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
-    stamp: 0x6B1B_DFE2,
-    name: "0.10.1+release.112",
-}];
+pub const KNOWN_BUILDS: &[KnownBuild] = &[
+    KnownBuild {
+        stamp: 0x6B1B_DFE2,
+        name: "0.10.1+release.112",
+    },
+    KnownBuild {
+        stamp: 0x6B22_C5E3,
+        name: "0.10.2+release.122",
+    },
+];
 
 /// Why a header held no time stamp.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -147,6 +153,11 @@ mod tests {
     #[test]
     fn knows_0_10_1() {
         assert_eq!(known_build(0x6B1B_DFE2), Some("0.10.1+release.112"));
+    }
+
+    #[test]
+    fn knows_0_10_2() {
+        assert_eq!(known_build(0x6B22_C5E3), Some("0.10.2+release.122"));
     }
 
     #[test]

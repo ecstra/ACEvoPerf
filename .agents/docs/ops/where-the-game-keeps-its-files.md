@@ -14,7 +14,7 @@ Facts a session needs about the game's install, its package, its settings and it
 
 - The app id is 3058630, its name `Assetto Corsa EVO` and its install folder `Assetto Corsa EVO`.
 - The game folder is `<Steam library>\steamapps\common\Assetto Corsa EVO`.
-- Steam's manifest is `<Steam library>\steamapps\appmanifest_3058630.acf`. Its `buildid` is Steam's own build number, 27315482 for 0.10.1, not the game's build string. The install takes about 106 GB.
+- Steam's manifest is `<Steam library>\steamapps\appmanifest_3058630.acf`. Its `buildid` is Steam's own build number, 27315482 for 0.10.1 and 27449094 for 0.10.2, not the game's build string. The install takes about 106 GB.
 - Steam keeps a shader cache for the app in `<Steam library>\steamapps\shadercache\3058630\`, with the folders `nvidiav1`, `fozpipelinesv6`, `fozmediav1` and `DXVK_state_cache`.
 - Verifying the game's files in Steam puts the game's own `dstorage.dll` back, which is how the mod is uninstalled. A game update that ships a `dstorage.dll` replaces the mod. The 0.9.1 update did not.
 - Under Proton the user data sits inside the prefix, at `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/Saved Games/ACE`, going by Proton's usual layout. Not checked on a Linux machine.
@@ -25,7 +25,7 @@ The folder is flat, with no subfolders.
 
 | File | What it is | On 0.10.1 |
 |---|---|---|
-| `AssettoCorsaEVO.exe` | the game, Direct3D 12 only | 112.5 MB, build `0.10.1+release.112`, stamp `0x6B1BDFE2` |
+| `AssettoCorsaEVO.exe` | the game, Direct3D 12 only | 112.5 MB, build `0.10.1+release.112`, stamp `0x6B1BDFE2`. On 0.10.2, 112.7 MB, build `0.10.2+release.122`, stamp `0x6B22C5E3` |
 | `content.kspkg` | every asset in one package | 98.2 GiB |
 | `dstorage.dll` | Microsoft's DirectStorage forwarder, the file the mod replaces | 1.2.3, file version 1.2.2407.1501, 206,880 bytes |
 | `dstoragecore.dll` | the DirectStorage runtime, which the exe loads by name | 1.2.3 |

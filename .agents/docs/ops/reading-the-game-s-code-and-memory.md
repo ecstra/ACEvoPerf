@@ -2,7 +2,7 @@
 name: reading-the-game-s-code-and-memory
 kind: doc
 description: how the debugger and acevo-tools read a hung game, a dump and the exe, as the hang and the pool sizing were read
-updated: 2026-12-16
+updated: 2026-12-17
 links: [docs/ops/measuring.md, bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md]
 author: ecstra
 editor: ecstra
@@ -45,3 +45,17 @@ How the game's code and memory are read when a bug needs it, as the hang after f
 - The hang after free roam, a wait between the game thread and a terrain task, in BUG-001.
 - How the game sizes its pools, the 100 MB dead zone and the `tile_pool_mb` setting, in BUG-002.
 - The offsets in `crates/acevo-sys/src/game.rs`, each with the bytes it was read from.
+
+## Bringing the patches to a new build
+
+0.10.2 was the first, on 2026-12-17, and took these steps.
+
+1. `acevo-tools exe stamp` names the new build, and `exe strings +release.` gives its name, such as `0.10.2+release.122`.
+2. Each patch spot is searched for in the new exe by the bytes it holds, with the four bytes of every call's target as wildcards, since those change whenever the code moves. A spot found once, at the same distances from its neighbours as on the last build, is the same code moved whole. On 0.10.2 the slot wait's flag check, pool read and yield sat 0x16 and 0x75 apart as on 0.10.1, and the pool sizing handoff kept every byte but its call target.
+3. A thunk is read off its call, the call's address plus five plus its signed four byte offset, and `exe bytes <thunk> 5` shows the jump there.
+4. A setting the mod writes, such as `tile_pool_mb`, comes from `exe flag <name>`, which names where it keeps its value.
+5. The game's structure offsets hold where the new code reads them through the same instructions, such as `mov rcx,[rdi+0C0D6A8h]` for the frame counter's pointer.
+6. The new build gets its own `Build` table in `crates/acevo-sys/src/game.rs` and its name in `KNOWN_BUILDS` in `crates/acevo-core/src/game_build.rs`. The tests hold the two lists to the same builds and every table's calls to its own thunks.
+7. The owner's launch on the new build shows the patches installing in the log.
+
+The search in step 2 was a one off script over the exe, and the port command TODO-005 names is to do it from each spot's anchors.

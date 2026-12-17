@@ -1,5 +1,5 @@
-//! The texture tile pool's slot wait in 0.10.1. A texture load takes tiles
-//! from the pool in a loop at RVA `0x1E82A10`, and where the pool is full
+//! The texture tile pool's slot wait, at each known build's own spots. A
+//! texture load takes tiles from the pool in a loop, and where the pool is full
 //! it yields its fiber and tries again, until a cancel flag its caller
 //! passed is set. Freed tiles come back only as the game thread draws
 //! frames, so a wait the game thread itself waits on never ends (BUG-001).
@@ -10,7 +10,7 @@ mod stub;
 
 use std::sync::OnceLock;
 
-use acevo_sys::game::v0_10_1 as build;
+use acevo_sys::game::{self, layout};
 
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, redirect_call};
@@ -28,7 +28,7 @@ impl SlotWait {
     /// draws frames.
     pub fn frame_counter(&self) -> Option<u32> {
         let mut pointer = [0; size_of::<usize>()];
-        let at = self.streamer.checked_add(build::FRAME_COUNTER_POINTER)?;
+        let at = self.streamer.checked_add(layout::FRAME_COUNTER_POINTER)?;
         if !process::read_memory(at, &mut pointer) {
             return None;
         }
@@ -58,7 +58,7 @@ pub enum InstallError {
     NoImage,
     #[error("the exe's build stamp could not be read")]
     NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not 0.10.1's")]
+    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
     OtherBuild(u32),
     #[error("the slot wait is already watched")]
     AlreadyInstalled,
@@ -79,32 +79,27 @@ pub struct Installed {
 pub fn install(policy: Policy) -> Result<Installed, InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
-    if stamp != build::EXE_STAMP {
-        return Err(InstallError::OtherBuild(stamp));
-    }
+    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
     image.check(&[
-        (build::SLOT_WAIT_YIELD, &build::SLOT_WAIT_YIELD_BYTES),
+        (build.slot_wait_yield, &build.slot_wait_yield_bytes),
         (
-            build::SLOT_WAIT_FLAG_CHECK,
-            &build::SLOT_WAIT_FLAG_CHECK_BYTES,
+            build.slot_wait_flag_check,
+            &game::SLOT_WAIT_FLAG_CHECK_BYTES,
         ),
-        (
-            build::SLOT_WAIT_POOL_READ,
-            &build::SLOT_WAIT_POOL_READ_BYTES,
-        ),
+        (build.slot_wait_pool_read, &game::SLOT_WAIT_POOL_READ_BYTES),
     ])?;
     if POLICY.set(policy).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
     let original = image
-        .address(build::YIELD_THUNK)
+        .address(build.yield_thunk)
         .ok_or(PatchError::OutOfReach)?;
     let callback = on_slot_wait as extern "system" fn(usize, usize, usize);
     let cave = Cave::reserve(image, stub::CAVE_LEN)?;
     cave.fill(&stub::cave(callback as usize, original))?;
     let unwind_registered = cave.register_unwind(stub::FUNCTION_ENTRY_AT);
-    let call = build::SLOT_WAIT_YIELD + build::SLOT_WAIT_YIELD_CALL_AT;
-    redirect_call(image, call, build::YIELD_THUNK, cave.address())?;
+    let call = build.slot_wait_yield + game::SLOT_WAIT_YIELD_CALL_AT;
+    redirect_call(image, call, build.yield_thunk, cave.address())?;
     Ok(Installed { unwind_registered })
 }
 
@@ -127,10 +122,66 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_build_with_patch_spots_is_a_known_build_by_the_same_name() {
+        for build in game::BUILDS {
+            assert_eq!(
+                acevo_core::game_build::known_build(build.stamp),
+                Some(build.name)
+            );
+        }
+        assert_eq!(
+            game::build(0x6B22_C5E3).map(|build| build.name),
+            Some("0.10.2+release.122")
+        );
+        assert_eq!(
+            game::build(0x6B1B_DFE2).map(|build| build.name),
+            Some("0.10.1+release.112")
+        );
+        assert!(game::build(0x6A9E_C72A).is_none());
+    }
+
+    #[test]
+    fn each_build_s_calls_land_on_its_own_thunks() {
+        let lands = |at: usize, bytes: &[u8], call_at: usize| {
+            let rel: [u8; 4] = bytes[call_at + 1..call_at + 5].try_into().unwrap();
+            assert_eq!(bytes[call_at], 0xE8, "a call at {at:#x}");
+            (at + call_at + 5).wrapping_add_signed(i32::from_le_bytes(rel) as isize)
+        };
+        for build in game::BUILDS {
+            assert_eq!(
+                lands(
+                    build.slot_wait_yield,
+                    &build.slot_wait_yield_bytes,
+                    game::SLOT_WAIT_YIELD_CALL_AT
+                ),
+                build.yield_thunk,
+                "{}",
+                build.name
+            );
+            assert_eq!(
+                lands(
+                    build.pool_sizing_handoff,
+                    &build.pool_sizing_handoff_bytes,
+                    game::POOL_SIZING_CALL_AT
+                ),
+                build.pool_sizing_thunk,
+                "{}",
+                build.name
+            );
+            assert_eq!(
+                build.slot_wait_pool_read - build.slot_wait_flag_check,
+                0x16,
+                "{}",
+                build.name
+            );
+        }
+    }
+
+    #[test]
     fn the_frame_counter_is_read_through_the_streaming_object() {
         let counter: u32 = 0x73BC;
-        let mut object = vec![0_u8; build::FRAME_COUNTER_POINTER + 8];
-        object[build::FRAME_COUNTER_POINTER..]
+        let mut object = vec![0_u8; layout::FRAME_COUNTER_POINTER + 8];
+        object[layout::FRAME_COUNTER_POINTER..]
             .copy_from_slice(&(&raw const counter).addr().to_le_bytes());
         let wait = SlotWait {
             flag: 0,
