@@ -72,11 +72,42 @@ The two terrain rows above knew beforehand which tiles matter. This one does not
 ## Looked at and set aside
 
 - Mesh shaders and one draw per cluster gain only below about one pixel per triangle, and one draw per cluster lost time on an RX 7600.
-- A visibility buffer won 4.3 against 6.4 ms on an RTX 3070, but it means replacing every material shader.
+- A visibility buffer for the whole scene won 4.3 against 6.4 ms on an RTX 3070, but it means replacing every material shader. One for the plants alone is a lead, under the second round below.
 - Coarser shading of the main pass has little to take, since its cost is vertices.
 - Dropping the depth pass is out, since the main pass tests for equal depth.
 - Empty draws, barriers and merged draws hold about 0.7 ms between them, and no source gained from cleaning them up.
 - FP16, cached sun shadows, ambient occlusion and the driver level methods are too small here.
+
+## The second round, from the best games and the modders
+
+Three more searches on 2026-12-22, over id Software, Valve, Guerrilla, Ubisoft and others, over Minecraft shader authors and modders, and over best practice for the first two fixes. Most famous gains outside cut pixel or CPU work, which does little for a frame held back by geometry. These are the leads that are new.
+
+| Lead | What it could give | Where the number comes from |
+|---|---|---|
+| Corners shared in the main pass too, with the shading direction taken from each triangle's first corner | 0.5 ms at most, on top of every fix above | Measured in the replay for time only, 3.34 to 2.86 ms of main pass. It needs our own plant shaders, and it is lossless only if the wind leaves the direction equal across a triangle |
+| A visibility buffer for the plants alone, so each visible plant pixel is shaded once in compute | About 1 ms of the main pass, overlapping the triangle culling | Estimate. Horizon Forbidden West saved 1.4 ms on PS5 at 4K with the same two passes as ours, and DOOM The Dark Ages went from 6.4 to 3.9 ms on Series X |
+| Culling in two phases, what last frame's depth hides is tested again against this frame's | Safety first, then the margin can go | No margin with a finer depth level took the frame from 13.77 to 13.51 ms in the replay. Ubisoft paid 0.3 to 0.4 ms for the second phase on Xbox One |
+| Shadow casters skipped where their shadow meets nothing visible | A few tenths of the 1 ms of sun shadows | Estimate. Assassin's Creed Unity dropped 30 to 80 percent of shadow triangles |
+| Terrain split into smaller patches, with slopes that face away dropped | Part of the 137 tiles kept where 22 show | Far Cry 5 does all its terrain culling in about 0.1 ms. A finer depth level alone kept 120 |
+| Longer cloud steps through empty air | 0.1 to 0.2 ms | Estimate. Skyrim Community Shaders went from 0.80 to 0.60 ms on an RX 9070 XT |
+| Small objects dropped by their size on screen in shadows, probe and mirrors | Unknown, and it changes the picture | BeamNG does it, without numbers |
+
+- The triangle culling at rank 6 may give less than its estimate, since back faces were the largest share elsewhere and leaves have two sides.
+- DOOM Eternal and Horizon both keep their depth pass, and Ubisoft and Capcom build on occlusion first, which backs the order here.
+- Valve plans for 10 of 11.1 ms and tunes the worst fifth of its views. For 80 fps that habit means aiming at about 11.3 ms.
+
+## Rules the plan for the first two fixes has to follow
+
+- Draw when in doubt, and that covers boxes that touch the near plane, boxes too large for the coarsest depth level, boxes outside last frame's view, and the first frame after a load, a teleport, a camera cut or a new resolution.
+- Test old depth with the old camera. The matrix the game gives its culling shader for this matches last frame's camera and not this frame's, so the same bindings are enough.
+- A margin in metres covers depth alone. A camera that moves sideways uncovers things no margin protects, and a parked frame cannot show it, so wrong culls are counted while driving.
+- Things that move get a box stretched by their movement, or are never culled on old depth. A car at 300 km/h moves 1.4 m a frame at 60 fps.
+- Never cull a shadow caster for being hidden from the camera, and never use the main view's depth for the probe or the mirror.
+- Terrain keeps its big box until its heights have loaded, and its range covers the shared edges.
+- Match the game's shader by all of its bytes, keep the game's own as the way back, swap when it is bound, use the game's own root signature, and never touch the calls that load cached pipelines.
+- Assume no wave size, and prove it on AMD and through Proton apart. Ship signed shaders, since Proton does not check the signature.
+- Prove it with the depth equal on every pixel, the colours within what two unchanged runs differ by, and the worst part of the screen looked at by itself. Time it in alternating blocks.
+- Test a forest crest, the Nürburgring, high speed, a fast look around, camera changes, a teleport, replays, photo mode, narrow views, the mirror and a low sun.
 
 ## What stands in the way
 
@@ -97,3 +128,14 @@ The two terrain rows above knew beforehand which tiles matter. This one does not
 - meshoptimizer's cluster speed: https://zeux.io/2025/09/30/billions-of-triangles-in-minutes/
 - Forza Motorsport 7's proxies: https://simplygon.com/posts/5f1e97cd-b9e9-4746-b669-d6d6e893b662
 - Skyrim Community Shaders' grass culling, done from outside a game: https://github.com/community-shaders/skyrim-community-shaders/pull/2614
+- Horizon Forbidden West's plants: https://d3d3g8mu99pzk9.cloudfront.net/JamesMcLaren/AdventuresWithDeferred_McLaren_James.pptx
+- DOOM The Dark Ages: http://web.archive.org/web/20260725105153/https://static.graphicsprogrammingconference.com/public/2025/slides/visibility-buffer-and-deferred-rendering-in-doom/Lazarek-Hammer-visibility-buffer-and-deferred-rendering-in-doom-the-dark-ages.pdf
+- Assassin's Creed Unity's two phases and shadow culling: https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf
+- Nanite's two phases: https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf
+- Far Cry 5's terrain: https://media.gdcvault.com/gdc2018/presentations/TerrainRenderingFarCry5.pdf
+- CDLOD, terrain bounds by height range: https://aggrobird.com/files/cdlod_latest.pdf
+- meshoptimizer, whose index buffers for first corner data suit the shared corners: https://github.com/zeux/meshoptimizer/blob/master/src/meshoptimizer.h
+- Clouds in Skyrim Community Shaders: https://github.com/community-shaders/skyrim-community-shaders/pull/3357
+- Valve on frame budgets: https://media.steampowered.com/apps/valve/2016/Alex_Vlachos_Advanced_VR_Rendering_Performance_GDC2016.pdf
+- Swapping a shader when it is bound: https://reshade.me/forum/addons-discussion/8717-replace-shader-during-gameplay
+- Wave operations: https://github.com/microsoft/DirectXShaderCompiler/wiki/Wave-Intrinsics
