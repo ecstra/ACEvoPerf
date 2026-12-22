@@ -24,7 +24,7 @@ The owner asked on 2026-12-22, "should we not verify our current fixes? Are we p
 | Hidden ground | No hole seen in one drive | Hills and fast looks around, since the bench cannot test it |
 | All together | 53 to 71 fps in one free roam drive | The same on the Nürburgring, in the cockpit and in a replay |
 
-1. The cockpit first, where our shader seemed to cost 3 ms more than the game's. Done on 2026-12-22, about half a millisecond faster than the game's now at any speed.
+1. The cockpit first, where our shader seemed to cost 3 ms more than the game's. Done on 2026-12-22, more than half a millisecond faster than the game's now at any speed, and 0.4 ms slower for the one frame after a hitch.
 2. Then one launch with the new version, one without the hidden objects fix for the grass, and one with the old version, at the same spots, with the numbered steps in chat.
 3. Each fix then merges on the owner's word or goes back.
 

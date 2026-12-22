@@ -108,13 +108,13 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 
 | Cockpit, the camera's step | The game | Ours before | Ours now |
 |---|---|---|---|
-| 0.5 m, 108 km/h at 60 fps | 10.1 ms | 9.3 ms | 9.5 ms |
-| 1 m, 216 km/h | 10.1 ms | 10.2 ms | 9.4 ms |
-| 2 m | 10.3 ms | 11.9 ms | 9.8 ms |
-| 9.7 m, after a hitch | 10.1 ms | 13.1 ms | 10.1 ms |
+| 0.5 m, 108 km/h at 60 fps | 10.1 to 10.5 ms | 9.3 ms | 9.5 to 9.8 ms |
+| 1 m, 216 km/h | 10.1 to 10.5 ms | 10.2 ms | 9.6 ms |
+| 2 m | 10.3 ms | 11.9 ms | 9.7 ms |
+| 9.7 m, the frame after a hitch | 10.1 ms | 13.1 ms | 10.5 ms |
 
-- The last three rows of the last column were taken with the rule's first draft, before the check for a turning head was in it.
-- These are the times of the quarter of rounds that ran fastest, since the card's clock jumps by 1 to 2 ms between rounds. The first two columns move by up to 0.3 ms from run to run, so 9.3 and 9.5 are the same.
+- These are the times of the quarter of rounds that ran fastest, since the card's clock jumps by 1 to 2 ms between rounds. They still move by up to 0.4 ms from run to run, so 9.3 and 9.5 are the same.
+- Right after a hitch ours stays 0.4 ms behind, for that one frame. The picture had turned by 0.4 degrees there, and the cover has to hold for a turned head too.
 - 2026-12-22, found by the tests for the cockpit. A cover the camera had passed since the last frame still hid what was behind it for a frame. It no longer does. Eleven parts of the two rules were broken on purpose, one at a time, and the tests caught each.
 - The distant grass the owner saw loading in on the first drive with the fixes, and not with the old version, is not explained. No frame of the bench shows it. It needs a look in the game, with the shader on and off at one spot.
 
