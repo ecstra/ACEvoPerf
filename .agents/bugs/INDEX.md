@@ -19,6 +19,8 @@ Built by the brain tool from the folder it lists.
 - [BUG-003](BUG-003-free-roam-runs-slow-on-the-first-visit-after-a-race.md), free roam right after a race ran 30 to 40 fps, and the next visit through the menu ran 60 to 70, with memory and pools the same in both
 - [BUG-004](BUG-004-the-terrain-shows-through-the-road-in-free-roam.md), patches of blurry ground show over the road surface in free roam, with stepped edges, at the 21:14 roundabout
 - [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the game crashed with a reset of the graphics card 12 ms after it put the desktop's resolution back, seconds after a change to 1280x720
+- [BUG-007](BUG-007-dark-smudges-surround-things-in-front-of-a-wall.md), in free roam a soft dark veil surrounds vents, pillars, sign posts and the wiper, with and without the mod's changes
+- [BUG-008](BUG-008-textures-sharpen-late-and-shift-sideways-in-free-roam.md), shading and textures become clear only when near, and shift a little to the left or right as they do, with and without the mod's changes
 
 ## Fixed
 

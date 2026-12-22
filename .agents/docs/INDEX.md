@@ -43,6 +43,7 @@ Built by the brain tool from the folder it lists.
 - [speed-beyond-the-render-frame](research/speed-beyond-the-render-frame.md), leads outside the GPU frame, on full grids, heat, loading, joins, stutters, memory and pacing, with how to measure each on EVO first
 - [staying-working-across-game-updates](research/staying-working-across-game-updates.md), how long lived mods survive frequent game updates and tell players when they cannot, and the mechanism recommended for ACEvoPerf, from the 2026-12-16 research
 - [streaming-ahead-of-the-car](research/streaming-ahead-of-the-car.md), the road and racing line data the game ships, where a predicted position could enter its streamers, and what that fixes, from the 2026-12-16 research
+- [the-four-fixes-in-the-game-2026-12-22](research/the-four-fixes-in-the-game-2026-12-22.md), the first drives with the pool, decompression, culling and ground changes against the old version the same day, free roam from 53 to 71 fps, one crash not yet explained
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
 - [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
 - [visual-upgrades-for-later](research/visual-upgrades-for-later.md), which upgrades to the game's look a mod could add from outside, what they cost and what Custom Shaders Patch and others teach, kept for after 80 fps
