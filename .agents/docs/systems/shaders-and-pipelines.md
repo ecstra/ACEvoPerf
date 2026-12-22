@@ -2,7 +2,7 @@
 name: shaders-and-pipelines
 kind: doc
 description: where the game's 1,619 shaders live, what dxcompiler.dll really does, how pipelines are built at startup and during play, and what a replaced shader needs, read on 0.10.1
-updated: 2026-12-16
+updated: 2026-12-22
 links: [docs/research/performance-leads-on-0-10-1.md, docs/ops/where-the-game-keeps-its-files.md]
 author: ecstra
 editor: ecstra
@@ -36,6 +36,15 @@ Read from the 0.10.1 exe, stamp `0x6B1BDFE2`, and the game's files on 2026-12-16
 - Five launches on 2026-12-13 logged `PSO Cache: preload completed, 557 PSOs in cache (557 compiled)` after 14.7, 24.7, 25.4, 28.4 and 29.6 s with warm caches, 27 to 53 ms a pipeline. Epic puts a warm NVIDIA cache hit at a few milliseconds, so either the driver cache misses or something serial is slow.
 - The file grew from 557 to 571 keys in one evening, so 14 pipelines were first built during play, roughly 50 ms each at the preload's rate.
 - The game ships no Agility SDK, so Windows' own D3D12 runtime runs. It reported SDK version 616 on the reference machine.
+
+## How 0.10.2 hands a shader to its pipeline
+
+Read from the 0.10.2 exe, stamp `0x6B22C5E3`, on 2026-12-22, for the compute shader that picks what the main view draws.
+
+- One function builds each compute pipeline from a description it fills piece by piece. At `0x21360B8` it loads the shader's length, 24,760 bytes, into `r8` and its place, RVA `0x3735C50`, into `rdx`, and calls `0x2077FC0` with the description in `rcx`. That call only notes the pointer and the length as the compute shader's part, with no copy and no look inside.
+- The root signature comes from a table of the game's own, and the pipeline is made right after through `CreatePipelineState` at `0x206A7D0`. No name inside the shader is ever read there, so a replacement has to match the registers and the layouts alone.
+- This runs each time a renderer is built, at startup and on every graphics change.
+- The mod points that one call at a stub that loads its own shader's place and length and jumps on. `acevo-sys` holds the place per build as `culling_shader`, `acevo-hook` the stub as `shader_handover`, and `acevo-culling` the shader.
 
 ## What a replaced shader needs
 

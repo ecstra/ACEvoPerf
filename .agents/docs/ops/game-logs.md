@@ -2,7 +2,7 @@
 name: game-logs
 kind: doc
 description: where the game keeps its logs and which lines matter, checked on 0.10.1, and how the mod's own log reads
-updated: 2026-12-17
+updated: 2026-12-22
 links: []
 author: ecstra
 editor: ecstra
@@ -59,7 +59,7 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   log is written over the old one and its first line says so.
 - Every line reads `[HH:MM:SS.mmm] <level> [<feature>] <message>`. The level is `info`, `warning` or
   `error`. The feature names the part that wrote it, `mod` for the load, the header and the summary,
-  `dstorage` for the DirectStorage calls, `tile-wait`, `pool-sizing`, `decompression`, `diag` in a development build, and `log` for
+  `dstorage` for the DirectStorage calls, `tile-wait`, `pool-sizing`, `culling`, `decompression`, `diag` in a development build, and `log` for
   the log's own lines.
 - It opens with a header from `[mod]`. First come the mod's version and the commit it was built
   from, then the game build and the exe's stamp, then the system, then one line per hardware GPU with

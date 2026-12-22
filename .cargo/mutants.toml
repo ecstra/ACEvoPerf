@@ -43,6 +43,15 @@ exclude_globs = [
   # the call into DirectStorage that gives the decompression memory back,
   # beside builds.rs, which its tests run
   "crates/acevo-decompression/src/lib.rs",
+  # the pointing of the game's call at our shader, beside
+  # shader_handover/stub.rs, which its tests run
+  "crates/acevo-hook/src/shader_handover.rs",
+  # the culling shader's install, beside the shader itself, whose tests run it
+  # on Windows' software graphics card
+  "crates/acevo-culling/src/lib.rs",
+  # that software graphics card, which only the shader's tests call and no
+  # build of the mod holds
+  "crates/acevo-hook/src/software_gpu.rs",
   # the experiment file's reading and its calls into the game and DirectStorage
   "crates/acevo-diag/src/experiment_apply.rs",
   # the tools' command line entry, which hands the parsed command on and does

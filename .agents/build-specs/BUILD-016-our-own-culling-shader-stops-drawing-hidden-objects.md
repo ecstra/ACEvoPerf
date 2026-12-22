@@ -21,9 +21,9 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - The shader keeps the game's inputs and outputs, and every rule but the depth test is the game's own, the view, the distances, the detail levels, the fading, the density and the cars' surroundings.
 - An object is hidden when everything in front of it is nearer by more than 3 m and 1 percent, compared in metres. The 3 m keep a car that moves away from hiding behind its own last place.
 - The test reads a depth level four times finer than the game's, so a gap beside an object hides less.
-- The depth was drawn from where the camera was a frame ago. Where the camera moved, the shader follows the lines of sight from the camera's new place to the object's box, finds where they pass the cover, and looks there in the old depth as well. The object is hidden only when both places are covered.
-- Where the camera turned, an object whose box reaches past the edge of last frame's view is drawn.
-- An object is drawn whenever the test cannot be sure. That covers a box that touches the near plane, one too large for the coarsest level, one outside last frame's view, and an entry the game marks as never hidden.
+- The depth was drawn from where the camera was a frame ago. So the shader follows the lines of sight from the camera's new place to the part of the object's box in the new picture, finds where they pass the cover, and looks there in the old depth as well. The object is hidden only when both places are covered.
+- A line of sight that comes from outside last frame's picture finds no answer there, so the object is drawn. That holds for a camera that turned, slid sideways or backed up alike.
+- An object is drawn whenever the test cannot be sure. That covers a box that touches the near plane, one outside last frame's view, an entry the game marks as never hidden, and the two eyes of a headset.
 - One log line says the shader is in place, or why not.
 
 ## Edge cases
@@ -49,38 +49,52 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - Trusting a cover nearer than 1.67 m, as the game does for a dashboard, lost 1,317 pixels in the bush at 108 km/h, so near covers get no trust.
 - The 3 m for moving cars cost nothing measurable, 1,863 draws against 1,855.
 
-| Camera's move in one frame | The game's rule, pixels missing and triangles | No care for the move | Lines of sight |
-|---|---|---|---|
-| Free roam, standing | 0, 19.9 million | 0, 9.5 million | 0, 9.0 million |
-| Free roam, 0.5 m forward, 108 km/h at 60 fps | 471, 20.0 million | 1,162, 9.5 million | 273, 11.2 million |
-| Free roam, 1.4 m forward, 300 km/h | 519, 20.1 million | 1,216, 9.7 million | 305, 11.9 million |
-| Free roam, 0.3 m sideways | 316, 19.9 million | 721, 9.5 million | 105, 12.9 million |
-| Nürburgring, 0.5 m forward | 0, 4.08 million | 0, 2.83 million | 0, 2.61 million |
-| Nürburgring, 1.4 m forward | 0, 4.06 million | 0, 2.82 million | 0, 2.68 million |
-| Nürburgring, 0.5 m forward and 2 degrees of turn | 0, 4.08 million | 2, 2.89 million | 4, 2.71 million |
+| Camera's move in one frame | The game's rule, pixels missing and triangles | Lines of sight |
+|---|---|---|
+| Free roam, standing | 0, 19.9 million | 0, 9.0 million |
+| Free roam, 0.5 m forward, 108 km/h at 60 fps | 471, 20.0 million | 273, 11.2 million |
+| Free roam, 1.4 m forward, 300 km/h | 519, 20.1 million | 305, 11.9 million |
+| Free roam, 0.5 m forward and 2 degrees of turn | 422, 20.2 million | 290, 11.4 million |
+| Free roam, 0.3 m sideways | 316, 19.9 million | 105, 13.5 million |
+| Free roam, 1.4 m backward | 504, 19.8 million | 86, 14.3 million |
+| Nürburgring, 0.5 m forward | 0, 4.08 million | 0, 2.61 million |
+| Nürburgring, 1.4 m forward | 0, 4.06 million | 0, 2.68 million |
+| Nürburgring, 0.5 m forward and 2 degrees of turn | 0, 4.08 million | 4, 2.70 million |
 
-- The free roam numbers hold the terrain's real heights too. Its depth and main pass went from 8.8 ms to 5.6 at 108 km/h and 6.1 at 300, against 4.4 standing.
+- With no care for the camera's move the free roam frame lost 1,162 pixels at 108 km/h, more than twice what the game loses.
+- The free roam numbers hold the terrain's real heights too. Its depth and main pass went from 8.8 ms to 5.6 at 108 km/h and 6.2 at 300, against 4.4 standing.
 - The pixels still missing in free roam come from leaves within a metre that the camera flies through, a case no road has. Even there it is fewer than the game loses today.
-- The weakest point is a shader of our own on cards nobody here has. It uses only what the game's shader already uses, assumes no wave size, and is stated as untested on AMD and Intel until a player's log shows it.
+- One gap stays open for a frame. Where a near and a far cover touched in the last picture and the camera's move opens a slit between them, nothing in the old depth tells of it. Only the second test of step 5 of the plan can close it.
+- The shader ships compiled. A player's machine has no compiler to rely on, and the one the game brings is from 2020. A test holds the compiled file and its source together.
+- The tests run the compiled shader itself on the software graphics card every Windows has. The rule written a second time as plain arithmetic would have proven the copy and not the shader.
+- The weakest point is a shader of our own on cards nobody here has. It uses only what the game's shader already uses, assumes no wave size, and is stated as untested on AMD and Intel until a player's log shows it. The tests ran it on two very different cards, NVIDIA's and the software one.
 
 ## Proof
 
-- `brain gates` green, with tests of the shader's depth rule as plain arithmetic, over a hidden object, one beside its cover, a car moving away, a camera moving sideways and forward, a box at the near plane and a teleport.
-- The replay of the owner's two frames, where our shader with the game's rule draws exactly what the game draws, and with our rule changes no pixel of depth.
-- A development build counts mistakes while driving. Each frame's test says what was visible in the last one, so an object the last frame left out and this one finds visible was left out wrongly. The count goes to the log every 10 s.
-- The owner's drive, shared with BUILD-014 and BUILD-015, in free roam and on the Nürburgring, with fast looks around, camera changes and a replay. No popping, no missing objects, a count of mistakes near zero, and less GPU time in the depth and main passes by our timer.
+- `brain gates` green, with tests that run the compiled shader over a hidden object, one beside its cover, a car moving away, a camera moving sideways, forward and backward, one that turns, a box at the near plane and a teleport, and over each of the game's own rules.
+- Our shader and the game's own, run on the same 300 random worlds with nothing hidden, keep the same instances with the same fading. This test reads the game's exe and runs by hand.
+- The replay of the owner's two frames, where our shader changes no pixel of depth with the camera standing.
+- The owner's drive, shared with BUILD-014 and BUILD-015, in free roam and on the Nürburgring, with fast looks around, camera changes and a replay. No popping, no missing objects, and less GPU time in the depth and main passes by our timer.
+- A few frames captured at speed in that drive, replayed against the same frame with everything drawn, so every pixel the shader lost on a real road is counted.
+
+## Changes
+
+- 2026-12-22, while building. The count of mistakes in the development build is gone. The shader would have to remember what it left out a frame ago, and the game gives it no memory that lasts, so the count needed hooks on Direct3D. Frames captured while driving answer the same question exactly, and step 10 takes the place of step 6.
+- 2026-12-22, while building. The tests found that a camera that slides or backs up could lose an object at the edge of the picture for a frame. The lines of sight now start inside the current picture alone, which closed that and took the place of two special cases.
+- 2026-12-22, while building. The depth is now turned into metres with the view's far end, 15 km, counted in. Before, 1 km read as 1,071 m.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The tests of the depth rule | | agent | pending |
-| 2 | The shader, built and signed into the mod | | agent | pending |
-| 3 | The place where the game hands its shader over, per game build | | agent | pending |
-| 4 | The feature crate and its log line | | agent | pending |
-| 5 | The replay of both frames | | agent | pending |
-| 6 | The count of mistakes in the development build | | agent | pending |
-| 7 | The docs | | agent | pending |
-| 8 | The gates green | | agent | pending |
+| 1 | The tests of the depth rule | | agent | done |
+| 2 | The shader, built and signed into the mod | | agent | done |
+| 3 | The place where the game hands its shader over, per game build | | agent | done |
+| 4 | The feature crate and its log line | | agent | done |
+| 5 | The replay of both frames | | agent | done |
+| 6 | The count of mistakes in the development build | | agent | skipped |
+| 7 | The docs | | agent | done |
+| 8 | The gates green | | agent | done |
 | 9 | The owner's drive | | agent | pending |
+| 10 | Frames captured at speed in that drive, replayed against everything drawn | | agent | pending |
 

@@ -21,6 +21,7 @@ Built by the brain tool from the folder it lists.
 
 ## ops
 
+- [building-the-culling-shader](ops/building-the-culling-shader.md), how the mod's own culling shader is compiled, signed and tested after a change to its source
 - [game-logs](ops/game-logs.md), where the game keeps its logs and which lines matter, checked on 0.10.1, and how the mod's own log reads
 - [measuring](ops/measuring.md), how to record a run with the development build and PresentMon so frame times and memory line up
 - [reading-the-game-s-code-and-memory](ops/reading-the-game-s-code-and-memory.md), how the debugger and acevo-tools read a hung game, a dump and the exe, as the hang and the pool sizing were read

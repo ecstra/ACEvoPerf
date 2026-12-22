@@ -7,7 +7,7 @@
 //! into Direct3D 12 and DirectStorage, so the owner's launch and the test
 //! run by hand against a real GPU prove it.
 
-mod com;
+pub(crate) mod com;
 mod plan;
 
 use std::ffi::c_void;
