@@ -71,8 +71,8 @@ After this the game's own sizing gets true numbers, so the pools keep their size
 | 2 | The patch spots of both sizing calls and the tally's places, per game build | | agent | skipped |
 | 3 | The feature crate with the rule, and its log lines | | agent | skipped |
 | 4 | The development build's check two seconds after a change | | agent | skipped |
-| 5 | The docs and BUG-002 | | agent | pending |
-| 6 | The gates green | | agent | pending |
+| 5 | The docs and BUG-002 | | agent | done |
+| 6 | The gates green | | agent | done |
 | 7 | The owner's drive | | agent | pending |
 | 8 | the patch spots of the five calls under Decisions, per game build | | agent | done |
 | 9 | the queue emptied after the old renderer is destroyed | | agent | done |

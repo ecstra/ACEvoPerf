@@ -59,7 +59,7 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   log is written over the old one and its first line says so.
 - Every line reads `[HH:MM:SS.mmm] <level> [<feature>] <message>`. The level is `info`, `warning` or
   `error`. The feature names the part that wrote it, `mod` for the load, the header and the summary,
-  `dstorage` for the DirectStorage calls, `tile-wait`, `diag` in a development build, and `log` for
+  `dstorage` for the DirectStorage calls, `tile-wait`, `pool-sizing`, `diag` in a development build, and `log` for
   the log's own lines.
 - It opens with a header from `[mod]`. First come the mod's version and the commit it was built
   from, then the game build and the exe's stamp, then the system, then one line per hardware GPU with

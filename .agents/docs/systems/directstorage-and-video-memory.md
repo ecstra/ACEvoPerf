@@ -85,6 +85,24 @@ under the 0.10.1 heading at the end.
   new pool sizing with a safe margin on lower end cards, a residency policy that holds back
   allocations while loading, and big RAM and VRAM savings.
 
+## How 0.10.2 sizes the pools
+
+Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
+
+- The renderer is made at `0x8FC2D0`, at startup and again on every graphics change. The function
+  empties the queue of memory to free (`0x1F23F70`), destroys the old renderer where there is one
+  (`0x1F87EE0`) and builds the new one (`0x1F7E7E0`), whose last step is the sizing (`0x1EF3710`).
+- The sizing asks `0x1EAA5B0` for the remainder, once for the meshes and once for the textures. That is
+  the first budget the game read, less 800 MB for the world, less what is in use beyond its own
+  meshes and texture tiles, and never less than 0. It answers -1 where the budget could not be asked.
+- The game keeps a tally of its memory by kind, 8 bytes each from `+0x468` of its device object, which
+  its log prints as `Memory Bucket Usages`. Kind 3 is meshes, 4 texture tiles, and `0x1A`, `0x1B` and
+  `0x2F` the debug, car and skeleton meshes. The remainder gives those five back.
+- The mesh budget is 0.4 of the remainder and at least 256 MB, the texture pool 0.4 of it between 512 MB
+  and the pool's cap, and a pool within 100 MB of the one in place is left alone.
+- `acevo-pool-sizing` corrects two mistakes in it after a graphics change (BUG-002). The old renderer
+  was still in the queue while the game counted, and the 800 MB came off for a world already loaded.
+
 Sources are the C++ mod's brain, `docs/systems/directstorage-streaming.md`,
 `docs/research/mesh-level-of-detail-2026-09-14.md` and `memory/game-requests-1gb-staging-buffer.md`.
 
