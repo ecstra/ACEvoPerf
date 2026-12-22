@@ -77,5 +77,5 @@ With BUILD-014 on, the graphics card hung on both tries when the game put the mo
 | 3 | The rule and the log lines | | agent | done |
 | 4 | The docs, BUILD-014 and BUG-006 | | agent | done |
 | 5 | The gates green | | agent | done |
-| 6 | The owner's launch | | agent | pending |
+| 6 | The owner's launch | | agent | done |
 

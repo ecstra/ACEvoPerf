@@ -136,6 +136,6 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 | 6 | The count of mistakes in the development build | | agent | skipped |
 | 7 | The docs | | agent | done |
 | 8 | The gates green | | agent | done |
-| 9 | The owner's drive | | agent | pending |
-| 10 | Frames captured at speed in that drive, replayed against everything drawn | | agent | pending |
+| 9 | The owner's drive | | agent | done |
+| 10 | Frames captured at speed in that drive, replayed against everything drawn | | agent | done |
 

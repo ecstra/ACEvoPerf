@@ -59,6 +59,15 @@ The owner asked on 2026-12-22, "should we not verify our current fixes? Are we p
 - The same change in launch 1 kept the whole pool. So the pool fix cures this way into the jam, and BUG-011 is this jam.
 - A full snapshot of the game's memory in that state lies in the session's folder as `jam.dmp`, 15 GB, for the memory step.
 
+## Launch 4, the new version with the grass fix
+
+2026-12-22, 21:10 to 21:16, the development build of c7f642f, session `verify-4-grass-20261222`. Free roam by day for four minutes, new roads and a highway among them, with the graphics settings left alone.
+
+- 65.8 fps on average, a 1 percent low of 42.2 and a median frame of 15.0 ms. Four frames of 16,459 took longer than 33 ms, the longest 91. Free roam loaded in 25.6 s, and 6,107 ground tiles were measured.
+- "FPS was wonky all over the place." It went from 73 fps to 52 and back to 74 within two minutes. The slow stretch, 21:13:38 to 21:13:56, spent 9.7 ms on the depth and the main pass where the fast one spent 5.4, so it is what there is to draw. On top the card fell from 1,850 to 1,620 MHz as it reached 87 C. The processor never held it up.
+- "A gradual radius based popin. Like grass in the distant is clearerer only near the car and it redraws or something." That is the game's own detail levels, BUG-008 has them. No holes were seen.
+- The texture pool ran full for some seconds several times from 21:14:28 on and cleared by itself each time.
+
 ## Why
 
 Six branches stand on each other and none is merged. A fault found late in the lowest one has to be put right through all of them.

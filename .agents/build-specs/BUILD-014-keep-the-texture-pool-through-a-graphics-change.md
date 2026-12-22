@@ -74,7 +74,7 @@ After this the game's own sizing gets true numbers, so the pools keep their size
 | 4 | The development build's check two seconds after a change | | agent | skipped |
 | 5 | The docs and BUG-002 | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's drive | | agent | pending |
+| 7 | The owner's drive | | agent | done |
 | 8 | the patch spots of the five calls under Decisions, per game build | | agent | done |
 | 9 | the queue emptied after the old renderer is destroyed | | agent | done |
 | 10 | the feature crate with the rule for the reserve, and its log line | | agent | done |

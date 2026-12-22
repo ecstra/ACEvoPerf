@@ -67,5 +67,5 @@ The free roam ground is 512 tiles of 8,192 triangles, and the game draws 207 of 
 | 6 | The ranges held against the replay's | | agent | done |
 | 7 | The docs | | agent | done |
 | 8 | The gates green | | agent | done |
-| 9 | The owner's drive | | agent | pending |
+| 9 | The owner's drive | | agent | done |
 
