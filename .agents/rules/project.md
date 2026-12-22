@@ -2,7 +2,7 @@
 name: project
 kind: rule
 description: the project's own rules, which every agent loads as a system instruction
-updated: 2026-12-13
+updated: 2026-12-22
 links: []
 author: ecstra
 editor: ecstra
@@ -13,6 +13,7 @@ editor: ecstra
 ACEvoPerf is a performance mod for Assetto Corsa EVO 0.10, a Rust `dstorage.dll` that loads into the game, plus command line tools. This repository is its Rust rewrite.
 
 - The work of a version collects on its version branch in the ACEvoPerf repository on GitHub, `0.5` now, cut from `main` when the owner names the version. Branches are cut from the version branch and merge back into it by fast forward on the owner's word, without a PR unless the owner asks for one. A merged branch is deleted locally and on GitHub. The version branch merges into `main` at its release, with its tag. While a version branch is open, a clone keeps no local `main` and points origin's default at the version branch with `git remote set-head origin 0.5`, so the mutants gate diffs a branch from the version branch and not from the old `main`. Its diff is then taken from `origin/0.5`, so the version branch is pushed after each merge.
+- Before anything is built, its build spec answers the question "Is this the best method?" under Decisions. It names the root cause as read from the game's own code or measured, the other ways weighed and why each loses, and the weakest point of the way chosen with how it was checked. A patch over a symptom is never the answer, and a better way found later replaces the plan.
 - Commit messages open with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
 - A change to the mod is proven by a game launch the owner makes, with the mod's log showing the changed behaviour. A tool change runs against the real package or settings file.
 - The game folder is only ever the `ACEVO_GAME_DIR` environment variable or an explicit option, never a path written into code, scripts or docs. No path or log line the mod writes carries a user name.

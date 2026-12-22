@@ -6,7 +6,7 @@ updated: 2026-12-22
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/research/where-the-video-memory-goes-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/texture-pool-after-a-graphics-change
 born: 2026-12-22
 ---
@@ -50,7 +50,9 @@ After this the game's own sizing gets true numbers, so the pools keep their size
 - The queue is emptied by the game's own function, in the place where the GPU is known to be idle, as the game's shutdown does after each part it destroys. Waiting a second for it to empty by itself is out, since the sizing runs inside the building of the renderer.
 - Never letting the pool shrink, as a mod for Control does with a fixed floor, is out, since a jump in resolution would then run past the budget.
 - A pool made of pieces that grows and shrinks while driving is the better design in the long run, and Snowdrop has one. It belongs to winning memory back, step 3 of the order, and this fix stays right under it.
-- The calls that are pointed at the mod are the queue emptying and the destroying inside `0x8FC2D0`, the building of the first renderer at `0x8F75FF`, and the two reads of the remainder inside the sizing at `0x1EA1C2B` and `0x1EA1E2B`, all on 0.10.2. 0.10.1 gets its own places or stands down.
+- The calls that are pointed at the mod are the queue emptying, the destroying and the building inside `0x8FC2D0`, at `0x8FC327`, `0x8FC342` and `0x8FC388`, and the two reads of the remainder inside the sizing at `0x1EA1C2B` and `0x1EA1E2B`, all on 0.10.2. The first renderer at startup is built through the same call, with no old one to destroy. 0.10.1 gets its own places or stands down.
+- The figure the mod compares is the game's own remainder, read through the game's own function before each renderer is built. The budget and the reserve cancel out between two readings, so the mod needs neither the budget nor the tally.
+- The weakest point is emptying the queue at a moment the game does not. It was checked against the drive of 2026-12-17, where the game's own resize emptied the same queue with the old renderer in it 100 ms after the count, and use fell from 4,998 to 4,446 MB with no crash.
 
 ## Proof
 
@@ -65,14 +67,14 @@ After this the game's own sizing gets true numbers, so the pools keep their size
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The tests | | agent | pending |
+| 1 | The tests | | agent | done |
 | 2 | The patch spots of both sizing calls and the tally's places, per game build | | agent | skipped |
 | 3 | The feature crate with the rule, and its log lines | | agent | skipped |
 | 4 | The development build's check two seconds after a change | | agent | skipped |
 | 5 | The docs and BUG-002 | | agent | pending |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's drive | | agent | pending |
-| 8 | the patch spots of the five calls under Decisions, per game build | | agent | pending |
-| 9 | the queue emptied after the old renderer is destroyed | | agent | pending |
-| 10 | the feature crate with the rule for the reserve, and its log line | | agent | pending |
+| 8 | the patch spots of the five calls under Decisions, per game build | | agent | done |
+| 9 | the queue emptied after the old renderer is destroyed | | agent | done |
+| 10 | the feature crate with the rule for the reserve, and its log line | | agent | done |
 

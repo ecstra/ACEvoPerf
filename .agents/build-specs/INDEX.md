@@ -11,7 +11,7 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
+## Acked
 
 - [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
 

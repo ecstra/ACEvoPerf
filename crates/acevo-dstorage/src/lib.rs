@@ -59,6 +59,7 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     let diag_home = acevo_diag::session_start::start();
     acevo_tile_wait::install();
+    acevo_pool_sizing::install();
     match Core::load(folder) {
         Ok(core) => {
             #[cfg(feature = "diag")]
