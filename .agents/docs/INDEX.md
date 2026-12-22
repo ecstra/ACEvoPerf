@@ -2,7 +2,7 @@
 name: docs-index
 kind: doc
 description: index of the knowledge library, one line per doc
-updated: 2026-12-17
+updated: 2026-12-22
 links: [INDEX.md]
 ---
 
@@ -30,6 +30,7 @@ Built by the brain tool from the folder it lists.
 
 - [engine-practices-for-open-world-frame-rate](research/engine-practices-for-open-world-frame-rate.md), what well regarded engines do for open world rendering, loading and frame pacing, ranked for 0.10 free roam on a 6 GB card
 - [free-roam-baseline-2026-12-13](research/free-roam-baseline-2026-12-13.md), frame times and memory of the first measured free roam run on 0.10.1, GPU bound at 17 ms with video memory under budget
+- [free-roam-frame-capture-2026-12-22](research/free-roam-frame-capture-2026-12-22.md), what one free roam frame is made of from PIX, with hidden objects, needless terrain and unshared vertices holding about half of its geometry time, and what replaying the frame without them saves
 - [free-roam-gpu-steps-2026-12-17](research/free-roam-gpu-steps-2026-12-17.md), the GPU time of each render step on 0.10.2, the Nürburgring against free roam, from the first launch of the GPU timer, with the world's geometry passes holding most of the gap
 - [free-roam-vegetation-split-2026-12-17](research/free-roam-vegetation-split-2026-12-17.md), what grass, vegetation wind, far trees and all small vegetation cost of free roam's geometry passes, one setting at a time from one parked view on 0.10.2
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes

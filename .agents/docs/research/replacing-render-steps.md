@@ -2,7 +2,7 @@
 name: replacing-render-steps
 kind: doc
 description: which of the game's render steps a mod could replace or make cheaper, how it finds them with no markers, and what other games measured, from the 2026-12-16 research
-updated: 2026-12-17
+updated: 2026-12-22
 links: [docs/systems/shaders-and-pipelines.md, docs/research/free-roam-baseline-2026-12-13.md, docs/research/performance-leads-on-0-10-1.md]
 author: ecstra
 editor: ecstra
@@ -17,7 +17,7 @@ From two research passes on 2026-12-16, with reads of the 0.10.1 exe and the 202
 - Free roam is GPU bound at about 17 ms, about 6.6 ms more than a track, as `docs/research/free-roam-baseline-2026-12-13.md` says.
 - Of 11,823 free roam frames, 432 ran over 25 ms. In those the GPU was busy 97 percent of the time and never waited, and they sit on a smooth tail from 20 to 30 ms. So the slow frames are heavy views, not stalls, and cheaper GPU work raises the 1 percent lows directly.
 - Free roam also shows about 0.3 ms every other frame, and in one stretch about 1 ms every third frame, which a track does not. That is likely work the game spreads over frames.
-- The engine already culls instances on the GPU, Hi-Z feeding `instancesIndirectCommandBuffer`, so rewriting how it submits draws has little left to win.
+- The engine already culls instances on the GPU, Hi-Z feeding `instancesIndirectCommandBuffer`. A frame capture on 2026-12-22 showed that cull letting most hidden objects through, so fixing it is a lead of its own, in `docs/research/free-roam-frame-capture-2026-12-22.md`.
 - It has variable rate shading built in, with a `shadingRate` field per material from 1x1 to 4x4, a `disable_vrs` flag and a compute shader that builds a rate image from velocity. Its log reports tier 2 with 16 pixel tiles on the 3060.
 - The game emits no PIX markers. The `WinPixEventRuntime.dll` in its folder is DirectStorage's.
 

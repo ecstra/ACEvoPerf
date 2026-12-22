@@ -2,7 +2,7 @@
 name: agent-index
 kind: doc
 description: the spine of the agent directory, what exists and where
-updated: 2026-12-17
+updated: 2026-12-22
 links: [README.md, house-rules.md]
 ---
 
@@ -28,7 +28,7 @@ rather than this one.
 
 ## The knowledge
 
-- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 29 docs
+- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 30 docs
 
 ## The trackers
 
