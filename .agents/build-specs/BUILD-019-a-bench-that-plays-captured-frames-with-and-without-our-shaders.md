@@ -69,6 +69,8 @@ The first part of the owner's bench, TODO-013. A change to one of the mod's shad
 
 - 2026-12-22, from the first runs. The game's own shader swapped for itself passed three times of three in free roam and once on the Nürburgring. A shader with its safety margins taken out lost 127 texels and failed, and one that drops every object 60 to 61 m away lost 213 and failed on the depth and on the colours.
 - 2026-12-22. The culling shader of BUILD-016 does not pass, so the first line under Proof was wrong to promise it. It loses 7 texels in free roam and 23 on the Nürburgring where the game's own loses none, as BUILD-016 says under its Changes. The rule stays strict. Loosening it until our shader passes would blind the bench to the next one.
+- 2026-12-22, from the owner's nine captures. Three of them play with holes in the ground, two in the forest and one at night, though the game had drawn it. PIX seems to leave out the levels of the height textures that are only partly in memory, which is a guess from how one of them is written in the export. The bench took grass under that ground for lost and blamed our shader. So a capture now carries its own witness. The depth of the frame before is the game's own, and a replay that is empty in more than one texel in a hundred where that frame had something within 50 m is thrown out before anything is compared.
+- 2026-12-22. Captures at speed hold DirectStorage's copies too. PIX marks its upload buffer in a way Direct3D refuses outside PIX, so the mark is taken out, and a copy list takes no time stamp.
 
 ## Steps
 

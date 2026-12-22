@@ -46,6 +46,12 @@ Adding a frame takes about a minute, and playing one takes 45 to 75 s. `bench ru
 - The game's own shader swapped for itself has to pass. `acevo-tools exe bytes` reads it out of the exe at the place in `acevo-sys`.
 - A shader broken on purpose has to fail. Change a margin in a copy of the source and compile that.
 
+## Captures it throws out
+
+Some captures of free roam play with holes in the ground. The bench holds the replay against the depth the game itself left behind a frame before, and says so and stops where more than one texel in a hundred is empty that had something within 50 m. Such a capture says nothing about a shader. Another one of the same place, taken after a few seconds of standing still, may play whole, which is not tried yet.
+
+A result that looks bad is checked by eye before it is believed. `pixtool open-capture <file> save-screenshot <png>` gives the picture the player saw.
+
 ## What it cannot see
 
 - DLSS and what comes after it, since the exported program cannot play them.

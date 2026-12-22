@@ -5,6 +5,7 @@
 //   BENCH_OUT     the folder for the results, which is there already
 //   BENCH_SWAP    NAME=FILE, the compute shader to swap and what for
 //   BENCH_UNHIDE  the depth picture to empty first, so nothing counts as hidden
+//   BENCH_LAST    the depth picture to save as the game's last frame left it
 //   BENCH_ROUNDS  how often to time both shaders, or nothing for the pictures
 // done.txt is written last, so a run that broke off is told from a whole one.
 #include "pch.h"
@@ -152,6 +153,38 @@ namespace Bench
         return drawn;
     }
 
+    // Writes a texture's texels into a file, row by row, and answers how many
+    // rows and how many bytes a row it has.
+    static std::pair<UINT, UINT64> Save(ID3D12Resource* texture, const std::string& file)
+    {
+        auto desc = texture->GetDesc();
+        D3D12_PLACED_SUBRESOURCE_FOOTPRINT place;
+        UINT rows;
+        UINT64 row, size;
+        g_device->GetCopyableFootprints(&desc, 0, 1, 0, &place, &rows, &row, &size);
+        auto buffer = Readback(size);
+        Run([&](ID3D12GraphicsCommandList* list) {
+            auto state = states[texture];
+            auto before = Change(texture, state, D3D12_RESOURCE_STATE_COPY_SOURCE, 0);
+            auto after = Change(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, state, 0);
+            if (state != D3D12_RESOURCE_STATE_COPY_SOURCE)
+                list->ResourceBarrier(1, &before);
+            CD3DX12_TEXTURE_COPY_LOCATION to(buffer.Get(), place), from(texture, 0);
+            list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+            if (state != D3D12_RESOURCE_STATE_COPY_SOURCE)
+                list->ResourceBarrier(1, &after);
+        });
+        std::ofstream picture(Out(file), std::ios::binary);
+        char* bytes = nullptr;
+        ThrowIfFailed(buffer->Map(0, nullptr, reinterpret_cast<void**>(&bytes)));
+        for (UINT y = 0; y < rows; ++y)
+            picture.write(bytes + size_t(y) * place.Footprint.RowPitch, std::streamsize(row));
+        buffer->Unmap(0, nullptr);
+        if (!picture)
+            throw Failure("a picture could not be written");
+        return { rows, row };
+    }
+
     static void SavePictures()
     {
         UINT leftOut = 0;
@@ -160,43 +193,20 @@ namespace Bench
         table << "file,width,height,texel,name\n";
         for (size_t i = 0; i < drawn.size(); ++i)
         {
-            auto* texture = drawn[i].second;
-            auto desc = texture->GetDesc();
-            D3D12_PLACED_SUBRESOURCE_FOOTPRINT place;
-            UINT rows;
-            UINT64 row, size;
-            g_device->GetCopyableFootprints(&desc, 0, 1, 0, &place, &rows, &row, &size);
-            auto buffer = Readback(size);
-            Run([&](ID3D12GraphicsCommandList* list) {
-                auto state = states[texture];
-                auto before = Change(texture, state, D3D12_RESOURCE_STATE_COPY_SOURCE, 0);
-                auto after = Change(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, state, 0);
-                if (state != D3D12_RESOURCE_STATE_COPY_SOURCE)
-                    list->ResourceBarrier(1, &before);
-                CD3DX12_TEXTURE_COPY_LOCATION to(buffer.Get(), place), from(texture, 0);
-                list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
-                if (state != D3D12_RESOURCE_STATE_COPY_SOURCE)
-                    list->ResourceBarrier(1, &after);
-            });
+            auto desc = drawn[i].second->GetDesc();
             // The ending is Direct3D's number for the format.
             auto file = std::to_string(i) + ".dxgi" + std::to_string(desc.Format);
-            std::ofstream picture(Out(file), std::ios::binary);
-            char* bytes = nullptr;
-            ThrowIfFailed(buffer->Map(0, nullptr, reinterpret_cast<void**>(&bytes)));
-            for (UINT y = 0; y < rows; ++y)
-                picture.write(bytes + size_t(y) * place.Footprint.RowPitch, std::streamsize(row));
-            buffer->Unmap(0, nullptr);
+            auto [rows, row] = Save(drawn[i].second, file);
             table << file << ',' << desc.Width << ',' << rows << ',' << row / desc.Width << ',' << drawn[i].first << '\n';
-            if (!picture)
-                throw Failure("a picture could not be written");
         }
         std::ofstream(Out("left_out.txt")) << leftOut;
         if (!table)
             throw Failure("the list of pictures could not be written");
     }
 
-    // A far depth picture that is all far away hides nothing.
-    static void Unhide(const std::string& name)
+    // The depth picture the culling tests against. Before the frame plays it
+    // still holds what the game itself drew in the frame before.
+    static ID3D12Resource* DepthCalled(const std::string& name)
     {
         ID3D12Resource* depth = nullptr;
         for (const auto& [id, resource] : g_resources)
@@ -204,6 +214,13 @@ namespace Bench
                 depth = resource.Get();
         if (!depth || !states.count(depth))
             throw Failure("the frame has no depth picture called " + name);
+        return depth;
+    }
+
+    // A far depth picture that is all far away hides nothing.
+    static void Unhide(const std::string& name)
+    {
+        auto* depth = DepthCalled(name);
         auto desc = depth->GetDesc();
         D3D12_DESCRIPTOR_HEAP_DESC heapDesc = { D3D12_DESCRIPTOR_HEAP_TYPE_RTV, desc.MipLevels, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0 };
         ComPtr<ID3D12DescriptorHeap> heap;
@@ -309,7 +326,9 @@ namespace Bench
         int code = 0;
         try
         {
-            auto asked = Asked("BENCH_SWAP"), unhide = Asked("BENCH_UNHIDE"), rounds = Asked("BENCH_ROUNDS");
+            auto asked = Asked("BENCH_SWAP"), unhide = Asked("BENCH_UNHIDE"), rounds = Asked("BENCH_ROUNDS"), last = Asked("BENCH_LAST");
+            if (!last.empty())
+                Save(DepthCalled(last), "last");
             std::optional<Swap> swap;
             if (!asked.empty())
                 swap.emplace(asked);

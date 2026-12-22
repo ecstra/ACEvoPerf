@@ -70,6 +70,24 @@ pub fn difference(picture: &Picture, one: &[u8], other: &[u8]) -> Difference {
     }
 }
 
+/// How many texels of a depth picture are empty where the game's own last
+/// frame had something near. The camera cannot uncover that much sky in one
+/// frame, so a replay with many of them lacks something the game drew.
+pub fn holes(last: &[u8], now: &[u8]) -> usize {
+    let depths = |picture: &[u8]| -> Vec<f32> {
+        let (texels, _) = picture.as_chunks::<4>();
+        texels.iter().copied().map(f32::from_le_bytes).collect()
+    };
+    depths(last)
+        .into_iter()
+        .zip(depths(now))
+        .filter(|&(last, now)| last > NEAR && now <= 0.0)
+        .count()
+}
+
+/// The depth of 50 m, which is a tenth over the metres. Nothing drawn is 0.
+const NEAR: f32 = 0.1 / 50.0;
+
 /// How many texels differ between two pictures. What one has more of than
 /// the other differs too.
 fn differing(one: &[u8], other: &[u8], texel: usize) -> usize {
@@ -170,6 +188,21 @@ mod tests {
             difference(&picture("0.dxgi54"), &one, &one[..2]),
             Difference { any: 2, shown: 2 }
         );
+    }
+
+    #[test]
+    fn a_hole_is_nothing_where_the_last_frame_had_something_near() {
+        // The depth is a tenth over the metres, and nothing is 0.
+        let depth = |metres: &[f32]| -> Vec<u8> {
+            metres
+                .iter()
+                .flat_map(|&metres| (if metres == 0.0 { 0.0 } else { 0.1 / metres }).to_le_bytes())
+                .collect()
+        };
+        let last = depth(&[5.0, 49.0, 51.0, 0.0, 5.0, 5.0]);
+        let now = depth(&[0.0, 0.0, 0.0, 0.0, 5.0, 900.0]);
+        assert_eq!(holes(&last, &now), 2);
+        assert_eq!(holes(&now, &now), 0);
     }
 
     #[test]

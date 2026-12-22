@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::bench::compare::{BadList, Picture, difference, read_list};
+use crate::bench::compare::{BadList, Picture, difference, holes, read_list};
 use crate::bench::inject::{Injection, PLAYER, Unfit};
 use crate::bench::report::{BadTimes, Difference, Lost, Report, Row, Times};
 use crate::bench::{is_name, newest_version};
@@ -41,6 +41,10 @@ pub enum BenchError {
     NoFrame(PathBuf),
     #[error("the player did not finish its {run} run, {said}")]
     Broken { run: &'static str, said: String },
+    #[error(
+        "the replay is empty in {holes} of {texels} texels where the game had drawn something near, so this capture says nothing"
+    )]
+    Holes { holes: usize, texels: usize },
     #[error("these frames did not pass, {0}")]
     Frames(String),
     #[error(transparent)]
@@ -167,6 +171,9 @@ fn installed_cmake() -> Result<PathBuf, BenchError> {
 /// The depth picture the culling tests against, by the game's name for it.
 const DEPTH: &str = "depthResolveTarget";
 
+/// One texel in this many may be a hole before a replay is thrown out.
+const MOST_HOLES: usize = 100;
+
 /// How often both shaders are timed in turn.
 const ROUNDS: u32 = 12;
 
@@ -267,6 +274,7 @@ fn bring_up_to_date(frame: &Path) -> Result<(), BenchError> {
 fn hold(frame: &Path, swap: Swap<'_>) -> Result<Report, BenchError> {
     bring_up_to_date(frame)?;
     let game = Pictures::of(play(frame, Run::First)?)?;
+    game.is_whole()?;
     let second = Pictures::of(play(frame, Run::Second)?)?;
     let third = Pictures::of(play(frame, Run::Third)?)?;
     let unhidden = Pictures::of(play(frame, Run::Unhidden)?)?;
@@ -330,6 +338,26 @@ impl Pictures {
         self.list.iter().find(|picture| picture.name == name)
     }
 
+    /// Whether the replay drew what the game itself had drawn a frame
+    /// before. PIX leaves some of the ground out of some captures.
+    fn is_whole(&self) -> Result<(), BenchError> {
+        let Some(depth) = self.find(DEPTH) else {
+            return Ok(());
+        };
+        let read = |name: &str| {
+            let file = self.folder.join(name);
+            at(&file, fs::read(&file))
+        };
+        let holes = holes(&read("last")?, &read(&depth.file)?);
+        if holes > depth.texels() / MOST_HOLES {
+            return Err(BenchError::Holes {
+                holes,
+                texels: depth.texels(),
+            });
+        }
+        Ok(())
+    }
+
     /// How many texels of a picture differ in another run, or nothing where
     /// only one of the two has it.
     fn against(&self, other: &Pictures, name: &str) -> Result<Option<Difference>, BenchError> {
@@ -383,7 +411,10 @@ fn play(frame: &Path, run: Run<'_>) -> Result<PathBuf, BenchError> {
         Run::Times(_) => {
             command.env("BENCH_ROUNDS", ROUNDS.to_string());
         }
-        Run::First | Run::Second | Run::Third | Run::Swapped(_) => {}
+        Run::First => {
+            command.env("BENCH_LAST", DEPTH);
+        }
+        Run::Second | Run::Third | Run::Swapped(_) => {}
     }
     let mut child = command.spawn().map_err(|error| BenchError::NotStarted {
         program: player.display().to_string(),
