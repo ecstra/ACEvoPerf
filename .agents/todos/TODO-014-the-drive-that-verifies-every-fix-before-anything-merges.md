@@ -28,6 +28,26 @@ The owner asked on 2026-12-22, "should we not verify our current fixes? Are we p
 2. Then one launch with the new version, one without the hidden objects fix for the grass, and one with the old version, at the same spots, with the numbered steps in chat.
 3. Each fix then merges on the owner's word or goes back.
 
+## Launch 1, the new version
+
+2026-12-22, 19:55 to 20:12, the development build of e94d849 with all four fixes, session `verify-1-new-20261222`. Free roam by night for a minute and by day for six, then two laps and a replay at the Red Bull Ring, which the owner took in place of the Nürburgring. The card stood at 86 to 87 C all the way, at 1,658 MHz against 1,742 in the drive with the old version that afternoon.
+
+| Stretch | Average | 1 percent low |
+|---|---|---|
+| Free roam, chase view | 63.3 fps | 44.3 fps |
+| Free roam, cockpit | 56 to 58 fps | 40 to 47 fps |
+| Free roam, the whole second half | 63.8 fps | 36.3 fps |
+| Red Bull Ring, race | 92.8 fps | 69.1 fps |
+| Replay with the crowd in view | 33.6 fps | 17.5 fps |
+
+- No crash, and the graphics change right after the Red Bull Ring had loaded kept the whole texture pool.
+- Free roam loaded in 25.5 and 26.8 s, against 24.5 with the old version.
+- The average is lower than the 71 of the afternoon since the card ran hotter. Every step of the frame is slower by about the same share, the ones that never change among them, 10 percent for the ambient occlusion and 16 for the work after the picture. The fair comparison is the old version on a card just as hot.
+- "Everything is blur just 30 seconds in the second run", and "I moved to another \"section\" of the world and car immediately full res". BUG-002 has what the texture pool did.
+- "holy smokes the replay was lagging as soon as people were in the view at the beginning". Filed as a bug of its own.
+- Leaving free roam the frames stood still for 15 s, until the mod's own fix for the hang cancelled 191 loads and the game went on. That is the first time it was seen acting in the game.
+- The owner cannot look around in the cockpit, since the game does not bind his right stick, and he got stuck there after a minute.
+
 ## Why
 
 Six branches stand on each other and none is merged. A fault found late in the lowest one has to be put right through all of them.

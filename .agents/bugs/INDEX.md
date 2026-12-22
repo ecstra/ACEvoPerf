@@ -25,6 +25,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-011](BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md), after a reset of the car the loading screen kept drawing for minutes while the loading threads span on a full texture pool, and the hang fix did not step in since the picture never froze
 - [BUG-012](BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam.md), after some driving the full map shows only the part loaded before and the small map shows its marks with no map under them, however long the player waits
 - [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
+- [BUG-014](BUG-014-a-replay-slows-down-as-the-crowd-comes-into-view.md), at the Red Bull Ring a replay fell from about 90 fps to 34 while the people at the start were in view, all of it graphics card time in the depth and the main pass
 
 ## Fixed
 

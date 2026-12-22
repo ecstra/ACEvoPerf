@@ -24,9 +24,11 @@ The owner flipped the car in free roam on 2026-12-22, pressed the car reset, and
 - The mod's hang fix wrote nothing. It cancels a load only once the frames stop for 10 s and the window reads as hung, and here the loading screen kept drawing.
 - `acevo-tools hang` found no worker in the slot loop in 20 tries. Its places may still be those of 0.10.1, which is to be checked.
 
+- 2026-12-22, 20:06, a drive without PIX. The texture pool was full with loads waiting for 49 s while the game went on drawing, and only the freeze on leaving free roam let the mod's fix end it. So the state happens in normal play, and BUG-002 has the numbers.
+
 ## Cause
 
-Not proven. It looks like the wait of BUG-001 behind a loading screen that still draws. PIX makes it likelier, since it slows the loads and takes memory of its own, so whether it happens in normal play is not known.
+Not proven. It looks like the wait of BUG-001 behind a loading screen that still draws. PIX makes it likelier, since it slows the loads and takes memory of its own.
 
 ## Fix
 
