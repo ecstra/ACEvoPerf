@@ -23,13 +23,19 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - The test reads a depth level four times finer than the game's, so a gap beside an object hides less.
 - The depth was drawn from where the camera was a frame ago. So the shader follows the lines of sight from the camera's new place to the part of the object's box in the new picture, finds where they pass the cover, and looks there in the old depth as well. The object is hidden only when both places are covered.
 - A line of sight that comes from outside last frame's picture finds no answer there, so the object is drawn. That holds for a camera that turned, slid sideways or backed up alike.
+- What the camera has passed since the last frame hides nothing any more, a leaf or a fence it flew by.
+- The dashboard, the pillars and the bonnet of the car the camera sits in hide what is behind them at any speed, since they come along with the camera. The shader knows them by the box the game keeps around each car. The camera has to be in the box, and everything between the camera and the cover too.
+- Where the picture turned, the car may have turned with it or only the driver's head. The cover has to hide the object for both, and 8 pixels around it, since the head shakes in the car.
 - An object is drawn whenever the test cannot be sure. That covers a box that touches the near plane, one outside last frame's view, an entry the game marks as never hidden, and the two eyes of a headset.
 - One log line says the shader is in place, or why not.
 
 ## Edge cases
 
 - A first frame, a teleport, a camera change or a new resolution. A line of sight that passes behind the old camera cannot be looked up, so the object is drawn.
-- The cockpit. The dashboard moves with the camera, which the shader cannot know, so at speed it hides less than it does today. The drive measures what that costs.
+- A leaf or a fence right before the camera, with no car around it. It is no dashboard, so the rule for the world holds.
+- Something closer to the car than its box, which stands about 5 cm out from the mirrors and 60 cm behind the tail. It counts as the car, so what is behind it may come a frame late.
+- A hand that moves fast on the wheel, or a change from one camera in the car to another. A thing that was behind it may come a frame late, as it does in the game today.
+- A camera outside every car's box, as in the chase view. The rule for the own car never applies.
 - A game build whose place or shader bytes differ. The game keeps its own shader, with one line.
 - A card without wave operations, where the game picks its older shader. Nothing changes there.
 - The mirrors, the shadows and the reflection probe. They use other shaders and stay as they are.
@@ -47,6 +53,7 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - The first draft widened every box by the strip a move could uncover on any side. It was safe and lost most of the gain at speed, and the owner asked that the gain stays while driving. Following the lines of sight looks only at the side the move really uncovers.
 - It was measured with the camera of the two captured frames moved by one frame of driving, each rule tested against the depth from before the move, and every pixel of depth held against a frame with everything drawn. The table below holds the numbers.
 - Trusting a cover nearer than 1.67 m, as the game does for a dashboard, lost 1,317 pixels in the bush at 108 km/h, so near covers get no trust.
+- The own car is told from a leaf by the game's box around it and not by its distance. Any cover within 1.67 m, the game's way, was as fast in the cockpit and lost 5 texels there where the box loses none. Moving the dashboard along by the car's speed needs the car's last place, which the shader is not given. A list of the car's own parts, drawn first, needs a pass of its own.
 - The 3 m for moving cars cost nothing measurable, 1,863 draws against 1,855.
 
 | Camera's move in one frame | The game's rule, pixels missing and triangles | Lines of sight |

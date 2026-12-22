@@ -26,6 +26,10 @@ static const float NEAREST_COVER_SHARE = 0.5;
 // shifts each one a little for its smoothing.
 static const float REST_PIXELS = 2.0;
 
+// The driver's head shakes in the car, which moves the dashboard and the
+// pillars by up to this much in the picture from one frame to the next.
+static const float SHAKE_PIXELS = 8.0;
+
 static const int COARSEST_LEVEL = 9;
 static const uint BATCH = 64;
 static const uint INSTANCE_BYTES = 32;
@@ -182,6 +186,68 @@ float3 alongSight(float2 spot, float distance)
     return sight * (distance / dot(x, toRight));
 }
 
+float2 cornerOf(float2 low, float2 high, int index)
+{
+    return float2((index & 1) ? high.x : low.x, (index & 2) ? high.y : low.y);
+}
+
+bool outsideLastPicture(float4 was)
+{
+    float2 edge = 1 + 2 * REST_PIXELS / depthSize;
+    return was.w <= 0 || any(abs(was.xy) > edge * was.w);
+}
+
+bool wellBehind(float cover, float boxAt)
+{
+    return boxAt > cover * (1 + NEARER_BY_SHARE) + NEARER_BY_METRES;
+}
+
+bool inCar(CarBox car, float3 place)
+{
+    float3 from = place - cameraNegated - car.centre;
+    float3 along = abs(float3(dot(from, car.axisX), dot(from, car.axisY), dot(from, car.axisZ)));
+    return all(along <= float3(car.halfX, car.halfY, car.halfZ));
+}
+
+// Whether all that is seen in this part of the picture up to this distance is
+// the car the camera sits in. A box that holds the camera and the four far
+// corners holds everything between them.
+bool isOwnCar(float2 low, float2 high, float distance)
+{
+    [loop] for (uint i = 0; i < carCount; ++i)
+    {
+        CarBox car = cars[i];
+        bool own = inCar(car, 0);
+        [unroll] for (int corner = 0; corner < 4; ++corner)
+            own = own && inCar(car, alongSight(cornerOf(low, high, corner), distance));
+        if (own)
+            return true;
+    }
+    return false;
+}
+
+// Whether the dashboard or another part of the own car covers this part of the
+// picture. The car came along with the camera, so it covers what it covered a
+// frame ago however fast it goes. Where the picture turned, the car may have
+// turned with it or only the head in the car, and the cover has to hold for
+// both.
+bool hiddenByOwnCar(float2 low, float2 high, float boxIsAt)
+{
+    float2 lowWas = low;
+    float2 highWas = high;
+    [unroll] for (int i = 0; i < 4; ++i)
+    {
+        float4 was = mul(float4(alongSight(cornerOf(low, high, i), 1), 0), before);
+        if (outsideLastPicture(was))
+            return false;
+        lowWas = min(lowWas, was.xy / was.w);
+        highWas = max(highWas, was.xy / was.w);
+    }
+    float2 shake = 2 * SHAKE_PIXELS / depthSize;
+    float cover = farthestCover(areaOf(lowWas - shake, highWas + shake));
+    return wellBehind(cover, boxIsAt) && isOwnCar(low, high, cover);
+}
+
 // Whether last frame's depth shows the box to be out of sight from where the
 // camera is now. Wherever that depth cannot tell, the answer is no.
 bool hidden(Box box)
@@ -206,30 +272,31 @@ bool hidden(Box box)
         boxWasAt = min(boxWasAt, was.w);
         boxIsAt = min(boxIsAt, is.w);
     }
+    lowNow = clamp(lowNow, -1, 1);
+    highNow = clamp(highNow, -1, 1);
+    if (hiddenByOwnCar(lowNow, highNow, boxIsAt))
+        return true;
     if (any(high < -1) || any(low > 1))
         return false;
     float cover = farthestCover(areaOf(low, high));
-    if (cover >= boxWasAt)
+    // The camera's own place in last frame's view tells how far it came, and
+    // what it has passed since covers nothing any more.
+    if (cover >= boxWasAt || cover <= before[3].w)
         return false;
     // From where the camera is now the cover stands elsewhere before the box
     // than it did. So the lines of sight to the part of the box in this
     // picture are followed to the cover, and the depth is asked there too.
     // One that comes from outside last frame's picture finds no answer.
     float coverAt = min(NEAREST_COVER_SHARE * cover, boxIsAt);
-    float2 edge = 1 + 2 * REST_PIXELS / depthSize;
-    lowNow = clamp(lowNow, -1, 1);
-    highNow = clamp(highNow, -1, 1);
     [unroll] for (i = 0; i < 4; ++i)
     {
-        float2 spot = float2((i & 1) ? highNow.x : lowNow.x, (i & 2) ? highNow.y : lowNow.y);
-        float4 was = mul(float4(alongSight(spot, coverAt), 1), before);
-        if (was.w <= 0 || any(abs(was.xy) > edge * was.w))
+        float4 was = mul(float4(alongSight(cornerOf(lowNow, highNow, i), coverAt), 1), before);
+        if (outsideLastPicture(was))
             return false;
         low = min(low, was.xy / was.w);
         high = max(high, was.xy / was.w);
     }
-    cover = farthestCover(areaOf(low, high));
-    return boxWasAt > cover * (1 + NEARER_BY_SHARE) + NEARER_BY_METRES;
+    return wellBehind(farthestCover(areaOf(low, high)), boxWasAt);
 }
 
 // Whether the whole box lies outside one side of a view.

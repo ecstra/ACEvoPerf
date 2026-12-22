@@ -224,6 +224,13 @@ const DEPTH_CASES: &[(&str, &[Cuboid], Cuboid, Camera, bool)] = &[
         DRAWN,
     ),
     (
+        "behind a leaf the camera flew through",
+        &[wall(-0.2)],
+        thing(-2.0, 30.0),
+        came([0.0, 0.0, -0.5]),
+        DRAWN,
+    ),
+    (
         "around the camera",
         &[wall(10.0)],
         cuboid([-1.0; 3], [1.0, 1.0, 30.0]),
@@ -354,6 +361,244 @@ fn an_object_is_left_out_only_where_the_last_frame_shows_it_hidden() {
             at: shifted(before.at),
             ..before
         };
+        if culling.run(&scene).kept.is_empty() == drawn {
+            wrong.push(name);
+        }
+    }
+    assert!(wrong.is_empty(), "answered wrong: {wrong:?}");
+}
+
+/// The car the camera sits in, which came along with it.
+const OWN_CAR: Car = Car {
+    centre: [0.0; 3],
+    half: [1.2, 0.9, 3.2],
+    degrees: 0.0,
+};
+const OTHER_CAR: Car = Car {
+    centre: [6.0, 0.0, 20.0],
+    ..OWN_CAR
+};
+
+/// How far the car went since the last frame, so far that nothing else the
+/// last frame saw tells what is hidden now.
+const WENT: f32 = 9.7;
+const DRIVING: Camera = came([0.0, 0.0, -WENT]);
+
+/// Something in the car this far ahead of the seat and up to this height,
+/// where it stood a frame ago.
+const fn dashboard(ahead: f32, top: f32) -> Cuboid {
+    cuboid([-9.0, -9.0, ahead - WENT], [9.0, top, ahead + 0.01 - WENT])
+}
+
+/// The same with an end to its right.
+const fn pillar(ahead: f32, right: f32) -> Cuboid {
+    cuboid(
+        [-9.0, -9.0, ahead - WENT],
+        [right, 9.0, ahead + 0.01 - WENT],
+    )
+}
+
+/// A thing 30 m ahead with its top at this height.
+const fn low_thing(top: f32) -> Cuboid {
+    cuboid([-2.0, top - 3.0, 30.0], [2.0, top, 32.0])
+}
+
+/// A thing 30 m ahead from here to there across.
+const fn across(left: f32, right: f32) -> Cuboid {
+    cuboid([left, -1.0, 30.0], [right, 1.0, 30.1])
+}
+
+const fn driving_and_turned(degrees: f32) -> Camera {
+    Camera { degrees, ..DRIVING }
+}
+
+/// A sign half a metre wide and high, 30 m ahead with its top at this height.
+const fn sign(top: f32) -> Cuboid {
+    cuboid([-0.25, top - 0.5, 30.0], [0.25, top, 30.1])
+}
+
+/// What the last frame saw in the car, the cars, the object, the last camera
+/// and whether the object is drawn. A pixel at 30 m is 12 cm, and there the
+/// dashboard's edge is at a height of -4.3 m.
+type CarCase = (&'static str, Cuboid, &'static [Car], Cuboid, Camera, bool);
+const CAR_CASES: &[CarCase] = &[
+    (
+        "behind the dashboard",
+        dashboard(0.7, -0.1),
+        &[OWN_CAR],
+        low_thing(-7.0),
+        DRIVING,
+        HIDDEN,
+    ),
+    (
+        "behind the dashboard, another car first",
+        dashboard(0.7, -0.1),
+        &[OTHER_CAR, OWN_CAR],
+        low_thing(-7.0),
+        DRIVING,
+        HIDDEN,
+    ),
+    (
+        "behind a leaf, with no car around",
+        dashboard(0.7, -0.1),
+        &[],
+        low_thing(-7.0),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "behind a leaf, the car stands ahead",
+        dashboard(0.7, -0.1),
+        &[Car {
+            centre: [0.0, 0.0, 3.5],
+            ..OWN_CAR
+        }],
+        low_thing(-7.0),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "half over the dashboard",
+        dashboard(0.7, -0.1),
+        &[OWN_CAR],
+        low_thing(-3.0),
+        DRIVING,
+        DRAWN,
+    ),
+    // the head shakes a little against the car
+    (
+        "a sign 4 pixels under the edge",
+        dashboard(0.7, -0.1),
+        &[OWN_CAR],
+        sign(-4.8),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "a sign 24 pixels under the edge",
+        dashboard(0.7, -0.1),
+        &[OWN_CAR],
+        sign(-7.1),
+        DRIVING,
+        HIDDEN,
+    ),
+    (
+        "2 m behind the dashboard",
+        dashboard(0.7, -0.1),
+        &[OWN_CAR],
+        cuboid([-0.3, -1.3, 2.7], [0.3, -0.8, 2.8]),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "behind the bonnet",
+        dashboard(2.5, -0.3),
+        &[OWN_CAR],
+        low_thing(-7.0),
+        DRIVING,
+        HIDDEN,
+    ),
+    (
+        "behind a wall before the bonnet",
+        dashboard(3.5, -0.3),
+        &[OWN_CAR],
+        cuboid([-2.0, -6.5, 30.0], [2.0, -5.5, 30.1]),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "behind a fence beside the bonnet",
+        dashboard(2.5, 9.0),
+        &[OWN_CAR],
+        across(18.0, 20.0),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "behind a fence 2.5 m beside the seat",
+        dashboard(2.5, 9.0),
+        &[Car {
+            degrees: 90.0,
+            ..OWN_CAR
+        }],
+        across(-1.0, 1.0),
+        DRIVING,
+        DRAWN,
+    ),
+    (
+        "behind the pillar",
+        pillar(0.7, -0.1),
+        &[OWN_CAR],
+        across(-16.0, -13.0),
+        DRIVING,
+        HIDDEN,
+    ),
+    // the head turns and the pillar stays where it is
+    (
+        "still behind the pillar, looking to the right",
+        pillar(0.7, -0.1),
+        &[OWN_CAR],
+        across(-16.0, -13.0),
+        driving_and_turned(-5.0),
+        HIDDEN,
+    ),
+    (
+        "beside the pillar, looking to the right",
+        pillar(0.7, 0.1),
+        &[OWN_CAR],
+        across(5.5, 7.0),
+        driving_and_turned(-10.0),
+        DRAWN,
+    ),
+    // the car turned left and took the pillar along, which now ends 8
+    // degrees to the left again
+    (
+        "come out from behind the pillar in a corner",
+        pillar(0.7, 0.023),
+        &[OWN_CAR],
+        across(-2.5, -1.5),
+        driving_and_turned(10.0),
+        DRAWN,
+    ),
+    (
+        "come in from the side, looking to the left",
+        dashboard(0.7, 9.0),
+        &[OWN_CAR],
+        across(-27.0, -24.0),
+        driving_and_turned(20.0),
+        DRAWN,
+    ),
+    (
+        "the last camera looked back",
+        cuboid([-9.0, -9.0, -0.71 - WENT], [9.0, 9.0, -0.7 - WENT]),
+        &[OWN_CAR],
+        across(-1.0, 1.0),
+        driving_and_turned(180.0),
+        DRAWN,
+    ),
+];
+
+#[test]
+fn what_the_own_car_hides_stays_hidden_at_any_speed() {
+    let culling = Culling::new(CULLING);
+    let mut wrong = Vec::new();
+    for &(name, cover, cars, object, before, drawn) in CAR_CASES {
+        // the world lies far from its origin, as the game's does
+        let shifted = |[x, y, z]: Point| [x + 4096.0, y + 128.0, z - 2048.0];
+        let moved = |bounds: Cuboid| cuboid(shifted(bounds.low), shifted(bounds.high));
+        let mut scene = Scene::new(&[moved(cover)], vec![Object::plain(moved(object))]);
+        scene.now.at = shifted([0.0; 3]);
+        scene.before = Camera {
+            at: shifted(before.at),
+            ..before
+        };
+        scene.cars = cars
+            .iter()
+            .map(|&car| Car {
+                centre: shifted(car.centre),
+                ..car
+            })
+            .collect();
         if culling.run(&scene).kept.is_empty() == drawn {
             wrong.push(name);
         }
