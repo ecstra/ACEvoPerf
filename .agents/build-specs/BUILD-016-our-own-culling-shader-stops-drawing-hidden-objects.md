@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, plans/free-roam-at-80-fps.md, decisions/DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/stop-drawing-hidden-objects
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal

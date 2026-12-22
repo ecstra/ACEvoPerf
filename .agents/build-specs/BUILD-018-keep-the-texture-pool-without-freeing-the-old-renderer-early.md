@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [bugs/BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md, build-specs/BUILD-014-keep-the-texture-pool-through-a-graphics-change.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/the-freeze-after-leaving-fullscreen
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal

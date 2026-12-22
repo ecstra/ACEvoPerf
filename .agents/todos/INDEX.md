@@ -28,7 +28,6 @@ Built by the brain tool from the folder it lists.
 - [TODO-010](TODO-010-measure-a-full-grid-and-an-online-session.md), every measurement so far is from driving alone, so nobody knows whether the CPU, the GPU or loading holds back a race with many cars
 - [TODO-011](TODO-011-check-what-nvidia-s-game-filters-and-reflex-boost-cost.md), the filter DLL runs in nearly every logged session and the owner plays on Reflex On with Boost, and either may slow the game or heat the laptop
 - [TODO-013](TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md), one recorded run played with the old and the new build, so speed and picture are compared at the same places and a flash or a wrong material is caught before a player sees it
-- [TODO-014](TODO-014-the-drive-that-verifies-every-fix-before-anything-merges.md), one session with the new version and one with the old at the same spots, so each of the fixes is proven or sent back before the branches merge
 
 ## Closed
 
@@ -36,4 +35,4 @@ Built by the brain tool from the folder it lists.
 - project: 1 done, 0 dropped
 - render: 1 done, 0 dropped
 - stability: 1 done, 0 dropped
-- tooling: 3 done, 0 dropped
+- tooling: 4 done, 0 dropped

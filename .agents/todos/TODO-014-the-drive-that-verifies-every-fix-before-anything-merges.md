@@ -6,10 +6,11 @@ updated: 2026-12-22
 links: [build-specs/BUILD-014-keep-the-texture-pool-through-a-graphics-change.md, build-specs/BUILD-015-give-back-the-video-memory-directstorage-keeps-for-decompression.md, build-specs/BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md, build-specs/BUILD-017-hidden-ground-is-no-longer-drawn.md, build-specs/BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: owner
 area: tooling
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## What

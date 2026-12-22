@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/research/where-the-video-memory-goes-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/texture-pool-after-a-graphics-change
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal

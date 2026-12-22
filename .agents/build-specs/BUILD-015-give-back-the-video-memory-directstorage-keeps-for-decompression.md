@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [docs/research/where-the-video-memory-goes-2026-12-22.md, docs/systems/directstorage-and-video-memory.md, build-specs/BUILD-014-keep-the-texture-pool-through-a-graphics-change.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/give-back-the-decompression-memory
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal

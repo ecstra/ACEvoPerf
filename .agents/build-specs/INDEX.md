@@ -11,14 +11,6 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Acked
-
-- [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
-- [BUILD-015](BUILD-015-give-back-the-video-memory-directstorage-keeps-for-decompression.md), about 260 MB of video memory DirectStorage holds for decompressing on the GPU, which the game never does, goes to its textures and meshes instead
-- [BUILD-016](BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md), cars, houses, trees and props hidden behind something are no longer drawn, through a culling shader of our own in place of the game's, with margins that keep anything from popping at speed
-- [BUILD-017](BUILD-017-hidden-ground-is-no-longer-drawn.md), the free roam ground gets its real heights from the game's own files, so the game stops drawing ground nobody sees, in every view
-- [BUILD-018](BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md), the pool fix no longer has the game free its old renderer before the new one is built, and only corrects the game's count, so the pools keep their size and the graphics card no longer hangs when the monitor's resolution is put back
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -34,4 +26,9 @@ Built by the brain tool from the folder it lists.
 - [BUILD-011](BUILD-011-tell-the-player-once-when-the-game-version-is-unsupported.md), on a game version the mod does not know, one message box tells the player once that ACEvoPerf is off and the game runs normally, with the releases page
 - [BUILD-012](BUILD-012-the-steps-command-reads-chunks-and-copies-by-step.md), acevo-tools steps counts each drawcallChunk list toward the step before it and merges each step's two copies, so a launch reads straight off by step
 - [BUILD-013](BUILD-013-bring-the-mod-s-patches-to-0-10-2.md), the hang guard, the pool capture and the exit summary work on 0.10.2+release.122 again, through a table of patch spots per game build
+- [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
+- [BUILD-015](BUILD-015-give-back-the-video-memory-directstorage-keeps-for-decompression.md), about 260 MB of video memory DirectStorage holds for decompressing on the GPU, which the game never does, goes to its textures and meshes instead
+- [BUILD-016](BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md), cars, houses, trees and props hidden behind something are no longer drawn, through a culling shader of our own in place of the game's, with margins that keep anything from popping at speed
+- [BUILD-017](BUILD-017-hidden-ground-is-no-longer-drawn.md), the free roam ground gets its real heights from the game's own files, so the game stops drawing ground nobody sees, in every view
+- [BUILD-018](BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md), the pool fix no longer has the game free its old renderer before the new one is built, and only corrects the game's count, so the pools keep their size and the graphics card no longer hangs when the monitor's resolution is put back
 - [BUILD-019](BUILD-019-a-bench-that-plays-captured-frames-with-and-without-our-shaders.md), one command turns a PIX capture into a program, plays it with the game's shaders and with ours, and lists every picture that changed and the time each took, with no launch of the game
