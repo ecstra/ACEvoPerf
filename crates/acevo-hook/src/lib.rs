@@ -20,6 +20,9 @@ pub mod patch;
 pub mod pools;
 pub mod process;
 pub mod renderer_remake;
+pub mod shader_handover;
+#[cfg(feature = "software-gpu")]
+pub mod software_gpu;
 pub mod system;
 pub mod tile_wait;
 pub mod window;

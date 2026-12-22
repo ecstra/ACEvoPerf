@@ -1,8 +1,8 @@
-//! The Direct3D 12 calls the GPU timer makes, each through the object's own
-//! vtable, as safe functions over the raw pointers the game and the runtime
-//! hand out. Every pointer passed in is a live object of the interface its
-//! function names, which the timer holds a reference to or the game passes
-//! in a call it is still inside.
+//! The Direct3D 12 calls the GPU timer and the tests' software graphics card
+//! make, each through the object's own vtable, as safe functions over the
+//! raw pointers the game and the runtime hand out. Every pointer passed in is
+//! a live object of the interface its function names, which the caller holds
+//! a reference to or the game passes in a call it is still inside.
 
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
@@ -27,19 +27,19 @@ use crate::process;
 /// The longest debug name read, in bytes.
 const LONGEST_NAME: usize = 512;
 
-/// A reference the timer owns to a COM object, released when dropped.
-pub(super) struct Owned(NonNull<c_void>);
+/// A reference of our own to a COM object, released when dropped.
+pub(crate) struct Owned(NonNull<c_void>);
 
 // SAFETY: Direct3D 12's device, queue, fence, heap, resource and list objects are free threaded, so a reference may move to and be released on any thread. Each allocator and list is only ever used by one thread at a time, under its queue timer's lock.
 unsafe impl Send for Owned {}
 
 impl Owned {
-    pub(super) fn as_ptr(&self) -> *mut c_void {
+    pub(crate) fn as_ptr(&self) -> *mut c_void {
         self.0.as_ptr()
     }
 
     /// Takes the reference a creating call wrote into `out`, where it wrote one.
-    pub(super) fn from_out(out: *mut c_void) -> Option<Owned> {
+    pub(crate) fn from_out(out: *mut c_void) -> Option<Owned> {
         NonNull::new(out).map(Owned)
     }
 
@@ -73,7 +73,7 @@ impl Drop for Owned {
 /// # Safety
 ///
 /// `object` is a live COM object whose vtable starts with the entries of `T`.
-pub(super) unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
+pub(crate) unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
     // SAFETY: a COM object's first field is the pointer to its vtable.
     let vtable = unsafe { object.cast::<*const T>().read() };
     // SAFETY: the vtable lives as long as the module that made the object, never unloaded while its objects live.
@@ -198,7 +198,7 @@ pub(super) fn clock_calibration(queue: *mut c_void) -> Option<plan::Calibration>
 
 /// Has the queue set `fence` to `value` once the work handed to it before
 /// is done.
-pub(super) fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool {
+pub(crate) fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool {
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
     // SAFETY: the fence is a live ID3D12Fence of the queue's own device.
@@ -206,7 +206,7 @@ pub(super) fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool
 }
 
 /// A new command queue of `kind` on `device`.
-pub(super) fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
+pub(crate) fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
     let desc = D3d12CommandQueueDesc {
         kind,
         ..D3d12CommandQueueDesc::default()
@@ -231,7 +231,7 @@ pub(super) fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
 }
 
 /// A new command allocator of `kind` on `device`.
-pub(super) fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> {
+pub(crate) fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -247,7 +247,7 @@ pub(super) fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> 
 }
 
 /// A new graphics command list of `kind` on `device`, closed at once.
-pub(super) fn create_list(device: *mut c_void, kind: i32, allocator: *mut c_void) -> Option<Owned> {
+pub(crate) fn create_list(device: *mut c_void, kind: i32, allocator: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -341,7 +341,7 @@ pub(super) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> 
 }
 
 /// A new fence on `device`, at zero.
-pub(super) fn create_fence(device: *mut c_void) -> Option<Owned> {
+pub(crate) fn create_fence(device: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -354,8 +354,8 @@ pub(super) fn create_fence(device: *mut c_void) -> Option<Owned> {
     }
 }
 
-/// Maps a readback buffer for the CPU for good, and answers where it lies.
-pub(super) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
+/// Maps a buffer for the CPU for good, and answers where it lies.
+pub(crate) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
     let range = D3d12Range {
         begin: 0,
         end: bytes,
@@ -373,7 +373,7 @@ pub(super) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
 }
 
 /// The value the fence has reached.
-pub(super) fn completed(fence: *mut c_void) -> u64 {
+pub(crate) fn completed(fence: *mut c_void) -> u64 {
     // SAFETY: the fence is a live ID3D12Fence.
     let vtbl = unsafe { vtbl::<ID3d12FenceVtbl>(fence) };
     // SAFETY: the call only reads the fence's value.

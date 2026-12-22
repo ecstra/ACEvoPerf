@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acevo-culling"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "acevo-decompression"
 version = "0.0.0"
 dependencies = [
@@ -30,6 +38,7 @@ name = "acevo-dstorage"
 version = "0.0.0"
 dependencies = [
  "acevo-core",
+ "acevo-culling",
  "acevo-decompression",
  "acevo-diag",
  "acevo-hook",

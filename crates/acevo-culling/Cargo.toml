@@ -1,0 +1,17 @@
+[package]
+name = "acevo-culling"
+description = "Stops the game drawing what is hidden behind something else, with a culling shader of our own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

@@ -60,6 +60,7 @@ fn setup() -> Option<Core> {
     let diag_home = acevo_diag::session_start::start();
     acevo_tile_wait::install();
     acevo_pool_sizing::install();
+    acevo_culling::install();
     match Core::load(folder) {
         Ok(core) => {
             acevo_decompression::install(&core);

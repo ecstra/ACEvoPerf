@@ -1,6 +1,7 @@
-//! The few Direct3D 12 entries the development build's GPU timer calls,
-//! written by hand since `windows-sys` carries no D3D12. Slot positions and
-//! layouts follow `d3d12.h`, and the assertions below hold them.
+//! The few Direct3D 12 entries the development build's GPU timer and the
+//! shader tests' software graphics card call, written by hand since
+//! `windows-sys` carries no D3D12. Slot positions and layouts follow
+//! `d3d12.h`, and the assertions below hold them.
 
 use core::ffi::c_void;
 use core::mem::offset_of;
@@ -19,6 +20,12 @@ pub const IID_ID3D12_GRAPHICS_COMMAND_LIST: GUID =
 pub const IID_ID3D12_QUERY_HEAP: GUID = GUID::from_u128(0x0d96_58ae_ed45_469e_a61d_970e_c583_cab4);
 pub const IID_ID3D12_RESOURCE: GUID = GUID::from_u128(0x6964_42be_a72e_4059_bc79_5b5c_9804_0fad);
 pub const IID_ID3D12_FENCE: GUID = GUID::from_u128(0x0a75_3dcf_c4d8_4b91_adf6_be5a_60d9_5a76);
+pub const IID_ID3D12_ROOT_SIGNATURE: GUID =
+    GUID::from_u128(0xc54a_6b66_72df_4ee8_8be5_a946_a142_9214);
+pub const IID_ID3D12_PIPELINE_STATE: GUID =
+    GUID::from_u128(0x765a_30f3_f624_4c6f_a828_ace9_4862_2445);
+pub const IID_ID3D12_DESCRIPTOR_HEAP: GUID =
+    GUID::from_u128(0x8efb_471d_616c_4f49_90f7_127b_b763_fa51);
 
 /// The private data key `SetName` stores an object's wide name under.
 pub const WKPDID_D3D_DEBUG_OBJECT_NAME_W: GUID =
@@ -38,6 +45,113 @@ pub const D3D12_HEAP_TYPE_READBACK: i32 = 3;
 pub const D3D12_RESOURCE_DIMENSION_BUFFER: i32 = 1;
 pub const D3D12_TEXTURE_LAYOUT_ROW_MAJOR: i32 = 1;
 pub const D3D12_RESOURCE_STATE_COPY_DEST: i32 = 0x400;
+
+pub const D3D12_HEAP_TYPE_CUSTOM: i32 = 4;
+pub const D3D12_CPU_PAGE_PROPERTY_WRITE_BACK: i32 = 3;
+pub const D3D12_MEMORY_POOL_L0: i32 = 1;
+pub const D3D12_RESOURCE_DIMENSION_TEXTURE2D: i32 = 3;
+pub const D3D12_TEXTURE_LAYOUT_UNKNOWN: i32 = 0;
+pub const D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS: u32 = 4;
+pub const D3D12_RESOURCE_STATE_COMMON: i32 = 0;
+pub const DXGI_FORMAT_R32_FLOAT: u32 = 41;
+pub const D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV: i32 = 0;
+pub const D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE: i32 = 1;
+pub const D3D12_DESCRIPTOR_RANGE_TYPE_SRV: i32 = 0;
+pub const D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE: i32 = 0;
+pub const D3D12_ROOT_PARAMETER_TYPE_CBV: i32 = 2;
+pub const D3D12_ROOT_PARAMETER_TYPE_SRV: i32 = 3;
+pub const D3D12_ROOT_PARAMETER_TYPE_UAV: i32 = 4;
+pub const D3D_ROOT_SIGNATURE_VERSION_1: i32 = 1;
+
+/// `D3D12SerializeRootSignature`, resolved from `d3d12.dll` at run time.
+pub type SerializeRootSignature = unsafe extern "system" fn(
+    desc: *const D3d12RootSignatureDesc,
+    version: i32,
+    blob: *mut *mut c_void,
+    errors: *mut *mut c_void,
+) -> HRESULT;
+
+/// `D3D12_DESCRIPTOR_RANGE`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12DescriptorRange {
+    pub kind: i32,
+    pub count: u32,
+    pub base_register: u32,
+    pub register_space: u32,
+    pub offset_in_table: u32,
+}
+
+/// `D3D12_ROOT_DESCRIPTOR_TABLE`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12RootDescriptorTable {
+    pub count: u32,
+    pub ranges: *const D3d12DescriptorRange,
+}
+
+/// `D3D12_ROOT_DESCRIPTOR`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12RootDescriptor {
+    pub register: u32,
+    pub register_space: u32,
+}
+
+/// The union inside `D3D12_ROOT_PARAMETER`, without its root constants.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union D3d12RootParameterBinding {
+    pub table: D3d12RootDescriptorTable,
+    pub descriptor: D3d12RootDescriptor,
+}
+
+/// `D3D12_ROOT_PARAMETER`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct D3d12RootParameter {
+    pub kind: i32,
+    pub binding: D3d12RootParameterBinding,
+    pub visibility: i32,
+}
+
+/// `D3D12_ROOT_SIGNATURE_DESC`.
+#[repr(C)]
+pub struct D3d12RootSignatureDesc {
+    pub parameter_count: u32,
+    pub parameters: *const D3d12RootParameter,
+    pub static_sampler_count: u32,
+    pub static_samplers: *const c_void,
+    pub flags: u32,
+}
+
+/// `D3D12_SHADER_BYTECODE`, which `D3D12_CACHED_PIPELINE_STATE` matches.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12ShaderBytecode {
+    pub bytes: *const c_void,
+    pub length: usize,
+}
+
+/// `D3D12_COMPUTE_PIPELINE_STATE_DESC`.
+#[repr(C)]
+pub struct D3d12ComputePipelineStateDesc {
+    pub root_signature: *mut c_void,
+    pub shader: D3d12ShaderBytecode,
+    pub node_mask: u32,
+    pub cached: D3d12ShaderBytecode,
+    pub flags: u32,
+}
+
+/// `D3D12_DESCRIPTOR_HEAP_DESC`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct D3d12DescriptorHeapDesc {
+    pub kind: i32,
+    pub count: u32,
+    pub flags: i32,
+    pub node_mask: u32,
+}
 
 /// `D3D12CreateDevice`, resolved from `d3d12.dll` at run time.
 pub type CreateDevice = unsafe extern "system" fn(
@@ -181,7 +295,13 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         allocator: *mut *mut c_void,
     ) -> HRESULT,
-    pub pipeline_states: [Unused; 2],
+    pub create_graphics_pipeline_state: Unused,
+    pub create_compute_pipeline_state: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12ComputePipelineStateDesc,
+        riid: *const GUID,
+        state: *mut *mut c_void,
+    ) -> HRESULT,
     pub create_command_list: unsafe extern "system" fn(
         this: *mut c_void,
         node_mask: u32,
@@ -191,7 +311,30 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         list: *mut *mut c_void,
     ) -> HRESULT,
-    pub views_and_heaps: [Unused; 14],
+    pub check_feature_support: Unused,
+    pub create_descriptor_heap: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12DescriptorHeapDesc,
+        riid: *const GUID,
+        heap: *mut *mut c_void,
+    ) -> HRESULT,
+    pub get_descriptor_size: Unused,
+    pub create_root_signature: unsafe extern "system" fn(
+        this: *mut c_void,
+        node_mask: u32,
+        blob: *const c_void,
+        length: usize,
+        riid: *const GUID,
+        signature: *mut *mut c_void,
+    ) -> HRESULT,
+    pub create_constant_buffer_view: Unused,
+    pub create_shader_resource_view: unsafe extern "system" fn(
+        this: *mut c_void,
+        resource: *mut c_void,
+        desc: *const c_void,
+        place: usize,
+    ),
+    pub views_and_sizes: [Unused; 8],
     pub create_committed_resource: unsafe extern "system" fn(
         this: *mut c_void,
         heap: *const D3d12HeapProperties,
@@ -237,7 +380,28 @@ pub struct ID3d12GraphicsCommandListVtbl {
         allocator: *mut c_void,
         initial_state: *mut c_void,
     ) -> HRESULT,
-    pub drawing_and_binding: [Unused; 42],
+    pub drawing: [Unused; 3],
+    pub dispatch: unsafe extern "system" fn(this: *mut c_void, x: u32, y: u32, z: u32),
+    pub copying_and_fixed_state: [Unused; 10],
+    pub set_pipeline_state: unsafe extern "system" fn(this: *mut c_void, state: *mut c_void),
+    pub barriers_and_bundles: [Unused; 2],
+    pub set_descriptor_heaps:
+        unsafe extern "system" fn(this: *mut c_void, count: u32, heaps: *const *mut c_void),
+    pub set_compute_root_signature:
+        unsafe extern "system" fn(this: *mut c_void, signature: *mut c_void),
+    pub set_graphics_root_signature: Unused,
+    pub set_compute_root_descriptor_table:
+        unsafe extern "system" fn(this: *mut c_void, parameter: u32, table: u64),
+    pub tables_and_constants: [Unused; 5],
+    pub set_compute_root_constant_buffer_view:
+        unsafe extern "system" fn(this: *mut c_void, parameter: u32, address: u64),
+    pub set_graphics_root_constant_buffer_view: Unused,
+    pub set_compute_root_shader_resource_view:
+        unsafe extern "system" fn(this: *mut c_void, parameter: u32, address: u64),
+    pub set_graphics_root_shader_resource_view: Unused,
+    pub set_compute_root_unordered_access_view:
+        unsafe extern "system" fn(this: *mut c_void, parameter: u32, address: u64),
+    pub buffers_targets_and_queries: [Unused; 11],
     pub end_query:
         unsafe extern "system" fn(this: *mut c_void, heap: *mut c_void, kind: i32, index: u32),
     pub resolve_query_data: unsafe extern "system" fn(
@@ -258,7 +422,29 @@ pub struct ID3d12FenceVtbl {
     pub get_completed_value: unsafe extern "system" fn(this: *mut c_void) -> u64,
 }
 
-/// `ID3D12Resource` up to `Unmap`.
+/// `ID3D12DescriptorHeap`, whose getters return their struct through a
+/// hidden pointer, as the queue's `GetDesc` does.
+#[repr(C)]
+pub struct ID3d12DescriptorHeapVtbl {
+    pub child: ID3d12DeviceChildVtbl,
+    pub get_desc: Unused,
+    pub get_cpu_start:
+        unsafe extern "system" fn(this: *mut c_void, start: *mut usize) -> *mut usize,
+    pub get_gpu_start: unsafe extern "system" fn(this: *mut c_void, start: *mut u64) -> *mut u64,
+}
+
+/// `ID3DBlob`.
+#[repr(C)]
+pub struct ID3dBlobVtbl {
+    pub unknown: IUnknownVtbl,
+    pub get_buffer_pointer: unsafe extern "system" fn(this: *mut c_void) -> *const c_void,
+    pub get_buffer_size: unsafe extern "system" fn(this: *mut c_void) -> usize,
+}
+
+/// `D3D12_BOX`, never filled, since a whole level is written at once.
+pub type NoBox = *const c_void;
+
+/// `ID3D12Resource` up to `WriteToSubresource`.
 #[repr(C)]
 pub struct ID3d12ResourceVtbl {
     pub child: ID3d12DeviceChildVtbl,
@@ -269,6 +455,16 @@ pub struct ID3d12ResourceVtbl {
         data: *mut *mut c_void,
     ) -> HRESULT,
     pub unmap: Unused,
+    pub get_desc: Unused,
+    pub get_gpu_virtual_address: unsafe extern "system" fn(this: *mut c_void) -> u64,
+    pub write_to_subresource: unsafe extern "system" fn(
+        this: *mut c_void,
+        subresource: u32,
+        area: NoBox,
+        data: *const c_void,
+        row_bytes: u32,
+        slice_bytes: u32,
+    ) -> HRESULT,
 }
 
 const SLOT: usize = size_of::<usize>();
@@ -299,3 +495,46 @@ const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, end_query) == 53
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, resolve_query_data) == 54 * SLOT);
 const _: () = assert!(offset_of!(ID3d12FenceVtbl, get_completed_value) == 8 * SLOT);
 const _: () = assert!(offset_of!(ID3d12ResourceVtbl, map) == 8 * SLOT);
+const _: () = assert!(size_of::<D3d12DescriptorRange>() == 20);
+const _: () = assert!(size_of::<D3d12RootParameter>() == 32);
+const _: () = assert!(offset_of!(D3d12RootParameter, visibility) == 24);
+const _: () = assert!(size_of::<D3d12RootSignatureDesc>() == 40);
+const _: () = assert!(size_of::<D3d12ComputePipelineStateDesc>() == 56);
+const _: () = assert!(size_of::<D3d12DescriptorHeapDesc>() == 16);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_compute_pipeline_state) == 11 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_descriptor_heap) == 14 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_root_signature) == 16 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_shader_resource_view) == 18 * SLOT);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, dispatch) == 14 * SLOT);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, set_pipeline_state) == 25 * SLOT);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, set_descriptor_heaps) == 28 * SLOT);
+const _: () =
+    assert!(offset_of!(ID3d12GraphicsCommandListVtbl, set_compute_root_signature) == 29 * SLOT);
+const _: () = assert!(
+    offset_of!(
+        ID3d12GraphicsCommandListVtbl,
+        set_compute_root_descriptor_table
+    ) == 31 * SLOT
+);
+const _: () = assert!(
+    offset_of!(
+        ID3d12GraphicsCommandListVtbl,
+        set_compute_root_constant_buffer_view
+    ) == 37 * SLOT
+);
+const _: () = assert!(
+    offset_of!(
+        ID3d12GraphicsCommandListVtbl,
+        set_compute_root_shader_resource_view
+    ) == 39 * SLOT
+);
+const _: () = assert!(
+    offset_of!(
+        ID3d12GraphicsCommandListVtbl,
+        set_compute_root_unordered_access_view
+    ) == 41 * SLOT
+);
+const _: () = assert!(offset_of!(ID3d12DescriptorHeapVtbl, get_cpu_start) == 9 * SLOT);
+const _: () = assert!(offset_of!(ID3dBlobVtbl, get_buffer_pointer) == 3 * SLOT);
+const _: () = assert!(offset_of!(ID3d12ResourceVtbl, get_gpu_virtual_address) == 11 * SLOT);
+const _: () = assert!(offset_of!(ID3d12ResourceVtbl, write_to_subresource) == 12 * SLOT);

@@ -37,6 +37,23 @@ pub struct Build {
 
     /// The remaking of the renderer, where it was read from this build.
     pub renderer_remake: Option<RendererRemake>,
+
+    /// The handing over of the main view's culling shader, where it was read
+    /// from this build.
+    pub culling_shader: Option<ShaderHandover>,
+}
+
+/// Where the game hands one of its compiled shaders over to be made into a
+/// pipeline, each time it builds its renderer.
+pub struct ShaderHandover {
+    /// Loading the shader's length into `r8` and its place into `rdx`, and
+    /// the call that notes both in the pipeline's description at `rcx`.
+    pub take: CallSpot,
+    /// The shader's place in the exe.
+    pub shader: usize,
+    /// How the shader starts, its signature, digest, version and length, so
+    /// a changed shader is seen.
+    pub shader_start: [u8; 28],
 }
 
 /// A call in the exe, with the bytes that set up its arguments.
@@ -100,6 +117,7 @@ pub const V0_10_1: Build = Build {
     pool_sizing_thunk: 0xA_14F6,
     tile_pool_mb_setting: 0x720_3520,
     renderer_remake: None,
+    culling_shader: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -167,6 +185,24 @@ pub const V0_10_2: Build = Build {
             },
         ],
         world_reserve_mb: 0x675_1F18,
+    }),
+    // `InstanceVisibilityInstanceCullWithHiZOcclusionCulling`, 24,760 bytes
+    culling_shader: Some(ShaderHandover {
+        // mov r8d,60B8h; lea rdx,[shader]; lea rcx,[rbp+48h]; call
+        take: CallSpot {
+            run: 0x213_60B8,
+            bytes: &[
+                0x41, 0xB8, 0xB8, 0x60, 0x00, 0x00, 0x48, 0x8D, 0x15, 0x8B, 0xFB, 0x5F, 0x01, 0x48,
+                0x8D, 0x4D, 0x48, 0xE8, 0xDA, 0x67, 0x04, 0xFE,
+            ],
+            call_at: 17,
+            thunk: 0x17_C8A8,
+        },
+        shader: 0x373_5C50,
+        shader_start: [
+            0x44, 0x58, 0x42, 0x43, 0x22, 0x18, 0x7B, 0xCB, 0x49, 0x8A, 0x94, 0xAC, 0xBA, 0x33,
+            0xE8, 0x97, 0x00, 0x13, 0xF0, 0x72, 0x01, 0x00, 0x00, 0x00, 0xB8, 0x60, 0x00, 0x00,
+        ],
     }),
 };
 
@@ -244,6 +280,24 @@ mod tests {
                 assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
             }
             assert_eq!(meshes.thunk, textures.thunk);
+        }
+    }
+
+    #[test]
+    fn the_culling_shader_s_place_and_length_are_the_ones_its_call_loads() {
+        let handovers: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.culling_shader.as_ref())
+            .collect();
+        assert_eq!(handovers.len(), 1);
+        for handover in handovers {
+            let take = &handover.take;
+            assert_eq!(call_goes_to(take), take.thunk);
+            assert_eq!(take.bytes[2..6], handover.shader_start[24..28]);
+            let displacement = i32::from_le_bytes(take.bytes[9..13].try_into().unwrap());
+            let loaded = (take.run + 13).checked_add_signed(isize::try_from(displacement).unwrap());
+            assert_eq!(loaded, Some(handover.shader));
+            assert_eq!(handover.shader_start[..4], *b"DXBC");
         }
     }
 
