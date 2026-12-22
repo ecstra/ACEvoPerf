@@ -46,7 +46,7 @@ impl Format {
             return true;
         };
         let both = || one.iter().zip(&other);
-        if both().any(|(one, other)| !(one - other).is_finite()) {
+        if both().any(|(one, other)| !one.is_finite() || !other.is_finite()) {
             return true;
         }
         let furthest = both().fold(0.0_f32, |far, (one, other)| far.max((one - other).abs()));

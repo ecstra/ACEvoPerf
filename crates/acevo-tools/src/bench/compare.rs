@@ -140,6 +140,12 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_has_as_many_texels_as_its_sides_make() {
+        let list = read_list("file,width,height,texel,name\n0.dxgi41,1443,812,4,depth\n").unwrap();
+        assert_eq!(list[0].texels(), 1_171_716);
+    }
+
+    #[test]
     fn a_picture_s_format_says_which_differences_show() {
         let picture = |file: &str| Picture {
             file: file.to_owned(),
