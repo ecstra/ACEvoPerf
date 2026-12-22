@@ -128,7 +128,7 @@ pub fn install(policy: Policy) -> Result<Installed, InstallError> {
 
 /// The stub and the entry before it in a cave of their own.
 fn whole_cave(image: Image, callback: usize, original: usize) -> Result<Cave, PatchError> {
-    let cave = Cave::reserve(image, stub::WHOLE_LEN)?;
+    let cave = Cave::reserve(image, stub::ENTRY_AT + stub::ENTRY_LEN)?;
     let mut code = stub::cave(callback, original).to_vec();
     code.resize(stub::ENTRY_AT, 0);
     code.extend(stub::entry(cave.address()));

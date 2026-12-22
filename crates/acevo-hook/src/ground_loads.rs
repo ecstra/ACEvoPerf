@@ -93,8 +93,9 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     }
     let ours: Load = on_load;
     let margin = on_margin as extern "system" fn(usize) -> u32;
-    let cave = Cave::reserve(image, stub::CAVE_LEN)?;
-    cave.fill(&stub::cave(ours as usize, margin as usize))?;
+    let code = stub::cave(ours as usize, margin as usize);
+    let cave = Cave::reserve(image, code.len())?;
+    cave.fill(&code)?;
     take_margin(image, ground, &cave)?;
     for spot in [heights, picture] {
         let call = spot

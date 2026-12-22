@@ -34,4 +34,4 @@ Not proven. It looks like the wait of BUG-001 behind a loading screen that still
 
 ## Fix
 
-None yet. The hang fix needs a rule for a load that waits on the full pool while a loading screen is up.
+BUILD-020, built and not yet driven. The ground no longer runs the pool over, and a load that waits on a full pool for long gives up although the screen still draws.

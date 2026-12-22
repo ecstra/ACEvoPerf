@@ -23,23 +23,35 @@ const _: () = assert!(UNWIND_AT >= STUB_LEN && FUNCTION_ENTRY_AT >= UNWIND_AT + 
 /// jumps on to the stub. It touches no stack, so it needs no unwind data.
 pub(crate) const ENTRY_AT: usize = 64;
 
-/// The entry's code.
-const ENTRY_LEN: usize = 3 + code::JUMP_LEN;
-
-/// The cave with its entry.
-pub(crate) const WHOLE_LEN: usize = ENTRY_AT + ENTRY_LEN;
-
 const _: () = assert!(ENTRY_AT >= CAVE_LEN);
+
+/// The entry's code, `mov r9, r12`, where the texture keeps its count of
+/// tiles, and the jump.
+pub(crate) const ENTRY_LEN: usize = 19;
 
 /// The entry's bytes for a stub at this address.
 pub(crate) fn entry(stub: usize) -> [u8; ENTRY_LEN] {
-    let mut bytes = [0; ENTRY_LEN];
-    // mov r9, r12, where the texture keeps its count of tiles
-    let code = [0x4D, 0x89, 0xE1].into_iter().chain(code::jump(stub));
-    for (slot, byte) in bytes.iter_mut().zip(code) {
-        *slot = byte;
-    }
-    bytes
+    let [
+        j0,
+        j1,
+        j2,
+        j3,
+        j4,
+        j5,
+        j6,
+        j7,
+        j8,
+        j9,
+        j10,
+        j11,
+        j12,
+        j13,
+        j14,
+        j15,
+    ] = code::jump(stub);
+    [
+        0x4D, 0x89, 0xE1, j0, j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14, j15,
+    ]
 }
 
 /// The code before the callback's address. The game's call leaves the stack

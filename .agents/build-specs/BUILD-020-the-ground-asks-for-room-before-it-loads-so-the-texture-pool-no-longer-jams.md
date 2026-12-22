@@ -70,10 +70,10 @@ In free roam the texture pool runs over each time the car comes near another squ
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The tests of the rule | | agent | pending |
-| 2 | The places in the game for 0.10.2, the ground's two loads and the streamer's margin | | agent | pending |
-| 3 | The rule and the feature's log lines | | agent | pending |
-| 4 | The wait that gives up, in the tile wait feature | | agent | pending |
+| 1 | The tests of the rule | | agent | done |
+| 2 | The places in the game for 0.10.2, the ground's two loads and the streamer's margin | | agent | done |
+| 3 | The rule and the feature's log lines | | agent | done |
+| 4 | The wait that gives up, in the tile wait feature | | agent | done |
 | 5 | The docs, BUG-002 and BUG-011 | | agent | pending |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's drive | | agent | pending |
