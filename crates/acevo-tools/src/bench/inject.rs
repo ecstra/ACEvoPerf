@@ -39,6 +39,10 @@ const SPOTS: [(Spot, &str); 9] = [
 /// The first header of the export, which Direct3D's own need.
 const WINDOWS: &str = "#include <windows.h>";
 
+/// PIX marks a buffer the processor writes with this while it captures, and
+/// writes the mark into the program, where Direct3D refuses the buffer for it.
+const PIX_ALONE: &str = "D3D12_HEAP_FLAG_TOOLS_USE_MANUAL_WRITE_TRACKING";
+
 /// Why an export cannot take the player.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("this PIX writes its program differently, with no {0}, so the player does not fit")]
@@ -82,6 +86,9 @@ impl Injection {
 
     /// The lines one line becomes, or nothing where it stays as it is.
     fn line(&mut self, file: &str, line: &str) -> Option<Vec<String>> {
+        if line.contains(PIX_ALONE) {
+            return Some(vec![line.replace(PIX_ALONE, "D3D12_HEAP_FLAG_NONE")]);
+        }
         let (spot, lines) = change(file, line)?;
         self.found.push(spot);
         Some(lines)
@@ -281,6 +288,28 @@ mod tests {
                     "#include \"d3dx12.h\"",
                     "#include \"BenchPlayer.h\"",
                 ]
+            );
+        }
+    }
+
+    #[test]
+    fn a_buffer_marked_for_pix_alone_loses_the_mark() {
+        let line = |flags: &str| {
+            format!("    CreateAndTrackCommittedResource(14159, D3D12HeapFlags({flags}), x);\r\n")
+        };
+        for (flags, expected) in [
+            (
+                "D3D12_HEAP_FLAG_TOOLS_USE_MANUAL_WRITE_TRACKING",
+                "D3D12_HEAP_FLAG_NONE",
+            ),
+            (
+                "D3D12_HEAP_FLAG_SHARED | D3D12_HEAP_FLAG_TOOLS_USE_MANUAL_WRITE_TRACKING",
+                "D3D12_HEAP_FLAG_SHARED | D3D12_HEAP_FLAG_NONE",
+            ),
+        ] {
+            assert_eq!(
+                changed("CreateAndInitResources_014.cpp", &line(flags)),
+                line(expected)
             );
         }
     }
