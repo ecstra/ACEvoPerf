@@ -13,6 +13,7 @@ acevo-sys = { path = "crates/acevo-sys" }
 acevo-hook = { path = "crates/acevo-hook" }
 acevo-core = { path = "crates/acevo-core" }
 acevo-diag = { path = "crates/acevo-diag" }
+acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 thiserror = "2.0.21"
 windows-sys = { version = "0.101.0", features = [

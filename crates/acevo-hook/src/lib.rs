@@ -19,6 +19,7 @@ pub mod imports;
 pub mod patch;
 pub mod pools;
 pub mod process;
+pub mod renderer_remake;
 pub mod system;
 pub mod tile_wait;
 pub mod window;

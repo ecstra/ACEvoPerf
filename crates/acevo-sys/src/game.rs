@@ -34,6 +34,41 @@ pub struct Build {
     /// The game's `tile_pool_mb` setting, an `i32` the game reads when it
     /// makes the tile pool, 0 for its own sizing.
     pub tile_pool_mb_setting: usize,
+
+    /// The remaking of the renderer, where it was read from this build.
+    pub renderer_remake: Option<RendererRemake>,
+}
+
+/// A call in the exe, with the bytes that set up its arguments.
+pub struct CallSpot {
+    /// Where the run of bytes starts.
+    pub run: usize,
+    pub bytes: &'static [u8],
+    /// Where the call starts in the run.
+    pub call_at: usize,
+    /// The thunk the call goes to.
+    pub thunk: usize,
+}
+
+/// How the game makes its renderer, at startup and again on every graphics
+/// change. It empties the queue of memory to free, destroys the old
+/// renderer where there is one, and builds the new one, which sizes the
+/// texture pool and the mesh budget last.
+pub struct RendererRemake {
+    /// Emptying the queue (`rcx`), which waits for the frames under way.
+    pub free_queue: CallSpot,
+    /// Destroying the old renderer (`rcx`).
+    pub destroy: CallSpot,
+    /// Building the renderer in the memory at `rcx`, from the object at
+    /// `rdx` that `layout::RENDERER_STREAMING` starts from and the settings
+    /// at `r8`.
+    pub build: CallSpot,
+    /// The two reads of the remainder for the streaming object (`rcx`), the
+    /// mesh budget's and the texture pool's. Each answers in MB, -1 where
+    /// the budget could not be asked for.
+    pub remainder: [CallSpot; 2],
+    /// The megabytes the remainder leaves out for the world, an `i32`.
+    pub world_reserve_mb: usize,
 }
 
 /// Where the call starts in the slot wait's yield run.
@@ -64,6 +99,7 @@ pub const V0_10_1: Build = Build {
     ],
     pool_sizing_thunk: 0xA_14F6,
     tile_pool_mb_setting: 0x720_3520,
+    renderer_remake: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -85,6 +121,53 @@ pub const V0_10_2: Build = Build {
     ],
     pool_sizing_thunk: 0xA_1C85,
     tile_pool_mb_setting: 0x722_A760,
+    renderer_remake: Some(RendererRemake {
+        // lea rcx,[rdi+50h]; call
+        free_queue: CallSpot {
+            run: 0x8F_C323,
+            bytes: &[0x48, 0x8D, 0x4F, 0x50, 0xE8, 0x6F, 0xC5, 0x84, 0xFF],
+            call_at: 4,
+            thunk: 0x14_889B,
+        },
+        // mov rcx,rbx; call
+        destroy: CallSpot {
+            run: 0x8F_C33F,
+            bytes: &[0x48, 0x8B, 0xCB, 0xE8, 0x64, 0xC0, 0x88, 0xFF],
+            call_at: 3,
+            thunk: 0x18_83AB,
+        },
+        // mov r8,rax; mov rdx,r14; mov rcx,rbx; call
+        build: CallSpot {
+            run: 0x8F_C37F,
+            bytes: &[
+                0x4C, 0x8B, 0xC0, 0x49, 0x8B, 0xD6, 0x48, 0x8B, 0xCB, 0xE8, 0xD0, 0x93, 0x8A, 0xFF,
+            ],
+            call_at: 9,
+            thunk: 0x1A_575D,
+        },
+        remainder: [
+            // call; mov [rbp+77h],rax; test rax,rax
+            CallSpot {
+                run: 0x1EA_1C2B,
+                bytes: &[
+                    0xE8, 0xE6, 0xF1, 0x1F, 0xFE, 0x48, 0x89, 0x45, 0x77, 0x48, 0x85, 0xC0,
+                ],
+                call_at: 0,
+                thunk: 0xA_0E16,
+            },
+            // call; mov [rbp-29h],rax; mov rdx,rax; test rax,rax
+            CallSpot {
+                run: 0x1EA_1E2B,
+                bytes: &[
+                    0xE8, 0xE6, 0xEF, 0x1F, 0xFE, 0x48, 0x89, 0x45, 0xD7, 0x48, 0x8B, 0xD0, 0x48,
+                    0x85, 0xC0,
+                ],
+                call_at: 0,
+                thunk: 0xA_0E16,
+            },
+        ],
+        world_reserve_mb: 0x675_1F18,
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -130,6 +213,38 @@ mod tests {
             build(0x6B1B_DFE2).map(|build| build.slot_wait_yield),
             Some(0x1E8_2BC5)
         );
+    }
+
+    /// Where the call in a spot's own bytes goes.
+    fn call_goes_to(spot: &CallSpot) -> usize {
+        assert_eq!(spot.bytes[spot.call_at], 0xE8, "at {:#X}", spot.run);
+        let displacement = &spot.bytes[spot.call_at + 1..spot.call_at + 5];
+        let displacement = i32::from_le_bytes(displacement.try_into().unwrap());
+        (spot.run + spot.call_at + 5)
+            .checked_add_signed(isize::try_from(displacement).unwrap())
+            .unwrap()
+    }
+
+    #[test]
+    fn every_call_of_the_renderer_s_remaking_goes_to_its_thunk() {
+        let remakes: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.renderer_remake.as_ref())
+            .collect();
+        assert_eq!(remakes.len(), 1);
+        for remake in remakes {
+            let [meshes, textures] = &remake.remainder;
+            for spot in [
+                &remake.free_queue,
+                &remake.destroy,
+                &remake.build,
+                meshes,
+                textures,
+            ] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            assert_eq!(meshes.thunk, textures.thunk);
+        }
     }
 
     #[test]

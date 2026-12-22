@@ -24,6 +24,7 @@ dependencies = [
  "acevo-core",
  "acevo-diag",
  "acevo-hook",
+ "acevo-pool-sizing",
  "acevo-tile-wait",
 ]
 
@@ -34,6 +35,14 @@ dependencies = [
  "acevo-core",
  "acevo-sys",
  "thiserror",
+]
+
+[[package]]
+name = "acevo-pool-sizing"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]

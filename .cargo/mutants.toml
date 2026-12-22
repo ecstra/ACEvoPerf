@@ -34,6 +34,12 @@ exclude_globs = [
   # the pool capture's install and the write of the game's setting, beside
   # the pool reads its tests run against memory laid out as the game's
   "crates/acevo-hook/src/pools.rs",
+  # the renderer remaking's install and the callbacks the game calls, beside
+  # renderer_remake/flow.rs, which its tests run against a stand-in
+  "crates/acevo-hook/src/renderer_remake.rs",
+  # the pool sizing's install and its two answers inside the game, beside
+  # rule.rs, which its tests run
+  "crates/acevo-pool-sizing/src/lib.rs",
   # the experiment file's reading and its calls into the game and DirectStorage
   "crates/acevo-diag/src/experiment_apply.rs",
   # the tools' command line entry, which hands the parsed command on and does
