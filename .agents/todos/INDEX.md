@@ -27,6 +27,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-009](TODO-009-acevo-tools-finds-a-new-build-s-patch-spots-by-their-anchors.md), a port command that finds each patch spot again in a new game exe from its bytes and neighbours and prints the new build's table for review, as 0.10.2 was ported by hand
 - [TODO-010](TODO-010-measure-a-full-grid-and-an-online-session.md), every measurement so far is from driving alone, so nobody knows whether the CPU, the GPU or loading holds back a race with many cars
 - [TODO-011](TODO-011-check-what-nvidia-s-game-filters-and-reflex-boost-cost.md), the filter DLL runs in nearly every logged session and the owner plays on Reflex On with Boost, and either may slow the game or heat the laptop
+- [TODO-013](TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md), one recorded run played with the old and the new build, so speed and picture are compared at the same places and a flash or a wrong material is caught before a player sees it
 
 ## Closed
 

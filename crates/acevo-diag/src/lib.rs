@@ -8,6 +8,7 @@ pub mod experiment;
 pub mod experiment_apply;
 pub mod gpu_steps;
 pub mod gpu_timing;
+pub mod left_out;
 pub mod memory;
 pub mod pools;
 pub mod sampler;

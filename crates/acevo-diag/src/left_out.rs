@@ -1,0 +1,138 @@
+//! The fixes one launch goes without, to find the one behind a fault. They
+//! stand in `acevo_leave_out.txt` in `%LOCALAPPDATA%\ACEvoPerf`, one a line,
+//! by the name each has in the mod's log.
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
+
+use crate::LOG;
+
+/// The file's name, in the development build's home folder.
+const FILE: &str = "acevo_leave_out.txt";
+
+/// The fixes that can be left out.
+const FIXES: [&str; 4] = ["pool-sizing", "culling", "ground", "decompression"];
+
+/// What a launch goes without.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LeftOut {
+    fixes: Vec<&'static str>,
+    /// The lines that name no fix, as written.
+    unknown: Vec<String>,
+}
+
+impl LeftOut {
+    /// Reads the file's text. Blank lines and ones that start with `#` are
+    /// skipped.
+    pub fn parse(text: &str) -> LeftOut {
+        let mut left_out = LeftOut::default();
+        for line in text.lines().map(str::trim) {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            match FIXES.into_iter().find(|&fix| fix == line) {
+                Some(fix) => left_out.fixes.push(fix),
+                None => left_out.unknown.push(line.to_owned()),
+            }
+        }
+        left_out
+    }
+
+    /// Whether the launch goes without the fix of this name.
+    pub fn has(&self, fix: &str) -> bool {
+        self.fixes.contains(&fix)
+    }
+
+    /// The log line for it, where the file says anything.
+    pub fn describe(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if !self.fixes.is_empty() {
+            parts.push(format!(
+                "this launch goes without {}",
+                self.fixes.join(", ")
+            ));
+        }
+        if !self.unknown.is_empty() {
+            parts.push(format!(
+                "{FILE} names no fix in {}",
+                self.unknown.join(", ")
+            ));
+        }
+        (!parts.is_empty()).then(|| parts.join(", "))
+    }
+}
+
+/// Reads the file in `home`, the development build's home. A missing one
+/// leaves nothing out.
+pub fn read(home: Option<&Path>) -> LeftOut {
+    let Some(home) = home else {
+        return LeftOut::default();
+    };
+    let left_out = match fs::read_to_string(home.join(FILE)) {
+        Ok(text) => LeftOut::parse(&text),
+        Err(error) if error.kind() == ErrorKind::NotFound => LeftOut::default(),
+        Err(error) => {
+            LOG.warning(&format!(
+                "{FILE} could not be read, {error}, so nothing is left out"
+            ));
+            LeftOut::default()
+        }
+    };
+    if let Some(line) = left_out.describe() {
+        LOG.warning(&line);
+    }
+    left_out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_file_leaves_nothing_out_and_says_nothing() {
+        for text in ["", "\n  \n", "# culling\n"] {
+            let left_out = LeftOut::parse(text);
+            assert!(FIXES.iter().all(|fix| !left_out.has(fix)));
+            assert_eq!(left_out.describe(), None);
+        }
+    }
+
+    #[test]
+    fn the_fixes_named_are_left_out_and_no_other() {
+        let left_out = LeftOut::parse("ground\r\n  pool-sizing \n");
+        assert!(left_out.has("ground") && left_out.has("pool-sizing"));
+        assert!(!left_out.has("culling") && !left_out.has("decompression"));
+        assert_eq!(
+            left_out.describe().unwrap(),
+            "this launch goes without ground, pool-sizing"
+        );
+    }
+
+    #[test]
+    fn a_line_that_names_no_fix_is_shown() {
+        let left_out = LeftOut::parse("Ground\nculling\n");
+        assert!(!left_out.has("ground") && !left_out.has("Ground"));
+        assert_eq!(
+            left_out.describe().unwrap(),
+            "this launch goes without culling, acevo_leave_out.txt names no fix in Ground"
+        );
+        assert_eq!(
+            LeftOut::parse("all").describe().unwrap(),
+            "acevo_leave_out.txt names no fix in all"
+        );
+    }
+
+    #[test]
+    fn the_file_is_read_from_the_home_folder() {
+        assert_eq!(read(None), LeftOut::default());
+        let home = std::env::temp_dir().join("acevo-diag-left-out");
+        fs::create_dir_all(&home).unwrap();
+        let file = home.join("acevo_leave_out.txt");
+        fs::write(&file, "culling").unwrap();
+        assert!(read(Some(&home)).has("culling"));
+        fs::remove_file(&file).unwrap();
+        assert_eq!(read(Some(&home)), LeftOut::default());
+        fs::remove_dir(&home).unwrap();
+    }
+}

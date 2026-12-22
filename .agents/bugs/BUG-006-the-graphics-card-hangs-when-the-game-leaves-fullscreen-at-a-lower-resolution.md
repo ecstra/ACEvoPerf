@@ -27,16 +27,18 @@ Seen once, on 2026-12-22 in 0.10.2 with the development build of e800de7, sessio
 
 The old version, a development build of `0.5` in session `old-version-1-20261222`, went through the same steps the same day with no hang. It put the resolution back at 13:57:44 and at 13:58:59, and each time the window was gone within 0.4 s.
 
+The new version hung again at once when the owner repeated the steps with the game's `-dx12_dred` switch, session `crash-test-1-20261222`. The resolution was put back at 14:05:53.631, the last command list finished 9 ms later, and the driver reset the card at 14:06:11. Both monitors were black or broken for a while, the one on the AMD card too. The game's report named no unfinished step and no address, and the reason was `DEVICE_RESET`.
+
 ## Cause
 
-Not known. The game puts the resolution back when its fullscreen window loses the focus, so the hang came with that switch and not with the change to 1280x720. One hang with the mod's changes against two clean switches without them puts the changes under suspicion, and is too little to say it is them.
+Not known, and one of the mod's four fixes brings it out, since it hung on both tries with them and never without. The game puts the resolution back when its fullscreen window loses the focus, so the hang comes with that switch and not with the change to 1280x720.
 
-- Every command list the game's timer saw had finished before the hang, so what hung is either the next frame or the switch of the monitor itself.
+- Every command list the game's timer saw had finished before the hang, and the game's own report names none. So the switch of the monitor itself hangs, below Direct3D, and not a shader or a draw.
+- This machine's `TdrDelay` is 16, so Windows waits 16 s before it resets the card, which is how long the freeze lasts.
+- The development build can leave fixes out by name, listed in `acevo_leave_out.txt` in its home folder. The first launch goes without `pool-sizing`, which frees the old renderer early and keeps the pools large.
 - The culling shader ends in time on a view of garbage, as a window shrunk to nothing would give it. A test in `acevo-culling` holds that.
 - The old renderer's memory is given back at once since BUILD-014, where the game does it some frames later. That is the change nearest to a switch of the monitor, and not yet ruled out.
-- With the changes the game held 4.4 GB of video memory at the switch against 3.9 GB without, since the old version had shrunk its pools by then.
-
-The game's own `-dx12_dred` switch makes it log which step hung. The same steps with it, three times over, come next.
+- With the changes the game held 4.4 and 4.2 GB of video memory at the switch against 3.7 without, since the old version had shrunk its pools by then.
 
 ## Fix
 
