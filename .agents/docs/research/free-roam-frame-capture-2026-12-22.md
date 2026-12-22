@@ -19,7 +19,7 @@ It is one parked view, so the shares below move with the place. A drive has to c
 - The game starts through `pixtool`, F11 takes a capture, and `pixtool save-event-list` with every counter lists each draw with its triangles, vertex runs, pixels and GPU time.
 - `pixtool export-to-cpp --use-replay-time-executeindirect-buffers` writes the frame as a C++ program whose culling shaders still decide what is drawn. Built with timestamps around every command list, it replays the frame on the reference machine with one thing changed at a time and compares the depth image pixel by pixel.
 - A shader of our own with the game's culling rule gave the same draws and triangles as the game's, so the rule is read right. A rule made wrong on purpose changed 16,390 depth pixels, so the comparison catches a mistake.
-- The replay has no DLSS, which leaves its final image black but for the UI. Only the depth image, which does hold the whole scene, is compared and proven the same. The colours of the main pass and see through objects are not checked by it.
+- The replay has no DLSS, which leaves its final image black but for the UI. The depth image and the scene's colours from just before DLSS both hold the whole view, so those two are compared. The colours drift by themselves from frame to frame, so each setting runs fresh from the capture and is held against a second run of the game's own settings.
 
 ## Geometry limits free roam, not pixels
 
@@ -62,7 +62,7 @@ The trees are named by inference. They are the group the engine gives one fixed 
 
 - 619 main pass draws with 2.5 million triangles run three vertices per triangle, which means no vertex is shared. They take 2.98 ms of the main pass and 2.69 ms of the pre-pass.
 - They are the trees, the grass and the bushes. Their models store a normal and a tangent per triangle, and everything else a vertex carries is the same at a shared corner.
-- The depth pre-pass needs neither, so an index buffer of its own that shares corners would draw the same depth. In the models read it lowers the runs per triangle from 3.0 to between 0.7 and 2.4 before any reordering. What that saves is not measured.
+- The depth pre-pass needs neither, so an index buffer of its own that shares corners would draw the same depth. In the models read it lowers the runs per triangle from 3.0 to between 0.7 and 2.4 before any reordering. Joined and reordered, the frame's own models fall from 2.0 runs per triangle to 0.9, which took 1.1 ms off the pre-pass in the replay with the same picture. `docs/research/ranked-methods-for-free-roam.md` ranks it against the rest.
 
 ## What a replay without the waste saves
 
