@@ -34,4 +34,4 @@ Not proven. It looks like the wait of BUG-001 behind a loading screen that still
 
 ## Fix
 
-BUILD-020, built and not yet driven. The ground no longer runs the pool over, and a load that waits on a full pool for long gives up although the screen still draws.
+BUILD-020. The ground no longer runs the pool over, and a load that waits on a full pool for long gives up although the screen still draws. In the drive of 2026-12-22 at 22:41 a car reset and a second visit to free roam both came through, and the pool never filled.
