@@ -2,7 +2,7 @@
 name: build-specs-index
 kind: doc
 description: index of the build specs, one per branch, open first
-updated: 2026-12-17
+updated: 2026-12-22
 links: [INDEX.md]
 ---
 
@@ -10,6 +10,10 @@ links: [INDEX.md]
 
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
+
+## Draft
+
+- [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the mod answers the game's sizing from the memory in use once the old screen buffers are gone
 
 ## Closed
 
