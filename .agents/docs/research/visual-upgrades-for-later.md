@@ -41,7 +41,9 @@ From one web search and a read of the game's files on 2026-12-22, kept for after
 
 ## Another project
 
-Prism, by Real Sim Roads, sells itself as a custom shaders patch for EVO for 4 dollars, and says it replaces 71 of the game's shaders. Two mods that both swap shaders in one game can clash, so ours has to notice another one and step aside where they meet. Its cost in frame time is not published.
+Prism, by Real Sim Roads, sells itself as a custom shaders patch for EVO for 4 dollars a month. It loads as `dinput8.dll` and replaces 71 of the game's shaders with ones that compute light by wavelength. Two mods that both swap shaders in one game can clash, so ours has to notice another one and step aside where they meet.
+
+It does not aim at speed. Nothing found claims it raises the frame rate, and it has no feature for culling, detail levels, shadows or memory. Its release notes say the new shading adds maths and that speed and video memory vary by card, and its author saw no noticeable drop at 3440x1440 and 100 fps. No independent test was found, and its own pages could not be read, so this comes from search excerpts and one article.
 
 ## What players complain about
 

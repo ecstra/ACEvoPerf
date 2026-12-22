@@ -45,6 +45,7 @@ Built by the brain tool from the folder it lists.
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
 - [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
 - [visual-upgrades-for-later](research/visual-upgrades-for-later.md), which upgrades to the game's look a mod could add from outside, what they cost and what Custom Shaders Patch and others teach, kept for after 80 fps
+- [where-the-video-memory-goes-2026-12-22](research/where-the-video-memory-goes-2026-12-22.md), what fills the video memory in one free roam frame and one Nürburgring frame, with about 460 MB of free roam's lost to small mesh buffers rounded up to 64 KB, and the texture pool caught at half its size after a graphics change
 
 ## systems
 

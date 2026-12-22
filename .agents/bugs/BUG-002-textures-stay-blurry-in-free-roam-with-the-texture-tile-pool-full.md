@@ -2,7 +2,7 @@
 name: BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full
 kind: bug
 description: other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
-updated: 2026-12-17
+updated: 2026-12-22
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
 author: ecstra
 editor: ecstra
@@ -33,6 +33,7 @@ In free roam, textures on other cars stay blurry and the ground under the grass 
 - So a bigger tile pool costs frame time only where it leaves the budget short, 1280 MB at 93 to 95 percent of the budget against 1222 MB with about 690 MB still free, and DirectStorage's GPU decompression memory is the room to grow it without that cost.
 - The mesh budget block's words at `+0x80` to `+0xB8` held two pointers, a third that came and went, the 1118 MB budget, a word of 10 and 2000, a 1, and two counts that moved while driving up to 1439 and 1035. None of them is the meshes' use in bytes.
 - 2026-12-17 on 0.10.2, the first graphics change in free roam logged `[Tile Pool] remainder 1407 MB -> texture pool 562 MB (was 1136)` and the next ones 512 MB, and the owner saw the textures go to mush at once, as `docs/research/free-roam-vegetation-split-2026-12-17.md` says. 0.10.2 still sizes the pool from what is free at the change and never grows it back.
+- 2026-12-22, the owner's PIX captures. The Nürburgring frame, taken after two graphics changes, had the pool at 562 MB while the game's own heaps held about 900 MB less than in free roam. In free roam two terrain height textures were mapped with 98 MB each of the 1,158 MB pool, and 460 MB outside the pool was lost to small mesh buffers rounded up to 64 KB. `docs/research/where-the-video-memory-goes-2026-12-22.md` has the whole map.
 
 ## How the game sizes its pools
 
