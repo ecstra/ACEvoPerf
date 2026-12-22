@@ -73,7 +73,9 @@ namespace Bench
 
     void Opened(ID3D12GraphicsCommandList* list)
     {
-        if (!stamps || lists == MOST_LISTS)
+        // DirectStorage's copies run beside the drawing, and Direct3D drops the
+        // device where a copy list takes this kind of time stamp.
+        if (!stamps || lists == MOST_LISTS || list->GetType() == D3D12_COMMAND_LIST_TYPE_COPY)
             return;
         open[list] = lists;
         list->EndQuery(stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 2 * lists++);
