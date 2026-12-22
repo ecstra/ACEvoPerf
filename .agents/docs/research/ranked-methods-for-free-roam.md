@@ -38,6 +38,25 @@ Medians of 12 to 14 frames each, the settings alternating in one run. The colour
 | 2 | Terrain left out of the shadows, the reflection probe, the texture feedback and the mirror | 1.6 ms saved alone, 1.5 on top of the others, 12.96 ms in all. This is the most it can give, since a few tiles do show in those passes and 2,147 pixels changed on screen |
 | 5 | Smoke and dust shaded once per 4 by 4 pixels | 0.3 of 1.5 ms, and 23,264 pixels changed on screen. Not worth it as it is |
 
+## Real heights for the terrain, measured
+
+The two terrain rows above knew beforehand which tiles matter. This one does not, so it is what a mod can really reach.
+
+- The terrain's vertex shader reads each height from the low 16 bits of an `R32_UINT` texture, in steps of 1/64 m, one texture of 4,352 by 4,352 texels with 8 levels per square of 2,048 m. The `splatmapsTable` of its `TerrainParams` buffer holds their places in the game's own descriptor heap.
+- Each tile's instance names its square and its level, in the 16 bits other models use for density.
+- The shader reads neither the instance's height nor its vertical scale, and the game writes all of the tiles' instances again every frame, in one copy of 18,432 bytes. So writing the real lowest height and the real range there gives the game's own culling a true box in every pass, and changes nothing that is drawn.
+
+| Change | Replayed frame |
+|---|---|
+| The game as it is | 18.87 ms |
+| Real terrain heights, nothing else | 18.24 ms |
+| With the occlusion rule in metres, used on the terrain too | 14.81 ms |
+| With shared corners and reordered triangles | 13.99 ms |
+
+- The depth image is the same on every pixel. On screen 33 to 35 pixels of 1.17 million differ by more than 8 of 255 steps, against 17 between two runs of the same settings.
+- The shadow and probe passes fall from 1.68 to 1.16 ms and the texture feedback from 0.91 to 0.70. The mirror barely moves.
+- The main pass still keeps 137 of the 207 tiles where 22 show, so the rule for far terrain has room left.
+
 ## Not measured here yet
 
 | Rank | Method | What it could give | Where the number comes from |
@@ -62,7 +81,7 @@ Medians of 12 to 14 frames each, the settings alternating in one run. The colour
 ## What stands in the way
 
 - It is one parked view with leaves before the camera. A drive has to confirm every number.
-- The terrain fix needs the real height of each tile, which the game does not hand to its culling pass. Where to read it is open.
+- The terrain fix has to keep each tile's height range up to date as the rings move and the height textures stream in. Twelve of 514 tiles held a texel of height zero in the capture, which may be ground not loaded yet.
 - The occlusion test uses last frame's depth, as the game's does, so something moving away fast needs a wider margin. A second cull after the depth pass has no such risk for the main pass.
 - The replay leaves DLSS out, so its frame is shorter than the real one by what DLSS takes.
 
