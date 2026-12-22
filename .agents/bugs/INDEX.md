@@ -22,6 +22,8 @@ Built by the brain tool from the folder it lists.
 - [BUG-008](BUG-008-textures-sharpen-late-and-shift-sideways-in-free-roam.md), shading and textures become clear only when near, and shift a little to the left or right as they do, with and without the mod's changes
 - [BUG-009](BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md), the small map on the driving screen in free roam stutters and flashes black or grey two or three times as the car moves off from a stop, with and without the mod's changes
 - [BUG-010](BUG-010-the-game-does-not-answer-windows-for-half-a-minute-at-every-start.md), the window stays white for 25 to 33 s at launch while the game prepares 575 pipelines on the thread that answers Windows, so a click brings up the not responding box, with and without the mod's changes
+- [BUG-011](BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md), after a reset of the car the loading screen kept drawing for minutes while the loading threads span on a full texture pool, and the hang fix did not step in since the picture never froze
+- [BUG-012](BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam.md), after some driving the full map shows only the part loaded before and the small map shows its marks with no map under them, however long the player waits
 
 ## Fixed
 

@@ -2,7 +2,7 @@
 name: BUG-004-the-terrain-shows-through-the-road-in-free-roam
 kind: bug
 description: patches of blurry ground show over the road surface in free roam, with stepped edges, at the 21:14 roundabout
-updated: 2026-12-13
+updated: 2026-12-22
 links: []
 author: ecstra
 editor: ecstra
@@ -21,6 +21,8 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 - The owner's Steam screenshot of 21:14:58 shows patches of gravel coloured ground laid over the road ahead of the car and around a traffic car, with sharp stepped edges, and the ground's texture there low resolution. It is kept with the launch's logs in `logs/pools-1-20261213/`.
 - The 0.10 changelog lists collision masks for terrains that overlap road meshes in free roam and extended road and terrain visibility in the main view, so the terrain meeting the roads is known ground for the game.
 - The terrain sets its `lod_factor` to 3.0, so a coarse terrain level may rise above a road mesh near the camera. That is a guess.
+- 2026-12-22, 0.10.2 under PIX with the player build of 50def09, which has none of the four drawing and memory fixes, session `captures-2-20261222`. The owner saw the ground over the road again, in a village, with traffic cars sunk into it to the rims, some of them sliding along with wheels that do not turn. "when the road actually loads, it pushes me and all cars above and removes the ground being shown below". So the road's surface comes in late, and the ground stands in for it until then. The hang fix found 330 texture loads waiting at once in that session, and the road may wait behind them, a guess BUG-012 holds.
+- The owner did not see it in the drive of the same day with the four fixes on. One drive is too little to say they help.
 - Not yet seen: whether it follows the view distance or ground quality settings, the texture streaming, or the camera's distance.
 
 ## Steps
