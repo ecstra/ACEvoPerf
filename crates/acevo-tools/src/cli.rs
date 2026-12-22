@@ -46,6 +46,26 @@ pub enum Command {
         out: PathBuf,
         cdb: Option<PathBuf>,
     },
+    Bench {
+        folder: PathBuf,
+        action: BenchAction,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BenchAction {
+    /// Makes a frame out of a PIX capture.
+    Add {
+        capture: PathBuf,
+        name: String,
+        pix: Option<PathBuf>,
+    },
+    /// Plays the frames named, or all of them, with one shader swapped.
+    Run {
+        shader: String,
+        file: PathBuf,
+        frames: Vec<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -235,6 +255,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Invocation, CliEr
             stretches: std::mem::take(&mut words.words),
         },
         "hang" => hang(&mut words)?,
+        "bench" => bench(&mut words)?,
         _ => return Err(CliError::Unknown(group)),
     };
     words.done()?;
@@ -350,6 +371,40 @@ fn hang(words: &mut Words) -> Result<Command, CliError> {
         target,
         out: PathBuf::from(words.option("--out")?.unwrap_or_else(|| "hang".to_owned())),
         cdb: words.option("--cdb")?.map(PathBuf::from),
+    })
+}
+
+fn bench(words: &mut Words) -> Result<Command, CliError> {
+    let folder = words
+        .option("--folder")?
+        .unwrap_or_else(|| "logs/bench".to_owned());
+    let action = match words.command("a bench command")?.as_str() {
+        "add" => BenchAction::Add {
+            pix: words.option("--pix")?.map(PathBuf::from),
+            capture: PathBuf::from(words.next("a capture")?),
+            name: words.next("a name for the frame")?,
+        },
+        "run" => {
+            let swap = words
+                .option("--swap")?
+                .ok_or(CliError::Missing("--swap SHADER=FILE"))?;
+            let Some((shader, file)) = swap.split_once('=') else {
+                return Err(CliError::Assignment(swap));
+            };
+            BenchAction::Run {
+                shader: shader.to_owned(),
+                file: PathBuf::from(file),
+                frames: {
+                    words.refuse_options()?;
+                    std::mem::take(&mut words.words)
+                },
+            }
+        }
+        other => return Err(CliError::Unknown(other.to_owned())),
+    };
+    Ok(Command::Bench {
+        folder: PathBuf::from(folder),
+        action,
     })
 }
 
@@ -544,6 +599,79 @@ mod tests {
                 stretches: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn a_bench_frame_is_added_from_a_capture_under_a_name() {
+        assert_eq!(
+            parse_words("bench add a.wpix free-roam").unwrap().command,
+            Command::Bench {
+                folder: PathBuf::from("logs/bench"),
+                action: BenchAction::Add {
+                    capture: PathBuf::from("a.wpix"),
+                    name: "free-roam".to_owned(),
+                    pix: None,
+                },
+            }
+        );
+        assert_eq!(
+            parse_words("bench --folder x add a.wpix rain --pix p.exe")
+                .unwrap()
+                .command,
+            Command::Bench {
+                folder: PathBuf::from("x"),
+                action: BenchAction::Add {
+                    capture: PathBuf::from("a.wpix"),
+                    name: "rain".to_owned(),
+                    pix: Some(PathBuf::from("p.exe")),
+                },
+            }
+        );
+        for (words, missing) in [
+            ("bench", "a bench command"),
+            ("bench add", "a capture"),
+            ("bench add a.wpix", "a name for the frame"),
+        ] {
+            assert!(
+                matches!(parse_words(words), Err(CliError::Missing(what)) if what == missing),
+                "{words}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bench_run_takes_the_shader_to_swap_and_the_frames() {
+        let run = |frames: &[&str]| Command::Bench {
+            folder: PathBuf::from("logs/bench"),
+            action: BenchAction::Run {
+                shader: "Cull".to_owned(),
+                file: PathBuf::from("a=b.dxil"),
+                frames: frames.iter().map(|&name| name.to_owned()).collect(),
+            },
+        };
+        assert_eq!(
+            parse_words("bench run --swap Cull=a=b.dxil")
+                .unwrap()
+                .command,
+            run(&[])
+        );
+        assert_eq!(
+            parse_words("bench run rain night --swap Cull=a=b.dxil")
+                .unwrap()
+                .command,
+            run(&["rain", "night"])
+        );
+        assert!(matches!(
+            parse_words("bench run"),
+            Err(CliError::Missing("--swap SHADER=FILE"))
+        ));
+        assert!(matches!(
+            parse_words("bench run --swap Cull"),
+            Err(CliError::Assignment(word)) if word == "Cull"
+        ));
+        for unknown in ["bench play", "bench run --swap A=b --fast"] {
+            assert!(matches!(parse_words(unknown), Err(CliError::Unknown(_))));
+        }
     }
 
     #[test]

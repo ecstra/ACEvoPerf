@@ -9,8 +9,10 @@ use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command as Process, ExitCode};
 
+use acevo_tools::bench::work;
 use acevo_tools::cli::{
-    self, Command, ExeAction, HangTarget, Invocation, PkgAction, SettingsAction, SortBy,
+    self, BenchAction, Command, ExeAction, HangTarget, Invocation, PkgAction, SettingsAction,
+    SortBy,
 };
 use acevo_tools::schema::Schema;
 use acevo_tools::{frames, game, hang, pe, pkg, settings, steps, texture};
@@ -29,6 +31,7 @@ usage: acevo-tools [--game DIR] <group> <command> ...
   frames SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
   steps SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
   hang [--pid PID | --dump FILE] [--out DIR] [--cdb FILE]
+  bench [--folder DIR] add CAPTURE NAME [--pix FILE] | run --swap SHADER=FILE [NAME...]
 
 The game folder is --game or ACEVO_GAME_DIR.";
 
@@ -131,6 +134,22 @@ fn run(invocation: Invocation, out: &mut dyn Write) -> Result<(), Failure> {
             let cdb = cdb.unwrap_or_else(|| PathBuf::from(CDB));
             run_hang(&cdb, symbols.as_deref(), &target, &folder, out)
         }
+        Command::Bench { folder, action } => match action {
+            BenchAction::Add { capture, name, pix } => {
+                Ok(work::add(&folder, &capture, &name, pix, out)?)
+            }
+            BenchAction::Run {
+                shader,
+                file,
+                frames,
+            } => {
+                let swap = work::Swap {
+                    shader: &shader,
+                    file: &file,
+                };
+                Ok(work::run_frames(&folder, swap, frames, out)?)
+            }
+        },
     }
 }
 

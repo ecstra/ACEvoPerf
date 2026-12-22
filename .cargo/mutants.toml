@@ -64,6 +64,9 @@ exclude_globs = [
   # the file and process work around it, tasklist, cdb and the clock, which
   # only a run against the real game shows working
   "crates/acevo-tools/src/main.rs",
+  # the bench's runs of PIX, CMake and the player and its files, beside the
+  # five files that change the export, compare and judge, which its tests run
+  "crates/acevo-tools/src/bench/work.rs",
   # the tile wait's install and the callback the game's workers call
   "crates/acevo-tile-wait/src/lib.rs",
   # the memory sampler's thread and files, which run inside the game alone

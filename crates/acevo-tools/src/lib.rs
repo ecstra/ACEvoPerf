@@ -2,6 +2,7 @@
 //! game's package and textures, its settings files, its exe, and the
 //! session logs a launch leaves.
 
+pub mod bench;
 pub mod cli;
 pub mod csv;
 pub mod frames;
