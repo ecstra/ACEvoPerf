@@ -6,7 +6,7 @@ updated: 2026-12-22
 links: [docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, plans/free-roam-at-80-fps.md, decisions/DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/stop-drawing-hidden-objects
 born: 2026-12-22
 ---
@@ -21,13 +21,15 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - The shader keeps the game's inputs and outputs, and every rule but the depth test is the game's own, the view, the distances, the detail levels, the fading, the density and the cars' surroundings.
 - An object is hidden when everything in front of it is nearer by more than 3 m and 1 percent, compared in metres. The 3 m keep a car that moves away from hiding behind its own last place.
 - The test reads a depth level four times finer than the game's, so a gap beside an object hides less.
-- The shader works out how far the camera moved since that depth was drawn, from the two matrices the game gives it. It widens each box by the strip such a move can uncover, so nothing that comes into view is missing for a frame.
+- The depth was drawn from where the camera was a frame ago. Where the camera moved, the shader follows the lines of sight from the camera's new place to the object's box, finds where they pass the cover, and looks there in the old depth as well. The object is hidden only when both places are covered.
+- Where the camera turned, an object whose box reaches past the edge of last frame's view is drawn.
 - An object is drawn whenever the test cannot be sure. That covers a box that touches the near plane, one too large for the coarsest level, one outside last frame's view, and an entry the game marks as never hidden.
 - One log line says the shader is in place, or why not.
 
 ## Edge cases
 
-- A first frame, a teleport, a camera change or a new resolution. The camera's move is large, so the strip covers the box's surroundings and nearly everything is drawn for that frame.
+- A first frame, a teleport, a camera change or a new resolution. A line of sight that passes behind the old camera cannot be looked up, so the object is drawn.
+- The cockpit. The dashboard moves with the camera, which the shader cannot know, so at speed it hides less than it does today. The drive measures what that costs.
 - A game build whose place or shader bytes differ. The game keeps its own shader, with one line.
 - A card without wave operations, where the game picks its older shader. Nothing changes there.
 - The mirrors, the shadows and the reflection probe. They use other shaders and stay as they are.
@@ -36,15 +38,29 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 ## Out of scope
 
 - The terrain, which has occlusion switched off and needs its real heights. It gets a spec of its own.
-- A second test against this frame's own depth, step 5 of the plan `free-roam-at-80-fps`, which wins back what the strip gives away at speed.
+- A second test against this frame's own depth, step 5 of the plan `free-roam-at-80-fps`, which would take the last missing pixels away.
 
 ## Decisions
 
 - Is this the best method? The cause is the tolerance, a number in raw depth that means 1.67 m at every distance. Changing that number alone was measured at 1.5 ms where our rule in metres takes 3.3, and it would hide moving cars behind themselves.
 - Handing the game another shader at the one place where it makes the pipeline beats hooking Direct3D. It needs no hook on a graphics call, no work per frame, and behaves the same under Proton.
-- The strip for the camera's move is what keeps this right at speed, and it costs. On the free roam frame of 2026-12-22, with leaves half a metre from the camera, the replay took 20.06 ms with the game's rule, 15.26 with ours at a standstill, 17.14 at 0.5 m a frame, which is 108 km/h at 60 fps, and 19.35 at 1.4 m, which is 300. Those numbers hold the terrain and shared corners of the later steps too. The Nürburgring frame took 8.75, 8.24, 8.28 and 8.50 ms.
-- Leaving the strip out would keep the whole gain at speed. The game takes that risk for its trees and grass today. It stays in, since an object missing for a frame is the fault players report most about such mods, and the second test is the right way to win it back.
+- The first draft widened every box by the strip a move could uncover on any side. It was safe and lost most of the gain at speed, and the owner asked that the gain stays while driving. Following the lines of sight looks only at the side the move really uncovers.
+- It was measured with the camera of the two captured frames moved by one frame of driving, each rule tested against the depth from before the move, and every pixel of depth held against a frame with everything drawn. The table below holds the numbers.
+- Trusting a cover nearer than 1.67 m, as the game does for a dashboard, lost 1,317 pixels in the bush at 108 km/h, so near covers get no trust.
 - The 3 m for moving cars cost nothing measurable, 1,863 draws against 1,855.
+
+| Camera's move in one frame | The game's rule, pixels missing and triangles | No care for the move | Lines of sight |
+|---|---|---|---|
+| Free roam, standing | 0, 19.9 million | 0, 9.5 million | 0, 9.0 million |
+| Free roam, 0.5 m forward, 108 km/h at 60 fps | 471, 20.0 million | 1,162, 9.5 million | 273, 11.2 million |
+| Free roam, 1.4 m forward, 300 km/h | 519, 20.1 million | 1,216, 9.7 million | 305, 11.9 million |
+| Free roam, 0.3 m sideways | 316, 19.9 million | 721, 9.5 million | 105, 12.9 million |
+| Nürburgring, 0.5 m forward | 0, 4.08 million | 0, 2.83 million | 0, 2.61 million |
+| Nürburgring, 1.4 m forward | 0, 4.06 million | 0, 2.82 million | 0, 2.68 million |
+| Nürburgring, 0.5 m forward and 2 degrees of turn | 0, 4.08 million | 2, 2.89 million | 4, 2.71 million |
+
+- The free roam numbers hold the terrain's real heights too. Its depth and main pass went from 8.8 ms to 5.6 at 108 km/h and 6.1 at 300, against 4.4 standing.
+- The pixels still missing in free roam come from leaves within a metre that the camera flies through, a case no road has. Even there it is fewer than the game loses today.
 - The weakest point is a shader of our own on cards nobody here has. It uses only what the game's shader already uses, assumes no wave size, and is stated as untested on AMD and Intel until a player's log shows it.
 
 ## Proof
