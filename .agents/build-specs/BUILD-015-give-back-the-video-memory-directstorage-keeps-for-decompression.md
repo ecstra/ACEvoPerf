@@ -51,6 +51,6 @@ DirectStorage keeps about 260 MB of video memory ready for decompressing files o
 | 1 | The tests | | agent | done |
 | 2 | The feature crate and its log line | | agent | done |
 | 3 | The docs | | agent | done |
-| 4 | The gates green | | agent | pending |
+| 4 | The gates green | | agent | done |
 | 5 | The owner's drive | | agent | pending |
 
