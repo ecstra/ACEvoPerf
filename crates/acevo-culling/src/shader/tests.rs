@@ -586,6 +586,40 @@ fn everything_but_the_depth_follows_the_game_s_rules() {
     assert!(wrong.is_empty(), "answered wrong: {wrong:#?}");
 }
 
+/// A window shrunk to nothing gives the camera a view of garbage, and the
+/// frame before may have had one.
+#[test]
+fn a_view_of_garbage_ends_and_keeps_no_more_than_there_is() {
+    let culling = Culling::new(CULLING);
+    for garbage in [f32::NAN, f32::INFINITY, f32::MAX, 0.0] {
+        let views = [
+            Camera {
+                shifted_pixels: garbage,
+                ..AT_ORIGIN
+            },
+            Camera {
+                at: [garbage; 3],
+                ..AT_ORIGIN
+            },
+            Camera {
+                degrees: garbage,
+                ..AT_ORIGIN
+            },
+        ];
+        for view in views {
+            for (now, before) in [(view, AT_ORIGIN), (AT_ORIGIN, view), (view, view)] {
+                let mut object = Object::plain(thing(-2.0, 30.0));
+                object.instances = vec![STANDING; 200];
+                let mut scene = Scene::new(&[wall(10.0)], vec![object]);
+                scene.now = now;
+                scene.before = before;
+                // the software card gives up after 30 s, which fails the run
+                assert!(culling.run(&scene).kept.len() <= 200);
+            }
+        }
+    }
+}
+
 #[test]
 fn many_instances_land_in_their_own_places_and_are_counted() {
     // every third one stands out of the view

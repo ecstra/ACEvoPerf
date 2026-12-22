@@ -2,16 +2,14 @@
 
 use crate::patch::code::{JUMP_LEN, jump};
 
-pub(super) const FREE_QUEUE_AT: usize = 0;
-pub(super) const DESTROY_AT: usize = JUMP_LEN;
-pub(super) const BUILD_AT: usize = 2 * JUMP_LEN;
-pub(super) const REMAINDER_AT: usize = 3 * JUMP_LEN;
+pub(super) const BUILD_AT: usize = 0;
+pub(super) const REMAINDER_AT: usize = JUMP_LEN;
 
-/// The length of the four jumps.
-pub(super) const CAVE_LEN: usize = 4 * JUMP_LEN;
+/// The length of the two jumps.
+pub(super) const CAVE_LEN: usize = 2 * JUMP_LEN;
 
 /// The jumps to `targets`, in the order of the places above.
-pub(super) fn cave(targets: [usize; 4]) -> Vec<u8> {
+pub(super) fn cave(targets: [usize; 2]) -> Vec<u8> {
     targets.into_iter().flat_map(jump).collect()
 }
 
@@ -37,27 +35,16 @@ mod tests {
     extern "system-unwind" fn second(one: usize, two: usize, three: usize) -> usize {
         1000 + first(one, two, three)
     }
-    extern "system-unwind" fn third(one: usize, two: usize, three: usize) -> usize {
-        2000 + first(one, two, three)
-    }
-    extern "system-unwind" fn fourth(one: usize, two: usize, three: usize) -> usize {
-        3000 + first(one, two, three)
-    }
 
     #[test]
     fn each_place_reaches_its_own_function_with_its_arguments() {
         type Three = extern "system-unwind" fn(usize, usize, usize) -> usize;
         let cave = Cave::reserve(Image::main().unwrap(), CAVE_LEN).unwrap();
-        let functions: [Three; 4] = [first, second, third, fourth];
+        let functions: [Three; 2] = [first, second];
         let code = super::cave(functions.map(|function| function as usize));
         assert_eq!(code.len(), CAVE_LEN);
         cave.fill(&code).unwrap();
-        for (at, expected) in [
-            (FREE_QUEUE_AT, 123),
-            (DESTROY_AT, 1123),
-            (BUILD_AT, 2123),
-            (REMAINDER_AT, 3123),
-        ] {
+        for (at, expected) in [(BUILD_AT, 123), (REMAINDER_AT, 1123)] {
             // SAFETY: the cave holds a jump to a function of this type at each place, and lives as long as the process.
             let through = unsafe { std::mem::transmute::<usize, Three>(cave.address() + at) };
             assert_eq!(through(1, 2, 3), expected);

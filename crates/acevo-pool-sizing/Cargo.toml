@@ -1,6 +1,6 @@
 [package]
 name = "acevo-pool-sizing"
-description = "Keeps the game's texture pool and mesh budget through a graphics change, by freeing the old renderer before the game counts and not charging the loaded world twice"
+description = "Keeps the game's texture pool and mesh budget through a graphics change, by correcting the count the game sizes them from"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

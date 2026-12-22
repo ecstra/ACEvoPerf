@@ -58,13 +58,28 @@ fn setup() -> Option<Core> {
     catch_exit();
     #[cfg(feature = "diag")]
     let diag_home = acevo_diag::session_start::start();
+    #[cfg(feature = "diag")]
+    let left_out = {
+        let fixes = acevo_diag::left_out::read(diag_home.as_deref());
+        move |fix: &str| fixes.has(fix)
+    };
+    #[cfg(not(feature = "diag"))]
+    let left_out = |_: &str| false;
     acevo_tile_wait::install();
-    acevo_pool_sizing::install();
-    acevo_culling::install();
-    acevo_ground::install(folder);
+    if !left_out("pool-sizing") {
+        acevo_pool_sizing::install();
+    }
+    if !left_out("culling") {
+        acevo_culling::install();
+    }
+    if !left_out("ground") {
+        acevo_ground::install(folder);
+    }
     match Core::load(folder) {
         Ok(core) => {
-            acevo_decompression::install(&core);
+            if !left_out("decompression") {
+                acevo_decompression::install(&core);
+            }
             #[cfg(feature = "diag")]
             if let Some(home) = &diag_home {
                 acevo_diag::experiment_apply::apply(home, &core);
