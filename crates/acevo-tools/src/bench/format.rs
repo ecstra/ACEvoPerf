@@ -219,6 +219,16 @@ mod tests {
     }
 
     #[test]
+    fn a_difference_right_at_the_limit_does_not_show() {
+        let limit = SHOWS * (1.0 + BLACK);
+        assert!(!shows([1.0, 0.0, 0.0, 0.0], [1.0, limit, 0.0, 0.0]));
+        assert!(shows(
+            [1.0, 0.0, 0.0, 0.0],
+            [1.0, limit.next_up(), 0.0, 0.0]
+        ));
+    }
+
+    #[test]
     fn two_shades_of_black_are_alike() {
         assert!(!shows([0.0; 4], [0.000_05, 0.0, 0.0, 0.0]));
         assert!(shows([0.0; 4], [0.001, 0.0, 0.0, 0.0]));
