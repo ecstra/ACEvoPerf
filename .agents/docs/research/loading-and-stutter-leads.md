@@ -18,6 +18,7 @@ From two research passes on 2026-12-16, with reads of the 0.10.1 exe and logs an
 - It imports `SetThreadAffinityMask`, `SetProcessAffinityMask`, `SwitchToThread` and `timeBeginPeriod`, and logs `Threads - Render: 5 - Physics: 6 - Loading: 3` on 16 logical CPUs.
 - The startup preload is the driver building pipelines, and 14 more were first built during play in one evening, as `docs/systems/shaders-and-pipelines.md` says.
 - `OptickCore.dll` ships but nothing loads it, and the exe's debug symbols do not ship.
+- On 2026-12-22, session `verify-7-room-stock-20261222`, leaving free roam froze the picture for 3.4 s. The loading screen of the second visit then stood still for 7 s, with the graphics card idle and the texture pool almost empty, right after the physics had loaded its collision shapes. The whole load took 22 s, as on the first visit.
 
 ## Loading, ranked
 
