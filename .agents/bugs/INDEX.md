@@ -24,6 +24,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-010](BUG-010-the-game-does-not-answer-windows-for-half-a-minute-at-every-start.md), the window stays white for 25 to 33 s at launch while the game prepares 575 pipelines on the thread that answers Windows, so a click brings up the not responding box, with and without the mod's changes
 - [BUG-011](BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md), after a reset of the car the loading screen kept drawing for minutes while the loading threads span on a full texture pool, and the hang fix did not step in since the picture never froze
 - [BUG-012](BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam.md), after some driving the full map shows only the part loaded before and the small map shows its marks with no map under them, however long the player waits
+- [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 
 ## Fixed
 
