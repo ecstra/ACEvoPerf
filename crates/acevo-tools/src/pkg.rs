@@ -1,18 +1,5 @@
-//! The game's `content.kspkg` package, its table of contents, its cipher and
-//! the commands of `tools/kspkg.py`.
-//!
-//! The file data starts at offset 0 and a table of contents fills the last
-//! 64 MB of the file, or 32 MB in older builds. The table is a run of 256 byte
-//! slots sorted by path hash, with the used slots first and zero slots after
-//! them. A slot holds the path (UTF-8, NUL padded, 0xE4 bytes), then the
-//! flags and the path length as `u16`, then the path hash, the size and the
-//! offset as `u64`, all little endian. Flag bit 0 marks a folder and bit 8 a
-//! payload stored XOR ciphered. The hash is FNV-1a 64 over the path as
-//! UTF-16LE. The cipher XORs byte `i` of an entry with `KEY[i % 8]`, counting
-//! from the start of the entry, and the whole table is ciphered the same way
-//! from its first byte. Every payload is ciphered except the big streamed
-//! `.texturemips` tile files, which are stored plain so DirectStorage can copy
-//! them straight into the GPU's tile pools.
+//! The game's `content.kspkg` package read whole, and the commands of
+//! `tools/kspkg.py`. `acevo_core::package` holds its format.
 //!
 //! A slot that does not read is left out and counted, an entry that runs past
 //! the end of the package fails with an error, and `extract` never writes
@@ -25,38 +12,12 @@ use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use acevo_core::package::{Entry, SLOT, TOC_SIZES, fnv1a64_utf16, parse_slot, xor_at};
+
 use crate::glob;
-
-/// The table sizes the game has used, newest first.
-pub const TOC_SIZES: [u64; 2] = [0x400_0000, 0x200_0000];
-
-/// The key of the XOR cipher.
-pub const KEY: [u8; 8] = [0xC1, 0x35, 0x11, 0x7D, 0xA9, 0x21, 0x97, 0x9F];
-
-/// The size of a table slot in bytes.
-pub const SLOT: usize = 256;
-
-/// The flag bit of a folder.
-pub const FLAG_DIR: u16 = 1;
-
-/// The flag bit of a payload stored XOR ciphered.
-pub const FLAG_XOR: u16 = 1 << 8;
 
 /// How much of an entry is read at a time.
 const CHUNK: usize = 8 << 20;
-
-/// The bytes a slot gives its path.
-const PATH_BYTES: usize = 0xE4;
-
-/// Where a slot keeps each field after its path.
-const FLAGS_AT: usize = 0xE4;
-const LENGTH_AT: usize = 0xE6;
-const HASH_AT: usize = 0xE8;
-const SIZE_AT: usize = 0xF0;
-const OFFSET_AT: usize = 0xF8;
-
-const FNV_OFFSET_BASIS: u64 = 0xCBF2_9CE4_8422_2325;
-const FNV_PRIME: u64 = 0x0100_0000_01B3;
 
 /// How many hash mismatches `verify` names.
 const MISMATCHES_SHOWN: usize = 20;
@@ -130,61 +91,15 @@ pub enum PkgError {
     Refused(usize),
 }
 
-/// FNV-1a 64 over `path` encoded as UTF-16LE, the hash the table keeps.
-pub fn fnv1a64_utf16(path: &str) -> u64 {
-    path.encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .fold(FNV_OFFSET_BASIS, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME)
-        })
-}
-
-/// XORs `data` with the key, where `data` starts `offset_in_entry` bytes
-/// into its entry, so byte `i` takes `KEY[(offset_in_entry + i) % 8]`.
-pub fn xor_at(data: &mut [u8], offset_in_entry: u64) {
-    let mut key = KEY;
-    key.rotate_left((offset_in_entry % 8) as usize);
-    for block in data.chunks_mut(KEY.len()) {
-        for (byte, key_byte) in block.iter_mut().zip(key) {
-            *byte ^= key_byte;
-        }
-    }
-}
-
-/// One slot of the table of contents.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
-    /// The path inside the package, with `\` between folders.
-    pub path: String,
-    pub flags: u16,
-    /// The hash of the path as the table stores it.
-    pub hash: u64,
-    pub size: u64,
-    /// Where the payload starts in the package.
-    pub offset: u64,
-}
-
-impl Entry {
-    /// Whether the entry is a folder.
-    pub fn is_dir(&self) -> bool {
-        self.flags & FLAG_DIR != 0
-    }
-
-    /// Whether the payload is stored XOR ciphered.
-    pub fn is_ciphered(&self) -> bool {
-        self.flags & FLAG_XOR != 0
-    }
-
-    /// The letter `list` shows, `D` for a folder, `X` for a ciphered file and
-    /// `P` for a plain one.
-    fn kind(&self) -> char {
-        if self.is_dir() {
-            'D'
-        } else if self.is_ciphered() {
-            'X'
-        } else {
-            'P'
-        }
+/// The letter `list` shows, `D` for a folder, `X` for a ciphered file and
+/// `P` for a plain one.
+fn kind(entry: &Entry) -> char {
+    if entry.is_dir() {
+        'D'
+    } else if entry.is_ciphered() {
+        'X'
+    } else {
+        'P'
     }
 }
 
@@ -221,11 +136,7 @@ impl Package {
             let Some(first) = table.get(..SLOT).and_then(parse_slot) else {
                 continue;
             };
-            if first
-                .offset
-                .checked_add(first.size)
-                .is_none_or(|end| end > size)
-            {
+            if !first.fits(size) {
                 continue;
             }
             let (entries, unreadable) = parse_table(&table);
@@ -349,32 +260,6 @@ fn parse_table(table: &[u8]) -> (Vec<Entry>, usize) {
         }
     }
     (entries, unreadable)
-}
-
-/// The entry in one slot, or `None` when its path is empty, disagrees with
-/// its length field, is not UTF-8 or holds a control character.
-fn parse_slot(raw: &[u8]) -> Option<Entry> {
-    let path_bytes = raw.get(..PATH_BYTES)?.split(|&byte| byte == 0).next()?;
-    let length = u16::from_le_bytes(field(raw, LENGTH_AT)?);
-    if path_bytes.is_empty() || usize::from(length) != path_bytes.len() {
-        return None;
-    }
-    let path = std::str::from_utf8(path_bytes).ok()?;
-    if path.chars().any(|char| char < ' ') {
-        return None;
-    }
-    Some(Entry {
-        path: path.to_owned(),
-        flags: u16::from_le_bytes(field(raw, FLAGS_AT)?),
-        hash: u64::from_le_bytes(field(raw, HASH_AT)?),
-        size: u64::from_le_bytes(field(raw, SIZE_AT)?),
-        offset: u64::from_le_bytes(field(raw, OFFSET_AT)?),
-    })
-}
-
-/// The `N` bytes of a slot from `at`.
-fn field<const N: usize>(raw: &[u8], at: usize) -> Option<[u8; N]> {
-    raw.get(at..at + N)?.try_into().ok()
 }
 
 /// How `list` orders the entries.
@@ -517,7 +402,7 @@ pub fn list(
             out,
             format_args!(
                 "{} {:>12} {:>14}  {}",
-                entry.kind(),
+                kind(entry),
                 thousands(entry.size),
                 thousands(entry.offset),
                 entry.path
@@ -771,6 +656,7 @@ fn one_decimal(value: u128, shift: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acevo_core::package::{FLAG_DIR, FLAG_XOR, KEY};
     use std::fs;
 
     /// The cipher key and flag bits as the format documents them, kept apart

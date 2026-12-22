@@ -59,7 +59,7 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   log is written over the old one and its first line says so.
 - Every line reads `[HH:MM:SS.mmm] <level> [<feature>] <message>`. The level is `info`, `warning` or
   `error`. The feature names the part that wrote it, `mod` for the load, the header and the summary,
-  `dstorage` for the DirectStorage calls, `tile-wait`, `pool-sizing`, `culling`, `decompression`, `diag` in a development build, and `log` for
+  `dstorage` for the DirectStorage calls, `tile-wait`, `pool-sizing`, `culling`, `ground`, `decompression`, `diag` in a development build, and `log` for
   the log's own lines.
 - It opens with a header from `[mod]`. First come the mod's version and the commit it was built
   from, then the game build and the exe's stamp, then the system, then one line per hardware GPU with
@@ -78,7 +78,7 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   the game calls its exit, `TerminateProcess` on itself or the C runtime's `exit` or `_exit`, which
   hooks on the exe's import slots catch, since the game ends itself with no window closing first. The
   tile wait gives its stops on the full tile pool, the stuck loads it cancelled and the longest the
-  frames stood still while a load waited. A crash or a killed game leaves no summary, and so does a
+  frames stood still while a load waited. The ground gives the tiles it measured. A crash or a killed game leaves no summary, and so does a
   game build the mod does not know, since the exit hooks stand down on it like every patch.
 - Every line is scrubbed before it is written. The profile folder becomes `%USERPROFILE%`, the user
   name `%USERNAME%` and the computer name `%COMPUTERNAME%`. Under Proton the Linux home folder becomes

@@ -11,15 +11,12 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Draft
-
-- [BUILD-017](BUILD-017-hidden-ground-is-no-longer-drawn.md), the free roam ground gets its real heights from the game's own files, so the game stops drawing ground nobody sees, in every view
-
 ## Acked
 
 - [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
 - [BUILD-015](BUILD-015-give-back-the-video-memory-directstorage-keeps-for-decompression.md), about 260 MB of video memory DirectStorage holds for decompressing on the GPU, which the game never does, goes to its textures and meshes instead
 - [BUILD-016](BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md), cars, houses, trees and props hidden behind something are no longer drawn, through a culling shader of our own in place of the game's, with margins that keep anything from popping at speed
+- [BUILD-017](BUILD-017-hidden-ground-is-no-longer-drawn.md), the free roam ground gets its real heights from the game's own files, so the game stops drawing ground nobody sees, in every view
 
 ## Closed
 

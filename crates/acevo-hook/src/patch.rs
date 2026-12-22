@@ -180,12 +180,27 @@ fn retarget_call(
     }
     let next = site.checked_add(CALL_LEN).ok_or(PatchError::OutOfReach)?;
     let displacement = code::rel32(next, target).ok_or(PatchError::OutOfReach)?;
+    let operand = site.checked_add(1).ok_or(PatchError::OutOfReach)?;
+    write_code(operand, &displacement.to_le_bytes())
+}
+
+/// Writes `with` over the exe's bytes at `rva`, after checking they are still
+/// `expected`. Both are the same length, and no thread runs the code yet.
+pub fn overwrite(image: Image, rva: usize, expected: &[u8], with: &[u8]) -> Result<(), PatchError> {
+    if expected.len() != with.len() || !image.holds(rva, expected) {
+        return Err(PatchError::BytesDiffer { rva });
+    }
+    write_code(image.address(rva).ok_or(PatchError::OutOfReach)?, with)
+}
+
+/// Writes `bytes` over code at `address`, which the caller has checked.
+fn write_code(address: usize, bytes: &[u8]) -> Result<(), PatchError> {
     let mut old = 0;
-    // SAFETY: the five bytes are the game's call checked above, inside its loaded exe.
+    // SAFETY: the bytes are code the caller checked, inside a loaded image or a cave.
     let writable = unsafe {
         VirtualProtect(
-            ptr::without_provenance(site),
-            CALL_LEN,
+            ptr::without_provenance(address),
+            bytes.len(),
             PAGE_EXECUTE_READWRITE,
             &raw mut old,
         )
@@ -193,20 +208,18 @@ fn retarget_call(
     if writable == 0 {
         return Err(PatchError::Protect);
     }
-    let written = site
-        .checked_add(1)
-        .is_some_and(|at| process::write_memory(at, &displacement.to_le_bytes()));
+    let written = process::write_memory(address, bytes);
     let mut ignored = 0;
-    // SAFETY: puts back the protection read above on the same five bytes. Where it fails the call stays writable, which changes nothing it does.
+    // SAFETY: puts back the protection read above on the same bytes. Where it fails the code stays writable, which changes nothing it does.
     unsafe {
         VirtualProtect(
-            ptr::without_provenance(site),
-            CALL_LEN,
+            ptr::without_provenance(address),
+            bytes.len(),
             old,
             &raw mut ignored,
         )
     };
-    flush(site, CALL_LEN);
+    flush(address, bytes.len());
     if written {
         Ok(())
     } else {

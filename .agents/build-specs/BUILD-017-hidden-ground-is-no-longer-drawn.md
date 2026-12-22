@@ -6,7 +6,7 @@ updated: 2026-12-22
 links: [plans/free-roam-at-80-fps.md, docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, docs/systems/content-package.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/stop-drawing-hidden-ground
 born: 2026-12-22
 ---
@@ -46,26 +46,26 @@ The free roam ground is 512 tiles of 8,192 triangles, and the game draws 207 of 
 - A table of all heights made ahead would be derived from the game's content, which the mod never ships, and it would be wrong after a map update. Making it on the player's machine means reading 22.5 GB once. A tile at a time is a few megabytes a second at most.
 - The game keeps one coarse level of the same files in normal memory for its plants and its physics. It holds only the squares nearby, lets go of them again, and knows nothing of the finer levels, so it cannot bound a tile exactly.
 - The heights on the graphics card are out of reach without hooks on Direct3D.
-- The weakest point is a wrong height, since ground that is there would vanish. It was checked on 2026-12-22 from the package. The file size fits the layout to the byte, 1,566 blocks of 64 KB in 8 levels. The owner's camera stands 2.5 m above the height read under it, at the three finest levels alike. The heights at the seam of two squares are equal. In the replay real heights changed no pixel of depth.
+- The weakest point is a wrong height, since ground that is there would vanish. It was checked on 2026-12-22 from the package. The file size fits the layout to the byte, 1,566 blocks of 64 KB in 8 levels. The owner's camera stands 2.5 m above the height read under it, at the three finest levels alike. The heights at the seam of two squares are equal. In the replay real heights changed no pixel of depth. The ground's shader takes each corner's height from one texel, with no smoothing that could rise above it. Of the 514 tiles in the owner's frame 502 had the same range on the graphics card to the last bit, and in the other 12 the game had not loaded a block of the texture yet.
 - Measured in the replay, parked and without DLSS. Heights alone took 18.87 ms to 18.24, and with the occlusion rule used on the ground too it was 14.81. The gain while driving is in the table of BUILD-016, whose free roam rows hold the real heights.
 
 ## Proof
 
 - `brain gates` green, with tests of the height range of a tile at each level and across the blocks of a file, of the search in the package's table, of the list of tiles with some known and some not, and of every way a file can be wrong.
-- The ranges the code reads from the real package, held against the heights the replay's own test read on the graphics card for the same 207 tiles.
+- The ranges the code reads from the real package, held against the heights the replay's own test read on the graphics card for all 514 tiles of the owner's frame.
 - The shared drive of BUILD-014 to BUILD-016. No hole in the ground anywhere, on hills, bridges, tunnels and at the edge of the map, after a teleport and in the mirror, and less GPU time in the depth, main, shadow and probe passes by our timer.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The package reader moved out of the tools into the crate both can use | | agent | pending |
-| 2 | The tests of the height ranges and the tile list | | agent | pending |
-| 3 | The heights, read and measured on a thread of the mod's own | | agent | pending |
-| 4 | The two places in the game, the list's call and the exemption | | agent | pending |
-| 5 | The feature crate, its log line and its line in the summary | | agent | pending |
-| 6 | The ranges held against the replay's | | agent | pending |
-| 7 | The docs | | agent | pending |
-| 8 | The gates green | | agent | pending |
+| 1 | The package reader moved out of the tools into the crate both can use | | agent | done |
+| 2 | The tests of the height ranges and the tile list | | agent | done |
+| 3 | The heights, read and measured on a thread of the mod's own | | agent | done |
+| 4 | The two places in the game, the list's call and the exemption | | agent | done |
+| 5 | The feature crate, its log line and its line in the summary | | agent | done |
+| 6 | The ranges held against the replay's | | agent | done |
+| 7 | The docs | | agent | done |
+| 8 | The gates green | | agent | done |
 | 9 | The owner's drive | | agent | pending |
 

@@ -49,8 +49,14 @@ exclude_globs = [
   # the culling shader's install, beside the shader itself, whose tests run it
   # on Windows' software graphics card
   "crates/acevo-culling/src/lib.rs",
-  # that software graphics card, which only the shader's tests call and no
-  # build of the mod holds
+  # the ground's install and the callback the game calls with its tiles,
+  # beside ground_tiles/lists.rs, which its tests run
+  "crates/acevo-hook/src/ground_tiles.rs",
+  # the ground's install, its measuring thread and its callback inside the
+  # game, beside the four files with what they do, which its tests run
+  "crates/acevo-ground/src/lib.rs",
+  # the software graphics card, which only a shader's tests call and no build
+  # of the mod holds
   "crates/acevo-hook/src/software_gpu.rs",
   # the experiment file's reading and its calls into the game and DirectStorage
   "crates/acevo-diag/src/experiment_apply.rs",

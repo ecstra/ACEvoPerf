@@ -4,6 +4,23 @@
 /// The opcode of a near call with a 32 bit displacement.
 const CALL_REL32: u8 = 0xE8;
 
+/// An instruction that does nothing, one byte long.
+pub const NOP: u8 = 0x90;
+
+/// The room one jump takes.
+pub const JUMP_LEN: usize = 16;
+
+/// `mov rax, target`, `jmp rax`, filled up with `int3`. A call in the exe
+/// reaches only 2 GB and the mod may sit farther away, so it goes to such a
+/// jump nearby, which touches no stack and no argument and so needs no unwind
+/// data.
+pub fn jump(target: usize) -> [u8; JUMP_LEN] {
+    let [t0, t1, t2, t3, t4, t5, t6, t7] = target.to_le_bytes();
+    [
+        0x48, 0xB8, t0, t1, t2, t3, t4, t5, t6, t7, 0xFF, 0xE0, 0xCC, 0xCC, 0xCC, 0xCC,
+    ]
+}
+
 /// The displacement a call or jump ending at `next_ip` needs to reach
 /// `target`, where it fits in 32 bits.
 pub fn rel32(next_ip: usize, target: usize) -> Option<i32> {

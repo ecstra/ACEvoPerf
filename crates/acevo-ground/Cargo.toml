@@ -1,0 +1,15 @@
+[package]
+name = "acevo-ground"
+description = "Stops the game drawing ground nobody sees, by giving each ground tile its real height from the game's own files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
