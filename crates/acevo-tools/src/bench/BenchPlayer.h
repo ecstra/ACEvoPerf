@@ -3,6 +3,7 @@
 #pragma once
 
 #include <d3d12.h>
+#include <vector>
 
 namespace Bench
 {
@@ -19,6 +20,9 @@ namespace Bench
     // The first and the last thing in each command list of the frame.
     void Opened(ID3D12GraphicsCommandList* list);
     void Closing(ID3D12GraphicsCommandList* list);
+
+    // The numbers a compute shader of the frame is about to be given.
+    void Constants(std::vector<BYTE>& values);
 
     // Plays the frame as the environment asks and ends the process.
     void Play();

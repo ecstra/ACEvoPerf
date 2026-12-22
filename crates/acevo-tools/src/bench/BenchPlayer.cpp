@@ -13,6 +13,8 @@
 #include "Helpers.h"
 #include "RenderFrame.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -31,6 +33,7 @@ namespace Bench
     static ComPtr<ID3D12QueryHeap> stamps;
     static std::unordered_map<ID3D12GraphicsCommandList*, UINT> open;
     static UINT lists = 0;
+    static UINT steps = 0;
 
     struct Failure : std::runtime_error
     {
@@ -89,6 +92,69 @@ namespace Bench
             return;
         list->EndQuery(stamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, 2 * at->second + 1);
         open.erase(at);
+    }
+
+    // What the game's culling is told of its view. The matrices take a place
+    // relative to the camera as a row vector.
+    struct CullingView
+    {
+        float now[4][4];
+        UINT unusedBefore[8];
+        UINT drawPastNearPlane;
+        UINT unusedExtent;
+        UINT depthSize[2];
+        float before[4][4];
+        float cameraNegated[3];
+        UINT unusedAfter[7];
+    };
+    static_assert(sizeof(CullingView) == 216);
+
+    // The camera goes half a metre from frame to frame at 108 km/h and 60 fps.
+    static const float LONGEST_STEP = 0.5f;
+
+    using Column = std::array<float, 3>;
+    static Column ColumnOf(const float (&view)[4][4], int index) { return { view[0][index], view[1][index], view[2][index] }; }
+    static float Dot(const Column& a, const Column& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    static Column Cross(const Column& a, const Column& b)
+    {
+        return { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+    }
+
+    // PIX holds the game for a fifth of a second as it captures, so the camera
+    // of a drive went 5 to 16 m since the last frame, which costs the culling
+    // more than any real drive does. While timing, the depth it tests against
+    // is that of the same frame played before. So the last camera is put where
+    // this frame's is, and this one goes on from there by a real step.
+    void Constants(std::vector<BYTE>& values)
+    {
+        if (!stamps || values.size() != sizeof(CullingView))
+            return;
+        CullingView view;
+        memcpy(&view, values.data(), sizeof(view));
+        // Other shaders have as many numbers. Only a view looks ahead by a
+        // length of one in both frames.
+        auto ahead = ColumnOf(view.now, 3), aheadBefore = ColumnOf(view.before, 3);
+        auto isOne = [](float length) { return fabsf(length - 1) < 0.01f; };
+        if (view.drawPastNearPlane || !isOne(Dot(ahead, ahead)) || !isOne(Dot(aheadBefore, aheadBefore)))
+            return;
+        auto x = ColumnOf(view.before, 0), y = ColumnOf(view.before, 1);
+        auto byX = Cross(y, aheadBefore), byY = Cross(aheadBefore, x), byAhead = Cross(x, y);
+        Column went;
+        for (int i = 0; i < 3; ++i)
+            went[i] = (view.before[3][0] * byX[i] + view.before[3][1] * byY[i] + view.before[3][3] * byAhead[i]) / Dot(x, byX);
+        auto length = sqrtf(Dot(went, went));
+        // A view that is not the picture's has no last frame of its own.
+        if (!(length < 100))
+            return;
+        for (auto& part : went)
+            part *= (std::min)(1.0f, LONGEST_STEP / (std::max)(length, 0.001f));
+        memcpy(view.before, view.now, sizeof(view.now));
+        for (int j = 0; j < 4; ++j)
+            view.before[3][j] += Dot(went, { view.now[0][j], view.now[1][j], view.now[2][j] });
+        for (int i = 0; i < 3; ++i)
+            view.cameraNegated[i] -= went[i];
+        memcpy(values.data(), &view, sizeof(view));
+        ++steps;
     }
 
     // Records and runs a list of the player's own, after the frame's.
@@ -317,6 +383,8 @@ namespace Bench
             if (frame % HOLD == HOLD - 1)
                 table << swapped << ',' << ms << '\n';
         }
+        if (!steps)
+            throw Failure("the frame's culling has no view the player knows, so its times would not be a real drive's");
         if (!table)
             throw Failure("the times could not be written");
     }

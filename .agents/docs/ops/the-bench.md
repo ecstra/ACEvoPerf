@@ -46,9 +46,13 @@ Adding a frame takes about a minute, and playing one takes 45 to 75 s. `bench ru
 - The game's own shader swapped for itself has to pass. `acevo-tools exe bytes` reads it out of the exe at the place in `acevo-sys`.
 - A shader broken on purpose has to fail. Change a margin in a copy of the source and compile that.
 
+## The time it gives
+
+PIX holds the game for about a fifth of a second as it captures. So in a capture taken while driving the camera went 5 to 16 m since the frame before, where 108 km/h at 60 fps makes half a metre. For the pictures that is a harder test than any road, which is welcome. For the time it is wrong, since a culling that looks at the last frame has the hardest work there. So while timing, the player shortens the camera's step to half a metre along its way, and a frame where the camera stood keeps its standing. The turn of a corner is left out.
+
 ## Captures it throws out
 
-Some captures of free roam play with holes in the ground. The bench holds the replay against the depth the game itself left behind a frame before, and says so and stops where more than one texel in a hundred is empty that had something within 50 m. Such a capture says nothing about a shader. Another one of the same place, taken after a few seconds of standing still, may play whole, which is not tried yet.
+Some captures of free roam play with holes in the ground. The bench holds the lower half of the replay, where the ground is, against the depth the game itself left behind a frame before. It says so and stops where more than one texel in a hundred is empty that had something within 50 m. The upper half does not count, since trees shift against the sky as the camera moves. Such a capture says nothing about a shader. Another one of the same place, taken after a few seconds of standing still, may play whole, which is not tried yet.
 
 A result that looks bad is checked by eye before it is believed. `pixtool open-capture <file> save-screenshot <png>` gives the picture the player saw.
 
@@ -60,4 +64,4 @@ A result that looks bad is checked by eye before it is believed. `pixtool open-c
 
 ## How it works
 
-PIX writes a capture as a C++ program, with every object under the name the game gave it. The bench puts a player of its own into that program, three files under `crates/acevo-tools/src/bench/`, and changes nine kinds of line so that it runs. A new PIX may write those lines differently. `bench add` then names the one it misses and builds nothing. The program carries the game's file name, `AssettoCorsaEVO.exe`, so the driver treats it as it treats the game, and it is not the game. It opens no window.
+PIX writes a capture as a C++ program, with every object under the name the game gave it. The bench puts a player of its own into that program, three files under `crates/acevo-tools/src/bench/`, and changes ten kinds of line so that it runs. A new PIX may write those lines differently. `bench add` then names the one it misses and builds nothing. The program carries the game's file name, `AssettoCorsaEVO.exe`, so the driver treats it as it treats the game, and it is not the game. It opens no window.

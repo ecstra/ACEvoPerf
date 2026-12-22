@@ -16,6 +16,7 @@ enum Spot {
     Barrier,
     Opened,
     Closing,
+    Constants,
     Present,
     Play,
     Window,
@@ -24,11 +25,15 @@ enum Spot {
 }
 
 /// Each spot with what a search for it by hand would look for.
-const SPOTS: [(Spot, &str); 9] = [
+const SPOTS: [(Spot, &str); 10] = [
     (Spot::Header, "pch.h"),
     (Spot::Barrier, "->ResourceBarrier("),
     (Spot::Opened, "GetCommandList(N)->Reset( in CommandLists"),
     (Spot::Closing, "GetCommandList(N)->Close() in CommandLists"),
+    (
+        Spot::Constants,
+        "SetComputeRoot32BitConstants( of srcData in CommandLists",
+    ),
     (Spot::Present, "->Present( in RenderFrameWorker"),
     (Spot::Play, "RenderFrame(); in Win32Application.cpp"),
     (Spot::Window, "ShowWindow( in Win32Application.cpp"),
@@ -128,6 +133,10 @@ fn change(file: &str, line: &str) -> Option<(Spot, Vec<String>)> {
                 .then(|| (Spot::Opened, vec![same, opened]));
         }
         let (list, rest) = list(code)?;
+        if rest.starts_with("SetComputeRoot32BitConstants(") && rest.contains("srcData.data()") {
+            let constants = format!("{indent}Bench::Constants(srcData);");
+            return Some((Spot::Constants, vec![constants, same]));
+        }
         let closing = format!("{indent}Bench::Closing({list});");
         return rest
             .starts_with("Close()")
@@ -206,6 +215,24 @@ mod tests {
              \x20   Bench::Closing(GetCommandList(13251).Get());\r\n\
              \x20   GetCommandList(13251)->Close();\r\n"
         );
+    }
+
+    #[test]
+    fn a_shader_s_constants_pass_the_player_first() {
+        let line = "        GetCommandList(8)->SetComputeRoot32BitConstants(0, 54, srcData.data(), 0);\r\n";
+        assert_eq!(
+            changed("CommandLists_000.cpp", line),
+            format!("        Bench::Constants(srcData);\r\n{line}")
+        );
+        for other in [
+            "    GetCommandList(8)->SetComputeRoot32BitConstants(0, 1, &one, 0);\r\n",
+            "    GetCommandList(8)->SetGraphicsRoot32BitConstants(0, 54, srcData.data(), 0);\r\n",
+        ] {
+            assert_eq!(
+                Injection::default().file("CommandLists_000.cpp", other),
+                None
+            );
+        }
     }
 
     #[test]
@@ -330,7 +357,7 @@ mod tests {
         ("pch.h", "#pragma once\n"),
         (
             "CommandLists_000.cpp",
-            "    ThrowIfFailed(GetCommandList(5)->Reset(a, b));\n    GetCommandList(5)->Close();\n",
+            "    ThrowIfFailed(GetCommandList(5)->Reset(a, b));\n    GetCommandList(5)->SetComputeRoot32BitConstants(0, 1, srcData.data(), 0);\n    GetCommandList(5)->Close();\n",
         ),
         ("Helpers.h", "    list->ResourceBarrier(1, &barrier);\n"),
         ("RenderFrameWorker_000.cpp", "    x->Present(1, 0);\n"),

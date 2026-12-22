@@ -42,7 +42,7 @@ pub enum BenchError {
     #[error("the player did not finish its {run} run, {said}")]
     Broken { run: &'static str, said: String },
     #[error(
-        "the replay is empty in {holes} of {texels} texels where the game had drawn something near, so this capture says nothing"
+        "the replay has no ground in {holes} of the lower half's {texels} texels where the game had drawn some, so this capture says nothing"
     )]
     Holes { holes: usize, texels: usize },
     #[error("these frames did not pass, {0}")]
@@ -175,7 +175,7 @@ const DEPTH: &str = "depthResolveTarget";
 const MOST_HOLES: usize = 100;
 
 /// How often both shaders are timed in turn.
-const ROUNDS: u32 = 12;
+const ROUNDS: u32 = 20;
 
 /// The longest a run of the player may take.
 const LONGEST: Duration = Duration::from_secs(240);
@@ -292,10 +292,13 @@ fn hold(frame: &Path, swap: Swap<'_>) -> Result<Report, BenchError> {
                 game.against(&third, name)?,
                 second.against(&third, name)?,
             ]),
+            // The game's shaders lose things too. A picture like the one
+            // with nothing hidden is right where the game's is not.
             changed: Difference::narrowest(&[
                 game.against(&swapped, name)?,
                 second.against(&swapped, name)?,
                 third.against(&swapped, name)?,
+                unhidden.against(&swapped, name)?,
             ]),
         });
     }
@@ -344,15 +347,19 @@ impl Pictures {
         let Some(depth) = self.find(DEPTH) else {
             return Ok(());
         };
-        let read = |name: &str| {
+        // Trees shift against the sky as the camera moves, so only the
+        // lower half of the picture, where the ground is, tells.
+        let above = depth.texels() / 2;
+        let read = |name: &str| -> Result<Vec<u8>, BenchError> {
             let file = self.folder.join(name);
-            at(&file, fs::read(&file))
+            let mut below = at(&file, fs::read(&file))?;
+            Ok(below.split_off(below.len().min(above.saturating_mul(depth.texel))))
         };
         let holes = holes(&read("last")?, &read(&depth.file)?);
-        if holes > depth.texels() / MOST_HOLES {
+        if holes > above / MOST_HOLES {
             return Err(BenchError::Holes {
                 holes,
-                texels: depth.texels(),
+                texels: above,
             });
         }
         Ok(())
