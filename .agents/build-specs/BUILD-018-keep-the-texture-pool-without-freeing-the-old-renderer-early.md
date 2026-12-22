@@ -63,6 +63,11 @@ With BUILD-014 on, the graphics card hung on both tries when the game put the mo
 - The owner's launch with a development build and all four fixes on. Three switches back from 1280x720 with a wait of 5 s and no hang, the pool within 100 MB of its startup size at each change in the game's own log, and textures as sharp after a change as before it.
 - A hang in that launch points at the mesh budget, the one other thing no clean run had.
 
+## Changes
+
+- 2026-12-22, the owner's launch, session `crash-test-4-20261222`. Three switches back from 1280x720 and no hang. The renderer was remade 13 times and the game left its pool of 1,222 MB alone each time, its own figures between 1,154 and 1,222. During a change the use ran up to 5,265 MB against a budget of 5,076 for a moment, as the game does without the mod.
+- The textures by eye are still open. The pool had filled up on the drive and the picture was blurry before the first change, BUG-002, so the owner could not compare. The shared drive with the Nürburgring takes that in, with a graphics change right after the load.
+
 ## Steps
 
 | # | Step | Points at | By | Status |

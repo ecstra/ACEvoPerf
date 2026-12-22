@@ -1,7 +1,7 @@
 ---
 name: the-four-fixes-in-the-game-2026-12-22
 kind: doc
-description: the first drives with the pool, decompression, culling and ground changes against the old version the same day, free roam from 53 to 71 fps, one crash not yet explained
+description: the first drives with the pool, decompression, culling and ground changes against the old version the same day, free roam from 53 to 71 fps, and a crash of the pool fix's own that was since fixed
 updated: 2026-12-22
 links: [build-specs/BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md, build-specs/BUILD-017-hidden-ground-is-no-longer-drawn.md, bugs/BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md]
 author: ecstra
@@ -35,7 +35,7 @@ Two launches by the owner on 0.10.2, the same settings, an hour apart at most. T
 
 ## What did not
 
-- The new version crashed once, seconds after a change to 1280x720, as the game put the monitor's resolution back. BUG-006 has it.
+- The new version crashed seconds after a change to 1280x720, as the game put the monitor's resolution back, and again when the owner repeated it. The pool fix caused it by freeing the old renderer early, and BUILD-018 rebuilt it without that. BUG-006 has the whole hunt.
 - The free roam world loaded in 26.3 and 33.0 s with the new version and in 24.5 s with the old one. Three loads are too few to call it slower, and the decompression change is the one to watch.
 - The Nürburgring and a replay were not driven.
 - The dark smudges, the late sharpening and the blur after three to four minutes are in both versions, BUG-007 and BUG-008.

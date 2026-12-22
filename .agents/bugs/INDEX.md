@@ -18,7 +18,6 @@ Built by the brain tool from the folder it lists.
 - [BUG-002](BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md), other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
 - [BUG-003](BUG-003-free-roam-runs-slow-on-the-first-visit-after-a-race.md), free roam right after a race ran 30 to 40 fps, and the next visit through the menu ran 60 to 70, with memory and pools the same in both
 - [BUG-004](BUG-004-the-terrain-shows-through-the-road-in-free-roam.md), patches of blurry ground show over the road surface in free roam, with stepped edges, at the 21:14 roundabout
-- [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the game crashed with a reset of the graphics card 12 ms after it put the desktop's resolution back, seconds after a change to 1280x720
 - [BUG-007](BUG-007-dark-smudges-surround-things-in-front-of-a-wall.md), in free roam a soft dark veil surrounds vents, pillars, sign posts and the wiper, with and without the mod's changes
 - [BUG-008](BUG-008-textures-sharpen-late-and-shift-sideways-in-free-roam.md), shading and textures become clear only when near, and shift a little to the left or right as they do, with and without the mod's changes
 - [BUG-009](BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md), the small map on the driving screen in free roam stutters and flashes black or grey two or three times as the car moves off from a stop, with and without the mod's changes
@@ -28,3 +27,4 @@ Built by the brain tool from the folder it lists.
 
 - [BUG-001](BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md), leaving free roam, the game thread waits for a terrain task that waits for a pool slot only a new frame frees, so the window stops responding, on plain 0.10.1 too
 - [BUG-005](BUG-005-planted-bug-test-output-is-committed-and-names-the-user.md), cargo mutants output was committed to 0.5 and pushed, and its debug log names the Windows user in file paths
+- [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the graphics card hung when the game put the desktop's resolution back after 1280x720 fullscreen, since the mod's pool fix had freed the old renderer early, and no longer does once the fix frees nothing
