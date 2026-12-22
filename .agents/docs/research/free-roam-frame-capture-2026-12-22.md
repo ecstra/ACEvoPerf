@@ -19,7 +19,7 @@ It is one parked view, so the shares below move with the place. A drive has to c
 - The game starts through `pixtool`, F11 takes a capture, and `pixtool save-event-list` with every counter lists each draw with its triangles, vertex runs, pixels and GPU time.
 - `pixtool export-to-cpp --use-replay-time-executeindirect-buffers` writes the frame as a C++ program whose culling shaders still decide what is drawn. Built with timestamps around every command list, it replays the frame on the reference machine with one thing changed at a time and compares the depth image pixel by pixel.
 - A shader of our own with the game's culling rule gave the same draws and triangles as the game's, so the rule is read right. A rule made wrong on purpose changed 16,390 depth pixels, so the comparison catches a mistake.
-- The replay has no DLSS, so its final colour image stays the captured one. Only the depth image is proven the same, which leaves see through objects to a check in the game.
+- The replay has no DLSS, which leaves its final image black but for the UI. Only the depth image, which does hold the whole scene, is compared and proven the same. The colours of the main pass and see through objects are not checked by it.
 
 ## Geometry limits free roam, not pixels
 
