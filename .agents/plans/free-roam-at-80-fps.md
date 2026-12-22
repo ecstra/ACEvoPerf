@@ -18,6 +18,7 @@ The owner set the target on 2026-12-22 in these words.
 - "If forza horizon 6 cn run at 80 fps at highest graphics (except texture) on my machine while looking that much better with no stutters, no way im accepting this to run at low 50s to 60s looking that bad. We can rehaul anything and everything if needed."
 - "We need OVER optimization if possible. Not just occlusion"
 - "Just ensure you follow best practices"
+- "\"80.\" stable 80, not average. so ensuring it doesnt dip in heavy areas as well right?"
 
 It carries step 6 of the plan `rust-rewrite-for-0-10`, free roam's frame rate and 1 percent lows. The ranking, the numbers and the rules every fix follows are in `docs/research/ranked-methods-for-free-roam.md`. Nothing here is built until the owner says so.
 
@@ -40,4 +41,4 @@ The first three are lossless and took the owner's own frame from 18.6 to 13.8 ms
 
 ## Done when
 
-Free roam runs at 80 fps or more on the reference machine over the owner's usual drive at the owner's settings, aiming at 11.3 ms so heavy views have room, with no popping the owner can see and the picture unchanged.
+Free roam holds a stable 80 fps on the reference machine over the owner's usual drive at the owner's settings, and an average of 80 is not enough. The 1 percent low is at 80 fps too, the villages, the forests and the other heavy spots included, with no popping the owner can see and the picture unchanged. On 2026-12-22 the average was 71 fps and the 1 percent low 38.4, so the stutters count as much as the median from here on.
