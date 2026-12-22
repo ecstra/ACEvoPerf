@@ -65,6 +65,11 @@ The first part of the owner's bench, TODO-013. A change to one of the mod's shad
 - A shader broken on purpose fails, and the table shows where.
 - `brain gates` green.
 
+## Changes
+
+- 2026-12-22, from the first runs. The game's own shader swapped for itself passed three times of three in free roam and once on the Nürburgring. A shader with its safety margins taken out lost 127 texels and failed, and one that drops every object 60 to 61 m away lost 213 and failed on the depth and on the colours.
+- 2026-12-22. The culling shader of BUILD-016 does not pass, so the first line under Proof was wrong to promise it. It loses 7 texels in free roam and 23 on the Nürburgring where the game's own loses none, as BUILD-016 says under its Changes. The rule stays strict. Loosening it until our shader passes would blind the bench to the next one.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -73,8 +78,8 @@ The first part of the owner's bench, TODO-013. A change to one of the mod's shad
 | 2 | The player | | agent | done |
 | 3 | The changes to the export and the build | | agent | done |
 | 4 | The comparison, the table and the verdict | | agent | done |
-| 5 | The two frames in hand and a shader broken on purpose | | agent | pending |
-| 6 | The docs | | agent | pending |
+| 5 | The two frames in hand and a shader broken on purpose | | agent | done |
+| 6 | The docs | | agent | done |
 | 7 | The gates green | | agent | pending |
 | 8 | About ten more captures from the owner | | agent | pending |
 

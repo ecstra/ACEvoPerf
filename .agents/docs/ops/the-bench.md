@@ -20,7 +20,7 @@ The bench plays captured frames of the game with the game's own shaders and with
 
 ## Take a capture
 
-The owner starts the game through PIX, since the game makes its device before the mod is there. `logs/pix-1-20261222/capture.cmd` on the reference machine holds the command line. F11 takes a frame. A capture for the bench is taken **without the mod**, so the frame holds the game's own work, and a frame at speed is worth more than a parked one. It carries the depth of the frame before, which is what our culling is late by.
+The owner starts the game through PIX, since the game makes its device before the mod is there. `logs/captures/capture.cmd` on the reference machine holds the command line. F11 takes a frame. A capture for the bench is taken **without the mod's changes to the drawing**, `culling` and `ground`, so the frame holds the game's own work. A frame at speed is worth more than a parked one, since it carries the depth of the frame before, which is what our culling is late by.
 
 ## Add it and play it
 

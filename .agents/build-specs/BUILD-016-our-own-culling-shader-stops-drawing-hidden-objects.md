@@ -82,6 +82,7 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - 2026-12-22, while building. The count of mistakes in the development build is gone. The shader would have to remember what it left out a frame ago, and the game gives it no memory that lasts, so the count needed hooks on Direct3D. Frames captured while driving answer the same question exactly, and step 10 takes the place of step 6.
 - 2026-12-22, while building. The tests found that a camera that slides or backs up could lose an object at the edge of the picture for a frame. The lines of sight now start inside the current picture alone, which closed that and took the place of two special cases.
 - 2026-12-22, while building. The depth is now turned into metres with the view's far end, 15 km, counted in. Before, 1 km read as 1,071 m.
+- 2026-12-22, from the bench of BUILD-019. The line under Proof that our shader changes no pixel of depth with the camera standing holds only from the second frame on. Those replays held a frame against its own depth, while in the game it is the depth of the frame before. Played that way, on the parked frames, our shader loses 7 texels of 1,171,716 in free roam and 23 on the Nürburgring, and the game's own loses none. The 7 are single pixels, 22 m to 4.6 km away. Of the 23, 14 lie in one row 480 m away, the top edge of something behind a cover. The picture moves by less than a pixel from frame to frame, so gaps that narrow open and close. Only the second check, step 5 of the plan `free-roam-at-80-fps`, closes them for certain.
 
 ## Steps
 
