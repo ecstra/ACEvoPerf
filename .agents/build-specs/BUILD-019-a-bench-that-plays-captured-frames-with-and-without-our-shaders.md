@@ -80,6 +80,6 @@ The first part of the owner's bench, TODO-013. A change to one of the mod's shad
 | 4 | The comparison, the table and the verdict | | agent | done |
 | 5 | The two frames in hand and a shader broken on purpose | | agent | done |
 | 6 | The docs | | agent | done |
-| 7 | The gates green | | agent | pending |
+| 7 | The gates green | | agent | done |
 | 8 | About ten more captures from the owner | | agent | pending |
 
