@@ -100,6 +100,9 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
   `0x2F` the debug, car and skeleton meshes. The remainder gives those five back.
 - The mesh budget is 0.4 of the remainder and at least 256 MB, the texture pool 0.4 of it between 512 MB
   and the pool's cap, and a pool within 100 MB of the one in place is left alone.
+- `acevo-decompression` turns off DirectStorage's memory for decompressing on the GPU before the first
+  factory call, on 0.10.1 and 0.10.2 only. Of 0.10.2's 46,978 `.texturemips` files 500 were sampled
+  on 2026-12-22 and none was compressed. A new game build is checked before it joins the list.
 - `acevo-pool-sizing` corrects two mistakes in it after a graphics change (BUG-002). The old renderer
   was still in the queue while the game counted, and the 800 MB came off for a world already loaded.
 

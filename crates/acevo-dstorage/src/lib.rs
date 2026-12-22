@@ -62,6 +62,7 @@ fn setup() -> Option<Core> {
     acevo_pool_sizing::install();
     match Core::load(folder) {
         Ok(core) => {
+            acevo_decompression::install(&core);
             #[cfg(feature = "diag")]
             if let Some(home) = &diag_home {
                 acevo_diag::experiment_apply::apply(home, &core);

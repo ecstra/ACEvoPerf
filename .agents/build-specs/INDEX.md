@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Acked
 
 - [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
+- [BUILD-015](BUILD-015-give-back-the-video-memory-directstorage-keeps-for-decompression.md), about 260 MB of video memory DirectStorage holds for decompressing on the GPU, which the game never does, goes to its textures and meshes instead
 
 ## Closed
 
