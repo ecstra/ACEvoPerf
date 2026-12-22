@@ -1,6 +1,6 @@
 [package]
 name = "acevo-tile-wait"
-description = "Cancels a texture load stuck on the full tile pool once the game's frames have stopped, ending the hang after free roam"
+description = "Cancels a texture load stuck on the full tile pool once the game's frames have stopped or the pool was full for long, ending the hang after free roam and the loading screen that never ends"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

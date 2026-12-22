@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use acevo_sys::game::{self, Build, layout};
 
 use crate::patch::{Cave, Image, PatchError, redirect_call};
-use crate::process;
+use crate::process::{self, read_counts, read_pointer, read_words};
 
 /// Where the stub keeps the renderer and the mesh budget block. The game's
 /// thread writes them through the stub, and the diagnostics read them.
@@ -225,23 +225,6 @@ fn this_build() -> Result<(Image, &'static Build), BuildError> {
     let stamp = image.stamp().ok_or(BuildError::NoStamp)?;
     let build = game::build(stamp).ok_or(BuildError::Other(stamp))?;
     Ok((image, build))
-}
-
-fn read_pointer(address: usize) -> Option<usize> {
-    let mut bytes = [0; size_of::<usize>()];
-    process::read_memory(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
-}
-
-/// `N` little endian words at `address`.
-fn read_words<const N: usize>(address: usize) -> Option<[u64; N]> {
-    let mut bytes = [[0_u8; 8]; N];
-    process::read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u64::from_le_bytes))
-}
-
-/// `N` little endian counts at `address`.
-fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
-    let mut bytes = [[0_u8; 4]; N];
-    process::read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u32::from_le_bytes))
 }
 
 #[cfg(test)]

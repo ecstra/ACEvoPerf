@@ -44,6 +44,24 @@ pub struct Build {
 
     /// The free roam world's ground, where it was read from this build.
     pub ground: Option<Ground>,
+
+    /// Where the free roam ground loads its textures' finer levels.
+    pub ground_loads: Option<GroundLoads>,
+}
+
+/// The loads of the ground's textures, which start with no look at the
+/// texture tile pool, and what the texture streamer keeps free of it.
+pub struct GroundLoads {
+    /// The calls that load a square's heights and its picture. Each takes
+    /// the texture, a place for its answer, the loading threads and the level.
+    pub loads: [CallSpot; 2],
+    /// Where a pass of the streamer takes its margin of 1,024 tiles, with
+    /// the streaming object in `rbx` and only `edx` still in use of the
+    /// registers a call may change.
+    pub margin: usize,
+    pub margin_bytes: &'static [u8],
+    /// The five bytes among them that load the margin into `ecx`.
+    pub margin_load_at: usize,
 }
 
 /// Where the game places the ground's tiles and decides how they are culled.
@@ -109,6 +127,12 @@ pub struct RendererRemake {
 pub const SLOT_WAIT_YIELD_CALL_AT: usize = 8;
 /// `movzx ecx,byte ptr [rdi]`, `nop`, `test cl,cl`, `jne`.
 pub const SLOT_WAIT_FLAG_CHECK_BYTES: [u8; 8] = [0x0F, 0xB6, 0x0F, 0x90, 0x84, 0xC9, 0x0F, 0x85];
+/// `mov r12,[rbp+68h]`, `mov r13,[rbp+60h]` and a no-op of seven bytes, right
+/// before the flag check. From there on `r12` holds the address of the
+/// waiting texture's `TEXTURE_TILES`.
+pub const SLOT_WAIT_TEXTURE_BYTES: [u8; 15] = [
+    0x4C, 0x8B, 0x65, 0x68, 0x4C, 0x8B, 0x6D, 0x60, 0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00,
+];
 /// `mov rcx,[r14+0D3C0h]`, which shows `r14` holds the streaming object.
 pub const SLOT_WAIT_POOL_READ_BYTES: [u8; 7] = [0x49, 0x8B, 0x8E, 0xC0, 0xD3, 0x00, 0x00];
 /// Where the call starts in the pool sizing handoff.
@@ -136,6 +160,7 @@ pub const V0_10_1: Build = Build {
     renderer_remake: None,
     culling_shader: None,
     ground: None,
+    ground_loads: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -237,6 +262,54 @@ pub const V0_10_2: Build = Build {
         box_height: 0xC7_EE7E,
         box_height_bytes: [0x41, 0xB8, 0xE8, 0x03, 0x00, 0x00],
     }),
+    ground_loads: Some(GroundLoads {
+        loads: [
+            CallSpot {
+                run: 0xCA_1E15,
+                bytes: &[
+                    0x49, 0x8B, 0x44, 0x24, 0x18, // mov rax,[r12+18h]
+                    0x4C, 0x8B, 0x80, 0xA0, 0x00, 0x00, 0x00, // mov r8,[rax+0A0h]
+                    0x45, 0x8B, 0x4D, 0x00, // mov r9d,[r13], the level
+                    0x4D, 0x8B, 0x00, // mov r8,[r8], the loading threads
+                    0x48, 0x8D, 0x95, 0xC0, 0x06, 0x00, 0x00, // lea rdx,[rbp+6C0h]
+                    0x48, 0x8B, 0x4B, 0x50, // mov rcx,[rbx+50h], the heights
+                    0xE8, 0xA0, 0x63, 0x41, 0xFF, // call
+                ],
+                call_at: 30,
+                thunk: 0xB_81D8,
+            },
+            CallSpot {
+                run: 0xCA_1FC7,
+                bytes: &[
+                    0x49, 0x8B, 0x44, 0x24, 0x18, // mov rax,[r12+18h]
+                    0x4C, 0x8B, 0x80, 0xA0, 0x00, 0x00, 0x00, // mov r8,[rax+0A0h]
+                    0x45, 0x8B, 0x0F, // mov r9d,[r15], the level
+                    0x4D, 0x8B, 0x00, // mov r8,[r8], the loading threads
+                    0x48, 0x8D, 0x95, 0xD0, 0x06, 0x00, 0x00, // lea rdx,[rbp+6D0h]
+                    0x48, 0x8B, 0x8B, 0x80, 0x00, 0x00,
+                    0x00, // mov rcx,[rbx+80h], the picture
+                    0xE8, 0xEC, 0x61, 0x41, 0xFF, // call
+                ],
+                call_at: 32,
+                thunk: 0xB_81D8,
+            },
+        ],
+        margin: 0x218_98B9,
+        margin_bytes: &[
+            0x49, 0x8B, 0x5D, 0x00, // mov rbx,[r13], the streaming object
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0xE8, 0xAA, 0x7F, 0xE8, 0xFD, // call, the tiles waited for
+            0x8B, 0xF8, // mov edi,eax
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0xE8, 0x24, 0x1A, 0x01, 0xFE, // call, the tiles in use
+            0x8D, 0x14, 0x38, // lea edx,[rax+rdi]
+            0xB9, 0x00, 0x04, 0x00, 0x00, // mov ecx,400h
+            0x41, 0x2B, 0xCC, // sub ecx,r12d
+            0x41, 0x2B, 0xCF, // sub ecx,r15d
+            0x03, 0xD1, // add edx,ecx
+        ],
+        margin_load_at: 25,
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -293,6 +366,21 @@ pub mod layout {
     /// the levels asked for, the ones granted and their tiles. Kept out are
     /// 1,024 tiles and all that textures it does not look after hold.
     pub const STREAMER_BUDGET: usize = 0x154;
+
+    /// In a streamed texture, the pointer to the streaming object.
+    pub const TEXTURE_STREAMING: usize = 0x50;
+
+    /// In a streamed texture, the start and the end of its levels, coarsest
+    /// first, `0x30` bytes each. In a level, the tiles it and all coarser
+    /// ones take together.
+    pub const TEXTURE_LEVELS: usize = 0x160;
+    pub const LEVEL_BYTES: usize = 0x30;
+    pub const LEVEL_TILES_SO_FAR: usize = 0x0C;
+
+    /// In a streamed texture, the finest level loaded, -1 before the first,
+    /// and the tiles it holds.
+    pub const TEXTURE_LEVEL: usize = 0x180;
+    pub const TEXTURE_TILES: usize = 0x188;
 }
 
 #[cfg(test)]
@@ -366,6 +454,24 @@ mod tests {
             assert_eq!(call_goes_to(&ground.hand_over), ground.hand_over.thunk);
             assert_eq!(ground.exemption_bytes[3..5], [5, 0x74]);
             assert_eq!(ground.box_height_bytes[2..], 1000_i32.to_le_bytes());
+        }
+    }
+
+    #[test]
+    fn the_ground_s_loads_go_to_one_thunk_and_the_margin_is_1024_tiles() {
+        let loads: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.ground_loads.as_ref())
+            .collect();
+        assert_eq!(loads.len(), 1);
+        for ground in loads {
+            let [heights, picture] = &ground.loads;
+            assert_eq!(call_goes_to(heights), heights.thunk);
+            assert_eq!(call_goes_to(picture), picture.thunk);
+            assert_eq!(heights.thunk, picture.thunk);
+            let load = &ground.margin_bytes[ground.margin_load_at..ground.margin_load_at + 5];
+            assert_eq!(load[0], 0xB9);
+            assert_eq!(load[1..], 1024_i32.to_le_bytes());
         }
     }
 
