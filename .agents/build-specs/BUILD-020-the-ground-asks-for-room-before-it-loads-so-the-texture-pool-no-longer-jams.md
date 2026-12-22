@@ -6,7 +6,7 @@ updated: 2026-12-22
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, bugs/BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/texture-loads-that-wait-forever
 born: 2026-12-22
 ---
@@ -18,7 +18,7 @@ In free roam the texture pool runs over each time the car comes near another squ
 ## Behaviour
 
 - The ground of free roam is cut into squares of 2,048 m, each with a height and a picture texture. When a square asks for a finer level, the mod compares the tiles that level needs with the tiles the pool has free.
-- Where they fit, the load starts as it does today.
+- Where they fit with 256 tiles to spare, the load starts as it does today. The spare ones are for the small loads that come in all the time while driving.
 - Where they do not, the load is held back for that frame and the square keeps the level it has. The game asks again on every frame by itself, so the load starts on the first frame it fits.
 - While a square is held back, the texture streamer keeps the tiles it needs out of its next share, on top of its own margin of 1,024. So it lets go of the textures it ranks lowest, as it does today once the pool has run over, and the room is there within about 3 s.
 - Once the square has loaded, or no longer asks, the margin is 1,024 tiles again.
@@ -30,7 +30,7 @@ In free roam the texture pool runs over each time the car comes near another squ
 ## Edge cases
 
 - Two or more squares ask at once, at a corner. Their needs add up in the streamer's margin, and each starts as soon as its own fits.
-- The pool can never make the room, since the streamer has too little to let go of. The square stays at its coarser level for good, and nothing jams. One log line says so once.
+- The pool can never make the room, since the streamer has too little to let go of. After 10 s nothing is kept free for that square any more, so the other textures get their share back. It stays at its coarser level until the room is there by itself or the car has been away, and nothing jams. One log line says so once.
 - A first load of a square, which is small, 14 tiles. It is never held back.
 - A track with no such ground. Nothing is asked and nothing changes.
 - A new world, a graphics change or a restart of the renderer while a square is held back. The need is counted anew each frame, so nothing of it stays.
@@ -62,6 +62,9 @@ In free roam the texture pool runs over each time the car comes near another squ
 - By eye, no hole in the ground and no step where squares meet.
 
 ## Changes
+
+- 2026-12-22, while building. A square whose room never comes would have kept 72 MB from the other textures for good, so what is kept for it ends after 10 s. Edge cases says so now.
+- 2026-12-22, while building. The 256 tiles to spare were not in the plan. Without them a square would take the last free tile and the small loads beside it would wait again.
 
 ## Steps
 

@@ -42,6 +42,7 @@ dependencies = [
  "acevo-decompression",
  "acevo-diag",
  "acevo-ground",
+ "acevo-ground-room",
  "acevo-hook",
  "acevo-pool-sizing",
  "acevo-tile-wait",
@@ -54,6 +55,14 @@ dependencies = [
  "acevo-core",
  "acevo-hook",
  "thiserror",
+]
+
+[[package]]
+name = "acevo-ground-room"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]

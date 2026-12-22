@@ -59,6 +59,12 @@ exclude_globs = [
   # the ground's install, its measuring thread and its callback inside the
   # game, beside the four files with what they do, which its tests run
   "crates/acevo-ground/src/lib.rs",
+  # the ground's loads' install and the two callbacks the game calls, beside
+  # ground_loads/wanted.rs and ground_loads/stub.rs, which its tests run
+  "crates/acevo-hook/src/ground_loads.rs",
+  # the ground's room's install and its two answers inside the game, beside
+  # rule.rs, which its tests run
+  "crates/acevo-ground-room/src/lib.rs",
   # the software graphics card, which only a shader's tests call and no build
   # of the mod holds
   "crates/acevo-hook/src/software_gpu.rs",

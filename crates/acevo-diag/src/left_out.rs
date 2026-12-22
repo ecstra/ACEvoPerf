@@ -12,7 +12,13 @@ use crate::LOG;
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 4] = ["pool-sizing", "culling", "ground", "decompression"];
+const FIXES: [&str; 5] = [
+    "pool-sizing",
+    "culling",
+    "ground",
+    "ground-room",
+    "decompression",
+];
 
 /// What a launch goes without.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

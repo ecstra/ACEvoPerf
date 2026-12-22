@@ -26,6 +26,12 @@ Read on 2026-12-22 from the exe, stamp `0x6B22C5E3`, and from a full memory snap
 - **The ground stands outside.** `0xC9E900` picks a level for each square of 2,048 m by the ground tiles drawn in it, and loads or drops it at `0x1EA7230` and `0x1EA3500` without a look at the pool. The finest level of a square's heights is 1,156 tiles in one go, 72 MB.
 - The streamer lies 0x228 before the mesh streamer's budget block. Its counts are in `layout` of `crates/acevo-sys/src/game.rs`, and a development build writes them to `acevo_streamer.csv`.
 
+What the mod does about it, from BUILD-020.
+
+- `acevo-ground-room` stands at the ground's two loads through `ground_loads` in `acevo-hook`. A level that does not fit with 256 tiles to spare is held back, which the game reads as no load under way, so it asks again on the next frame. The mod's answer also takes the place of the 1,024 at `0x21898D2`, so a pass keeps the tiles of every waiting square free on top, for 10 s at most.
+- `acevo-tile-wait` cancels a wait once the pool has been full for 5 s in a row, 20 s for a texture's first load. The loop at `0x1EA02D0` holds the texture's count of tiles in `r12`, 8 bytes past its level, which is -1 before the first load.
+- A first load that is cancelled leaves its texture with nothing. The ground and the streamer ask for theirs again. Other textures are loaded once, so theirs may stay missing.
+
 The rest of this doc is 0.9.1.
 
 ## A kick
