@@ -39,17 +39,19 @@ The tries so far, each a switch from 1280x720 fullscreen back to the desktop's 1
 | `old-version-1-20261222` | none of the fixes | 13.1 s | 3,744 MB | fine |
 | `crash-test-1-20261222` | four fixes | 3.9 s | 4,197 MB | hung |
 | `crash-test-2-20261222` | without `pool-sizing` | 6.1, 6.5, 4.1 and 3.7 s | 3,722 and three times 3,694 MB | fine four times |
+| `crash-test-3-20261222` | none of the fixes, the texture pool held at 1,262 MB | 4.7, 4.2 and 3.9 s | 4,643, 4,565 and 4,565 MB | fine three times |
+
+The first switch of `crash-test-3-20261222` came from 1600x900 and the other two from 1280x720.
 
 ## Cause
 
 Not known, and it comes with `pool-sizing`, BUILD-014. The game puts the resolution back when its fullscreen window loses the focus, so the hang comes with that switch and not with the change to 1280x720.
 
-The call that hangs is the game's own, to Windows, to put the monitor's resolution back. In a clean run the game's window hears of it 0.3 s after `restoring display mode`, and in both hangs only once the card was reset, 20 s later. The renderer is remade after that call, so none of the mod's code for it runs in the hang. What is left is a state the first change leaves behind, and two are possible.
+The call that hangs is the game's own, to Windows, to put the monitor's resolution back. In a clean run the game's window hears of it 0.3 s after `restoring display mode`, and in both hangs only once the card was reset, 20 s later. The renderer is remade after that call, so none of the mod's code for it runs in the hang. What is left is a state the first change leaves behind.
 
-- **More memory in use:** the fix keeps the pools at full size, and every hang had 4.2 GB or more in use where every clean switch had 3.7. Then the game would hang without the mod too, whenever its pools are full. The change to 1280x720 went well at 4.4 to 4.6 GB each time, so memory alone does not hang every switch.
-- **The old renderer freed early:** something the screen still needs is given back too soon, which would be the mod's fault.
-
-The next launch tells them apart, the old version with `tile_pool_mb = 1262` in `acevo_experiment.txt`, which keeps its texture pool full through the changes and frees nothing early. A hang there means the memory, and none means the early freeing, or the larger mesh budget, which this launch does not keep.
+- **More memory in use is ruled out.** The old version made the switch three times with 4.6 GB in use, more than in either hang, and with its texture pool kept at full size through every change.
+- **The old renderer freed before the new one is built** is the main suspect, and the mod's own doing. The game itself frees it later, at the earliest 100 ms after the count when it resizes a pool. With the mod the new renderer is built in the memory and the descriptors the old one has just given up. What in the driver trips over that is not known, since nothing of Direct3D's reports a fault.
+- **The mesh budget kept at full size** is the other thing no clean run had, about 1,260 MB in the hangs against 450 to 750. It is the size the game itself runs with before any change, so it is the less likely one.
 
 - Every command list the game's timer saw had finished before the hang, and the game's own report names none. So the switch of the monitor itself hangs, below Direct3D, and not a shader or a draw.
 - This machine's `TdrDelay` is 16, so Windows waits 16 s before it resets the card, which is how long the freeze lasts.
@@ -58,4 +60,11 @@ The next launch tells them apart, the old version with `tile_pool_mb = 1262` in 
 
 ## Fix
 
-None yet.
+None yet. Proposed on 2026-12-22, waiting for the owner's word, since it changes tests of BUILD-014.
+
+The mod stops freeing anything and only corrects the count. It notes how much each renderer takes as it is built, the game's remainder just before the building less the one its pools are sized from. At the next change it adds the old renderer's figure to what the game counts, beside the part of the reserve the world already holds. So the pools keep their size, and the game frees its memory when it always did.
+
+- Checked against the logs, the game's own count at the first change was 1,792 MB without the fix, where the hang's session gives 2,435 less the 653 freed, so 1,782. The old renderer is what is missing from it.
+- The weakest point is that a renderer grows a little after its pools are sized, about 40 to 100 MB on the logs so far, going by estimate. That makes a pool up to 40 MB smaller than it could be, inside the 100 MB the game leaves alone.
+- The jump of about 650 MB during a change comes back, as in the game without the mod.
+- One launch then proves both, three switches with no hang and the pools kept. A hang would point at the mesh budget.

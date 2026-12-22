@@ -21,7 +21,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the game crashed with a reset of the graphics card 12 ms after it put the desktop's resolution back, seconds after a change to 1280x720
 - [BUG-007](BUG-007-dark-smudges-surround-things-in-front-of-a-wall.md), in free roam a soft dark veil surrounds vents, pillars, sign posts and the wiper, with and without the mod's changes
 - [BUG-008](BUG-008-textures-sharpen-late-and-shift-sideways-in-free-roam.md), shading and textures become clear only when near, and shift a little to the left or right as they do, with and without the mod's changes
-- [BUG-009](BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md), the small map on the driving screen in free roam runs at a lower frame rate and flashes black or grey as the car starts to move, not yet known whether without the mod too
+- [BUG-009](BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md), the small map on the driving screen in free roam stutters and flashes black or grey two or three times as the car moves off from a stop, with and without the mod's changes
 - [BUG-010](BUG-010-the-game-does-not-answer-windows-for-half-a-minute-at-every-start.md), the window stays white for 25 to 33 s at launch while the game prepares 575 pipelines on the thread that answers Windows, so a click brings up the not responding box, with and without the mod's changes
 
 ## Fixed
