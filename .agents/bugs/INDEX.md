@@ -2,7 +2,7 @@
 name: bugs-index
 kind: doc
 description: the defect tracker's index, open bugs first
-updated: 2026-12-16
+updated: 2026-12-22
 links: [INDEX.md]
 ---
 
@@ -18,6 +18,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-002](BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md), other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
 - [BUG-003](BUG-003-free-roam-runs-slow-on-the-first-visit-after-a-race.md), free roam right after a race ran 30 to 40 fps, and the next visit through the menu ran 60 to 70, with memory and pools the same in both
 - [BUG-004](BUG-004-the-terrain-shows-through-the-road-in-free-roam.md), patches of blurry ground show over the road surface in free roam, with stepped edges, at the 21:14 roundabout
+- [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the game crashed with a reset of the graphics card 12 ms after it put the desktop's resolution back, seconds after a change to 1280x720
 
 ## Fixed
 
