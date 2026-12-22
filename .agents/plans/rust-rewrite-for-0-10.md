@@ -2,7 +2,7 @@
 name: rust-rewrite-for-0-10
 kind: plan
 description: rewrite ACEvoPerf in Rust against 0.10, aiming at fixes, smoothness, quality of life, frame rate and 6 GB cards
-updated: 2026-12-17
+updated: 2026-12-22
 links: []
 author: ecstra
 editor: ecstra
@@ -37,6 +37,17 @@ The owner set the order on 2026-12-13, the hang first and the research for perfo
 10. The release.
 
 The ranked leads are in the performance leads doc.
+
+On 2026-12-22, with the hang fixed and the GPU time measured, the owner agreed to a new order with "yes the order looks right".
+
+1. The texture pool that shrinks after a graphics change and never grows back, BUG-002 and step 4 below.
+2. Hidden objects and hidden terrain, the first two steps of the plan `free-roam-at-80-fps`. One drive checks both this and the pool.
+3. Winning back wasted video memory for the textures, from `docs/research/where-the-video-memory-goes-2026-12-22.md`.
+4. The rest of the plan `free-roam-at-80-fps`.
+5. Load times.
+6. Better looks as an option, DEC-008, then the frame generation add-on last.
+
+BUG-004 is looked at with the terrain work, and BUG-003 is only watched, since it did not come back. The leak check over a long session, the DLSS smearing around the car and the release have no place in this order yet.
 
 ## Steps
 
