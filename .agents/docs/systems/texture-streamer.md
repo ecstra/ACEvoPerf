@@ -1,8 +1,8 @@
 ---
 name: texture-streamer
 kind: doc
-description: how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
-updated: 2026-12-13
+description: how the texture streamer shares out the pool on 0.10.2, why the ground runs it over, and the 0.9.1 findings still to recheck
+updated: 2026-12-22
 links: []
 author: ecstra
 editor: ecstra
@@ -10,9 +10,23 @@ editor: ecstra
 
 # Texture streamer
 
-Everything here was learned on 0.9.1, so each behaviour needs rechecking on 0.10, whose patch notes
+All but the first section was learned on 0.9.1, so each behaviour needs rechecking on 0.10, whose patch notes
 claim a streamer hysteresis fix (a priority bonus for resident tiers and a grace period before a drop)
 and a new pool sizing strategy with a safe margin on lower end cards.
+
+## On 0.10.2
+
+Read on 2026-12-22 from the exe, stamp `0x6B22C5E3`, and from a full memory snapshot of a jammed loading screen. RVAs from the exe's base.
+
+- The renderer calls the streamer each frame at `0x2181120`. A second after a pass ended it marks the next one as due, sooner where the pool runs over, and `0x21842E0` hands the pass, `0x21885D0`, to the loading threads as a job of their own.
+- **A pass that starts while any loading job is unfinished only drops.** The one that starts with none loads too. The log calls the two `Streaming kick Out` and `In`.
+- **The share.** From the pool's size a pass takes away 1,024 tiles, 64 MB, and all that textures outside its care hold or wait for. What is left it gives out by rank. So in steady driving the pool stands at its size less 1,024 tiles.
+- A texture not granted its level keeps it for 2 s, then falls to its coarsest, `0x1EA3500`. A load under way for a level no longer granted is cancelled through the same flag the mod's hang fix sets.
+- A load takes its tiles one at a time at `0x1EA02D0` and keeps those it has while it waits for the next. The wait has no end of its own.
+- **The ground stands outside.** `0xC9E900` picks a level for each square of 2,048 m by the ground tiles drawn in it, and loads or drops it at `0x1EA7230` and `0x1EA3500` without a look at the pool. The finest level of a square's heights is 1,156 tiles in one go, 72 MB.
+- The streamer lies 0x228 before the mesh streamer's budget block. Its counts are in `layout` of `crates/acevo-sys/src/game.rs`, and a development build writes them to `acevo_streamer.csv`.
+
+The rest of this doc is 0.9.1.
 
 ## A kick
 

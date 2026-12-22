@@ -42,6 +42,14 @@ How to record a run with the development build and PresentMon, so frame times an
 - `mesh_w80` to `mesh_wb8` are raw words of the mesh budget block, kept while the meshes' use is still to be found.
 - Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile.
 
+## acevo_streamer.csv
+
+- Four rows a second beside the pools, what the game's texture streamer left after its last pass. Its places are those of 0.10.2.
+- `state` is 0 between two passes, 1 where one is due and 2 while one runs. A pass is due every second, so a 2 that stays means the pass hangs.
+- `capacity` is the pool in 64 KB tiles. `kept_out` is what it cannot share out, the tiles of textures it does not look after and its margin of 1,024, and `shared_out` the rest, never below 0.
+- `asked`, `granted` and `granted_tiles` are the finer levels its textures wanted, the ones that fit and their tiles, and `textures` how many it looks after.
+- `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. While there are any, a pass only drops textures.
+
 ## exceptions.log
 
 - The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.

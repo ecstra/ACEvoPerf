@@ -263,9 +263,36 @@ pub mod layout {
     pub const STREAMING_TILE_POOL: usize = 0xD3C0;
     pub const TILE_POOL_COUNTS: usize = 0x08;
 
+    /// In the streaming object, the tiles its loads still wait for.
+    pub const STREAMING_TILES_PENDING: usize = 0xD3C8;
+
     /// In the mesh streamer's budget block, the budget in bytes the sizing
     /// stores.
     pub const MESH_BUDGET: usize = 0x98;
+
+    /// The texture streamer lies this far before the mesh streamer's budget
+    /// block, both parts of one object. It starts with the pointer to the
+    /// streaming object. Read on 0.10.2, as all of its places below.
+    pub const MESH_BLOCK_AFTER_STREAMER: usize = 0x228;
+
+    /// In the texture streamer, the pointer to the loading threads' jobs, and
+    /// in those how many are unfinished. A pass that starts while any is only
+    /// drops textures and loads none.
+    pub const STREAMER_JOBS: usize = 0x08;
+    pub const JOBS_UNFINISHED: usize = 0x170;
+
+    /// In the texture streamer, 0 between two passes, 1 where one is due and
+    /// 2 while one runs.
+    pub const STREAMER_STATE: usize = 0x20;
+
+    /// In the texture streamer, how many textures it looks after.
+    pub const STREAMER_TEXTURES: usize = 0x48;
+
+    /// In the texture streamer, six counts its last pass left. The pool's
+    /// tiles, the ones it keeps out of its share, what is left to share out,
+    /// the levels asked for, the ones granted and their tiles. Kept out are
+    /// 1,024 tiles and all that textures it does not look after hold.
+    pub const STREAMER_BUDGET: usize = 0x154;
 }
 
 #[cfg(test)]

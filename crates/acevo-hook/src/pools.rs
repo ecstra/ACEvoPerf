@@ -27,6 +27,32 @@ pub struct TilePool {
     pub peak: u64,
 }
 
+/// The texture streamer as its last pass left it, tiles of 64 KB. The places
+/// it is read from are those of 0.10.2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextureStreamer {
+    /// 0 between two passes, 1 where one is due, 2 while one runs.
+    pub state: u32,
+    /// The textures it looks after.
+    pub textures: u64,
+    pub capacity: u32,
+    /// The tiles it cannot share out, held by textures it does not look
+    /// after, and its margin.
+    pub kept_out: u32,
+    /// The tiles it had to share out.
+    pub shared_out: u32,
+    /// The finer levels its textures asked for, the ones it granted and
+    /// the tiles of those.
+    pub asked: u32,
+    pub granted: u32,
+    pub granted_tiles: u32,
+    /// The tiles all loads under way still wait for.
+    pub pending_tiles: u32,
+    /// The loading threads' unfinished jobs. While there are any, a pass
+    /// only drops.
+    pub unfinished_jobs: u32,
+}
+
 /// The renderer and the mesh budget block the game handed its sizing.
 #[derive(Clone, Copy, Debug)]
 pub struct Pools {
@@ -44,6 +70,39 @@ impl Pools {
             capacity,
             used,
             peak,
+        })
+    }
+
+    /// The texture streamer, which lies before the mesh budget block.
+    pub fn texture_streamer(&self) -> Option<TextureStreamer> {
+        let streamer = self
+            .mesh_block
+            .checked_sub(layout::MESH_BLOCK_AFTER_STREAMER)?;
+        let streaming = read_pointer(streamer)?;
+        let jobs = read_pointer(streamer.checked_add(layout::STREAMER_JOBS)?)?;
+        let [state] = read_counts(streamer.checked_add(layout::STREAMER_STATE)?)?;
+        let [textures] = read_words(streamer.checked_add(layout::STREAMER_TEXTURES)?)?;
+        let [
+            capacity,
+            kept_out,
+            shared_out,
+            asked,
+            granted,
+            granted_tiles,
+        ] = read_counts(streamer.checked_add(layout::STREAMER_BUDGET)?)?;
+        let [pending_tiles] = read_counts(streaming.checked_add(layout::STREAMING_TILES_PENDING)?)?;
+        let [unfinished_jobs] = read_counts(jobs.checked_add(layout::JOBS_UNFINISHED)?)?;
+        Some(TextureStreamer {
+            state,
+            textures,
+            capacity,
+            kept_out,
+            shared_out,
+            asked,
+            granted,
+            granted_tiles,
+            pending_tiles,
+            unfinished_jobs,
         })
     }
 
@@ -179,6 +238,12 @@ fn read_words<const N: usize>(address: usize) -> Option<[u64; N]> {
     process::read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u64::from_le_bytes))
 }
 
+/// `N` little endian counts at `address`.
+fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
+    let mut bytes = [[0_u8; 4]; N];
+    process::read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u32::from_le_bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use std::arch::asm;
@@ -252,6 +317,59 @@ mod tests {
         let mut expected: [u64; 8] = neighbours.try_into().unwrap();
         expected[3] = 1118 << 20;
         assert_eq!(pools.mesh_block_words(), Some(expected));
+    }
+
+    #[test]
+    fn the_texture_streamer_is_read_from_its_place_before_the_mesh_block() {
+        let put_count = |buffer: &mut [u8], at: usize, value: u32| {
+            buffer[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        };
+        let mut streaming = vec![0_u8; layout::STREAMING_TILES_PENDING + 4];
+        put_count(&mut streaming, layout::STREAMING_TILES_PENDING, 17);
+        let mut jobs = vec![0_u8; layout::JOBS_UNFINISHED + 4];
+        put_count(&mut jobs, layout::JOBS_UNFINISHED, 11);
+
+        let mut memory = vec![0_u8; layout::MESH_BLOCK_AFTER_STREAMER];
+        put(&mut memory, 0, streaming.as_ptr().addr());
+        put(&mut memory, layout::STREAMER_JOBS, jobs.as_ptr().addr());
+        put_count(&mut memory, layout::STREAMER_STATE, 2);
+        put(&mut memory, layout::STREAMER_TEXTURES, 1072);
+        for (index, value) in [10_080, 9_550, 530, 2_548, 168, 519]
+            .into_iter()
+            .enumerate()
+        {
+            put_count(&mut memory, layout::STREAMER_BUDGET + index * 4, value);
+        }
+        let pools = Pools {
+            renderer: 0,
+            mesh_block: memory.as_ptr().addr() + layout::MESH_BLOCK_AFTER_STREAMER,
+        };
+        assert_eq!(
+            pools.texture_streamer(),
+            Some(TextureStreamer {
+                state: 2,
+                textures: 1072,
+                capacity: 10_080,
+                kept_out: 9_550,
+                shared_out: 530,
+                asked: 2_548,
+                granted: 168,
+                granted_tiles: 519,
+                pending_tiles: 17,
+                unfinished_jobs: 11,
+            })
+        );
+    }
+
+    #[test]
+    fn a_texture_streamer_that_cannot_be_read_gives_nothing() {
+        for mesh_block in [0, 0x1000] {
+            let pools = Pools {
+                renderer: 0,
+                mesh_block,
+            };
+            assert_eq!(pools.texture_streamer(), None);
+        }
     }
 
     #[test]

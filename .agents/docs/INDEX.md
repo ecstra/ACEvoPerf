@@ -59,7 +59,7 @@ Built by the brain tool from the folder it lists.
 - [session-leak](systems/session-leak.md), the reference cycle that kept every finished session in memory on 0.9.1, how the C++ fix broke it, and how to check 0.10
 - [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
 - [shaders-and-pipelines](systems/shaders-and-pipelines.md), where the game's 1,619 shaders live, what dxcompiler.dll really does, how pipelines are built at startup and during play, and what a replaced shader needs, read on 0.10.1
-- [texture-streamer](systems/texture-streamer.md), how the texture streamer picked what to load on 0.9.1, the feedback flip, two ranking faults and camera cut passes, all to recheck on 0.10
+- [texture-streamer](systems/texture-streamer.md), how the texture streamer shares out the pool on 0.10.2, why the ground runs it over, and the 0.9.1 findings still to recheck
 - [the-free-roam-ground](systems/the-free-roam-ground.md), how the game places, culls and stores the free roam terrain, read from the 0.10.2 exe and package, with every address the hidden ground work needs
 - [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
 
