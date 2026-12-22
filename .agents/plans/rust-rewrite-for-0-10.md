@@ -52,7 +52,7 @@ There is no early release. The owner said on 2026-12-22, "we arent releasing til
 
 On 2026-12-22 at 21:23, with the first two steps merged, the owner asked to "lay our options and have a proper roadmap now", after "We really have to take it one at a time". He agreed to the first three at 21:30, "So jam -> VRAM allocator (and vram things) and then stable 80", and the rest is still under discussion. Each step is a branch of its own, driven and merged before the next one starts.
 
-1. The texture pool that jams, BUG-011 and the jam in BUG-002. It is small, and it stands behind the loading screen that never ends and the freeze on leaving free roam. It may stand behind the maps that stop loading, the ground over the road and the traffic with still wheels too, BUG-012, BUG-004 and BUG-013, which are checked again right after it.
+1. Done on 2026-12-22 with BUILD-020. The texture pool that jams, BUG-011 and the jam in BUG-002. It is small, and it stands behind the loading screen that never ends and the freeze on leaving free roam. It may stand behind the maps that stop loading, the ground over the road and the traffic with still wheels too, BUG-012, BUG-004 and BUG-013, which are checked again right after it.
 2. The video memory that lies unused or wasted, for sharp textures, BUG-002 and BUG-008, with the check for leaks over a long session.
 3. A stable 80 fps, the 1 percent low too, through the plan `free-roam-at-80-fps`. The second check for hidden things comes first, which also ends the late strips behind traffic, then the forests and villages, then the crowd of BUG-014.
 4. Load times, the white window at launch of BUG-010 and the 25 s of a free roam load.

@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, bugs/BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/texture-loads-that-wait-forever
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal
@@ -80,5 +81,5 @@ In free roam the texture pool runs over each time the car comes near another squ
 | 4 | The wait that gives up, in the tile wait feature | | agent | done |
 | 5 | The docs, BUG-002 and BUG-011 | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's drive | | agent | pending |
+| 7 | The owner's drive | | agent | done |
 

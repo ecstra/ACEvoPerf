@@ -6,7 +6,7 @@ updated: 2026-12-22
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md, docs/ops/the-bench.md]
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: bug
 area: stability
 reported: 2026-12-22

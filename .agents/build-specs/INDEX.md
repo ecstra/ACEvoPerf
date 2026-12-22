@@ -11,10 +11,6 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
-## Acked
-
-- [BUILD-020](BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md), the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -36,3 +32,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-017](BUILD-017-hidden-ground-is-no-longer-drawn.md), the free roam ground gets its real heights from the game's own files, so the game stops drawing ground nobody sees, in every view
 - [BUILD-018](BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md), the pool fix no longer has the game free its old renderer before the new one is built, and only corrects the game's count, so the pools keep their size and the graphics card no longer hangs when the monitor's resolution is put back
 - [BUILD-019](BUILD-019-a-bench-that-plays-captured-frames-with-and-without-our-shaders.md), one command turns a PIX capture into a program, plays it with the game's shaders and with ours, and lists every picture that changed and the time each took, with no launch of the game
+- [BUILD-020](BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md), the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
