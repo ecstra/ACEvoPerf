@@ -75,6 +75,9 @@ fn setup() -> Option<Core> {
     if !left_out("ground") {
         acevo_ground::install(folder);
     }
+    if !left_out("ground-room") {
+        acevo_ground_room::install();
+    }
     match Core::load(folder) {
         Ok(core) => {
             if !left_out("decompression") {
@@ -164,6 +167,7 @@ fn write_summary() {
     MOD.info("the game is exiting, so here is what each part did this session");
     acevo_tile_wait::write_summary();
     acevo_ground::write_summary();
+    acevo_ground_room::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::gpu_timing::write_summary();
 }

@@ -14,6 +14,7 @@ pub mod dxgi;
 pub mod exceptions;
 pub mod exit_hook;
 pub mod gpu_timer;
+pub mod ground_loads;
 pub mod ground_tiles;
 pub mod guard;
 pub mod imports;

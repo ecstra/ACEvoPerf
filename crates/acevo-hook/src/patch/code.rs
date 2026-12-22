@@ -28,6 +28,12 @@ pub fn rel32(next_ip: usize, target: usize) -> Option<i32> {
     i32::try_from(distance).ok()
 }
 
+/// The five byte call at `site` that goes to `target`, where it reaches.
+pub fn call(site: usize, target: usize) -> Option<[u8; 5]> {
+    let [d0, d1, d2, d3] = rel32(site.checked_add(5)?, target)?.to_le_bytes();
+    Some([CALL_REL32, d0, d1, d2, d3])
+}
+
 /// Where the five byte call at `site` goes, where the bytes are one.
 pub fn call_target(site: usize, bytes: &[u8; 5]) -> Option<usize> {
     let [CALL_REL32, d0, d1, d2, d3] = *bytes else {
@@ -72,6 +78,16 @@ mod tests {
         // The slot loop's call at RVA 0x1E82BCD, to the thunk at RVA 0x180336.
         let bytes = [0xE8, 0x64, 0xD7, 0x2F, 0xFE];
         assert_eq!(call_target(0x1E8_2BCD, &bytes), Some(0x18_0336));
+    }
+
+    #[test]
+    fn a_call_is_written_as_the_game_has_it() {
+        assert_eq!(
+            call(0x1E8_2BCD, 0x18_0336),
+            Some([0xE8, 0x64, 0xD7, 0x2F, 0xFE])
+        );
+        assert_eq!(call(0x1_0000_0000, 0x2_0000_0000), None);
+        assert_eq!(call(usize::MAX, 0x1000), None);
     }
 
     #[test]

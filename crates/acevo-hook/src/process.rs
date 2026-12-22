@@ -61,6 +61,24 @@ pub fn read_memory(address: usize, buffer: &mut [u8]) -> bool {
     answered != 0 && read == buffer.len()
 }
 
+/// The pointer at `address`.
+pub(crate) fn read_pointer(address: usize) -> Option<usize> {
+    let mut bytes = [0; size_of::<usize>()];
+    read_memory(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
+}
+
+/// `N` little endian words at `address`.
+pub(crate) fn read_words<const N: usize>(address: usize) -> Option<[u64; N]> {
+    let mut bytes = [[0_u8; 8]; N];
+    read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u64::from_le_bytes))
+}
+
+/// `N` little endian counts at `address`.
+pub(crate) fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
+    let mut bytes = [[0_u8; 4]; N];
+    read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u32::from_le_bytes))
+}
+
 /// Copies `bytes` into the process's memory at `address` and answers
 /// whether every byte was written. Memory that cannot be written fails the
 /// call rather than faulting.

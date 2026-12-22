@@ -20,6 +20,7 @@ use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
 use crate::pools::{POOLS_CSV_HEADER, PoolSample, PoolWindow, pools_row};
+use crate::streamer::{STREAMER_CSV_HEADER, streamer_row};
 
 /// How often the sampler reads.
 const PERIOD: Duration = Duration::from_millis(250);
@@ -76,7 +77,8 @@ fn run(path: &Path, stopped: &Receiver<()>) {
         }
     };
     LOG.info("the memory sampler writes acevo_diag.csv four times a second");
-    let mut pools_csv = create_pools_csv(&path.with_file_name("acevo_pools.csv"));
+    let mut pools_csv = create_csv(path, "acevo_pools.csv", POOLS_CSV_HEADER);
+    let mut streamer_csv = create_csv(path, "acevo_streamer.csv", STREAMER_CSV_HEADER);
     let mut pool_window = PoolWindow::default();
     let mut waits_in_window = 0_u64;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
@@ -135,6 +137,12 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             ));
             pools_csv = None;
         }
+        if let Some(streamer) = pools.and_then(|pools| pools.texture_streamer()) {
+            write_streamer(
+                &mut streamer_csv,
+                &streamer_row(sample.counter, sample.at, &streamer),
+            );
+        }
         samples += 1;
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
@@ -157,16 +165,29 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     }
 }
 
-/// The pools file with its header, or None with a line in the log where
-/// it could not be made.
-fn create_pools_csv(path: &Path) -> Option<File> {
-    match File::create(path)
-        .and_then(|mut csv| csv.write_all(POOLS_CSV_HEADER.as_bytes()).map(|()| csv))
+/// Adds a row to the texture streamer's file, which ends with a line in the
+/// log at the first row that fails.
+fn write_streamer(csv: &mut Option<File>, row: &str) {
+    if let Some(file) = csv.as_mut()
+        && let Err(error) = file.write_all(row.as_bytes())
+    {
+        LOG.warning(&format!(
+            "acevo_streamer.csv stopped taking rows, {error}, so the texture streamer goes unwritten"
+        ));
+        *csv = None;
+    }
+}
+
+/// A file with its header beside the sampler's own, or None with a line in
+/// the log where it could not be made.
+fn create_csv(beside: &Path, name: &str, header: &str) -> Option<File> {
+    match File::create(beside.with_file_name(name))
+        .and_then(|mut csv| csv.write_all(header.as_bytes()).map(|()| csv))
     {
         Ok(csv) => Some(csv),
         Err(error) => {
             LOG.warning(&format!(
-                "could not create acevo_pools.csv, {error}, so the pools go unwritten"
+                "could not create {name}, {error}, so it goes unwritten"
             ));
             None
         }

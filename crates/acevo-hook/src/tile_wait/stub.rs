@@ -2,6 +2,8 @@
 //! loop's cancel flag and the streaming object, then jumps on into the
 //! game's own yield, with unwind data so a stack walk passes through it.
 
+use crate::patch::code;
+
 /// The stub's code.
 pub(crate) const STUB_LEN: usize = 40;
 
@@ -15,6 +17,42 @@ pub(crate) const FUNCTION_ENTRY_AT: usize = 48;
 pub(crate) const CAVE_LEN: usize = 60;
 
 const _: () = assert!(UNWIND_AT >= STUB_LEN && FUNCTION_ENTRY_AT >= UNWIND_AT + UNWIND.len());
+
+/// Where the game's call enters, past the cave above. It adds the register
+/// that names the waiting texture to what the stub hands the callback and
+/// jumps on to the stub. It touches no stack, so it needs no unwind data.
+pub(crate) const ENTRY_AT: usize = 64;
+
+const _: () = assert!(ENTRY_AT >= CAVE_LEN);
+
+/// The entry's code, `mov r9, r12`, where the texture keeps its count of
+/// tiles, and the jump.
+pub(crate) const ENTRY_LEN: usize = 19;
+
+/// The entry's bytes for a stub at this address.
+pub(crate) fn entry(stub: usize) -> [u8; ENTRY_LEN] {
+    let [
+        j0,
+        j1,
+        j2,
+        j3,
+        j4,
+        j5,
+        j6,
+        j7,
+        j8,
+        j9,
+        j10,
+        j11,
+        j12,
+        j13,
+        j14,
+        j15,
+    ] = code::jump(stub);
+    [
+        0x4D, 0x89, 0xE1, j0, j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14, j15,
+    ]
+}
 
 /// The code before the callback's address. The game's call leaves the stack
 /// eight bytes off a 16 byte boundary, so one push and 0x20 of shadow space
