@@ -1,7 +1,7 @@
 ---
 name: BUILD-014-keep-the-texture-pool-through-a-graphics-change
 kind: build-spec
-description: a graphics change no longer halves the texture pool and the mesh budget, since the mod answers the game's sizing from the memory in use once the old screen buffers are gone
+description: a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
 updated: 2026-12-22
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/research/where-the-video-memory-goes-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
@@ -13,26 +13,28 @@ born: 2026-12-22
 
 ## Goal
 
-Changing any graphics setting in a session cuts the texture pool from about 1,136 to 562 or 512 MB for good, and textures turn to mush while memory sits free (BUG-002). The game sizes its pools in the second when the old and the new screen buffers both exist. After this, the pools keep their size through a change, shrink only by what truly does not fit, and grow back when room returns.
+Changing any graphics setting in a session cuts the texture pool from about 1,136 to 562 or 512 MB for good, and textures turn to mush while memory sits free (BUG-002). Two mistakes in the game's own sum cause it, both read from the 0.10.2 exe and matched to the drive of 2026-12-17. The old renderer is thrown away after the queue of memory to free was emptied, so it is still counted. And the 800 MB set aside for the world come off again when the world is already loaded and counted.
+
+After this the game's own sizing gets true numbers, so the pools keep their size through a change and shrink only by what truly does not fit.
 
 ## Behaviour
 
-- The first sizing at startup is the game's own, untouched.
-- At every later sizing the mod works out the settled use, which is the memory in use now, less the old copies the change is about to free. It takes them from the game's own tally by kind. A kind that grew in the change is being remade, so the amount it held before the change is what goes.
-- Where the settled use is at most 92 percent of the budget, the texture pool and the mesh budget keep their size. The pool is not remade, so textures stay sharp and nothing loads again.
-- Where a pool stands below its startup size and the settled use leaves room, it grows back, up to its startup size and never past 88 percent of the budget.
-- Where the settled use is above 92 percent, both give up the overshoot evenly, down to 90 percent, and never go below the game's own floors.
-- The mod hands its answer to the game's own resize, so the game still does the waiting and the remaking at its own safe point.
-- One log line per change says what the game would have picked, what the mod picked, the settled use and the budget. Two seconds later a development build logs the real use beside the settled figure.
+- When the game changes its graphics settings it destroys the old renderer while the GPU is idle. The mod then has the game empty its queue of memory to free once more, with the game's own function, before the new renderer is built. So the old and the new screen buffers never exist together, and the jump of 620 to 740 MB is gone.
+- At every sizing after the first, the reserve of 800 MB is lowered by what the world already holds, down to 0. What the world holds is the use beyond the pools right after the old renderer is gone, less the same figure taken at startup before the first renderer was built.
+- The game does the rest itself, its shares, its floors and caps, its rule to leave a size alone that differs by less than 100 MB, and its resize. Its log line then shows the true remainder.
+- On the numbers of 2026-12-17 this gives a pool of about 1,132 MB against the 1,136 in place, so the pool is not remade and no texture loads again.
+- A jump to a resolution that needs more memory lowers the remainder by just that, and a jump back raises it again, so the pool grows back.
+- One log line per change says how much memory the emptied queue gave back, what the world holds and the reserve used.
 
 ## Edge cases
 
-- Any value the mod needs cannot be read, or a budget reads as 0. The game's own answer stands, with one log line.
-- No reading from before the change, such as a change in the first second. The game's own answer stands.
-- Several changes within two seconds. Each works from the last reading taken before the first of them.
-- A jump in resolution that no longer fits. Both pools shrink by the overshoot and no more.
-- A change at the menu with no world loaded. The settled use is low, so the pools keep or regain their startup size.
-- The `tile_pool_mb` or `force_canonical_pool_sizes` setting is on. The mod does nothing, since the player or the game chose a fixed size.
+- The use cannot be read, at startup or at the change. The reserve stays at the game's 800 MB, with one log line, and the queue is still emptied.
+- A change at the menu with no world loaded. The world holds about nothing, so the reserve stays whole and the game's sum is the one it made at startup.
+- The world holds more than 800 MB. The reserve is 0 and never less, and the use beyond it counts as the game counts it.
+- The use after the change reads lower than at startup. The world's share is 0.
+- Several changes in a row. Each destroys and empties before it builds, so none sees another's leftovers.
+- The first renderer at startup. There is nothing to destroy, and its sizing stays the game's own.
+- The `tile_pool_mb` or `force_canonical_pool_sizes` setting is on. The game skips its sum, and the mod only empties the queue.
 - A game build whose patch spots the mod does not hold, or bytes that differ. The fix stands down with one line, as every patch does.
 - Proton. The same rule runs on the numbers the game itself uses there, and stays stated as untested.
 
@@ -44,26 +46,33 @@ Changing any graphics setting in a session cuts the texture pool from about 1,13
 
 ## Decisions
 
-- The two calls inside the game's sizing, one for the meshes and one for the textures, are pointed at the mod. Each returns a size in MB, or 0 for no change, which is what the game's own functions return. So no code of the game's resize is replaced.
-- The settled use comes from the game's tally by kind, and not from a wait of a second, since the sizing runs once per change and the mod has no safe point of its own to run it later.
-- 92 percent comes from the drives of 2026-12-13, where free roam ran at full speed up to 92.7 percent of the budget and lost 8.5 ms a frame at 93 to 95.
-- A fixed floor alone, as a mod for Control uses, is not enough, since a jump in resolution would then run past the budget.
-- The tally is read at most once a second, from a call the game already makes into the mod, so the mod needs no thread for it.
+- The first draft guessed how much memory would be freed and overruled the game's answer with limits of our own. The owner asked whether it was the best way, and it was not. Correcting the two numbers the game gets wrong leaves its own sum in charge and needs no guess and no limit.
+- The queue is emptied by the game's own function, in the place where the GPU is known to be idle, as the game's shutdown does after each part it destroys. Waiting a second for it to empty by itself is out, since the sizing runs inside the building of the renderer.
+- Never letting the pool shrink, as a mod for Control does with a fixed floor, is out, since a jump in resolution would then run past the budget.
+- A pool made of pieces that grows and shrinks while driving is the better design in the long run, and Snowdrop has one. It belongs to winning memory back, step 3 of the order, and this fix stays right under it.
+- The calls that are pointed at the mod are the queue emptying and the destroying inside `0x8FC2D0`, the building of the first renderer at `0x8F75FF`, and the two reads of the remainder inside the sizing at `0x1EA1C2B` and `0x1EA1E2B`, all on 0.10.2. 0.10.1 gets its own places or stands down.
 
 ## Proof
 
-- `brain gates` green, with tests over the numbers of the 2026-12-17 drive, over a jump in resolution that does not fit, over growing back, and over each edge case that falls back to the game.
-- The owner's drive with a development build. Free roam, then three graphics changes, one of them a higher resolution and back, then the Nürburgring. The log shows the pool kept at its startup size, the real use within 100 MB of the settled figure, and use under 92 percent. The owner sees textures as sharp after each change as before it, and the frame rate is no lower.
+- `brain gates` green, with tests over the numbers of the 2026-12-17 drive, over a jump in resolution that does not fit and back, over a change at the menu, and over each edge case.
+- The owner's drive with a development build. Free roam, then three graphics changes, one of them a higher resolution and back, then the Nürburgring. The log shows no jump in video memory at a change, the remainder within 100 MB of the startup one where the settings are the same, and the pool kept. The owner sees textures as sharp after each change as before it, no crash, and a frame rate no lower than before the change.
+
+## Changes
+
+- 2026-12-22, before the build. The method changed from guessing the freed memory to freeing it before the game counts. Steps 2 to 4 belonged to the first draft, and steps 8 to 10 take their place and come before step 5.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The tests | | agent | pending |
-| 2 | The patch spots of both sizing calls and the tally's places, per game build | | agent | pending |
-| 3 | The feature crate with the rule, and its log lines | | agent | pending |
-| 4 | The development build's check two seconds after a change | | agent | pending |
+| 2 | The patch spots of both sizing calls and the tally's places, per game build | | agent | skipped |
+| 3 | The feature crate with the rule, and its log lines | | agent | skipped |
+| 4 | The development build's check two seconds after a change | | agent | skipped |
 | 5 | The docs and BUG-002 | | agent | pending |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's drive | | agent | pending |
+| 8 | the patch spots of the five calls under Decisions, per game build | | agent | pending |
+| 9 | the queue emptied after the old renderer is destroyed | | agent | pending |
+| 10 | the feature crate with the rule for the reserve, and its log line | | agent | pending |
 

@@ -13,7 +13,7 @@ Built by the brain tool from the folder it lists.
 
 ## Draft
 
-- [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the mod answers the game's sizing from the memory in use once the old screen buffers are gone
+- [BUILD-014](BUILD-014-keep-the-texture-pool-through-a-graphics-change.md), a graphics change no longer halves the texture pool and the mesh budget, since the old renderer's memory is really freed before the game counts, and the loaded world is not paid for twice
 
 ## Closed
 

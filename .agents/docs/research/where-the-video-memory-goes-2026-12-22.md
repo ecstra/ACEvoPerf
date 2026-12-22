@@ -44,9 +44,10 @@ The cause, read from the 0.10.2 exe and checked against the drive of 2026-12-17.
 
 - The sizing at RVA `0x1EF3710` sets the mesh budget and the texture pool, each to 0.4 of a remainder. The remainder comes from `0x1EAA5B0`, the budget the game saw first, less 800 MB, less what is in use beyond its textures and meshes.
 - The game keeps a tally of its memory by kind, and it does add back what the textures and meshes hold.
-- During a graphics change the old and the new screen buffers exist together. On 2026-12-17 use went from 4,443 to 5,067 MB at the first change and settled within two seconds, and later changes went from 3,868 to 4,607 MB and back. The sizing runs in that moment.
+- A graphics change makes a whole new renderer at RVA `0x8FC2D0`. The game waits for the GPU, empties its queue of memory to free at `0x1F23F70`, destroys the old renderer, builds the new one and sizes the pools at the end of that. The old renderer's memory goes into the queue after it was emptied, so it is still there when the sizing counts. The game's own shutdown at `0x8F93C0` empties the queue after each part it destroys, and this path does not.
+- On 2026-12-17 use went from 4,443 to 5,067 MB at the first change and settled within two seconds, and later changes went from 3,868 to 4,607 MB and back. The first one ran past the budget of 5,013 MB for that second.
 - For the first change the sum fits to the megabyte. 5,226 less 800 less the 1,407 MB of the log leaves 3,019 MB counted as other use, where the settled figure is about 2,395.
-- Even the settled figure would give only 812 MB, against 1,136 at startup, since the world is loaded by then and the 800 MB of reserve still comes off.
+- Even the settled figure would give only 812 MB, against 1,136 at startup. The 800 MB are a reserve for the world, set aside at startup when nothing is loaded. In free roam the world already held about 809 MB of the use counted, and the 800 still came off, so the world is paid for twice. Without that the sum gives 1,132 MB, the startup size.
 - Nothing sizes the pools again until the next change. After the first one the game used 3,872 of 5,226 MB, 74 percent.
 
 ## Winning it back
