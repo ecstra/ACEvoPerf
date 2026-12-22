@@ -3,7 +3,7 @@
 //! by the name each has in the mod's log.
 
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use crate::LOG;
@@ -69,20 +69,27 @@ pub fn read(home: Option<&Path>) -> LeftOut {
     let Some(home) = home else {
         return LeftOut::default();
     };
-    let left_out = match fs::read_to_string(home.join(FILE)) {
-        Ok(text) => LeftOut::parse(&text),
-        Err(error) if error.kind() == ErrorKind::NotFound => LeftOut::default(),
-        Err(error) => {
+    let left_out = text_in(home).map_or_else(
+        |error| {
             LOG.warning(&format!(
                 "{FILE} could not be read, {error}, so nothing is left out"
             ));
             LeftOut::default()
-        }
-    };
+        },
+        |text| LeftOut::parse(&text),
+    );
     if let Some(line) = left_out.describe() {
         LOG.warning(&line);
     }
     left_out
+}
+
+/// The file's text, empty where there is no file.
+fn text_in(home: &Path) -> io::Result<String> {
+    match fs::read_to_string(home.join(FILE)) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(String::new()),
+        read => read,
+    }
 }
 
 #[cfg(test)]
@@ -133,6 +140,18 @@ mod tests {
         assert!(read(Some(&home)).has("culling"));
         fs::remove_file(&file).unwrap();
         assert_eq!(read(Some(&home)), LeftOut::default());
+        fs::remove_dir(&home).unwrap();
+    }
+
+    #[test]
+    fn a_missing_file_is_empty_and_one_that_cannot_be_read_is_an_error() {
+        let home = std::env::temp_dir().join("acevo-diag-left-out-unread");
+        // A folder in the file's place is there and cannot be read.
+        let in_its_place = home.join("acevo_leave_out.txt");
+        fs::create_dir_all(&in_its_place).unwrap();
+        assert!(text_in(&home).is_err());
+        fs::remove_dir(&in_its_place).unwrap();
+        assert_eq!(text_in(&home).unwrap(), "");
         fs::remove_dir(&home).unwrap();
     }
 }
