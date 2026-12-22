@@ -1,9 +1,6 @@
-//! The jumps the remaking's calls are pointed at, since a call in the exe
-//! reaches only 2 GB and the mod may sit farther away. Each jump touches no
-//! stack and no argument, so it needs no unwind data.
+//! The jumps the remaking's calls are pointed at.
 
-/// The room one jump takes.
-const JUMP_LEN: usize = 16;
+use crate::patch::code::{JUMP_LEN, jump};
 
 pub(super) const FREE_QUEUE_AT: usize = 0;
 pub(super) const DESTROY_AT: usize = JUMP_LEN;
@@ -16,14 +13,6 @@ pub(super) const CAVE_LEN: usize = 4 * JUMP_LEN;
 /// The jumps to `targets`, in the order of the places above.
 pub(super) fn cave(targets: [usize; 4]) -> Vec<u8> {
     targets.into_iter().flat_map(jump).collect()
-}
-
-/// `mov rax, target`, `jmp rax`, filled up with `int3`.
-fn jump(target: usize) -> [u8; JUMP_LEN] {
-    let [t0, t1, t2, t3, t4, t5, t6, t7] = target.to_le_bytes();
-    [
-        0x48, 0xB8, t0, t1, t2, t3, t4, t5, t6, t7, 0xFF, 0xE0, 0xCC, 0xCC, 0xCC, 0xCC,
-    ]
 }
 
 #[cfg(test)]

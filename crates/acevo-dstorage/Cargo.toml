@@ -22,6 +22,7 @@ acevo-core.workspace = true
 acevo-culling.workspace = true
 acevo-decompression.workspace = true
 acevo-diag = { workspace = true, optional = true }
+acevo-ground.workspace = true
 acevo-hook.workspace = true
 acevo-pool-sizing.workspace = true
 acevo-tile-wait.workspace = true

@@ -15,6 +15,7 @@ acevo-core = { path = "crates/acevo-core" }
 acevo-culling = { path = "crates/acevo-culling" }
 acevo-decompression = { path = "crates/acevo-decompression" }
 acevo-diag = { path = "crates/acevo-diag" }
+acevo-ground = { path = "crates/acevo-ground" }
 acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 thiserror = "2.0.21"

@@ -61,6 +61,7 @@ fn setup() -> Option<Core> {
     acevo_tile_wait::install();
     acevo_pool_sizing::install();
     acevo_culling::install();
+    acevo_ground::install(folder);
     match Core::load(folder) {
         Ok(core) => {
             acevo_decompression::install(&core);
@@ -147,6 +148,7 @@ fn catch_exit() {
 fn write_summary() {
     MOD.info("the game is exiting, so here is what each part did this session");
     acevo_tile_wait::write_summary();
+    acevo_ground::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::gpu_timing::write_summary();
 }
