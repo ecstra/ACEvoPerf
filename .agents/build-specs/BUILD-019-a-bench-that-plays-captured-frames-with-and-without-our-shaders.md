@@ -6,9 +6,10 @@ updated: 2026-12-22
 links: [todos/TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md, build-specs/BUILD-016-our-own-culling-shader-stops-drawing-hidden-objects.md, docs/research/free-roam-frame-capture-2026-12-22.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/bench-for-captured-frames
 born: 2026-12-22
+done: 2026-12-22
 ---
 
 ## Goal
@@ -85,5 +86,5 @@ The first part of the owner's bench, TODO-013. A change to one of the mod's shad
 | 5 | The two frames in hand and a shader broken on purpose | | agent | done |
 | 6 | The docs | | agent | done |
 | 7 | The gates green | | agent | done |
-| 8 | About ten more captures from the owner | | agent | pending |
+| 8 | About ten more captures from the owner | | agent | done |
 
