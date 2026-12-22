@@ -62,6 +62,7 @@ After this the game's own sizing gets true numbers, so the pools keep their size
 ## Changes
 
 - 2026-12-22, before the build. The method changed from guessing the freed memory to freeing it before the game counts. Steps 2 to 4 belonged to the first draft, and steps 8 to 10 take their place and come before step 5.
+- 2026-12-22, after the drive. The pools held, and the graphics card hung on both tries when the monitor's resolution was put back (BUG-006). BUILD-018 takes the early emptying of the queue out again and corrects the count alone, so the Behaviour above no longer stands where the two differ.
 
 ## Steps
 

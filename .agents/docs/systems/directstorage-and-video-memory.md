@@ -103,8 +103,14 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
 - `acevo-decompression` turns off DirectStorage's memory for decompressing on the GPU before the first
   factory call, on 0.10.1 and 0.10.2 only. Of 0.10.2's 46,978 `.texturemips` files 500 were sampled
   on 2026-12-22 and none was compressed. A new game build is checked before it joins the list.
-- `acevo-pool-sizing` corrects two mistakes in it after a graphics change (BUG-002). The old renderer
-  was still in the queue while the game counted, and the 800 MB came off for a world already loaded.
+- `acevo-pool-sizing` corrects two mistakes in it at a graphics change (BUG-002). The old renderer
+  is still in the queue while the game counts, and the 800 MB come off for a world already loaded.
+  The mod answers the remainder of the startup sizing, less what the new renderer takes beyond the
+  smallest so far and less what the world holds past the 800 MB. It frees nothing itself. Emptying the
+  queue before the new renderer was built, as it first did, is the main suspect for a hang (BUG-006).
+- What a renderer takes is the remainder before it is built less the one its pools are sized from. At
+  startup about 300 MB more load beside the first one and stay, 956 MB against the 653 its freeing
+  gave back on 2026-12-22.
 
 Sources are the C++ mod's brain, `docs/systems/directstorage-streaming.md`,
 `docs/research/mesh-level-of-detail-2026-09-14.md` and `memory/game-requests-1gb-staging-buffer.md`.

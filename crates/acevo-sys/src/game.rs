@@ -93,10 +93,6 @@ pub struct CallSpot {
 /// renderer where there is one, and builds the new one, which sizes the
 /// texture pool and the mesh budget last.
 pub struct RendererRemake {
-    /// Emptying the queue (`rcx`), which waits for the frames under way.
-    pub free_queue: CallSpot,
-    /// Destroying the old renderer (`rcx`).
-    pub destroy: CallSpot,
     /// Building the renderer in the memory at `rcx`, from the object at
     /// `rdx` that `layout::RENDERER_STREAMING` starts from and the settings
     /// at `r8`.
@@ -162,20 +158,6 @@ pub const V0_10_2: Build = Build {
     pool_sizing_thunk: 0xA_1C85,
     tile_pool_mb_setting: 0x722_A760,
     renderer_remake: Some(RendererRemake {
-        // lea rcx,[rdi+50h]; call
-        free_queue: CallSpot {
-            run: 0x8F_C323,
-            bytes: &[0x48, 0x8D, 0x4F, 0x50, 0xE8, 0x6F, 0xC5, 0x84, 0xFF],
-            call_at: 4,
-            thunk: 0x14_889B,
-        },
-        // mov rcx,rbx; call
-        destroy: CallSpot {
-            run: 0x8F_C33F,
-            bytes: &[0x48, 0x8B, 0xCB, 0xE8, 0x64, 0xC0, 0x88, 0xFF],
-            call_at: 3,
-            thunk: 0x18_83AB,
-        },
         // mov r8,rax; mov rdx,r14; mov rcx,rbx; call
         build: CallSpot {
             run: 0x8F_C37F,
@@ -321,13 +303,7 @@ mod tests {
         assert_eq!(remakes.len(), 1);
         for remake in remakes {
             let [meshes, textures] = &remake.remainder;
-            for spot in [
-                &remake.free_queue,
-                &remake.destroy,
-                &remake.build,
-                meshes,
-                textures,
-            ] {
+            for spot in [&remake.build, meshes, textures] {
                 assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
             }
             assert_eq!(meshes.thunk, textures.thunk);

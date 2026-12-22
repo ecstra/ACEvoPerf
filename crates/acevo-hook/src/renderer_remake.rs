@@ -1,9 +1,10 @@
 //! The remaking of the game's renderer, at each known build's own spots. On
 //! a graphics change the game empties its queue of memory to free, destroys
 //! the old renderer into that queue, builds the new one and sizes its
-//! memory pools with the old one still counted (BUG-002). Here the queue is
-//! emptied again once the old renderer is in it, and a feature may correct
-//! the remainder the pools are sized from.
+//! memory pools with the old one still counted (BUG-002). Here a feature is
+//! told of each renderer and may correct the remainder the pools are sized
+//! from. When memory is freed stays the game's own, since freeing the old
+//! renderer before the new one is built hung the graphics card (BUG-006).
 
 mod flow;
 mod jump;
@@ -15,7 +16,7 @@ use acevo_sys::game::{self, CallSpot, RendererRemake};
 use crate::patch::{Cave, Image, PatchError, redirect_call};
 use crate::process;
 
-pub use flow::{Coming, Policy};
+pub use flow::Policy;
 use flow::{Flow, Game};
 
 /// The remaking under way, set before any call reaches the mod.
@@ -64,14 +65,8 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         .as_ref()
         .ok_or(InstallError::NotOnThisBuild(build.name))?;
     let [mesh_remainder, texture_remainder] = &remake.remainder;
-    let runs = [
-        &remake.free_queue,
-        &remake.destroy,
-        &remake.build,
-        mesh_remainder,
-        texture_remainder,
-    ]
-    .map(|spot| (spot.run, spot.bytes));
+    let runs =
+        [&remake.build, mesh_remainder, texture_remainder].map(|spot| (spot.run, spot.bytes));
     image.check(&runs)?;
     let address = |rva| image.address(rva).ok_or(PatchError::OutOfReach);
     if FLOW
@@ -83,8 +78,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     }
     let cave = Cave::reserve(image, jump::CAVE_LEN)?;
     cave.fill(&jump::cave([
-        on_free_queue as extern "system-unwind" fn(usize) as usize,
-        on_destroy as extern "system-unwind" fn(usize) as usize,
         on_build as extern "system-unwind" fn(usize, usize, usize) -> usize as usize,
         on_remainder as extern "system-unwind" fn(usize) -> i64 as usize,
     ]))?;
@@ -99,8 +92,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
             .ok_or(PatchError::OutOfReach)?;
         redirect_call(image, call, spot.thunk, target)
     };
-    point(&remake.free_queue, jump::FREE_QUEUE_AT)?;
-    point(&remake.destroy, jump::DESTROY_AT)?;
     point(&remake.build, jump::BUILD_AT)?;
     point(mesh_remainder, jump::REMAINDER_AT)?;
     point(texture_remainder, jump::REMAINDER_AT)?;
@@ -111,36 +102,13 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
 fn originals(image: Image, remake: &RendererRemake) -> Result<Game, PatchError> {
     let address = |spot: &CallSpot| image.address(spot.thunk).ok_or(PatchError::OutOfReach);
     let [remainder, _] = &remake.remainder;
-    let empty_queue = address(&remake.free_queue)?;
-    let destroy = address(&remake.destroy)?;
     let build = address(&remake.build)?;
     let remainder = address(remainder)?;
-    // SAFETY: the thunk goes to the game's function that takes the queue in rcx and answers nothing, as the bytes checked around its call show.
-    let empty_queue = unsafe { std::mem::transmute::<usize, flow::TakesOne>(empty_queue) };
-    // SAFETY: the thunk goes to the old renderer's destructor, which takes it in rcx and answers nothing.
-    let destroy = unsafe { std::mem::transmute::<usize, flow::TakesOne>(destroy) };
     // SAFETY: the thunk goes to the renderer's constructor, which takes its memory, the core object and the settings and answers the memory.
     let build = unsafe { std::mem::transmute::<usize, flow::Builds>(build) };
     // SAFETY: the thunk goes to the remainder's function, which takes the streaming object in rcx and answers a signed 64 bit number.
     let remainder = unsafe { std::mem::transmute::<usize, flow::Answers>(remainder) };
-    Ok(Game {
-        empty_queue,
-        destroy,
-        build,
-        remainder,
-    })
-}
-
-extern "system-unwind" fn on_free_queue(queue: usize) {
-    if let Some(flow) = FLOW.get() {
-        flow.free_queue(queue);
-    }
-}
-
-extern "system-unwind" fn on_destroy(renderer: usize) {
-    if let Some(flow) = FLOW.get() {
-        flow.destroy(renderer);
-    }
+    Ok(Game { build, remainder })
 }
 
 extern "system-unwind" fn on_build(memory: usize, core: usize, settings: usize) -> usize {

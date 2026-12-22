@@ -3,7 +3,7 @@ name: BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower
 kind: bug
 description: the game crashed with a reset of the graphics card 12 ms after it put the desktop's resolution back, seconds after a change to 1280x720
 updated: 2026-12-22
-links: [build-specs/BUILD-014-keep-the-texture-pool-through-a-graphics-change.md]
+links: [build-specs/BUILD-014-keep-the-texture-pool-through-a-graphics-change.md, build-specs/BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md]
 author: ecstra
 editor: ecstra
 status: open
@@ -60,11 +60,4 @@ The call that hangs is the game's own, to Windows, to put the monitor's resoluti
 
 ## Fix
 
-None yet. Proposed on 2026-12-22, waiting for the owner's word, since it changes tests of BUILD-014.
-
-The mod stops freeing anything and only corrects the count. It notes how much each renderer takes as it is built, the game's remainder just before the building less the one its pools are sized from. At the next change it adds the old renderer's figure to what the game counts, beside the part of the reserve the world already holds. So the pools keep their size, and the game frees its memory when it always did.
-
-- Checked against the logs, the game's own count at the first change was 1,792 MB without the fix, where the hang's session gives 2,435 less the 653 freed, so 1,782. The old renderer is what is missing from it.
-- The weakest point is that a renderer grows a little after its pools are sized, about 40 to 100 MB on the logs so far, going by estimate. That makes a pool up to 40 MB smaller than it could be, inside the 100 MB the game leaves alone.
-- The jump of about 650 MB during a change comes back, as in the game without the mod.
-- One launch then proves both, three switches with no hang and the pools kept. A hang would point at the mesh budget.
+BUILD-018, agreed with the owner on 2026-12-22 and not yet proven in the game. The mod frees nothing any more and only corrects the count the pools are sized from, so the game frees its memory when it always did. One launch with all four fixes on proves it, three switches back with no hang and the pools kept. A hang there would point at the mesh budget.
