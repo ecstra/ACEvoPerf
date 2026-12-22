@@ -24,6 +24,7 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - The depth was drawn from where the camera was a frame ago. So the shader follows the lines of sight from the camera's new place to the part of the object's box in the new picture, finds where they pass the cover, and looks there in the old depth as well. The object is hidden only when both places are covered.
 - A line of sight that comes from outside last frame's picture finds no answer there, so the object is drawn. That holds for a camera that turned, slid sideways or backed up alike.
 - What the camera has passed since the last frame hides nothing any more, a leaf or a fence it flew by.
+- A cover that goes along with the camera, the car it follows above all, hides an object only where it covers the place the object has in this frame's picture too.
 - The dashboard, the pillars and the bonnet of the car the camera sits in hide what is behind them at any speed, since they come along with the camera. The shader knows them by the box the game keeps around each car. The camera has to be in the box, and everything between the camera and the cover too.
 - Where the picture turned, the car may have turned with it or only the driver's head. The cover has to hide the object for both, and 8 pixels around it, since the head shakes in the car.
 - An object is drawn whenever the test cannot be sure. That covers a box that touches the near plane, one outside last frame's view, an entry the game marks as never hidden, and the two eyes of a headset.
@@ -35,6 +36,7 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - A leaf or a fence right before the camera, with no car around it. It is no dashboard, so the rule for the world holds.
 - Something closer to the car than its box, which stands about 5 cm out from the mirrors and 60 cm behind the tail. It counts as the car, so what is behind it may come a frame late.
 - A hand that moves fast on the wheel, or a change from one camera in the car to another. A thing that was behind it may come a frame late, as it does in the game today.
+- Traffic that goes another way than the camera. What comes out from behind it may come a frame late, a strip as wide as the car moved in the picture. Only the second check, step 5 of the plan `free-roam-at-80-fps`, closes that.
 - A camera outside every car's box, as in the chase view. The rule for the own car never applies.
 - A game build whose place or shader bytes differ. The game keeps its own shader, with one line.
 - A card without wave operations, where the game picks its older shader. Nothing changes there.
@@ -116,6 +118,9 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - These are the times of the quarter of rounds that ran fastest, since the card's clock jumps by 1 to 2 ms between rounds. They still move by up to 0.4 ms from run to run, so 9.3 and 9.5 are the same.
 - Right after a hitch ours stays 0.4 ms behind, for that one frame. The picture had turned by 0.4 degrees there, and the cover has to hold for a turned head too.
 - 2026-12-22, found by the tests for the cockpit. A cover the camera had passed since the last frame still hid what was behind it for a frame. It no longer does. Eleven parts of the two rules were broken on purpose, one at a time, and the tests caught each.
+- 2026-12-22, from the first drive of TODO-014. The owner saw it before any test did, "even in the last version the grass (especially blocked by \"car\") was popping in. (are you sure it blocks only the ones behind car properly? or radius around car?)". The rule took the car the camera follows for something that stands on the road. As the camera goes on, it looked for the cover nearer the middle of the picture than where the grass now is, and still found the car there. So small things that came out beside the car, over its roof or behind it in a corner came a frame late. Three tests show it, and asking for the cover at the object's place in this frame too cures it, at no cost the bench can measure, 13.3 against 13.3 ms parked in free roam and 11.9 against 11.8 on the full grid.
+- The bench could not show it well. Its captures drive straight on roads, with the camera 5 to 16 m on. Played with a last camera half a metre behind, the rain frame loses 22 texels in a corner with the old rule and none with the new one, all of them far off at the tree line. Neither can it show the ground, since its captures were taken without the ground fix.
+- The owner also saw "a few popins and holes but small and hard to describe where". Whether the same change cures them, or the ground fix has a fault of its own, the next drive shows.
 - The distant grass the owner saw loading in on the first drive with the fixes, and not with the old version, is not explained. No frame of the bench shows it. It needs a look in the game, with the shader on and off at one spot.
 
 ## Steps

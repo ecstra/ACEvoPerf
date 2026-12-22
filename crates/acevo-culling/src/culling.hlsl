@@ -278,6 +278,11 @@ bool hidden(Box box)
         return true;
     if (any(high < -1) || any(low > 1))
         return false;
+    // A cover that goes along with the camera, the car it follows above all,
+    // covers this frame what it covered in the last one's picture, so it has
+    // to cover the box where that is now.
+    low = min(low, lowNow);
+    high = max(high, highNow);
     float cover = farthestCover(areaOf(low, high));
     // The camera's own place in last frame's view tells how far it came, and
     // what it has passed since covers nothing any more.

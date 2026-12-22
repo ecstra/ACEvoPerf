@@ -48,6 +48,17 @@ The owner asked on 2026-12-22, "should we not verify our current fixes? Are we p
 - Leaving free roam the frames stood still for 15 s, until the mod's own fix for the hang cancelled 191 loads and the game went on. That is the first time it was seen acting in the game.
 - The owner cannot look around in the cockpit, since the game does not bind his right stick, and he got stuck there after a minute.
 
+- After the drive he added that grass popped in, above all around his car, with a few small holes he could not place. BUILD-016 has the cause of the first and its fix.
+
+## Launch 3, the old version
+
+2026-12-22, 20:31 to 20:41, the development build of `0.5` at 3c86117, session `verify-3-old-20261222`. It never got to drive.
+
+- The owner set DLSS back to Ultra Quality at the menu. The game cut the texture pool from 1,129 to 630 MB, as it does without our pool fix.
+- Free roam then loaded until 20:33:13 and jammed. The pool stood at 10,080 of 10,080 tiles for more than eight minutes, with loads waiting on it about 900,000 times a second, and the loading screen went on drawing until he ended the game.
+- The same change in launch 1 kept the whole pool. So the pool fix cures this way into the jam, and BUG-011 is this jam.
+- A full snapshot of the game's memory in that state lies in the session's folder as `jam.dmp`, 15 GB, for the memory step.
+
 ## Why
 
 Six branches stand on each other and none is merged. A fault found late in the lowest one has to be put right through all of them.

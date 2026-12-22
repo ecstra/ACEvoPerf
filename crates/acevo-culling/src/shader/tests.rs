@@ -54,6 +54,17 @@ const fn thin(left: f32, distance: f32) -> Cuboid {
     cuboid([left, -1.5, distance], [left + 2.0, 1.5, distance + 0.2])
 }
 
+/// The tail of the car the camera follows, 2 m wide and 5.5 m ahead of where
+/// the camera stood 1.4 m ago. It goes as fast as the camera.
+const CAR_FOLLOWED: Cuboid = cuboid([-1.0, -1.2, 4.1], [1.0, 1.0, 4.2]);
+const FOLLOWING: Camera = came([0.0, 0.0, -1.4]);
+
+/// A tuft of grass 9 m ahead with its left end and its lower one here. The
+/// car's right edge and its roof are at 1.64 m there.
+const fn tuft(left: f32, low: f32) -> Cuboid {
+    cuboid([left, low, 9.0], [left + 0.08, low + 0.08, 9.1])
+}
+
 const DRAWN: bool = true;
 const HIDDEN: bool = false;
 
@@ -221,6 +232,39 @@ const DEPTH_CASES: &[(&str, &[Cuboid], Cuboid, Camera, bool)] = &[
         &[wall(-8.0)],
         cuboid([-2.0, -1.5, -4.0], [2.0, 1.5, 30.0]),
         came([0.0, 0.0, -10.0]),
+        DRAWN,
+    ),
+    (
+        "grass behind the car the camera follows",
+        &[CAR_FOLLOWED],
+        tuft(0.8, -0.9),
+        FOLLOWING,
+        HIDDEN,
+    ),
+    (
+        "grass that came out beside that car",
+        &[CAR_FOLLOWED],
+        tuft(1.68, -0.9),
+        FOLLOWING,
+        DRAWN,
+    ),
+    (
+        "grass that came out over that car's roof",
+        &[CAR_FOLLOWED],
+        tuft(0.3, 1.68),
+        FOLLOWING,
+        DRAWN,
+    ),
+    // both turned left by 3 degrees, so the car stands where it stood in the
+    // picture and the world moved behind it
+    (
+        "grass that came out beside that car in a corner",
+        &[cuboid([-0.711, -1.2, 4.04], [1.286, 1.0, 4.14])],
+        tuft(1.7, -0.9),
+        Camera {
+            degrees: 3.0,
+            ..FOLLOWING
+        },
         DRAWN,
     ),
     (

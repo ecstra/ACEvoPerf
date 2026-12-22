@@ -26,6 +26,8 @@ The owner flipped the car in free roam on 2026-12-22, pressed the car reset, and
 
 - 2026-12-22, 20:06, a drive without PIX. The texture pool was full with loads waiting for 49 s while the game went on drawing, and only the freeze on leaving free roam let the mod's fix end it. So the state happens in normal play, and BUG-002 has the numbers.
 
+- 2026-12-22, 20:33, the old version without PIX. A change of DLSS at the menu had cut the texture pool to 630 MB, and free roam then stayed on its loading screen for more than eight minutes with the pool at 10,080 of 10,080 tiles and loads waiting on it all the while. The game answered Windows and drew the screen, so the hang fix did not act. TODO-014 has the launch, and a full snapshot of the game's memory in that state is kept beside its logs.
+
 ## Cause
 
 Not proven. It looks like the wait of BUG-001 behind a loading screen that still draws. PIX makes it likelier, since it slows the loads and takes memory of its own.
