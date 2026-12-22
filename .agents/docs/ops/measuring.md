@@ -87,6 +87,8 @@ PresentMon-2.5.1-x64.exe --output_file logs\<session>\presentmon.csv --qpc_time 
 - NVIDIA's `nvidia-smi`, which ships with the driver, logs the GPU's graphics clock, temperature, power, load and slowdown reasons once a second without touching the game, so a slow launch can be told apart from a hot laptop.
 - Its own `-l 1 -f <file>` holds the lines back and loses them when stopped, so a small loop asks once a second and appends each answer as it comes, into `logs\<session>\gpu.csv`, with `--query-gpu=timestamp,temperature.gpu,clocks.gr,clocks.mem,power.draw,power.limit,pstate,utilization.gpu,memory.used,clocks_event_reasons.active,clocks_event_reasons.sw_power_cap,clocks_event_reasons.hw_slowdown,clocks_event_reasons.sw_thermal_slowdown,clocks_event_reasons.hw_thermal_slowdown --format=csv,noheader`.
 - On 2026-12-13 the reference machine's GPU held 1747 MHz at 64 to 86 C with no slowdown through two to four minute drives.
+- A drive that has to prove a fix runs on a card without an undervolt or an overclock, since either can crash the game by itself. Two drives are only compared where `gpu.csv` shows about the same clocks.
+- After `DXGI_ERROR_DEVICE_HUNG` the Windows system log is read first, source `nvlddmkm`, event 13. An `Illegal Instruction Encoding` there, or the same fault weeks apart in the same corner of the chip, the same GPC and SM, points at the card's settings before the mod.
 
 ## After the run
 
