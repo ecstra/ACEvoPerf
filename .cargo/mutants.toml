@@ -40,6 +40,9 @@ exclude_globs = [
   # the pool sizing's install and its two answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-pool-sizing/src/lib.rs",
+  # the call into DirectStorage that gives the decompression memory back,
+  # beside builds.rs, which its tests run
+  "crates/acevo-decompression/src/lib.rs",
   # the experiment file's reading and its calls into the game and DirectStorage
   "crates/acevo-diag/src/experiment_apply.rs",
   # the tools' command line entry, which hands the parsed command on and does
