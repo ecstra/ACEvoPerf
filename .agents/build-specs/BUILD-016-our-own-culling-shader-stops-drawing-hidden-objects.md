@@ -90,19 +90,32 @@ In free roam about half of the geometry time goes to things nobody sees. The gam
 - 2026-12-22, while building. The tests found that a camera that slides or backs up could lose an object at the edge of the picture for a frame. The lines of sight now start inside the current picture alone, which closed that and took the place of two special cases.
 - 2026-12-22, while building. The depth is now turned into metres with the view's far end, 15 km, counted in. Before, 1 km read as 1,071 m.
 - 2026-12-22, from the bench of BUILD-019. The line under Proof that our shader changes no pixel of depth with the camera standing holds only from the second frame on. Those replays held a frame against its own depth, while in the game it is the depth of the frame before. Played that way, on the parked frames, our shader loses 7 texels of 1,171,716 in free roam and 23 on the Nürburgring, and the game's own loses none. The 7 are single pixels, 22 m to 4.6 km away. Of the 23, 14 lie in one row 480 m away, the top edge of something behind a cover. The picture moves by less than a pixel from frame to frame, so gaps that narrow open and close. Only the second check, step 5 of the plan `free-roam-at-80-fps`, closes them for certain.
-- 2026-12-22, from the owner's nine captures while driving, played in the bench. The rule holds at speed. The table has the texels lost of 1,171,716 and the GPU time, without DLSS and without the ground fix.
+- 2026-12-22, from the owner's nine captures while driving and the two parked ones, played in the bench with the shader as it is after the cockpit below. The rule holds at speed. The table has the texels lost of 1,171,716, with the camera 5 to 16 m on since the last frame, and the GPU time at a step of half a metre, without DLSS and without the ground fix.
 
 | Frame | Lost, the game | Lost, ours | Time, the game | Time, ours |
 |---|---|---|---|---|
-| Free roam, cockpit, fast | 66 | 0 | 10.9 ms | 13.8 ms |
-| Free roam, village, chase view | 13 | 7 | 16.0 ms | 13.6 ms |
-| Free roam, rain | 0 | 6 | 14.8 ms | 13.3 ms |
-| Nürburgring, fast beside fences | 0 | 2 | 9.1 ms | 8.1 ms |
-| Nürburgring, the grid with a full field | 83 | 4 | 13.1 ms | 12.1 ms |
-| Red Bull Ring, 233 km/h | 0 | 0 | 6.2 ms | 6.2 ms |
+| Free roam, cockpit, fast | 66 | 0 | 10.7 ms | 9.7 ms |
+| Free roam, village, chase view | 13 | 7 | 14.8 ms | 13.0 ms |
+| Free roam, rain | 0 | 6 | 14.2 ms | 13.0 ms |
+| Free roam, parked | 0 | 7 | 16.5 ms | 13.3 ms |
+| Nürburgring, fast beside fences | 0 | 2 | 8.8 ms | 7.8 ms |
+| Nürburgring, the grid with a full field | 83 | 4 | 12.9 ms | 11.9 ms |
+| Nürburgring, parked | 0 | 23 | 7.6 ms | 7.0 ms |
+| Red Bull Ring, 233 km/h | 0 | 0 | 6.3 ms | 6.3 ms |
 
 - The other three captures, two in the forest and one at night, say nothing about the rule. Their replays leave out ground the game had drawn, up to a quarter of the picture's lower part, so what our shader hid there lay under that ground in the game. A first reading of the forest frames took the loss for real and was wrong.
-- **In the cockpit our shader costs about 2.9 ms more than the game's**, which has to be put right before this merges. The game lets anything within 1.67 m hide what is behind it, the dashboard above all, and our rule does not, since a leaf that near may be gone a frame later. The game loses 66 texels that way.
+- 2026-12-22, the cockpit. The first runs of the bench had our shader 2.9 ms slower there than the game's. Most of that was the bench, which timed the frame as if the camera went 9.7 m a frame, as BUILD-019 says under Changes. What was left is real. The rule for the world followed the dashboard as if it stood on the road, so the faster the car, the less it hid. The owner said "Fix the cockpit", and the shader now knows the car the camera sits in by the game's box around it.
+
+| Cockpit, the camera's step | The game | Ours before | Ours now |
+|---|---|---|---|
+| 0.5 m, 108 km/h at 60 fps | 10.1 ms | 9.3 ms | 9.5 ms |
+| 1 m, 216 km/h | 10.1 ms | 10.2 ms | 9.4 ms |
+| 2 m | 10.3 ms | 11.9 ms | 9.8 ms |
+| 9.7 m, after a hitch | 10.1 ms | 13.1 ms | 10.1 ms |
+
+- The last three rows of the last column were taken with the rule's first draft, before the check for a turning head was in it.
+- These are the times of the quarter of rounds that ran fastest, since the card's clock jumps by 1 to 2 ms between rounds. The first two columns move by up to 0.3 ms from run to run, so 9.3 and 9.5 are the same.
+- 2026-12-22, found by the tests for the cockpit. A cover the camera had passed since the last frame still hid what was behind it for a frame. It no longer does. Eleven parts of the two rules were broken on purpose, one at a time, and the tests caught each.
 - The distant grass the owner saw loading in on the first drive with the fixes, and not with the old version, is not explained. No frame of the bench shows it. It needs a look in the game, with the shader on and off at one spot.
 
 ## Steps

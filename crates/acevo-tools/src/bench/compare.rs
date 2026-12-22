@@ -203,6 +203,8 @@ mod tests {
         let now = depth(&[0.0, 0.0, 0.0, 0.0, 5.0, 900.0]);
         assert_eq!(holes(&last, &now), 2);
         assert_eq!(holes(&now, &now), 0);
+        // near ends at 50 m
+        assert_eq!(holes(&depth(&[50.0]), &depth(&[0.0])), 0);
     }
 
     #[test]

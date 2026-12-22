@@ -1,5 +1,9 @@
 # cargo-mutants' settings for the mutants gate.
 
+# Each worker tests a copy of the project. Without this the copy holds
+# logs/ too, whose captured frames filled the disk.
+gitignore = true
+
 # Code that only calls into Windows, the game's DirectStorage core or the
 # game itself, which no unit test can reach. The owner's launch with the
 # mod's log proves it, as the project's rules say for any change to the mod.

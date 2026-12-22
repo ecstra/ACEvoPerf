@@ -45,6 +45,7 @@ Adding a frame takes about a minute, and playing one takes 45 to 75 s. `bench ru
 
 - The game's own shader swapped for itself has to pass. `acevo-tools exe bytes` reads it out of the exe at the place in `acevo-sys`.
 - A shader broken on purpose has to fail. Change a margin in a copy of the source and compile that.
+- The rain frame draws its see-through layer, `oitReveal` and what is made from it, another way now and then, in 3 of 20 plays with the game's own shader and in 2 of 20 with ours. So a frame that fails on see-through pictures alone is played again before it is believed.
 
 ## The time it gives
 
