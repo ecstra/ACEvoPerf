@@ -78,3 +78,19 @@ The sources of this part.
 ## Why 90 percent is about the limit
 
 The game fills about 85 to 90 percent of its budget in free roam. On 2026-12-13 a larger pool took it to 93 to 95 percent and cost 8.5 ms a frame. So the way to sharper textures on 6 GB is wasting less inside the same 90 percent, and not filling the last tenth.
+
+No fixed limit of 90 percent was found in the game's code. Two margins add up to one.
+
+- Windows gives the game about 5.0 to 5.2 GB of the 6 GB card as its budget.
+- The game's sizing gives 0.4 of the remainder to the textures and 0.4 to the meshes, so a fifth of it stays unused, about 630 MB of 3,156 in the session of 2026-12-22. It works that out at startup and at each graphics change, and never in between, however much stays free.
+
+## The way proposed for the memory step
+
+Told to the owner on 2026-12-22 after he asked about the better allocator and the 90 percent. It is step 3 of the order in the plan `rust-rewrite-for-0-10`, and its build spec still has to answer whether each part is the best method.
+
+1. **Waste less first:** the small mesh buffers packed together, about 370 MB in free roam, which goes to the textures without going nearer the limit. The hitches it may cause while driving are measured before it stays.
+2. **A texture pool that can grow and shrink:** heaps of 64 MB in place of one block, more of them while memory is free and fewer before it runs short. It should also help the blur after 3 to 4 minutes of free roam, when the pool is full, with and without the mod.
+3. **The meshes kept on the card:** a higher residency priority for the mesh heaps, if moving one of them out is what costs the 8.5 ms. That guess is tested first.
+4. **The target:** about 90 percent of the budget, the exact number found by test, below the 93 percent where it slowed down.
+
+Under Proton the budget is the whole card, so the pool needs a margin of its own there, and packing the small buffers gains nothing. Nothing built so far keeps the game inside the card's memory under Proton, and the larger pool after a graphics change may make it tighter. A Linux player has to test it before anything is promised.

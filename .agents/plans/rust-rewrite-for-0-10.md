@@ -42,7 +42,7 @@ On 2026-12-22, with the hang fixed and the GPU time measured, the owner agreed t
 
 1. The texture pool that shrinks after a graphics change and never grows back, BUG-002 and step 4 below.
 2. Hidden objects and hidden terrain, the first two steps of the plan `free-roam-at-80-fps`. One drive checks both this and the pool.
-3. Winning back wasted video memory for the textures, from `docs/research/where-the-video-memory-goes-2026-12-22.md`, with the check for leaks over a long session.
+3. Winning back wasted video memory for the textures, from `docs/research/where-the-video-memory-goes-2026-12-22.md`, with the check for leaks over a long session. The allocator for the small mesh buffers, a texture pool that grows and shrinks and the 90 percent the game stops at are one piece of work, as that doc's last section lays out.
 4. The rest of the plan `free-roam-at-80-fps`.
 5. Load times.
 6. DLSS smearing around the car.
