@@ -96,6 +96,25 @@ Three more searches on 2026-12-22, over id Software, Valve, Guerrilla, Ubisoft a
 - DOOM Eternal and Horizon both keep their depth pass, and Ubisoft and Capcom build on occlusion first, which backs the order here.
 - Valve plans for 10 of 11.1 ms and tunes the worst fifth of its views. For 80 fps that habit means aiming at about 11.3 ms.
 
+## Pixel and shader work, the third round
+
+There is little to win here, about 0.3 to 0.6 ms by the estimate of the search on 2026-12-22, against 4.8 ms from the geometry fixes.
+
+- Shading the main pass once per 4 by 4 pixels in the replay took only 0.6 ms off it, with or without the geometry fixes. That is the least the lighting costs, since a tiny triangle is still shaded once. The two captures at different resolutions put it at 1.2 to 2.1 ms.
+- In the capture post processing takes 0.65 ms with the DLSS call missing, the UI 0.60 ms, fog and clouds 1.06 ms, and ambient occlusion about 0.2 ms.
+
+| Lead | What it could give | Where the number comes from |
+|---|---|---|
+| Asking the driver to keep its own shader optimisations, with `SetBackgroundProcessingMode` | Unknown, one call to try first | NVIDIA describes it, nobody gives a gain, and the vkd3d-proton source read does not implement it |
+| Shaders built per material, with that material's constants folded in | 0.2 to 0.4 ms | Estimate. NVIDIA's own version of the idea gave 3.5 and 4.4 percent of frame rate on an RTX 2080. Of 71,000 branches in the 214 largest pixel shaders, about 27,000 depend only on the material |
+| Fog cells behind solid ground skipped | 0.1 to 0.25 ms | Estimate. The game's shader has no depth input and lights all 3.4 million cells |
+| The cloud shadow map every second frame | 0.05 ms | Estimate |
+| Compute groups in strips for wide sampling passes | Under 0.1 ms | Estimate. NVIDIA took 47 percent off one denoiser on an RTX 2080 |
+
+- Neural shaders, textures and materials help newer cards or save memory, and nothing found helps an RTX 3060's frame time today.
+- The game's exe names a `shadowReceiverMask0` and `shadowReceiverMask1`, so skipping shadow casters nobody sees may be partly built in. That has to be checked before the lead above is worked on.
+- No mod was found that measured a gain from swapping a game's pixel shaders for faster ones.
+
 ## Rules the plan for the first two fixes has to follow
 
 - Draw when in doubt, and that covers boxes that touch the near plane, boxes too large for the coarsest depth level, boxes outside last frame's view, and the first frame after a load, a teleport, a camera cut or a new resolution.
@@ -139,3 +158,8 @@ Three more searches on 2026-12-22, over id Software, Valve, Guerrilla, Ubisoft a
 - Valve on frame budgets: https://media.steampowered.com/apps/valve/2016/Alex_Vlachos_Advanced_VR_Rendering_Performance_GDC2016.pdf
 - Swapping a shader when it is bound: https://reshade.me/forum/addons-discussion/8717-replace-shader-during-gameplay
 - Wave operations: https://github.com/microsoft/DirectXShaderCompiler/wiki/Wave-Intrinsics
+- Shaders built around zero values: https://arxiv.org/pdf/2011.10550
+- The driver's background processing mode: https://microsoft.github.io/DirectX-Specs/d3d/BackgroundProcessing.html
+- NVIDIA on that mode: https://developer.nvidia.com/blog/in-game-gpu-profiling-for-dx12-using-setbackgroundprocessingmode/
+- Compute groups in strips: https://developer.nvidia.com/blog/optimizing-compute-shaders-for-l2-locality-using-thread-group-id-swizzling
+- Fog cells skipped by depth, in Unity's source: https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/VolumetricLighting/VolumetricLighting.compute

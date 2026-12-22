@@ -2,7 +2,7 @@
 name: todos-index
 kind: doc
 description: the work tracker's index, open items first
-updated: 2026-12-17
+updated: 2026-12-22
 links: [INDEX.md]
 ---
 
@@ -14,6 +14,10 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
+### loading
+
+- [TODO-012](TODO-012-find-what-the-free-roam-load-does-in-its-two-longest-blocks.md), the physics scene and the world setup hold the game's thread for about 10 of the 28.8 s of a free roam load, and nobody has looked inside
+
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
@@ -21,6 +25,8 @@ Built by the brain tool from the folder it lists.
 ### tooling
 
 - [TODO-009](TODO-009-acevo-tools-finds-a-new-build-s-patch-spots-by-their-anchors.md), a port command that finds each patch spot again in a new game exe from its bytes and neighbours and prints the new build's table for review, as 0.10.2 was ported by hand
+- [TODO-010](TODO-010-measure-a-full-grid-and-an-online-session.md), every measurement so far is from driving alone, so nobody knows whether the CPU, the GPU or loading holds back a race with many cars
+- [TODO-011](TODO-011-check-what-nvidia-s-game-filters-and-reflex-boost-cost.md), the filter DLL runs in nearly every logged session and the owner plays on Reflex On with Boost, and either may slow the game or heat the laptop
 
 ## Closed
 

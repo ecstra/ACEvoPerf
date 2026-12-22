@@ -28,15 +28,15 @@ rather than this one.
 
 ## The knowledge
 
-- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 31 docs
+- [docs/INDEX.md](docs/INDEX.md), the knowledge library: 33 docs
 
 ## The trackers
 
-- [plans/INDEX.md](plans/INDEX.md), the plans: 1 open
+- [plans/INDEX.md](plans/INDEX.md), the plans: 2 open
 - [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 13 closed
-- [todos/INDEX.md](todos/INDEX.md), the work tracker: 7 done, 2 open
+- [todos/INDEX.md](todos/INDEX.md), the work tracker: 7 done, 5 open
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 3 open (3 bug), 2 fixed
-- [decisions/INDEX.md](decisions/INDEX.md), the decision record: 7 standing
+- [decisions/INDEX.md](decisions/INDEX.md), the decision record: 8 standing
 - [reviews/INDEX.md](reviews/INDEX.md), code review ledgers: empty
 
 ## Memory and the handover

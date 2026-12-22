@@ -39,10 +39,12 @@ Built by the brain tool from the folder it lists.
 - [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
 - [ranked-methods-for-free-roam](research/ranked-methods-for-free-roam.md), every method found for making the free roam frame cheaper, ranked by what a replay of the owner's own frame measured first and by other games' numbers after, from the 2026-12-22 capture and two web searches
 - [replacing-render-steps](research/replacing-render-steps.md), which of the game's render steps a mod could replace or make cheaper, how it finds them with no markers, and what other games measured, from the 2026-12-16 research
+- [speed-beyond-the-render-frame](research/speed-beyond-the-render-frame.md), leads outside the GPU frame, on full grids, heat, loading, joins, stutters, memory and pacing, with how to measure each on EVO first
 - [staying-working-across-game-updates](research/staying-working-across-game-updates.md), how long lived mods survive frequent game updates and tell players when they cannot, and the mechanism recommended for ACEvoPerf, from the 2026-12-16 research
 - [streaming-ahead-of-the-car](research/streaming-ahead-of-the-car.md), the road and racing line data the game ships, where a predicted position could enter its streamers, and what that fixes, from the 2026-12-16 research
 - [tried-and-dropped](research/tried-and-dropped.md), one line each for what the C++ mod tried on 0.9.1 and dropped or proved useless, and why
 - [video-memory-practices-for-4-to-6-gb-cards](research/video-memory-practices-for-4-to-6-gb-cards.md), how engines and platform guidance manage video memory, streaming and pools, ranked for 0.10 on 4 to 6 GB cards
+- [visual-upgrades-for-later](research/visual-upgrades-for-later.md), which upgrades to the game's look a mod could add from outside, what they cost and what Custom Shaders Patch and others teach, kept for after 80 fps
 
 ## systems
 

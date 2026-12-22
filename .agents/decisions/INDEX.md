@@ -2,7 +2,7 @@
 name: decisions-index
 kind: doc
 description: index of every decision taken, newest first
-updated: 2026-12-16
+updated: 2026-12-22
 links: [INDEX.md]
 ---
 
@@ -11,6 +11,7 @@ links: [INDEX.md]
 Every decision taken, newest first.
 Built by the brain tool from the folder it lists.
 
+- [DEC-008](DEC-008-speed-comes-first-and-better-looks-come-later-as-an-option.md), the mod reaches 80 fps in free roam before it spends any time on a better picture, and every visual upgrade stays optional
 - [DEC-007](DEC-007-acevoperf-replaces-the-game-s-slow-parts-with-its-own-sodium-style.md), the mod stays worth keeping after Kunos' fixes by replacing slow rendering and loading parts with faster ones of its own, standing down clearly on an unknown game build
 - [DEC-006](DEC-006-linux-through-proton-is-supported-from-0-5-untested.md), one DLL serves Windows and Proton, tells Wine apart at startup and never trusts the budget under it, stated as untested
 - [DEC-005](DEC-005-findings-are-written-up-and-published-with-each-release.md), each proven root cause and fix gets a dated plain write-up kept in the repository and published with its release, and a report to Kunos waits for the owner
