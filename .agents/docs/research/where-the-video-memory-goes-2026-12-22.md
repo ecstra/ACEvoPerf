@@ -40,6 +40,40 @@ The mapped sizes of textures may count tiles a texture gave up earlier, since th
 
 The Nürburgring frame shows it caught in the act. The texture pool stood at 562 MB with 509 MB of tiles mapped, while the game's own heaps held about 900 MB less than in free roam. So the textures were starved with memory to spare.
 
+The cause, read from the 0.10.2 exe and checked against the drive of 2026-12-17.
+
+- The sizing at RVA `0x1EF3710` sets the mesh budget and the texture pool, each to 0.4 of a remainder. The remainder comes from `0x1EAA5B0`, the budget the game saw first, less 800 MB, less what is in use beyond its textures and meshes.
+- The game keeps a tally of its memory by kind, and it does add back what the textures and meshes hold.
+- During a graphics change the old and the new screen buffers exist together. On 2026-12-17 use went from 4,443 to 5,067 MB at the first change and settled within two seconds, and later changes went from 3,868 to 4,607 MB and back. The sizing runs in that moment.
+- For the first change the sum fits to the megabyte. 5,226 less 800 less the 1,407 MB of the log leaves 3,019 MB counted as other use, where the settled figure is about 2,395.
+- Even the settled figure would give only 812 MB, against 1,136 at startup, since the world is loaded by then and the 800 MB of reserve still comes off.
+- Nothing sizes the pools again until the next change. After the first one the game used 3,872 of 5,226 MB, 74 percent.
+
+## Winning it back
+
+From a search on 2026-12-22 with small test programs on the reference machine, outside the game. Measured means those programs, and no launch of the game has tried any of it.
+
+| What | Saves | How | Risk |
+|---|---|---|---|
+| DirectStorage's memory for GPU decompression | 260 MB, measured, and seen in the game on 2026-12-13 | `DisableGpuDecompression` before the game's first factory call, through our own proxy | Slower loads if Kunos starts to compress its files |
+| Small mesh buffers made on their own instead of in the pool | About 370 MB in free roam and 227 at the Nürburgring, computed from the captured sizes | The game's allocator would do it by itself for buffers up to 32 KB, but the mesh pool is chosen first, at RVA `0x2078EA4` | Each takes longer to make, 854 against 32 ms for 4,306 of them, which may hitch the streaming. No gain under Proton |
+| The two lists of visible objects | About 128 MB | A reserved buffer of the same size with only 32 MB behind it. A test of 96 MB with 24 behind it cost 24 | Objects past the mapped part vanish, so the highest use has to be logged on every track first |
+| Direct3D's tight alignment | About 90 MB beyond the mesh step | A flag per buffer and a newer Direct3D runtime, which the game does not ship | Not every card and driver has it |
+| Only the needed tiles of the terrain heights | Up to about 190 MB | Dropping and loading single tiles ourselves | The highest, since a wrong guess tears holes in the ground |
+
+- The likely cause of the 8.5 ms is Windows moving a mesh heap out of video memory, since shared memory rose by about the size of one. The mesh heaps carry no higher priority than textures. This is a guess to test.
+- A texture pool made of several heaps of 64 MB could grow without loading everything again. In another game seven heaps ran where one of 3.2 GB landed in system memory, by its author's own numbers.
+- Titanfall 2 ranks each texture level by the pixels it covers for its size, and loads one only if it beats what it drops. That suits the ground and the other cars.
+- A mod for Control fixed the same kind of shrinking pool with a fixed floor, and an automatic floor was no sharper there.
+
+The sources of this part.
+
+- Tight alignment: https://microsoft.github.io/DirectX-Specs/d3d/D3D12TightPlacedResourceAlignment.html
+- Budgets and what Windows moves out: https://hvonck.com/blog/series/from-committed-to-demoted/fctd-12-advanced-budgets-and-demotion/
+- Heaps of 64 MB in Snowdrop: https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Viau_Gauthier_DX12+Memory+Management.pdf
+- Titanfall 2's streaming: https://www.gdcvault.com/play/1024418/Efficient-Texture-Streaming-in-Titanfall
+- The Control mod: https://github.com/Gabarsolon/texture-streaming-fixes
+
 ## Why 90 percent is about the limit
 
 The game fills about 85 to 90 percent of its budget in free roam. On 2026-12-13 a larger pool took it to 93 to 95 percent and cost 8.5 ms a frame. So the way to sharper textures on 6 GB is wasting less inside the same 90 percent, and not filling the last tenth.
