@@ -11,6 +11,10 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
+## Draft
+
+- [BUILD-020](BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md), the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
+
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates

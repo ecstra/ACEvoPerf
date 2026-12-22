@@ -1,0 +1,77 @@
+---
+name: BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams
+kind: build-spec
+description: the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
+updated: 2026-12-22
+links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, bugs/BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md, docs/systems/texture-streamer.md]
+author: ecstra
+editor: ecstra
+status: draft
+branch: fix/texture-loads-that-wait-forever
+born: 2026-12-22
+---
+
+## Goal
+
+In free roam the texture pool runs over each time the car comes near another square of the ground. Loads then wait on each other, textures go blurry, and at worst the loading screen never ends or the game stands still on leaving. After this the ground waits for its room while everything else goes on, and no wait lasts for good.
+
+## Behaviour
+
+- The ground of free roam is cut into squares of 2,048 m, each with a height and a picture texture. When a square asks for a finer level, the mod compares the tiles that level needs with the tiles the pool has free.
+- Where they fit, the load starts as it does today.
+- Where they do not, the load is held back for that frame and the square keeps the level it has. The game asks again on every frame by itself, so the load starts on the first frame it fits.
+- While a square is held back, the texture streamer keeps the tiles it needs out of its next share, on top of its own margin of 1,024. So it lets go of the textures it ranks lowest, as it does today once the pool has run over, and the room is there within about 3 s.
+- Once the square has loaded, or no longer asks, the margin is 1,024 tiles again.
+- A load for a finer level that still finds the pool full for 5 s in a row is cancelled. The texture keeps the level it has, and the game asks again.
+- A texture's very first load is cancelled only after 20 s of a full pool in a row, since the game does not ask again for each of those.
+- Today's rule stays, where frames stop for 10 s and the window reads as hung, and cancels every wait.
+- One log line says the ground asks first, or why not. The summary at exit says how often a square was held back, the longest time, and how many waits were cancelled.
+
+## Edge cases
+
+- Two or more squares ask at once, at a corner. Their needs add up in the streamer's margin, and each starts as soon as its own fits.
+- The pool can never make the room, since the streamer has too little to let go of. The square stays at its coarser level for good, and nothing jams. One log line says so once.
+- A first load of a square, which is small, 14 tiles. It is never held back.
+- A track with no such ground. Nothing is asked and nothing changes.
+- A new world, a graphics change or a restart of the renderer while a square is held back. The need is counted anew each frame, so nothing of it stays.
+- The game drops a square's level. That goes on as today.
+- A game build whose places or bytes differ. Nothing is changed, with one line.
+- Proton. The same code runs there, and no call into Windows is added.
+
+## Out of scope
+
+- Loading only the part of a square the car is near. That is the first piece of the video memory step and would bring back up to about 200 MB.
+- A bigger texture pool, the small mesh buffers and what the streamer ranks first.
+- The small map that flashes as the car starts, and the white window at launch.
+
+## Decisions
+
+- **Is this the best method?** The cause, read from the exe and seen in every full stretch of the owner's drive of 21:51, is a load of 1,156 tiles that starts without a look at the pool, where 1,024 are kept free. Asking first takes the cause away. The streamer already knows how to make room, it only learns of the need too late, after the pool has run over and the loads block each other.
+- Loading only the tiles near the car goes deeper, since then the need itself is gone. It has to map, read and place single tiles by the mod's own hand, and a tile that comes late tears a hole in the ground. It is the next step, and this one is what keeps the game going under it, on cards where the pool is small above all.
+- A bigger fixed margin was weighed. 1,156 tiles in place of 1,024 is one constant and covers one square, not two, and costs textures 8 MB in every moment of every track.
+- Cancelling every wait after some seconds alone was weighed, and is the wrong cure alone. The four loads stuck in the snapshot were all first loads, and a texture whose first load is cancelled may never be asked for again. So cancelling is the net under the fix, and first loads get the most time.
+- The jam of 20:06, where the streamer made no room for a minute, is not explained to the last. It started with a full pool, which this prevents, and the net ends it after 5 s.
+- **The weakest point:** the ground near the car stays at one texel a metre in place of half a metre for up to about 3 s as another square comes near. Today it does so as well while the pool is full. The owner's drive shows whether it can be seen.
+
+## Proof
+
+- Tests of the rule, for a level that fits, one that does not, two squares at once, a first load, a pool that can never make room, and the waits at 5 and at 20 s.
+- `brain gates` green.
+- The owner's drive over many roads, with `acevo_streamer.csv`. No full stretch starts with the ground, where the drive of 21:51 had twelve full stretches in seven minutes.
+- A car reset, leaving free roam and loading it again, with no wait past 5 s in the log.
+- By eye, no hole in the ground and no step where squares meet.
+
+## Changes
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | The tests of the rule | | agent | pending |
+| 2 | The places in the game for 0.10.2, the ground's two loads and the streamer's margin | | agent | pending |
+| 3 | The rule and the feature's log lines | | agent | pending |
+| 4 | The wait that gives up, in the tile wait feature | | agent | pending |
+| 5 | The docs, BUG-002 and BUG-011 | | agent | pending |
+| 6 | The gates green | | agent | pending |
+| 7 | The owner's drive | | agent | pending |
+
