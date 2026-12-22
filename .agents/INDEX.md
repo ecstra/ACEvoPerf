@@ -34,7 +34,7 @@ rather than this one.
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 2 open
 - [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 13 closed, 6 acked
-- [todos/INDEX.md](todos/INDEX.md), the work tracker: 7 done, 6 open
+- [todos/INDEX.md](todos/INDEX.md), the work tracker: 7 done, 7 open
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 10 open (10 bug), 3 fixed
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 8 standing
 - [reviews/INDEX.md](reviews/INDEX.md), code review ledgers: empty
