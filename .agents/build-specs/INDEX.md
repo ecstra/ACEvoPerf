@@ -14,6 +14,9 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-021](BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md), the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
+
+## Acked
+
 - [BUILD-022](BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md), the test build saves a free roam drive as one of the game's own replays, plays it for the old and the new mod and compares speed, memory and pictures at the same moments
 
 ## Closed

@@ -18,6 +18,7 @@ acevo-diag = { path = "crates/acevo-diag" }
 acevo-ground = { path = "crates/acevo-ground" }
 acevo-ground-room = { path = "crates/acevo-ground-room" }
 acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
+acevo-testbench = { path = "crates/acevo-testbench" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 thiserror = "2.0.21"
 windows-sys = { version = "0.101.0", features = [
@@ -30,6 +31,7 @@ windows-sys = { version = "0.101.0", features = [
   "Win32_System_ProcessStatus",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
 

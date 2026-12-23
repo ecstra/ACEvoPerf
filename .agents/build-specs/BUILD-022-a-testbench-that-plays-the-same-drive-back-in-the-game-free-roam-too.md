@@ -6,7 +6,7 @@ updated: 2026-12-23
 links: [todos/TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md, docs/systems/replays.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/testbench-that-plays-a-drive-back
 born: 2026-12-23
 ---

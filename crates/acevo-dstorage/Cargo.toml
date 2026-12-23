@@ -11,8 +11,9 @@ name = "dstorage"
 crate-type = ["cdylib"]
 
 [features]
-# The development build, with the diagnostics a player build never carries.
-diag = ["dep:acevo-diag"]
+# The development build, with the diagnostics and the testbench a player build
+# never carries.
+diag = ["dep:acevo-diag", "dep:acevo-testbench"]
 # The tile wait's safety launch, which cancels after half a second without
 # asking the window, so normal loads cancel some first tiers on purpose.
 tile-wait-safety-test = ["acevo-tile-wait/safety-test"]
@@ -26,6 +27,7 @@ acevo-ground.workspace = true
 acevo-ground-room.workspace = true
 acevo-hook.workspace = true
 acevo-pool-sizing.workspace = true
+acevo-testbench = { workspace = true, optional = true }
 acevo-tile-wait.workspace = true
 
 [lints]

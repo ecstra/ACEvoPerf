@@ -23,6 +23,13 @@ How to record a run with the development build and PresentMon, so frame times an
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
 - An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `pool-sizing`, `culling`, `ground`, `ground-room` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
+## Saving a drive as a replay
+
+- In a development build Ctrl+Shift+F9 has the game save the drive so far as one of its own replays, in free roam too, where the game has no button for it. It needs the game in front.
+- `[testbench]` lines in the mod's log say that the save was asked for and that the game took it up. The game's own log says `Saving replay` and `Replay saved`, or why not. The picture stands still for about a second meanwhile.
+- The file goes to `Replay\Temp` under the game's folder in Saved Games and shows in the game's replay menu. It carries the driver's name and Steam number, so a copy lives in `logs/` alone.
+- No free roam replay was played yet. `docs/systems/replays.md` says what is known.
+
 ## acevo_diag.csv
 
 - Four rows a second, from a thread of the mod's own.

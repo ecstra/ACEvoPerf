@@ -47,6 +47,30 @@ pub struct Build {
 
     /// Where the free roam ground loads its textures' finer levels.
     pub ground_loads: Option<GroundLoads>,
+
+    /// How the game records a drive and saves it as a replay.
+    pub replays: Option<Replays>,
+}
+
+/// The step the game's platform object takes once a frame, in which it also
+/// writes a replay it was asked for, and the asking.
+pub struct Replays {
+    /// The step, with the platform object in `rcx` and the frame in `rdx`.
+    pub step: CallSpot,
+    /// The thunk to the asking, which takes the platform object in `rcx` and
+    /// a string in `rdx`, empty for a name the game makes up itself, and the
+    /// jump that stands there.
+    pub save: usize,
+    pub save_bytes: [u8; 5],
+    /// In the asking, the look at `layout::PLATFORM_SAVE_ASKED` and its
+    /// setting, `cmp byte ptr [rcx+..],0`, `jne`, `mov byte ptr [rcx+..],1`.
+    pub asking: usize,
+    pub asking_bytes: [u8; 20],
+    /// Where the game works out how long a recording is, from its
+    /// `layout::PLATFORM_WORLD` on, `mov rax,[rdi+..]`, `mov rcx,[rax+..]`,
+    /// `vmovsd xmm0,[rcx+..]`, `vsubsd xmm2,xmm0,[rcx+..]`.
+    pub length: usize,
+    pub length_bytes: [u8; 27],
 }
 
 /// The loads of the ground's textures, which start with no look at the
@@ -161,6 +185,7 @@ pub const V0_10_1: Build = Build {
     culling_shader: None,
     ground: None,
     ground_loads: None,
+    replays: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -310,6 +335,30 @@ pub const V0_10_2: Build = Build {
         ],
         margin_load_at: 25,
     }),
+    replays: Some(Replays {
+        step: CallSpot {
+            run: 0x79_E4FC,
+            bytes: &[
+                0x48, 0x8D, 0x95, 0x00, 0x04, 0x00, 0x00, // lea rdx,[rbp+400h]
+                0x49, 0x8D, 0x8E, 0xB0, 0x00, 0x00, 0x00, // lea rcx,[r14+0B0h]
+                0xE8, 0x18, 0x91, 0x8A, 0xFF, // call
+            ],
+            call_at: 14,
+            thunk: 0x4_7627,
+        },
+        save: 0x1C_0CE2,
+        save_bytes: [0xE9, 0xA9, 0xF4, 0x1E, 0x01],
+        asking: 0x13B_01DB,
+        asking_bytes: [
+            0x80, 0xB9, 0xB8, 0x10, 0x00, 0x00, 0x00, 0x0F, 0x85, 0x98, 0x06, 0x00, 0x00, 0xC6,
+            0x81, 0xB8, 0x10, 0x00, 0x00, 0x01,
+        ],
+        length: 0x13A_0044,
+        length_bytes: [
+            0x48, 0x8B, 0x87, 0xC8, 0x11, 0x00, 0x00, 0x48, 0x8B, 0x88, 0xC8, 0x03, 0x00, 0x00,
+            0xC5, 0xFB, 0x10, 0x41, 0x18, 0xC5, 0xFB, 0x5C, 0x91, 0x00, 0x06, 0x00, 0x00,
+        ],
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -381,6 +430,20 @@ pub mod layout {
     /// and the tiles it holds.
     pub const TEXTURE_LEVEL: usize = 0x180;
     pub const TEXTURE_TILES: usize = 0x188;
+
+    /// In the platform object, whether it was asked to save a replay, a byte,
+    /// and the pointer to the loaded world. Read on 0.10.2, as the three
+    /// below.
+    pub const PLATFORM_SAVE_ASKED: usize = 0x10B8;
+    pub const PLATFORM_WORLD: usize = 0x11C8;
+
+    /// In the world, the pointer to its replay recorder.
+    pub const WORLD_RECORDER: usize = 0x3C8;
+
+    /// In the recorder, the first and the last moment it holds, in seconds as
+    /// an `f64`.
+    pub const RECORDER_FIRST: usize = 0x600;
+    pub const RECORDER_LAST: usize = 0x18;
 }
 
 #[cfg(test)]
@@ -472,6 +535,36 @@ mod tests {
             let load = &ground.margin_bytes[ground.margin_load_at..ground.margin_load_at + 5];
             assert_eq!(load[0], 0xB9);
             assert_eq!(load[1..], 1024_i32.to_le_bytes());
+        }
+    }
+
+    /// A displacement of four bytes in an instruction.
+    fn displacement(bytes: &[u8], at: usize) -> usize {
+        usize::try_from(u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())).unwrap()
+    }
+
+    #[test]
+    fn the_replays_bytes_name_the_places_the_mod_reads() {
+        let replays: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.replays.as_ref())
+            .collect();
+        assert_eq!(replays.len(), 1);
+        for replays in replays {
+            assert_eq!(call_goes_to(&replays.step), replays.step.thunk);
+            // the thunk jumps to the start of the asking, and the look at the mark follows 0x4B bytes into it
+            assert_eq!(replays.save_bytes[0], 0xE9);
+            let asking = replays.save + 5 + displacement(&replays.save_bytes, 1);
+            assert_eq!(asking, 0x13B_0190);
+            assert_eq!(replays.asking - asking, 0x4B);
+            let asked = &replays.asking_bytes;
+            assert_eq!(displacement(asked, 2), layout::PLATFORM_SAVE_ASKED);
+            assert_eq!(displacement(asked, 15), layout::PLATFORM_SAVE_ASKED);
+            let length = &replays.length_bytes;
+            assert_eq!(displacement(length, 3), layout::PLATFORM_WORLD);
+            assert_eq!(displacement(length, 10), layout::WORLD_RECORDER);
+            assert_eq!(usize::from(length[18]), layout::RECORDER_LAST);
+            assert_eq!(displacement(length, 23), layout::RECORDER_FIRST);
         }
     }
 
