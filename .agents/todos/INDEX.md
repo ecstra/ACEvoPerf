@@ -21,6 +21,7 @@ Built by the brain tool from the folder it lists.
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
+- [TODO-016](TODO-016-no-built-file-carries-the-builder-s-user-name.md), the DLL holds paths of the Rust toolchain in the builder's own folder, 31 times in the player build of 8d3f333, and a release must carry none
 
 ### render
 
