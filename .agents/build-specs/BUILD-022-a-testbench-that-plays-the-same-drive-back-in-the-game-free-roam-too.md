@@ -62,6 +62,10 @@ The owner drives once. After that every version of the mod is played the same dr
 ## Changes
 
 - 2026-12-23, the first launch, a development build of 25c6286. The key was heard and no save was asked for, since the recorder held nothing. The plan had free roam recorded already, which was wrong. The recorder is made there and never started, since free roam's mode says no to being recorded. The test build now points that one answer at the default yes, and the game starts and stops the recording by itself.
+- 2026-12-23, the second launch, a development build of 5ae4b13, session `replay-2-20261223`. **A free roam replay saves, loads and plays**, 202 s in a file of 0.6 MB, with the car on its route and other cars on the road. It ran at 77.5 fps where the drive itself ran at 66.4, so passes are held against other passes and never against a drive.
+- The world is not whole when a replay starts, for about 7 s here, and after a jump for up to 39 s. So a pass never jumps, and it waits at the start until no load is open.
+- Jumping about in the replay ended in a graphics card fault, which is BUG-015. The testbench can bring it on at will, so it is settled before the comparison is built.
+- The replay's file names no car but the player's, and the game's log shows no traffic started in it. Whether the other cars move, and are the same in each pass, is still to be seen.
 - A sound tells the driver whether the save went through, since nothing on the screen does and the first launch left the owner guessing.
 
 ## Steps
@@ -69,7 +73,7 @@ The owner drives once. After that every version of the mod is played the same dr
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The key that saves a free roam drive, in the new crate | | agent | done |
-| 2 | The owner's launch, does a free roam replay save, load and look right | | agent | pending |
+| 2 | The owner's launch, does a free roam replay save, load and look right | | agent | done |
 | 3 | The tests of the comparison | | agent | pending |
 | 4 | The replay's time and camera for each frame, and the pictures | | agent | pending |
 | 5 | The comparison in `acevo-tools` | | agent | pending |

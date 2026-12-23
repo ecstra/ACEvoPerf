@@ -18,7 +18,7 @@ Read on 2026-12-23 from the 0.10.2 exe, stamp `0x6B22C5E3`. RVAs from the exe's 
 - So free roam is not recorded in the game as it comes. The launch of 2026-12-23 at 09:48 showed it, with a recording of no length after minutes of driving. The mod's test build points free roam's entry, `0x356FAF8`, at the default.
 - The recorder holds the first moment kept at `+0x600` and the last at `+0x18`, in seconds.
 - `local.replaysettings` limits a recording to 1,000 s and saves some on its own. The owner's files are 0.6 to 46 MB.
-- Not known is whether traffic is among those cars.
+- With free roam's answer turned to yes, 202 s of it made a file of 0.6 MB on 2026-12-23, which loaded and played. It names no car but the player's. Other cars were on the road in the replay, and whether they are the traffic of the drive is open.
 
 ## Saving
 

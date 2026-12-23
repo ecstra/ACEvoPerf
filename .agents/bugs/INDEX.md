@@ -2,7 +2,7 @@
 name: bugs-index
 kind: doc
 description: the defect tracker's index, open bugs first
-updated: 2026-12-22
+updated: 2026-12-23
 links: [INDEX.md]
 ---
 
@@ -12,6 +12,10 @@ Open bugs first, grouped by severity. Fixed, wontfix and refiled below.
 Built by the brain tool from the folder it lists.
 
 ## Open
+
+### breaks
+
+- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), twice the driver reported a shader reading memory that was gone, both times as the game let go of textures, once in free roam and once on a jump in a replay, and whether the game or the mod is behind it is open
 
 ### bug
 

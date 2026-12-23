@@ -71,6 +71,8 @@ In free roam the texture pool runs over each time the car comes near another squ
 - The same drive showed the ground being held back twice, at 22:29:37 and 22:30:27, for about three seconds each. The pool never had fewer than 363 tiles free and no load waited, where the drive of 21:51 had it full in 106 samples. The car reset and the second visit were not reached.
 - 2026-12-22, the second drive, session `verify-7-room-stock-20261222`, the same build with the card's core back at 1,747 MHz and its memory still 300 MHz over stock. Seven minutes with a car reset, the way out to the menu and a second visit to free roam, and no crash. The ground waited for room 6 times, 4.7 s at the longest. The pool never had fewer than 231 tiles free, no load waited and none gave up. Free roam ran at 66 fps on both visits. The safety net has not had to act in the game yet, so only its tests prove it.
 
+- 2026-12-23, the graphics card fault of the first drive came again in a replay, with the core at its usual limit. So the undervolt is no longer the likely cause, and BUG-015 holds what is known.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
