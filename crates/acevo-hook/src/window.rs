@@ -1,13 +1,73 @@
-//! The game's windows, as Windows sees them.
+//! The game's windows and the keys held over them, as Windows sees them.
 
 use std::ptr;
 
 use acevo_sys::win32::{
-    BOOL, EnumWindows, GetCurrentProcessId, GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM,
+    BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
+    GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
+    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F8, VK_F9, VK_SHIFT,
 };
 
 use crate::guard::guard;
 use crate::process;
+
+/// A key a development build listens to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Control,
+    Shift,
+    F8,
+    F9,
+}
+
+impl Key {
+    fn code(self) -> VIRTUAL_KEY {
+        match self {
+            Key::Control => VK_CONTROL,
+            Key::Shift => VK_SHIFT,
+            Key::F8 => VK_F8,
+            Key::F9 => VK_F9,
+        }
+    }
+}
+
+/// What a sound tells the driver, who has no eyes for a log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    Done,
+    Refused,
+}
+
+/// Plays one of Windows' own sounds and returns at once.
+pub fn play(sound: Sound) {
+    let kind = match sound {
+        Sound::Done => MB_ICONINFORMATION,
+        Sound::Refused => MB_ICONERROR,
+    };
+    // SAFETY: MessageBeep takes the sound's number and queues it. Where it cannot, nothing is heard, which is all it is for.
+    unsafe { MessageBeep(kind) };
+}
+
+/// Whether every one of `keys` is held down while a window of the game's own
+/// is in front, so keys meant for another program are not heard.
+pub fn keys_held(keys: &[Key]) -> bool {
+    keys.iter().all(|key| {
+        // SAFETY: a plain query on a virtual key's number.
+        let state = unsafe { GetAsyncKeyState(i32::from(key.code())) };
+        state < 0
+    }) && in_front()
+}
+
+/// Whether the window in front is one of this process's own.
+fn in_front() -> bool {
+    // SAFETY: GetForegroundWindow takes nothing and answers null where no window is in front.
+    let window = unsafe { GetForegroundWindow() };
+    let mut owner = 0;
+    // SAFETY: a plain query on a window handle, which answers 0 for one that has gone.
+    let thread = unsafe { GetWindowThreadProcessId(window, &raw mut owner) };
+    // SAFETY: GetCurrentProcessId takes nothing and only reads the process's id.
+    thread != 0 && owner == unsafe { GetCurrentProcessId() }
+}
 
 /// Whether a top level window of the process's thread named `thread` reads
 /// as hung, which Windows says of a window whose thread has not looked at

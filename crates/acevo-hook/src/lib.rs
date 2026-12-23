@@ -22,6 +22,7 @@ pub mod patch;
 pub mod pools;
 pub mod process;
 pub mod renderer_remake;
+pub mod replays;
 pub mod shader_handover;
 #[cfg(feature = "software-gpu")]
 pub mod software_gpu;

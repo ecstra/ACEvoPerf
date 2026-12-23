@@ -33,7 +33,7 @@ exclude_globs = [
   "crates/acevo-hook/src/patch.rs",
   # the slot wait's install and the callback the game's workers call
   "crates/acevo-hook/src/tile_wait.rs",
-  # EnumWindows and IsHungAppWindow
+  # EnumWindows, IsHungAppWindow, GetAsyncKeyState and GetForegroundWindow
   "crates/acevo-hook/src/window.rs",
   # the pool capture's install and the write of the game's setting, beside
   # the pool reads its tests run against memory laid out as the game's
@@ -65,6 +65,12 @@ exclude_globs = [
   # the ground's room's install and its two answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-ground-room/src/lib.rs",
+  # the replays' install and the callback the game calls on each step, beside
+  # replays/recording.rs, which its tests run
+  "crates/acevo-hook/src/replays.rs",
+  # the testbench's install and its answer inside the game, beside
+  # save_key.rs, which its tests run
+  "crates/acevo-testbench/src/lib.rs",
   # the software graphics card, which only a shader's tests call and no build
   # of the mod holds
   "crates/acevo-hook/src/software_gpu.rs",

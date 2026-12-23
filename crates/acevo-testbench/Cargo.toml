@@ -1,0 +1,14 @@
+[package]
+name = "acevo-testbench"
+description = "Plays the same drive back in the game for each version of the mod, never in a player build"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true

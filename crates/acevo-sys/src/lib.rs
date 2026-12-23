@@ -17,7 +17,7 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
         AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
-        FlushInstructionCache, IMAGE_RUNTIME_FUNCTION_ENTRY, ReadProcessMemory,
+        FlushInstructionCache, IMAGE_RUNTIME_FUNCTION_ENTRY, MessageBeep, ReadProcessMemory,
         RtlAddFunctionTable, RtlCaptureStackBackTrace, WriteProcessMemory,
     };
     pub use windows_sys::Win32::System::LibraryLoader::{
@@ -40,9 +40,12 @@ pub mod win32 {
         GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetProcessId,
         GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
     };
+    pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F8, VK_F9, VK_SHIFT,
+    };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONINFORMATION, MB_OK,
-        MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW,
+        EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONERROR,
+        MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW,
     };
     pub use windows_sys::core::{BOOL, GUID, HRESULT, PWSTR};
 }

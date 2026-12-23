@@ -78,6 +78,8 @@ fn setup() -> Option<Core> {
     if !left_out("ground-room") {
         acevo_ground_room::install();
     }
+    #[cfg(feature = "diag")]
+    acevo_testbench::install();
     match Core::load(folder) {
         Ok(core) => {
             if !left_out("decompression") {

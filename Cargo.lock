@@ -45,6 +45,7 @@ dependencies = [
  "acevo-ground-room",
  "acevo-hook",
  "acevo-pool-sizing",
+ "acevo-testbench",
  "acevo-tile-wait",
 ]
 
@@ -87,6 +88,14 @@ name = "acevo-sys"
 version = "0.0.0"
 dependencies = [
  "windows-sys",
+]
+
+[[package]]
+name = "acevo-testbench"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]
