@@ -56,7 +56,7 @@ Built by the brain tool from the folder it lists.
 - [directstorage-and-video-memory](systems/directstorage-and-video-memory.md), the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
 - [engine-flags](systems/engine-flags.md), the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
 - [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
-- [replays](systems/replays.md), how the game records, saves and plays back a drive on 0.10.2, and why free roam has no replay button though it is recorded
+- [replays](systems/replays.md), how the game records, saves and plays back a drive on 0.10.2, and how each mode says whether it is recorded, which free roam answers with no
 - [session-leak](systems/session-leak.md), the reference cycle that kept every finished session in memory on 0.9.1, how the C++ fix broke it, and how to check 0.10
 - [settings-files](systems/settings-files.md), where user data lives, settings files as bare protobuf with the schema in the exe, and the fields 0.10.1 added and removed
 - [shaders-and-pipelines](systems/shaders-and-pipelines.md), where the game's 1,619 shaders live, what dxcompiler.dll really does, how pipelines are built at startup and during play, and what a replaced shader needs, read on 0.10.1

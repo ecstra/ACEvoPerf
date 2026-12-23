@@ -4,8 +4,8 @@ use std::ptr;
 
 use acevo_sys::win32::{
     BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
-    GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, VIRTUAL_KEY, VK_CONTROL, VK_F9,
-    VK_SHIFT,
+    GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
+    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F9, VK_SHIFT,
 };
 
 use crate::guard::guard;
@@ -27,6 +27,23 @@ impl Key {
             Key::F9 => VK_F9,
         }
     }
+}
+
+/// What a sound tells the driver, who has no eyes for a log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    Done,
+    Refused,
+}
+
+/// Plays one of Windows' own sounds and returns at once.
+pub fn play(sound: Sound) {
+    let kind = match sound {
+        Sound::Done => MB_ICONINFORMATION,
+        Sound::Refused => MB_ICONERROR,
+    };
+    // SAFETY: MessageBeep takes the sound's number and queues it. Where it cannot, nothing is heard, which is all it is for.
+    unsafe { MessageBeep(kind) };
 }
 
 /// Whether every one of `keys` is held down while a window of the game's own

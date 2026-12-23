@@ -1,7 +1,9 @@
-//! The game's own replays, at each known build's own spots. The game records
-//! every drive and saves one only where a mode has a button for it, which
-//! free roam has not. Here a feature is told each frame what is recorded and
-//! may have the game save it, through the function the game's button calls.
+//! The game's own replays, at each known build's own spots. The game asks
+//! each mode whether it is recorded, and free roam alone among the ones a
+//! player drives in says no. Here it answers as a mode does that says nothing
+//! of its own, so the game records it too. A feature is told each frame what
+//! is recorded and may have the game save it, through the function the game's
+//! own button calls.
 
 mod recording;
 
@@ -10,7 +12,7 @@ use std::sync::OnceLock;
 use acevo_sys::game::{self, layout};
 
 use crate::guard::guard;
-use crate::patch::{Cave, Image, PatchError, code, redirect_call};
+use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 use crate::process;
 
 pub use recording::Recording;
@@ -80,7 +82,8 @@ pub enum InstallError {
     Patch(#[from] PatchError),
 }
 
-/// Checks the build and every byte, then asks `policy` once a frame.
+/// Checks the build and every byte, then has free roam recorded and asks
+/// `policy` once a frame.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
@@ -90,13 +93,20 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         .as_ref()
         .ok_or(InstallError::NotOnThisBuild(build.name))?;
     let spot = &replays.step;
+    let address = |rva| image.address(rva).ok_or(PatchError::OutOfReach);
+    let no = address(replays.no.thunk)?.to_le_bytes();
+    let yes = address(replays.yes.thunk)?.to_le_bytes();
     image.check(&[
         (spot.run, spot.bytes),
         (replays.save, &replays.save_bytes),
         (replays.asking, &replays.asking_bytes),
         (replays.length, &replays.length_bytes),
+        (replays.free_roam_answer, &no),
+        (replays.no.thunk, &replays.no.thunk_bytes),
+        (replays.no.code, &replays.no.code_bytes),
+        (replays.yes.thunk, &replays.yes.thunk_bytes),
+        (replays.yes.code, &replays.yes.code_bytes),
     ])?;
-    let address = |rva| image.address(rva).ok_or(PatchError::OutOfReach);
     let step = address(spot.thunk)?;
     let save = address(replays.save)?;
     // SAFETY: the thunk goes to the step of the platform object, and the bytes checked around its call show the object in rcx and the frame in rdx.
@@ -114,6 +124,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         .checked_add(spot.call_at)
         .ok_or(PatchError::OutOfReach)?;
     redirect_call(image, call, spot.thunk, cave.address())?;
+    overwrite(image, replays.free_roam_answer, &no, &yes)?;
     Ok(())
 }
 

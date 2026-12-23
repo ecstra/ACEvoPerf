@@ -1,8 +1,8 @@
 //! The testbench, which plays the same drive back in the game for each
-//! version of the mod. The game records every drive, free roam's too, and
-//! leaves only the button away there, so a key asks it for the save. Only the
-//! entry crate depends on this one, behind its `diag` feature, so a player
-//! build never carries it.
+//! version of the mod. It has the game record free roam as it records the
+//! other modes, and a key asks for the save, since free roam has no button
+//! for it. Only the entry crate depends on this one, behind its `diag`
+//! feature, so a player build never carries it.
 
 pub mod save_key;
 
@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Recording, Wish};
-use acevo_hook::window::{self, Key};
+use acevo_hook::window::{self, Key, Sound};
 
 use crate::save_key::{News, SaveKey};
 
@@ -29,7 +29,9 @@ static KEY: Mutex<SaveKey> = Mutex::new(SaveKey::new());
 pub fn install() {
     match replays::install(step) {
         Ok(()) => {
-            LOG.info("Ctrl+Shift+F9 has the game save this drive as a replay, in free roam too");
+            LOG.info(
+                "the game records free roam too, and Ctrl+Shift+F9 has it save the drive as a replay",
+            );
         }
         Err(error) => LOG.warning(&format!("{error}, so no drive can be saved")),
     }
@@ -46,8 +48,20 @@ fn step(recording: &Recording) -> Wish {
     drop(key);
     if let Some(news) = news {
         tell(news);
+        if let Some(sound) = sound(news) {
+            window::play(sound);
+        }
     }
     wish
+}
+
+/// What the driver hears of it, since nothing on the screen shows it.
+fn sound(news: News) -> Option<Sound> {
+    match news {
+        News::TakenUp => Some(Sound::Done),
+        News::NothingRecorded | News::TakenBack => Some(Sound::Refused),
+        News::Asked { .. } | News::AlreadyAsked => None,
+    }
 }
 
 fn tell(news: News) {

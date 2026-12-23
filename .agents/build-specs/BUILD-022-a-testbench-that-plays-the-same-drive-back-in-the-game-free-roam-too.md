@@ -42,7 +42,7 @@ The owner drives once. After that every version of the mod is played the same dr
 
 ## Decisions
 
-- **Is this the best method?** The game records every free roam drive already and only leaves the button away, read from the 0.10.2 exe and written up in `docs/systems/replays.md`. So the drive comes back through the game's own way, with the car in the picture, and the world loads and draws as in play. Nothing has to be steered by the mod.
+- **Is this the best method?** The game has a recorder in every mode and asks each whether to start it, and free roam's answer is a plain no, read from the 0.10.2 exe and written up in `docs/systems/replays.md`. The test build has free roam give the answer the other modes give by default. So the drive comes back through the game's own way, with the car in the picture, and the world loads and draws as in play. Nothing has to be steered by the mod.
 - A camera path of the mod's own was weighed. It needs the camera taken over every frame, has no car and no traffic in the picture, and is the way to go only if the game's replay fails in free roam.
 - Keeping every frame as a capture was weighed. One is 1.1 to 1.5 GB, so eight minutes would be about 19 TB, and none of the mod's work on the processor would run.
 - GFXReconstruct, which records all a game sends to the graphics card, was weighed. Its guide says it could not fully support DirectStorage, and it has the same blind spot.
@@ -60,6 +60,9 @@ The owner drives once. After that every version of the mod is played the same dr
 - Two passes of one version and one of an older version over the same drive, where the known gain of the newer one shows.
 
 ## Changes
+
+- 2026-12-23, the first launch, a development build of 25c6286. The key was heard and no save was asked for, since the recorder held nothing. The plan had free roam recorded already, which was wrong. The recorder is made there and never started, since free roam's mode says no to being recorded. The test build now points that one answer at the default yes, and the game starts and stops the recording by itself.
+- A sound tells the driver whether the save went through, since nothing on the screen does and the first launch left the owner guessing.
 
 ## Steps
 

@@ -71,6 +71,21 @@ pub struct Replays {
     /// `vmovsd xmm0,[rcx+..]`, `vsubsd xmm2,xmm0,[rcx+..]`.
     pub length: usize,
     pub length_bytes: [u8; 27],
+    /// The entry in the free roam mode's table of functions that says whether
+    /// the mode is recorded. It goes to `no`, and that of a mode which says
+    /// nothing of its own goes to `yes`.
+    pub free_roam_answer: usize,
+    pub no: Answer,
+    pub yes: Answer,
+}
+
+/// A function of the game's that only answers yes or no.
+pub struct Answer {
+    /// The thunk to it and the jump that stands there.
+    pub thunk: usize,
+    pub thunk_bytes: [u8; 5],
+    pub code: usize,
+    pub code_bytes: [u8; 3],
 }
 
 /// The loads of the ground's textures, which start with no look at the
@@ -358,6 +373,19 @@ pub const V0_10_2: Build = Build {
             0x48, 0x8B, 0x87, 0xC8, 0x11, 0x00, 0x00, 0x48, 0x8B, 0x88, 0xC8, 0x03, 0x00, 0x00,
             0xC5, 0xFB, 0x10, 0x41, 0x18, 0xC5, 0xFB, 0x5C, 0x91, 0x00, 0x06, 0x00, 0x00,
         ],
+        free_roam_answer: 0x356_FAF8,
+        no: Answer {
+            thunk: 0x19_3837,
+            thunk_bytes: [0xE9, 0xD4, 0x3B, 0x32, 0x01],
+            code: 0x14B_7410,
+            code_bytes: [0x32, 0xC0, 0xC3], // xor al,al; ret
+        },
+        yes: Answer {
+            thunk: 0x1B_E604,
+            thunk_bytes: [0xE9, 0xB7, 0xAF, 0x15, 0x01],
+            code: 0x131_95C0,
+            code_bytes: [0xB0, 0x01, 0xC3], // mov al,1; ret
+        },
     }),
 };
 
@@ -565,6 +593,13 @@ mod tests {
             assert_eq!(displacement(length, 10), layout::WORLD_RECORDER);
             assert_eq!(usize::from(length[18]), layout::RECORDER_LAST);
             assert_eq!(displacement(length, 23), layout::RECORDER_FIRST);
+            for answer in [&replays.no, &replays.yes] {
+                assert_eq!(answer.thunk_bytes[0], 0xE9);
+                let code = answer.thunk + 5 + displacement(&answer.thunk_bytes, 1);
+                assert_eq!(code, answer.code);
+            }
+            assert_eq!(replays.no.code_bytes, [0x32, 0xC0, 0xC3]);
+            assert_eq!(replays.yes.code_bytes, [0xB0, 0x01, 0xC3]);
         }
     }
 
