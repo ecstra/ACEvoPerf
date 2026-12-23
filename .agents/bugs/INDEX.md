@@ -15,7 +15,7 @@ Built by the brain tool from the folder it lists.
 
 ### breaks
 
-- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), twice the driver reported a shader reading memory that was gone, both times as the game let go of textures, once in free roam and once on a jump in a replay, and whether the game or the mod is behind it is open
+- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), four times the driver reported a shader reading memory that was gone, each time as the game let go of a lot, with the mod's fixes and without, so it is most likely the game's own
 
 ### bug
 
@@ -30,6 +30,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 - [BUG-014](BUG-014-a-replay-slows-down-as-the-crowd-comes-into-view.md), at the Red Bull Ring a replay fell from about 90 fps to 34 while the people at the start were in view, all of it graphics card time in the depth and the main pass
 - [BUG-016](BUG-016-the-game-ends-with-ran-out-of-jobs-when-a-replay-is-jumped-about-in-too-fast.md), each jump in a free roam replay queues thousands of loads, and jumps quicker than they are done fill the game's fixed list of jobs, which ends the game, with and without the mod's fixes
+- [BUG-017](BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md), in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
 
 ## Fixed
 

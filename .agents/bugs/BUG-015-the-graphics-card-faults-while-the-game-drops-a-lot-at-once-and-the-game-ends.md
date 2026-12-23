@@ -1,7 +1,7 @@
 ---
 name: BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends
 kind: bug
-description: twice the driver reported a shader reading memory that was gone, both times as the game let go of textures, once in free roam and once on a jump in a replay, and whether the game or the mod is behind it is open
+description: four times the driver reported a shader reading memory that was gone, each time as the game let go of a lot, with the mod's fixes and without, so it is most likely the game's own
 updated: 2026-12-23
 links: [build-specs/BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md, docs/systems/replays.md]
 author: ecstra
@@ -33,10 +33,39 @@ Both on 0.10.2 with a development build that has every fix on. The driver, `nvld
 
 **None of the five fixes**, since it comes with all of them left out. Most likely the game's own, and not proven down to the line.
 
-- **Something is freed while a frame that uses it is still being drawn.** Each fault came as the game let go of a lot, which speaks for it. Where the game frees textures, meshes and descriptors, and how many frames it waits first, is the next thing to read.
+- **A frame is drawn with something the game has already let go of.** Each fault came as the game let go of a lot, which speaks for it. The simple form of it, that the game frees too early, was read for on 2026-12-23 and not found, see below. What is left is a frame that still names a thing from an older one.
 - The development build's own tools were on in all four, the GPU timer above all, and the wait watch of `acevo-tile-wait`, which no launch leaves out. Neither runs a shader or frees anything the game draws with. One launch of the jump test without them would close that gap.
 - A driver fault.
 
 The card's settings are ruled out. The owner put the first one down to an undervolt, and the third came without one, over the whole chip at once.
 
 The jump test proves a fix, once there is one. It took 145 jumps for two faults, so about one in 70. At that rate 300 jumps, ten rounds and about 17 minutes, come through clean by luck less than 2 times in 100.
+
+## What the game's code does when it lets go
+
+Read on 2026-12-23 in the exe of 0.10.2, stamp 0x6b22c5e3. Addresses are RVAs. It is reading alone, nothing here was watched in a running game.
+
+- **The wait is right.** The start of a frame, `0x1F1C0D0`, waits until the card is done with the frame before the last, and only then frees, in `0x1EA0F10`. What is let go of during one frame is freed at the start of the second frame after it, by `0x1EA3B90`, from a list with three places. By then the card is done with the frame that let go of it.
+- **What goes through that list:** textures, buffers, meshes, texture tiles and the numbers shaders find them by. The code that takes a buffer or a mesh apart hands it to the list each time it was looked at. Not every one of the 39 callers of the last step, `0x206D000`, was read.
+- **One kind waits a frame less.** The memory that holds where each object stands, 384 MB with 256 MB behind it, and the memory that holds the materials' values have a list of their own with two places, `0x20AC9B0` in and `0x20AABA0` out. That memory is handed out again at the start of the next frame, while the card may still draw the last one. It looks wrong and is safe as far as read, since the new values are copied and the memory is moved on the card's one drawing queue, which finishes the last frame first.
+- **The copies keep their order.** The waiting copies are sorted by place before they go out, `0x20ABB40`, with a sort that keeps equal ones in order, so a newer value is never lost to an older one.
+- **How a stale number would fault.** The shaders of the main pass find textures and some buffers through numbers held in the material's and the object's values. A number that is only checked to be below 131,072 and names a thing already freed makes the shader read memory that is gone. The values that hold them were not watched, so whether that happens is open.
+
+The game's own report cannot name the address. It prints `DRED Page fault Virtual Address: 0` and an empty list of freed things in all three reports that have the part. The game's switch for NVIDIA's crash tool, `dx12_nv_aftermath`, is there, but this build logs `GPU crash guard not available` and holds no trace of the tool's library.
+
+## The next step, and why it is the best one
+
+NVIDIA's Nsight Aftermath Monitor, part of Nsight Graphics, writes a crash dump for a game that has no support for it. With resource tracking on, the driver records the address of the fault, the size and format of what was there and whether it was already deleted, and the dump names the shader by its hash. That is from NVIDIA's guide to the monitor, read on 2026-12-23, and the reference machine's driver, 621.47, is new enough for all of it. Nothing of it was tried yet.
+
+- **Holding everything back some frames longer** was the first idea. If the faults stopped, it would not say what was wrong, only that waiting hides it, and it would cost video memory on a card that has none to spare. It stays the way to test a cause once the dump names one.
+- **More reading** has no end in sight, since the stale number may sit in any of the scene's own tables.
+- **The weakest point** is that the tracking slows the driver, which may move the timing so far that the fault stays away. The jump test shows that within about 17 minutes. Whether the monitor gets on with the game's own crash report, which is always on, NVIDIA's guide does not say.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | Read how the game lets go of memory and how long it waits | | agent | done |
+| 2 | The jump test once under NVIDIA's monitor, on the owner's word to install it | | owner | pending |
+| 3 | The cause from the dump, with a fix spec or a note that it is the game's to fix | | agent | pending |
+| 4 | 300 clean jumps with the fix | | owner | pending |
