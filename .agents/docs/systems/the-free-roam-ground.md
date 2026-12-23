@@ -20,6 +20,19 @@ Read on 2026-12-22 from the 0.10.2 exe, stamp `0x6B22C5E3`, and its package. Onl
 - The vertex shader takes each corner's height from exactly one texel of the tile's own level, with no smoothing and no blending into the next level. It reads neither the instance's height nor its vertical scale, so both can carry the real lowest point and range for the culling alone.
 - The mod's `acevo-ground` stands at that call through `ground_tiles` in `acevo-hook`. It writes the lowest point less a metre into the tile's height, and the range with a metre more on either side, over 1,000, into its vertical scale.
 
+## How it picks a piece and its detail
+
+Read on 2026-12-23 from the same exe and from the shaders of the captured frames.
+
+- `0xC9E900` goes from the finest level to the coarsest, 10 by 10 pieces a level around the camera. The finest pieces are 32 m wide, so they reach about 160 m.
+- For each piece it asks at `0xC9FB93` through `0x1EA4B30` which level of the square's heights is loaded, and at `0xC9FC23` the same for the square's picture. A piece whose level is not there is skipped.
+- **A drawn piece marks the place of its coarser piece as covered**, and the coarser one is then skipped. So where one of four finer pieces is drawn and another is not, a hole is left. The game never meets that, since the four always lie in one square and a level is loaded for a whole square.
+- Only the ground's two vertex shaders read the heights. They take the level from the low byte of the instance's 16 bits, and read from one texel before to two past each corner.
+- Each texture has six views, one for each of its five levels to start at and one that follows the loaded level. The ground's shaders always get the one that starts at the finest, so its level numbers are those of the file.
+- The game leaves these textures in the common state and writes no barrier for them.
+- `0x1EA7790` loads a level. It takes a list of blocks from the pool at `0x1EA02D0`, maps them one by one and reads the whole level from the file.
+- In the captured frame the 100 finest pieces read 49 of the 1,156 blocks of their level. Over random places the two finest levels need 7.6 MB on average and 10.2 at most, and the game loads 127 MB on average and 361 at most.
+
 ## Why it is never hidden
 
 - `0x212A650` fills the entry the culling shader reads. At `0x212A9D0` it compares the mesh's kind with 5, which the constructor gives the terrain alone, and writes zero for may be hidden. Every other mesh takes a flag of its own there, which the terrain's constructor sets too.
