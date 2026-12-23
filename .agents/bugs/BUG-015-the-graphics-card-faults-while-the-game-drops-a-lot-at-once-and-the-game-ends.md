@@ -24,6 +24,7 @@ Both on 0.10.2 with a development build that has every fix on. The driver, `nvld
 - 2026-12-23, 10:06:33, session `replay-2-20261223`, on GPC 1, TPC 4, SM 0, the second in which the owner jumped to another place in a free roam replay. The texture pool fell from 19,876 to 17,230 tiles within a quarter second, 165 MB let go at once. The game's report is missing this time, since a loading thread met the lost card first.
 - No load was cancelled by the mod in either, no pool was made anew, and the ground had waited for room 2 and 6 times.
 - The second drive of 2026-12-22, seven minutes with the same build, had no fault, and neither had the drives before BUILD-020.
+- 2026-12-23, 10:14 to 10:18, session `crash-a-no-fixes-20261223`, the same replay with every fix left out. No graphics card fault, through more jumps than the session before, 22 bursts of new loads against 15. The largest amount of texture memory let go at once in the replay was 95 MB, where the fault had come at 165. The launch ended in another crash of the game's own, BUG-016, brought on by jumping faster than the game can load. So it says nothing for sure. It leans towards one of the fixes, and one launch each is too little to blame them.
 - The driver named the same kind of fault on 2026-09-13, and another kind on 2026-08-01 and 2026-10-17. Which program ran then is not known.
 
 ## Cause
@@ -34,4 +35,4 @@ Open. Three are left.
 - **The card's settings.** The owner put the first one down to an undervolt. Four earlier faults had hit GPC 1, SM 1, and this one hit SM 0 with the core back at its usual limit, so that explanation is weaker now. The memory ran 300 MHz over stock both times.
 - A driver fault.
 
-The replay is the way to tell, since a jump brings it on. The same jumps with every fix left out through `acevo_leave_out.txt`, on a card at stock, say whether it is the game. If they do not fault, the fixes come back one by one.
+The replay is the way to tell, since a jump brings it on. Jumps by hand are never the same twice and can outrun the game, so the test build makes them itself, the same places at the same pace, with the fixes on and with them left out through `acevo_leave_out.txt`. The card runs at stock for both. If only the launches with the fixes fault, they come back one by one.

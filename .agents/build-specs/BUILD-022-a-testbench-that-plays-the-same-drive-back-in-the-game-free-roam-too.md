@@ -65,7 +65,8 @@ The owner drives once. After that every version of the mod is played the same dr
 - 2026-12-23, the second launch, a development build of 5ae4b13, session `replay-2-20261223`. **A free roam replay saves, loads and plays**, 202 s in a file of 0.6 MB, with the car on its route and other cars on the road. It ran at 77.5 fps where the drive itself ran at 66.4, so passes are held against other passes and never against a drive.
 - The world is not whole when a replay starts, for about 7 s here, and after a jump for up to 39 s. So a pass never jumps, and it waits at the start until no load is open.
 - Jumping about in the replay ended in a graphics card fault, which is BUG-015. The testbench can bring it on at will, so it is settled before the comparison is built.
-- The replay's file names no car but the player's, and the game's log shows no traffic started in it. Whether the other cars move, and are the same in each pass, is still to be seen.
+- **The traffic is not part of the replay.** The game makes it up anew for each play, and it goes on while the replay is paused or runs backwards. So two passes never show the same cars. Passes that are compared are played with traffic set to off where the replay follows that setting, and otherwise the allowance from two passes of one version has to cover it.
+- Before the comparison comes a jump test. The testbench jumps to the same places of the replay at the same pace and waits for the loads to be done in between, through the game's own function for it. Jumps by hand cannot settle BUG-015, since they differ each time and outran the game in the third launch, BUG-016.
 - A sound tells the driver whether the save went through, since nothing on the screen does and the first launch left the owner guessing.
 
 ## Steps
@@ -80,4 +81,5 @@ The owner drives once. After that every version of the mod is played the same dr
 | 6 | The docs, TODO-013 and the rule | | agent | pending |
 | 7 | The gates green | | agent | pending |
 | 8 | The owner's three passes | | agent | pending |
+| 9 | The jump test for BUG-015, before step 3, the same jumps with and without the fixes | | agent | pending |
 

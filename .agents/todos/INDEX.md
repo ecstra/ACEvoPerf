@@ -2,7 +2,7 @@
 name: todos-index
 kind: doc
 description: the work tracker's index, open items first
-updated: 2026-12-22
+updated: 2026-12-23
 links: [INDEX.md]
 ---
 
@@ -21,6 +21,10 @@ Built by the brain tool from the folder it lists.
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
+
+### render
+
+- [TODO-015](TODO-015-see-whether-buildings-in-free-roam-are-drawn-as-doubled-shells.md), the owner saw the shell of a building behind the building while it loaded, and a hidden second shell drawn every frame would be work saved for the stable 80 fps
 
 ### tooling
 
