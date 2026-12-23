@@ -32,7 +32,15 @@ Two drives by hand never match, so a comparison today says little about the pict
 - Captured frames played back through PIX's export are the same to the pixel every time, and the culling shader in them can be swapped. Two frames are in hand, both parked. They show no motion, no DLSS and nothing the processor's side of the mod does.
 - The game saves and loads replays, with a jump to a time and a slower or faster play. Its replay controllers are for the instant race, the hot stint and the time attack. None was found for free roam.
 - Wind, clouds and traffic move on their own, so two live runs differ even without the mod. A comparison needs the difference between two runs of the same build as its allowance.
-- GFXReconstruct records everything a D3D12 game sends to the graphics card. Nothing found says whether it takes DirectStorage and reserved textures, which this game is built on.
+- GFXReconstruct records everything a D3D12 game sends to the graphics card, for as long as the game runs. Its own guide says on DirectStorage that "GFXR could not fully support the feature", https://github.com/LunarG/gfxreconstruct/blob/dev/USAGE_desktop_D3D12.md, and this game is built on it. It gives no figure for the size of a recording. It would also play back fixed commands, so nothing the processor's side of the mod does would run.
+
+The owner asked again on 2026-12-23, "I meant that you would record a video playback instead of just one frame", and whether a whole drive would then be the same to the pixel for each change. What was found that day.
+
+- One captured frame is 1.1 to 1.5 GB, since each holds what is in video memory. Eight minutes at 30 frames a second would be about 19 TB, so single captures are no way to keep a drive.
+- The game's own replays keep where the cars were and not the picture. The files in its `Replay` folder are 0.6 to 46 MB. None there is from free roam.
+- A camera path of 60 places a second for eight minutes would be about 2 MB.
+- A drive played back in the live game is never the same to the pixel. The same build is played twice first, and only what differs by more than those two do counts. The captured frames stay for the check to the pixel.
+- The exe has a free camera, `CameraFree`. Whether the mod can lead it along a path in free roam, and whether the world loads around it, is not checked yet.
 
 ## Done when
 
