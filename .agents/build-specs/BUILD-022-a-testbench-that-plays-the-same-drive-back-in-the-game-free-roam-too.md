@@ -68,6 +68,7 @@ The owner drives once. After that every version of the mod is played the same dr
 - **The traffic is not part of the replay.** The game makes it up anew for each play, and it goes on while the replay is paused or runs backwards. So two passes never show the same cars. Passes that are compared are played with traffic set to off where the replay follows that setting, and otherwise the allowance from two passes of one version has to cover it.
 - Before the comparison comes a jump test. The testbench jumps to the same places of the replay at the same pace and waits for the loads to be done in between, through the game's own function for it. Jumps by hand cannot settle BUG-015, since they differ each time and outran the game in the third launch, BUG-016.
 - A sound tells the driver whether the save went through, since nothing on the screen does and the first launch left the owner guessing.
+- 2026-12-23, the save key and the jump test merged into 0.5 on the owner's word, before the comparison, since the fix for BUG-015 needs the jump test. Steps 3 to 8 go on in a branch of their own after it.
 
 ## Steps
 

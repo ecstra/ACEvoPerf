@@ -6,7 +6,7 @@ updated: 2026-12-23
 links: [bugs/BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md, bugs/BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/empty-the-entry-of-a-deleted-texture
 born: 2026-12-23
 ---
