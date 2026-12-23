@@ -381,6 +381,15 @@ mod tests {
         }
     }
 
+    /// Launches of two builds are only alike while the places never change,
+    /// so the first ones are held to their numbers.
+    #[test]
+    fn the_first_places_stay_where_they_are() {
+        for (jump, share) in [(0, 0.440_263), (1, 0.180_526), (2, 0.600_789)] {
+            assert!((place(jump) - share).abs() < 1e-5, "jump {jump}");
+        }
+    }
+
     #[test]
     fn the_places_are_the_same_each_time_and_far_from_the_last() {
         let places: Vec<f64> = (0..JUMPS).map(place).collect();
