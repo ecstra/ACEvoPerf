@@ -5,7 +5,7 @@ use std::ptr;
 use acevo_sys::win32::{
     BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
     GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
-    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F9, VK_SHIFT,
+    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F8, VK_F9, VK_SHIFT,
 };
 
 use crate::guard::guard;
@@ -16,6 +16,7 @@ use crate::process;
 pub enum Key {
     Control,
     Shift,
+    F8,
     F9,
 }
 
@@ -24,6 +25,7 @@ impl Key {
         match self {
             Key::Control => VK_CONTROL,
             Key::Shift => VK_SHIFT,
+            Key::F8 => VK_F8,
             Key::F9 => VK_F9,
         }
     }

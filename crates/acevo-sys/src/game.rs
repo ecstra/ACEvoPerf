@@ -77,7 +77,29 @@ pub struct Replays {
     pub free_roam_answer: usize,
     pub no: Answer,
     pub yes: Answer,
+    /// The thunk to the jump to a moment of a replay, which takes the replay
+    /// in `rcx` and the seconds from its start in `xmm1`, and the jump that
+    /// stands there.
+    pub jump: usize,
+    pub jump_bytes: [u8; 5],
+    /// Where the game's bar looks for the replay before it jumps, with the
+    /// platform object `PLATFORM_IN_CLIENT` into what `r14` holds,
+    /// `mov rcx,[r14+..]`, `test rcx,rcx`, `je`, `cmp byte ptr [rcx+..],0`,
+    /// `je`.
+    pub bar: usize,
+    pub bar_bytes: [u8; 21],
+    /// Where the jump sets the moment, `vmovsd xmm4,[rdi+..]`, the start,
+    /// `vcvtss2sd xmm0,xmm6,xmm6`, `vaddsd xmm0,xmm0,[rdi+..]`, the offset,
+    /// `vaddsd xmm1,xmm0,xmm4`, `vmovsd [rdi+..],xmm1`.
+    pub moment: usize,
+    pub moment_bytes: [u8; 32],
+    /// Where the playing sees that it is over, `vcomisd xmm2,[rcx+..]`.
+    pub over: usize,
+    pub over_bytes: [u8; 8],
 }
+
+/// Where the platform object lies in the object the game's bar finds it from.
+pub const PLATFORM_IN_CLIENT: usize = 0xB0;
 
 /// A function of the game's that only answers yes or no.
 pub struct Answer {
@@ -386,6 +408,21 @@ pub const V0_10_2: Build = Build {
             code: 0x131_95C0,
             code_bytes: [0xB0, 0x01, 0xC3], // mov al,1; ret
         },
+        jump: 0xD_DBE0,
+        jump_bytes: [0xE9, 0x0B, 0x93, 0x26, 0x01],
+        bar: 0x7D_7D79,
+        bar_bytes: [
+            0x49, 0x8B, 0x8E, 0x78, 0x02, 0x00, 0x00, 0x48, 0x85, 0xC9, 0x74, 0x56, 0x80, 0xB9,
+            0xA0, 0x19, 0x00, 0x00, 0x00, 0x74, 0x4D,
+        ],
+        moment: 0x134_6FF3,
+        moment_bytes: [
+            0xC5, 0xFB, 0x10, 0xA7, 0xC8, 0x18, 0x00, 0x00, 0xC5, 0xCA, 0x5A, 0xC6, 0xC5, 0xFB,
+            0x58, 0x87, 0xB8, 0x18, 0x00, 0x00, 0xC5, 0xFB, 0x58, 0xCC, 0xC5, 0xFB, 0x11, 0x8F,
+            0xB0, 0x18, 0x00, 0x00,
+        ],
+        over: 0x133_8F62,
+        over_bytes: [0xC5, 0xF9, 0x2F, 0x91, 0xC0, 0x18, 0x00, 0x00],
     }),
 };
 
@@ -472,6 +509,18 @@ pub mod layout {
     /// an `f64`.
     pub const RECORDER_FIRST: usize = 0x600;
     pub const RECORDER_LAST: usize = 0x18;
+
+    /// In the platform object, the pointer to the replay it plays, and in
+    /// that whether it plays, a byte.
+    pub const PLATFORM_REPLAY: usize = 0x1C8;
+    pub const REPLAY_PLAYING: usize = 0x19A0;
+
+    /// In a replay, the moment it stands at, its start, its end and what is
+    /// added to a moment the player asks for, all in seconds as an `f64`.
+    pub const REPLAY_AT: usize = 0x18B0;
+    pub const REPLAY_OFFSET: usize = 0x18B8;
+    pub const REPLAY_END: usize = 0x18C0;
+    pub const REPLAY_START: usize = 0x18C8;
 }
 
 #[cfg(test)]
@@ -600,6 +649,28 @@ mod tests {
             }
             assert_eq!(replays.no.code_bytes, [0x32, 0xC0, 0xC3]);
             assert_eq!(replays.yes.code_bytes, [0xB0, 0x01, 0xC3]);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_jump_in_a_replay_name_the_places_the_mod_reads() {
+        for replays in BUILDS.iter().filter_map(|build| build.replays.as_ref()) {
+            // the thunk jumps to the start of the jump, and the setting of the moment follows 0x103 bytes into it
+            assert_eq!(replays.jump_bytes[0], 0xE9);
+            let jump = replays.jump + 5 + displacement(&replays.jump_bytes, 1);
+            assert_eq!(jump, 0x134_6EF0);
+            assert_eq!(replays.moment - jump, 0x103);
+            let bar = &replays.bar_bytes;
+            assert_eq!(
+                displacement(bar, 3),
+                PLATFORM_IN_CLIENT + layout::PLATFORM_REPLAY
+            );
+            assert_eq!(displacement(bar, 14), layout::REPLAY_PLAYING);
+            let moment = &replays.moment_bytes;
+            assert_eq!(displacement(moment, 4), layout::REPLAY_START);
+            assert_eq!(displacement(moment, 16), layout::REPLAY_OFFSET);
+            assert_eq!(displacement(moment, 28), layout::REPLAY_AT);
+            assert_eq!(displacement(&replays.over_bytes, 4), layout::REPLAY_END);
         }
     }
 

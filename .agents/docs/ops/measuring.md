@@ -31,6 +31,12 @@ How to record a run with the development build and PresentMon, so frame times an
 - The file goes to `Replay\Temp` under the game's folder in Saved Games and shows in the game's replay menu under Auto saved. It carries the driver's name and Steam number, so a copy lives in `logs/` alone.
 - A free roam replay starts before the world is whole, and a jump in it loads much of the world anew, for up to 39 s. So a measured pass runs from the start without a jump. `docs/systems/replays.md` says what else is known.
 
+## The jump test
+
+- In a replay, Ctrl+Shift+F8 has a development build jump about in it by itself, 30 jumps to the same places at the same pace, and the same keys stop it. It is there to bring on BUG-015 with the fixes and with them left out.
+- A jump waits until the world around the last one is loaded, which it takes from the open loads, 45 s at most. Every third follows the one before it after 0.8 s.
+- Each jump has a line in the mod's log before it is made, so after a crash the last line names the one it came with. Windows' information sound marks the start and the end, the error sound that no replay was playing or the test was stopped.
+
 ## acevo_diag.csv
 
 - Four rows a second, from a thread of the mod's own.

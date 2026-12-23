@@ -2,9 +2,10 @@
 //! each mode whether it is recorded, and free roam alone among the ones a
 //! player drives in says no. Here it answers as a mode does that says nothing
 //! of its own, so the game records it too. A feature is told each frame what
-//! is recorded and may have the game save it, through the function the game's
-//! own button calls.
+//! is recorded and what is played, and may have the game save the one or
+//! jump in the other, through the functions the game's own buttons call.
 
+mod playing;
 mod recording;
 
 use std::sync::OnceLock;
@@ -15,21 +16,24 @@ use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 use crate::process;
 
+pub use playing::Playing;
 pub use recording::Recording;
 
-/// What a feature wants done with the recording.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a feature wants done with the recording or the replay.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Wish {
     Nothing,
     /// The game saves what it recorded, under a name it makes up itself.
     Save,
     /// The game forgets a save it has not done yet.
     TakeBack,
+    /// The replay that plays jumps to this second of it.
+    JumpTo(f32),
 }
 
 /// What a feature wants, asked once a frame on the game's own thread, so it
 /// answers at once.
-pub type Policy = fn(&Recording) -> Wish;
+pub type Policy = fn(&Recording, Option<Playing>) -> Wish;
 
 /// The game's step of its platform object. It may throw, and an exception of
 /// its own passes through the mod's frame to the game's handler.
@@ -37,6 +41,9 @@ type Step = unsafe extern "system-unwind" fn(platform: usize, frame: usize) -> u
 
 /// The game's asking for a save.
 type Save = unsafe extern "system-unwind" fn(platform: usize, name: *mut GameString);
+
+/// The game's jump to a second of a replay, which answers whether it did.
+type Jump = unsafe extern "system-unwind" fn(replay: usize, seconds: f32) -> u8;
 
 /// A string as the game's C++ library lays it out. One of up to 15
 /// characters lies in the object itself, so the game has nothing to free
@@ -59,6 +66,7 @@ impl GameString {
 struct Installed {
     step: Step,
     save: Save,
+    jump: Jump,
     policy: Policy,
 }
 
@@ -106,14 +114,27 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (replays.no.code, &replays.no.code_bytes),
         (replays.yes.thunk, &replays.yes.thunk_bytes),
         (replays.yes.code, &replays.yes.code_bytes),
+        (replays.jump, &replays.jump_bytes),
+        (replays.bar, &replays.bar_bytes),
+        (replays.moment, &replays.moment_bytes),
+        (replays.over, &replays.over_bytes),
     ])?;
     let step = address(spot.thunk)?;
     let save = address(replays.save)?;
+    let jump = address(replays.jump)?;
     // SAFETY: the thunk goes to the step of the platform object, and the bytes checked around its call show the object in rcx and the frame in rdx.
     let step = unsafe { std::mem::transmute::<usize, Step>(step) };
     // SAFETY: the thunk goes to the function that asks for a save, which takes the platform object in rcx and the name in rdx, as the checked bytes behind it show.
     let save = unsafe { std::mem::transmute::<usize, Save>(save) };
-    if INSTALLED.set(Installed { step, save, policy }).is_err() {
+    // SAFETY: the thunk goes to the jump of a replay, which takes the replay in rcx and the seconds in xmm1, as the checked bytes behind it and before the bar's call show.
+    let jump = unsafe { std::mem::transmute::<usize, Jump>(jump) };
+    let installed = Installed {
+        step,
+        save,
+        jump,
+        policy,
+    };
+    if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
     let cave = Cave::reserve(image, code::JUMP_LEN)?;
@@ -133,7 +154,7 @@ unsafe extern "system-unwind" fn on_step(platform: usize, frame: usize) -> usize
         return 0;
     };
     match guard(Wish::Nothing, || {
-        (installed.policy)(&Recording::read(platform))
+        (installed.policy)(&Recording::read(platform), Playing::read(platform))
     }) {
         Wish::Nothing => {}
         Wish::Save => {
@@ -144,6 +165,12 @@ unsafe extern "system-unwind" fn on_step(platform: usize, frame: usize) -> usize
         Wish::TakeBack => {
             if let Some(asked) = platform.checked_add(layout::PLATFORM_SAVE_ASKED) {
                 process::write_memory(asked, &[0]);
+            }
+        }
+        Wish::JumpTo(seconds) => {
+            if let Some(replay) = playing::replay(platform) {
+                // SAFETY: the game's own function with the replay its platform object plays right now, on the thread its bar jumps from.
+                unsafe { (installed.jump)(replay, seconds) };
             }
         }
     }
