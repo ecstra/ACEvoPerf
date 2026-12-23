@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-22
+updated: 2026-12-23
 links: []
 author: ecstra
 editor: ecstra
@@ -36,6 +36,18 @@ How to record a run with the development build and PresentMon, so frame times an
 - In a replay, Ctrl+Shift+F8 has a development build jump about in it by itself, 30 jumps to the same places at the same pace, and the same keys stop it. It is there to bring on BUG-015 with the fixes and with them left out.
 - A jump waits until the world around the last one is loaded, which it takes from the open loads, 45 s at most. Every third follows the one before it after 0.8 s.
 - Each jump has a line in the mod's log before it is made, so after a crash the last line names the one it came with. Windows' information sound marks the start and the end, the error sound that no replay was playing or the test was stopped.
+
+## A crash dump of the graphics card
+
+NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card faults, for a game that has no support for it. The dump names the address, every texture that lived there with the times it was made and deleted, and the shader. Used on 2026-12-23 with version 2026.4.1 and driver 621.47.
+
+- The driver has to track the game, and it reads that as the game starts. `nv-aftermath-control.exe` sets it for a list of programs and needs an administrator. **It cannot take this game and does not say so**, since NVIDIA ships a driver profile for the game and a program fits in one profile only.
+- So the two settings the tool uses, `0x110992` with 1 for on and `0x110993` with 0xE for resource tracking and shader debug data, went onto the game's own profile through NVIDIA's driver settings interface. Both come off again afterwards, since the tracking slows the game.
+- No sign of it shows before a crash. What proves it is the text `Initialize AftermathManager, flags=0x0000000e` in the running game's memory. The list tool's `--print` does not prove it.
+- `nv-aftermath-monitor.exe --crashdump-dir <folder> --debuginfo-dir <folder>` runs beside the game. The card stands still for some seconds, then the dump is there, and a window offers to open it.
+- `nv-aftermath-format.exe` prints a dump as text. `GFSDK_Aftermath_GetShaderHash` in the library beside it gives the hash of a shader file, so hashing every shader in the exe finds the one a dump names.
+- The ticks in a dump are Windows' own milliseconds since it started, so one reading of the clock and the tick count together turns them into times of day.
+- A dump stays in `logs/` like every other session file.
 
 ## acevo_diag.csv
 

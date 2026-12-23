@@ -15,7 +15,7 @@ Built by the brain tool from the folder it lists.
 
 ### breaks
 
-- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), four times the driver reported a shader reading memory that was gone, each time as the game let go of a lot, with the mod's fixes and without, so it is most likely the game's own
+- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), five times the graphics card faulted as the game jumped or let go of a lot, and a crash dump shows the ground being drawn with a texture that was deleted over a second before
 
 ### bug
 
