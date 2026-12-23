@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-021](BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md), the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
+- [BUILD-023](BUILD-023-a-deleted-texture-leaves-an-empty-entry-behind-so-the-graphics-card-no-longer-crashes.md), the mod empties a texture's entry in the card's list as the game takes its number back, so a stale number reads black in place of a crash, and a development build finds who holds the stale number
 
 ## Acked
 

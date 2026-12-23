@@ -38,7 +38,7 @@ Both on 0.10.2 with a development build that has every fix on. The driver, `nvld
 - The shader is the ground's own pixel shader, at RVA `0x3b24f90` in the exe, found by NVIDIA's hash of it. It failed at the place where it reads a ground material's roughness texture.
 - The address was `0x135cbf2000`. The dump lists nine small textures that had the 64 KB around it one after the other. The last before the fault was deleted at 21:19:43.686 and the next was made at 21:19:45.921. The card finished its last good frame at 21:19:44.883 and faulted in the one after, so for 1.2 s nothing had been there.
 - **The texture was never the ground's.** The nine are 256, 128 and 64 texels wide. The ground has 35 materials, and in a healthy frame, the capture of 2026-12-22, each of their roughness textures is 512 texels or wider. So the ground followed a number that led to another object's texture.
-- A shader finds a texture by its number in one long list. The game hands a number back when its texture is deleted, and by the code read so far it leaves the old entry standing. Whoever still uses the number then reads memory that is gone, which a card answers with a fault. An emptied entry would read as black.
+- A shader finds a texture by its number in one long list. The game hands a number back when its texture is deleted, and leaves the old entry standing. The call is at `0x1EA3C9A`, and nothing around it writes to the list. Whoever still uses the number then reads memory that is gone, which a card answers with a fault. An emptied entry would read as black, and the game itself fills the whole list with those as it starts, at `0x1E90AAA`.
 - The capture fits that. Of the 131,072 numbers 21,626 have no valid entry, where one that was never used holds an empty one.
 - **Ruled out:** a material number too high for the table, since the files hold none and the unused places lead to an empty material. A ground texture deleted by the game, since none is that small. Copy space running out, since the game's warning about it is in none of the seven logs looked at.
 - **None of the five fixes**, since it comes with all of them left out.
@@ -60,17 +60,9 @@ Read on 2026-12-23 in the exe of 0.10.2, stamp 0x6b22c5e3. Addresses are RVAs. I
 
 The game's own report cannot name the address. It prints `DRED Page fault Virtual Address: 0` and an empty list of freed things in all three reports that have the part. The game's switch for NVIDIA's crash tool, `dx12_nv_aftermath`, is there, but this build logs `GPU crash guard not available` and holds no trace of the tool's library.
 
-## A possible fix
+## The fix
 
-Proposed and not yet specced. It has two parts.
-
-1. **Empty the entry when its number is handed back.** `0x1EA3B90` gives the numbers back at a moment when no frame in flight should need them any more. Writing an empty entry there makes a stale number read as black in place of a fault, for every shader and not the ground alone. It costs no video memory.
-2. **Find who has the wrong number.** A development build can hold the ground's 35 materials against their textures on each frame and log the first that differs. That is the real mistake, and it may be behind BUG-017 too.
-
-- **Holding everything back some frames longer** would not have helped. The texture had been gone for 1.2 s, about 70 frames.
-- **The weakest point** is the first part standing alone. If two textures ever share one number, emptying it for one blanks the other. The second part would show that.
-
-`docs/ops/measuring.md` says how a crash dump is taken.
+BUILD-023 holds the plan. The mod empties an entry as its number is given back, and a development build finds who holds the wrong number. `docs/ops/measuring.md` says how a crash dump is taken.
 
 ## Steps
 
