@@ -46,6 +46,7 @@ dependencies = [
  "acevo-hook",
  "acevo-pool-sizing",
  "acevo-testbench",
+ "acevo-texture-entries",
  "acevo-tile-wait",
 ]
 
@@ -92,6 +93,14 @@ dependencies = [
 
 [[package]]
 name = "acevo-testbench"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-texture-entries"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

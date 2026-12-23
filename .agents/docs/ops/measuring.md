@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `pool-sizing`, `culling`, `ground`, `ground-room` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `pool-sizing`, `culling`, `ground`, `ground-room`, `texture-entries` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 
@@ -36,6 +36,13 @@ How to record a run with the development build and PresentMon, so frame times an
 - In a replay, Ctrl+Shift+F8 has a development build jump about in it by itself, 30 jumps to the same places at the same pace, and the same keys stop it. It is there to bring on BUG-015 with the fixes and with them left out.
 - A jump waits until the world around the last one is loaded, which it takes from the open loads, 45 s at most. Every third follows the one before it after 0.8 s.
 - Each jump has a line in the mod's log before it is made, so after a crash the last line names the one it came with. Windows' information sound marks the start and the end, the error sound that no replay was playing or the test was stopped.
+
+## The watch over the ground's textures
+
+- A development build holds the textures the ground's materials name against the ones the game deletes, on one frame in eight, and says so in the log as it starts. It changes nothing in the game, and it stays on where `texture-entries` is left out.
+- Three findings get a line, the first 60 of them. The game deletes a texture a ground material still names. A ground material names another texture than before, with how long ago that one's number was given back. Another material's values are written over a ground material's on the card.
+- The summary at exit counts them all. With none, the ground's numbers were right in the game's own memory for the whole session, so a wrong one came about on its way to the card.
+- `docs/systems/texture-numbers.md` says what these numbers are.
 
 ## A crash dump of the graphics card
 

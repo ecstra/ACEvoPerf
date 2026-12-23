@@ -76,19 +76,23 @@ A development build also carries a probe that looks for the real mistake.
 
 ## Changes
 
-None yet.
+- 2026-12-23, while building. The game keeps its own copy of each material's values in normal memory, so the probe reads the texture numbers there and needs no copy of its own. It does so on one frame in eight, since the read takes some 50 microseconds and a measured run should not feel it.
+- 2026-12-23, while building. A changed number is logged with the old and the new one and how long ago the new one was given back, and no longer with the place in the game's code, which a read of the values cannot tell.
+- 2026-12-23, while building. The probe also looks at every write to the memory on the card that all materials share, and logs one that lies over a ground material's values and comes from another. That is the way the ground could follow another object's numbers while its own are right.
+- The log also has a line for the first entry emptied, so a launch that ends in a crash shows that the fix was at work.
+- `docs/systems/texture-numbers.md` is new and holds what was read of the game for this.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The testbench branch merged into 0.5 as it stands, on the owner's word | BUILD-022 | agent | pending |
-| 2 | The tests of the rule and of the probe | | agent | pending |
-| 3 | The places in the game for 0.10.2 and the hook | | agent | pending |
-| 4 | The feature, its log lines and its name in the leave-out file | | agent | pending |
-| 5 | The probe for the ground's materials | | agent | pending |
-| 6 | The docs, BUG-015 and measuring | | agent | pending |
-| 7 | The gates green | | agent | pending |
+| 2 | The tests of the rule and of the probe | | agent | done |
+| 3 | The places in the game for 0.10.2 and the hook | | agent | done |
+| 4 | The feature, its log lines and its name in the leave-out file | | agent | done |
+| 5 | The probe for the ground's materials | | agent | done |
+| 6 | The docs, BUG-015 and measuring | | agent | done |
+| 7 | The gates green | | agent | done |
 | 8 | The jump test, 300 jumps without the other fixes and 300 with them | | owner | pending |
 | 9 | The owner's drive | | owner | pending |
 | 10 | What the probe found, and a plan or a bug for it | BUG-015 | agent | pending |

@@ -78,6 +78,11 @@ fn setup() -> Option<Core> {
     if !left_out("ground-room") {
         acevo_ground_room::install();
     }
+    if !left_out("texture-entries") {
+        acevo_texture_entries::install();
+    }
+    #[cfg(feature = "diag")]
+    acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
     acevo_testbench::install();
     match Core::load(folder) {
@@ -170,6 +175,9 @@ fn write_summary() {
     acevo_tile_wait::write_summary();
     acevo_ground::write_summary();
     acevo_ground_room::write_summary();
+    acevo_texture_entries::write_summary();
+    #[cfg(feature = "diag")]
+    acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::gpu_timing::write_summary();
 }

@@ -50,6 +50,50 @@ pub struct Build {
 
     /// How the game records a drive and saves it as a replay.
     pub replays: Option<Replays>,
+
+    /// The list shaders find textures in, where it was read from this build.
+    pub texture_entries: Option<TextureEntries>,
+
+    /// The materials of the free roam ground.
+    pub ground_materials: Option<GroundMaterials>,
+}
+
+/// The list of textures and buffers a shader finds by their number. As its
+/// renderer starts the game fills it with empty entries, in a copy of its own
+/// first and from there in the list the card reads. When a texture is deleted
+/// its number is given back and its entry left standing.
+pub struct TextureEntries {
+    /// Giving one number back, with `layout::STREAMING_ENTRIES` of the
+    /// streaming object into `rcx` and the number into `rdx`.
+    pub give_back: CallSpot,
+    /// Writing one empty entry into the game's copy as the renderer starts,
+    /// with the copy into `rcx`, the card into `rdx`, the number into `r8d`
+    /// and `EMPTY_ENTRY_KIND` into `r9d`.
+    pub empty: CallSpot,
+    /// Handing entries on to the card, with the streaming object into `rcx`,
+    /// the first number into `edx` and how many into `r8d`.
+    pub hand_on: CallSpot,
+}
+
+/// The kind of thing an empty entry stands for, `D3D12_SRV_DIMENSION_TEXTURE2D`.
+pub const EMPTY_ENTRY_KIND: u32 = 4;
+
+/// Where the game works with the values of the ground's materials.
+pub struct GroundMaterials {
+    /// The setting of the ground's own values, once a frame, with the values
+    /// object into `rcx` and `layout::GROUND_VALUES` of the ground into `rdx`.
+    pub set: CallSpot,
+    /// Reading the start and the end of the ground's list of materials,
+    /// `mov rcx,[r12+..]`, `mov rax,[r12+..]`.
+    pub list: usize,
+    pub list_bytes: [u8; 16],
+    /// The look for a material's values by their place in the shader, from
+    /// `mov rax,[rcx+..]`, `mov r8,[rcx+..]` to `cmp [rcx+..],edx`.
+    pub find: usize,
+    pub find_bytes: [u8; 22],
+    /// Handing a material's values on to the card, with the place on the card
+    /// into `rdx`, the values into `r8` and their length into `r9`.
+    pub upload: CallSpot,
 }
 
 /// The step the game's platform object takes once a frame, in which it also
@@ -223,6 +267,8 @@ pub const V0_10_1: Build = Build {
     ground: None,
     ground_loads: None,
     replays: None,
+    texture_entries: None,
+    ground_materials: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -424,6 +470,85 @@ pub const V0_10_2: Build = Build {
         over: 0x133_8F62,
         over_bytes: [0xC5, 0xF9, 0x2F, 0x91, 0xC0, 0x18, 0x00, 0x00],
     }),
+    texture_entries: Some(TextureEntries {
+        give_back: CallSpot {
+            run: 0x1EA_3C90,
+            bytes: &[
+                0x48, 0x63, 0x13, // movsxd rdx,dword ptr [rbx], the number
+                0x48, 0x8D, 0x8D, 0xC8, 0xA9, 0x00, 0x00, // lea rcx,[rbp+0A9C8h]
+                0xE8, 0x69, 0x51, 0x26, 0xFE, // call
+            ],
+            call_at: 10,
+            thunk: 0x10_8E08,
+        },
+        empty: CallSpot {
+            run: 0x1E9_0A90,
+            bytes: &[
+                0x44, 0x8B, 0x86, 0xC8, 0xA9, 0x00, 0x00, // mov r8d,[rsi+0A9C8h], the first
+                0x44, 0x03, 0xC7, // add r8d,edi
+                0x41, 0xB9, 0x04, 0x00, 0x00, 0x00, // mov r9d,4
+                0x48, 0x8B, 0x16, // mov rdx,[rsi], the card
+                0x48, 0x8D, 0x8E, 0x00, 0x03, 0x00, 0x00, // lea rcx,[rsi+300h], the copy
+                0xE8, 0xE0, 0x06, 0x2C, 0xFE, // call
+                0xFF, 0xC7, // inc edi
+                0x48, 0x8B, 0x8E, 0xD0, 0xA9, 0x00, 0x00, // mov rcx,[rsi+0A9D0h], how many
+            ],
+            call_at: 26,
+            thunk: 0x15_118F,
+        },
+        hand_on: CallSpot {
+            run: 0x1E9_0AC0,
+            bytes: &[
+                0x44, 0x8B, 0xC1, // mov r8d,ecx, how many
+                0x8B, 0x96, 0xC8, 0xA9, 0x00, 0x00, // mov edx,[rsi+0A9C8h], the first
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0xE8, 0x43, 0x43, 0x24, 0xFE, // call
+            ],
+            call_at: 12,
+            thunk: 0xD_4E14,
+        },
+    }),
+    ground_materials: Some(GroundMaterials {
+        set: CallSpot {
+            run: 0xCA_2C78,
+            bytes: &[
+                0x49, 0x8D, 0x94, 0x24, 0xF8, 0x00, 0x00, 0x00, // lea rdx,[r12+0F8h]
+                0x41, 0xB9, 0x40, 0x03, 0x00, 0x00, // mov r9d,340h
+                0x45, 0x33, 0xC0, // xor r8d,r8d
+                0x48, 0x8B, 0xC8, // mov rcx,rax
+                0xE8, 0xCB, 0x34, 0x51, 0xFF, // call
+            ],
+            call_at: 20,
+            thunk: 0x1B_615C,
+        },
+        list: 0xCA_2C09,
+        list_bytes: [
+            0x49, 0x8B, 0x8C, 0x24, 0x40, 0x05, 0x00, 0x00, 0x49, 0x8B, 0x84, 0x24, 0x48, 0x05,
+            0x00, 0x00,
+        ],
+        find: 0x209_AE20,
+        find_bytes: [
+            0x48, 0x8B, 0x41, 0x60, 0x4C, 0x8B, 0x41, 0x68, 0x49, 0x3B, 0xC0, 0x74, 0x14, 0x0F,
+            0x1F, 0x00, 0x48, 0x8B, 0x08, 0x39, 0x51, 0x0C,
+        ],
+        upload: CallSpot {
+            run: 0x213_C864,
+            bytes: &[
+                0x48, 0x8B, 0x41, 0x18, // mov rax,[rcx+18h], what it is on the card
+                0x48, 0x85, 0xC0, // test rax,rax
+                0x74, 0x1D, // je
+                0x4C, 0x63, 0x49, 0x08, // movsxd r9,dword ptr [rcx+8], the length
+                0x48, 0x8D, 0x50, 0x10, // lea rdx,[rax+10h], the place
+                0x4C, 0x8B, 0x41, 0x10, // mov r8,[rcx+10h], the values
+                0x48, 0x8B, 0x08, // mov rcx,[rax]
+                0x48, 0xC7, 0x44, 0x24, 0x20, 0x00, 0x00, 0x00,
+                0x00, // mov qword ptr [rsp+20h],0
+                0xE8, 0x77, 0x71, 0xF3, 0xFD, // call
+            ],
+            call_at: 33,
+            thunk: 0x7_3A01,
+        },
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -521,6 +646,42 @@ pub mod layout {
     pub const REPLAY_OFFSET: usize = 0x18B8;
     pub const REPLAY_END: usize = 0x18C0;
     pub const REPLAY_START: usize = 0x18C8;
+
+    /// In the streaming object, the pointer to the card, the game's copy of
+    /// the list of entries, and the numbers of textures and buffers. Those
+    /// start with the first number, a `u32`, and how many there are lies at
+    /// `ENTRIES_COUNT`, a `u64`. Read on 0.10.2, as all below.
+    pub const STREAMING_CARD: usize = 0x00;
+    pub const STREAMING_ENTRIES_COPY: usize = 0x300;
+    pub const STREAMING_ENTRIES: usize = 0xA9C8;
+    pub const ENTRIES_COUNT: usize = 0x08;
+
+    /// In the ground, its own values, and the start and the end of its list
+    /// of materials, two pointers each, the first to the material.
+    pub const GROUND_VALUES: usize = 0xF8;
+    pub const GROUND_MATERIALS: usize = 0x540;
+
+    /// In a material, the start and the end of its values, one object for
+    /// each place in the shader and two pointers each, the first to it.
+    pub const MATERIAL_VALUES: usize = 0x60;
+
+    /// In such an object, its length in bytes and its place in the shader,
+    /// both an `i32`, the pointer to the game's own copy of the values and
+    /// the one to what they are on the card.
+    pub const VALUES_LENGTH: usize = 0x08;
+    pub const VALUES_PLACE: usize = 0x0C;
+    pub const VALUES_COPY: usize = 0x10;
+    pub const VALUES_ON_CARD: usize = 0x18;
+
+    /// In what they are on the card, where they lie in the memory all
+    /// materials share, a `u64`, all ones where they have no room there.
+    pub const ON_CARD_AT: usize = 0x10;
+
+    /// The place in the shader of the values a ground material is drawn
+    /// with, and among them the eight numbers of its textures, an `i32` each,
+    /// from the ground's pixel shader.
+    pub const GROUND_MATERIAL_PLACE: u32 = 4;
+    pub const GROUND_MATERIAL_TEXTURES: usize = 168;
 }
 
 #[cfg(test)]
@@ -671,6 +832,60 @@ mod tests {
             assert_eq!(displacement(moment, 16), layout::REPLAY_OFFSET);
             assert_eq!(displacement(moment, 28), layout::REPLAY_AT);
             assert_eq!(displacement(&replays.over_bytes, 4), layout::REPLAY_END);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_texture_entries_name_the_places_the_mod_uses() {
+        let entries: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.texture_entries.as_ref())
+            .collect();
+        assert_eq!(entries.len(), 1);
+        for entries in entries {
+            for spot in [&entries.give_back, &entries.empty, &entries.hand_on] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            let numbers = layout::STREAMING_ENTRIES;
+            assert_eq!(displacement(entries.give_back.bytes, 6), numbers);
+            let empty = entries.empty.bytes;
+            assert_eq!(displacement(empty, 3), numbers);
+            assert_eq!(empty[12..16], EMPTY_ENTRY_KIND.to_le_bytes());
+            assert_eq!(displacement(empty, 22), layout::STREAMING_ENTRIES_COPY);
+            assert_eq!(displacement(empty, 36), numbers + layout::ENTRIES_COUNT);
+            assert_eq!(displacement(entries.hand_on.bytes, 5), numbers);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_ground_s_materials_name_the_places_the_mod_reads() {
+        let grounds: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.ground_materials.as_ref())
+            .collect();
+        assert_eq!(grounds.len(), 1);
+        for ground in grounds {
+            for spot in [&ground.set, &ground.upload] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            assert_eq!(displacement(ground.set.bytes, 4), layout::GROUND_VALUES);
+            assert_eq!(
+                displacement(&ground.list_bytes, 4),
+                layout::GROUND_MATERIALS
+            );
+            assert_eq!(
+                displacement(&ground.list_bytes, 12),
+                layout::GROUND_MATERIALS + 8
+            );
+            let find = &ground.find_bytes;
+            assert_eq!(usize::from(find[3]), layout::MATERIAL_VALUES);
+            assert_eq!(usize::from(find[7]), layout::MATERIAL_VALUES + 8);
+            assert_eq!(usize::from(find[21]), layout::VALUES_PLACE);
+            let upload = ground.upload.bytes;
+            assert_eq!(usize::from(upload[3]), layout::VALUES_ON_CARD);
+            assert_eq!(usize::from(upload[12]), layout::VALUES_LENGTH);
+            assert_eq!(usize::from(upload[16]), layout::ON_CARD_AT);
+            assert_eq!(usize::from(upload[20]), layout::VALUES_COPY);
         }
     }
 
