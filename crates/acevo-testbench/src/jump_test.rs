@@ -166,12 +166,12 @@ impl Run {
 }
 
 /// Where in a replay the jump with this number goes, counted from 0, as a
-/// share of its length. Steps of the golden ratio reach every part in time
-/// and never land near the last place.
+/// share of its length. Steps back by the smaller part of the golden section
+/// reach every part in time and never land near the last place.
 fn place(jump: u32) -> f64 {
-    const GOLDEN: f64 = 0.618_034;
-    let share = (f64::from(jump) * GOLDEN + GOLDEN).fract();
-    FIRST_PLACE + (LAST_PLACE - FIRST_PLACE) * share
+    const STEP: f64 = 0.381_966;
+    let back = (f64::from(jump) * STEP + STEP).fract();
+    LAST_PLACE - (LAST_PLACE - FIRST_PLACE) * back
 }
 
 #[cfg(test)]
