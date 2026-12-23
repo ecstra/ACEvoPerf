@@ -65,7 +65,7 @@ The owner drives once. After that every version of the mod is played the same dr
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The key that saves a free roam drive, in the new crate | | agent | pending |
+| 1 | The key that saves a free roam drive, in the new crate | | agent | done |
 | 2 | The owner's launch, does a free roam replay save, load and look right | | agent | pending |
 | 3 | The tests of the comparison | | agent | pending |
 | 4 | The replay's time and camera for each frame, and the pictures | | agent | pending |
