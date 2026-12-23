@@ -81,5 +81,5 @@ The owner drives once. After that every version of the mod is played the same dr
 | 6 | The docs, TODO-013 and the rule | | agent | pending |
 | 7 | The gates green | | agent | pending |
 | 8 | The owner's three passes | | agent | pending |
-| 9 | The jump test for BUG-015, before step 3, the same jumps with and without the fixes | | agent | pending |
+| 9 | The jump test for BUG-015, before step 3, the same jumps with and without the fixes | | agent | done |
 

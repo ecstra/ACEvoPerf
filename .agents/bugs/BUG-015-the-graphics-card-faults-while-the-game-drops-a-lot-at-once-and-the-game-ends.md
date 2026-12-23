@@ -26,15 +26,17 @@ Both on 0.10.2 with a development build that has every fix on. The driver, `nvld
 - The second drive of 2026-12-22, seven minutes with the same build, had no fault, and neither had the drives before BUILD-020.
 - 2026-12-23, 10:14 to 10:18, session `crash-a-no-fixes-20261223`, the same replay with every fix left out. No graphics card fault, through more jumps than the session before, 22 bursts of new loads against 15. The largest amount of texture memory let go at once in the replay was 95 MB, where the fault had come at 165. The launch ended in another crash of the game's own, BUG-016, brought on by jumping faster than the game can load. So it says nothing for sure. It leans towards one of the fixes, and one launch each is too little to blame them.
 - 2026-12-23, 20:36:45, session `jump-1-with-fixes-20261223`, the first launch of the jump test, with every fix on. The first round of 30 jumps went through and the second faulted within a second of jump 18, one of those that follow at once. **Five shader units on three parts of the chip faulted in the same second**, all `MMU Fault`, so it is software and not an unstable card. The owner had taken the undervolt off, and the memory at 300 MHz over stock ran stable for him all along. The game's report stops at an indirect draw, 255 of about 450 in its list, whose name the report leaves unclear between a reflection probe and `drawcallChunk #0.6`.
+- 2026-12-23, 20:45:10, session `jump-2-no-fixes-20261223`, the same build and the same jumps with every fix left out. **It faulted too**, `MMU Fault` on two shader units, within a second of jump 7 of the fourth round, after 97 jumps. With the fixes it had taken 48. One fault each says nothing about which is likelier. The card stood still for 8 s until Windows reset it, and the owner's whole laptop hung with it.
 - The driver named the same kind of fault on 2026-09-13, and another kind on 2026-08-01 and 2026-10-17. Which program ran then is not known.
 
 ## Cause
 
-Open between two.
+**None of the five fixes**, since it comes with all of them left out. Most likely the game's own, and not proven down to the line.
 
-- **Something is freed while a frame that uses it is still being drawn.** Each fault came as the game let go of a lot, which speaks for it. It can be the game's own doing or one of the mod's fixes.
+- **Something is freed while a frame that uses it is still being drawn.** Each fault came as the game let go of a lot, which speaks for it. Where the game frees textures, meshes and descriptors, and how many frames it waits first, is the next thing to read.
+- The development build's own tools were on in all four, the GPU timer above all, and the wait watch of `acevo-tile-wait`, which no launch leaves out. Neither runs a shader or frees anything the game draws with. One launch of the jump test without them would close that gap.
 - A driver fault.
 
 The card's settings are ruled out. The owner put the first one down to an undervolt, and the third came without one, over the whole chip at once.
 
-The replay is the way to tell, since a jump brings it on. Jumps by hand are never the same twice and can outrun the game, so the test build makes them itself, the same places at the same pace, with the fixes on and with them left out through `acevo_leave_out.txt`. The card runs at stock for both. If only the launches with the fixes fault, they come back one by one.
+The jump test proves a fix, once there is one. It took 145 jumps for two faults, so about one in 70. At that rate 300 jumps, ten rounds and about 17 minutes, come through clean by luck less than 2 times in 100.
