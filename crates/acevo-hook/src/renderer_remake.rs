@@ -10,8 +10,9 @@ mod flow;
 mod jump;
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use acevo_sys::game::{self, CallSpot, RendererRemake};
+use acevo_sys::game::{self, CallSpot, RendererRemake, layout};
 
 use crate::patch::{Cave, Image, PatchError, redirect_call};
 use crate::process;
@@ -27,6 +28,9 @@ static RESERVE_AT: OnceLock<usize> = OnceLock::new();
 
 /// The largest reserve taken as one, well past the 800 MB the game uses.
 const LARGEST_RESERVE_MB: i32 = 8192;
+
+/// The streaming object of the sizing under way, or of the last one.
+static STREAMING: AtomicUsize = AtomicUsize::new(0);
 
 /// Why the remaking is left to the game.
 #[derive(Debug, thiserror::Error)]
@@ -54,6 +58,37 @@ pub fn world_reserve_mb() -> Option<i64> {
         .map(i64::from)
 }
 
+/// The budget Windows gave the game as it first asked, in MB, which the game
+/// counts its remainders from. There is one from its first remainder on.
+pub fn budget_mb() -> Option<i64> {
+    let budget = read_mb(layout::STREAMING_BUDGET)?;
+    (budget > 0).then(|| i64::from(budget))
+}
+
+/// Lets the game's texture pool be as large as `limit`, and answers whether
+/// it may be now. The game loads its limit after the remainder it asks for
+/// the pool, so a sizing under way goes by the new one.
+pub fn raise_texture_limit_mb(limit: i32) -> bool {
+    let place = STREAMING
+        .load(Ordering::Relaxed)
+        .checked_add(layout::STREAMING_TEXTURE_LIMIT);
+    match read_mb(layout::STREAMING_TEXTURE_LIMIT) {
+        Some(own) if own >= limit => true,
+        Some(own) if own > 0 => {
+            place.is_some_and(|place| process::write_memory(place, &limit.to_le_bytes()))
+        }
+        Some(_) | None => false,
+    }
+}
+
+/// A number of megabytes in the streaming object.
+fn read_mb(place: usize) -> Option<i32> {
+    let streaming = STREAMING.load(Ordering::Relaxed);
+    let mut bytes = [0; 4];
+    (streaming != 0 && process::read_memory(streaming.checked_add(place)?, &mut bytes))
+        .then(|| i32::from_le_bytes(bytes))
+}
+
 /// Checks the build and every byte, then points the remaking's calls at the
 /// mod, which hands `policy` what it needs.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
@@ -68,6 +103,10 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let runs =
         [&remake.build, mesh_remainder, texture_remainder].map(|spot| (spot.run, spot.bytes));
     image.check(&runs)?;
+    image.check(&[
+        (remake.texture_limit, &remake.texture_limit_bytes),
+        (remake.budget, &remake.budget_bytes),
+    ])?;
     let address = |rva| image.address(rva).ok_or(PatchError::OutOfReach);
     if FLOW
         .set(Flow::new(originals(image, remake)?, policy))
@@ -117,5 +156,6 @@ extern "system-unwind" fn on_build(memory: usize, core: usize, settings: usize) 
 }
 
 extern "system-unwind" fn on_remainder(streaming: usize) -> i64 {
+    STREAMING.store(streaming, Ordering::Relaxed);
     FLOW.get().map_or(-1, |flow| flow.remainder(streaming))
 }

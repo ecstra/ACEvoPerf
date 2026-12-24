@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/directstorage-and-video-memory.md, docs/research/where-the-video-memory-goes-2026-12-22.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/a-texture-pool-that-fits-the-card
 born: 2026-12-24
 ---
@@ -27,8 +27,8 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 | Card, first row measured, the others worked out from guesses of what is in use | The game, textures and models | The mod, textures and models |
 |---|---|---|
 | 6 GB at 1080p | 1,224 and 1,224 MB | 1,699 and 1,100 MB |
-| 6 GB at 1440p | 1,070 and 1,070 MB | 1,344 and 1,070 MB |
-| 6 GB at 4K | 690 and 690 MB | 774 and 690 MB |
+| 6 GB at 1440p | 1,070 and 1,070 MB | 1,345 and 1,070 MB |
+| 6 GB at 4K | 690 and 690 MB | 775 and 690 MB |
 | 8 GB at 1440p | 1,433 and 1,900 MB | 3,072 and 1,313 MB |
 | 12 GB at 1440p | 1,433 and 3,460 MB | 4,630 and 3,460 MB |
 | 24 GB at 4K | 1,433 and 7,800 MB | 6,144 and 12,206 MB |
@@ -81,11 +81,11 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The two answers and the limit in the game, with their places and bytes | | agent | pending |
-| 3 | The rule, with its tests | | agent | pending |
-| 4 | The log lines, the watch over the budget and the models' use in the recorder | | agent | pending |
-| 5 | The docs and BUG-002 | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The two answers and the limit in the game, with their places and bytes | | agent | done |
+| 3 | The rule, with its tests | | agent | done |
+| 4 | The log lines, the watch over the budget and the models' use in the recorder | | agent | done |
+| 5 | The docs and BUG-002 | | agent | done |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's pass, drive and race | | agent | pending |
 

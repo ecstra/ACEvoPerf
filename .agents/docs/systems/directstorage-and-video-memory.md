@@ -58,7 +58,7 @@ under the 0.10.1 heading at the end.
 
 Read on 2026-12-24 from the 0.10.2 exe, whose remainder is the budget less 800 MB less what is in use beyond the pools, as `docs/research/where-the-video-memory-goes-2026-12-22.md` has it.
 
-- **The texture pool never goes above 1,433 MB, whatever the card.** The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144, and the setting is not in the menu, so it stays at the lowest. A card with 8 GB and one with 24 GB both end up there.
+- **By itself the game never takes its texture pool above 1,433 MB, whatever the card.** The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144, and the setting is not in the menu, so it stays at the lowest. A card with 8 GB and one with 24 GB both end up there.
 - The mesh budget is 0.4 of the same remainder, at least 256 MB, `0x1EA1B80`, with no upper limit. The game asks for the two one after the other, at the sizing `0x1EF3710`, each through a call of its own, so they can be given different answers.
 - The pool is one heap, made at `0x1EB02F0`, with a list of its free tiles beside it. The game can remake it at another size while it runs, `0x1EB0560`. That lets go of every texture, waits for the card, makes the new heap and loads the textures again, so it suits a loading screen and not a drive.
 - The heap is used at two places alone, where tiles are mapped to a texture, `0x1EB1326` and `0x21AECDD`.
@@ -138,6 +138,18 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
 - What a renderer takes is the remainder before it is built less the one its pools are sized from. At
   startup about 300 MB more load beside the first one and stay, 956 MB against the 653 its freeing
   gave back on 2026-12-22.
+- Since BUILD-028 it also shares the remainder out by itself, `crates/acevo-pool-sizing/src/shares.rs`.
+  Of the remainder 5 percent of the budget stays free, 15 under Wine. Models get 1,100 MB or the
+  game's own share where that is smaller, textures the rest up to 3,072 MB, and past that up to
+  6,144 MB where models have the game's own two fifths. The game asks for models first and for
+  textures second, so the mod answers each with two and a half times its size. It raises the limit at
+  `+0xD3CC` to 6,144, which the game loads after the second ask. The budget is the first one the game
+  was told, at `+0xD3D0`.
+- A graphics change takes about 716 MB more for under half a second on the reference machine, while
+  the old renderer waits to be freed. The texture pool stays the same one through it, since its new
+  size is within 100 MB of the old.
+- What the mesh budget is held against is the sum of four counters in the renderer's memory, at
+  `+0x480`, `+0x538`, `+0x540` and `+0x5E0`, read by `0x1EAA960`.
 
 Sources are the C++ mod's brain, `docs/systems/directstorage-streaming.md`,
 `docs/research/mesh-level-of-detail-2026-09-14.md` and `memory/game-requests-1gb-staging-buffer.md`.

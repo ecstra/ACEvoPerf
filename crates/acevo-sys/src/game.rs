@@ -395,6 +395,14 @@ pub struct RendererRemake {
     pub remainder: [CallSpot; 2],
     /// The megabytes the remainder leaves out for the world, an `i32`.
     pub world_reserve_mb: usize,
+    /// Where the texture pool's sizing loads the most it may be, from
+    /// `layout::STREAMING_TEXTURE_LIMIT`, right after its remainder.
+    pub texture_limit: usize,
+    pub texture_limit_bytes: [u8; 7],
+    /// Where the remainder keeps the first budget it was told, at
+    /// `layout::STREAMING_BUDGET`.
+    pub budget: usize,
+    pub budget_bytes: [u8; 23],
 }
 
 /// Where the call starts in the slot wait's yield run.
@@ -495,6 +503,17 @@ pub const V0_10_2: Build = Build {
             },
         ],
         world_reserve_mb: 0x675_1F18,
+        texture_limit: 0x1EA_1EC6,
+        // movsxd rcx,[rsi+0D3CCh]
+        texture_limit_bytes: [0x48, 0x63, 0x8E, 0xCC, 0xD3, 0x00, 0x00],
+        budget: 0x1EA_A62F,
+        budget_bytes: [
+            0x44, 0x8B, 0xA5, 0xD0, 0xD3, 0x00, 0x00, // mov r12d,[rbp+0D3D0h]
+            0x4C, 0x89, 0x74, 0x24, 0x50, // mov [rsp+50h],r14
+            0x45, 0x85, 0xE4, // test r12d,r12d
+            0x75, 0x09, // jne past the next two
+            0x89, 0x85, 0xD0, 0xD3, 0x00, 0x00, // mov [rbp+0D3D0h],eax
+        ],
     }),
     // `InstanceVisibilityInstanceCullWithHiZOcclusionCulling`, 24,760 bytes
     culling_shader: Some(ShaderHandover {
@@ -957,6 +976,17 @@ pub mod layout {
     /// In the streaming object, the tiles its loads still wait for.
     pub const STREAMING_TILES_PENDING: usize = 0xD3C8;
 
+    /// In the streaming object, the most its texture pool may be and the
+    /// budget it was told first, each an `i32` of megabytes. Read on 0.10.2,
+    /// as the counts below.
+    pub const STREAMING_TEXTURE_LIMIT: usize = 0xD3CC;
+    pub const STREAMING_BUDGET: usize = 0xD3D0;
+
+    /// In the renderer's memory, which the streaming object starts with a
+    /// pointer to, the bytes of the four kinds of buffers the mesh budget is
+    /// held against.
+    pub const MODELS_USE: [usize; 4] = [0x480, 0x538, 0x540, 0x5E0];
+
     /// The object behind each of the renderer's buffers, how long it is and
     /// where it has the card's own buffer, an `ID3D12Resource`. Read on
     /// 0.10.2, as the two below.
@@ -1406,6 +1436,23 @@ mod tests {
                 displacement(&replays.seconds_bytes, 14),
                 layout::PLATFORM_REPLAY
             );
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_sizing_name_the_limit_and_the_budget() {
+        for remake in BUILDS
+            .iter()
+            .filter_map(|build| build.renderer_remake.as_ref())
+        {
+            // the limit is loaded after the texture pool's own remainder
+            let [_, textures] = &remake.remainder;
+            assert!(remake.texture_limit > textures.run + textures.bytes.len());
+            let limit = displacement(&remake.texture_limit_bytes, 3);
+            assert_eq!(limit, layout::STREAMING_TEXTURE_LIMIT);
+            let budget = &remake.budget_bytes;
+            assert_eq!(displacement(budget, 3), layout::STREAMING_BUDGET);
+            assert_eq!(displacement(budget, 19), layout::STREAMING_BUDGET);
         }
     }
 

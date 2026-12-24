@@ -6,7 +6,7 @@ use acevo_sys::game::layout;
 
 use super::Pools;
 use super::textures::{field, path_at, word};
-use crate::process::{read_counts, read_memory, read_words};
+use crate::process::{read_counts, read_memory, read_pointer, read_words};
 
 /// The most models read, far above what the game has.
 const MOST: usize = 0x1_0000;
@@ -66,6 +66,16 @@ impl Pools {
         }
         let listed = list.as_chunks::<{ layout::LISTED_BYTES }>().0;
         Some(listed.iter().filter_map(|listed| model(listed)).collect())
+    }
+
+    /// The bytes of video memory the mesh budget is held against.
+    pub fn models_use(&self) -> Option<u64> {
+        let streaming = read_pointer(self.streamer()?)?;
+        let memory = read_pointer(streaming)?;
+        layout::MODELS_USE.iter().try_fold(0_u64, |sum, place| {
+            let [used] = read_words(memory.checked_add(*place)?)?;
+            sum.checked_add(used)
+        })
     }
 }
 
@@ -216,6 +226,28 @@ mod tests {
             put(&mut block, layout::MODELS_LIST + 8, end.to_le_bytes());
             assert_eq!(pools(&block).streamed_models(), read);
         }
+    }
+
+    #[test]
+    fn the_memory_in_use_is_the_sum_of_the_four_kinds() {
+        let mut memory = vec![0; layout::MODELS_USE[3] + 8];
+        // the snapshot of 2026-12-22 had 562 MB of the first and 216 of the last
+        for (place, used) in layout::MODELS_USE.into_iter().zip([562_u64, 7, 20, 216]) {
+            put(&mut memory, place, used.to_le_bytes());
+        }
+        let streaming = address(&memory);
+        let mut streamer = vec![0; layout::MESH_BLOCK_AFTER_STREAMER];
+        put(&mut streamer, 0, address(&streaming));
+        let pools = Pools {
+            renderer: 0,
+            mesh_block: streamer.as_ptr().addr() + streamer.len(),
+        };
+        assert_eq!(pools.models_use(), Some(805));
+        let nowhere = Pools {
+            renderer: 0,
+            mesh_block: 0,
+        };
+        assert_eq!(nowhere.models_use(), None);
     }
 
     #[test]

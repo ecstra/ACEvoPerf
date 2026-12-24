@@ -92,7 +92,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `tiles_used`, `tiles_total` and `tiles_peak` are the texture tile pool's 64 KB tiles, read from the objects the game hands its pool sizing at startup.
 - `mesh_budget_mb` is the mesh streamer's budget, and `tile_waits` the passes texture loads made through the wait for a free tile since the row before, each a moment the pool was full.
 - `mesh_w80` to `mesh_wb8` are raw words of the mesh budget block, kept while the meshes' use is still to be found.
-- Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile.
+- Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile. A line that starts with `models` has the most memory the models used in those 10 s, counted as the game holds it against their budget.
 
 ## acevo_streamer.csv
 

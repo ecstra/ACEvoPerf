@@ -99,6 +99,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     }
     let mut pool_window = PoolWindow::default();
     let mut waits_in_window = 0_u64;
+    let mut most_models = None;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
         LOG.warning(&format!("{error}, so video memory goes unread"));
         Vec::new()
@@ -147,6 +148,8 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             mesh_words: pools.and_then(|pools| pools.mesh_block_words()),
         };
         pool_window.add(pool_sample.tiles);
+        let in_use = pools.and_then(|pools| pools.models_use());
+        most_models = most_models.max(in_use);
         if let Some(file) = pools_csv.as_mut()
             && let Err(error) = file.write_all(pools_row(&pool_sample).as_bytes())
         {
@@ -166,15 +169,24 @@ fn run(path: &Path, stopped: &Receiver<()>) {
         samples += 1;
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
-            if let Some(line) = window.summary() {
-                LOG.info(&line);
+            for line in [window.summary(), pool_window.summary()].iter().flatten() {
+                LOG.info(line);
             }
-            if let Some(line) = pool_window.summary() {
-                LOG.info(&line);
-            }
+            log_models(most_models.take(), pool_sample.mesh_budget);
             log_tile_waits(std::mem::take(&mut waits_in_window));
             log_texture_entries();
         }
+    }
+}
+
+/// The most memory models used over the last ten seconds, and their budget.
+fn log_models(most: Option<u64>, budget: Option<u64>) {
+    if let (Some(most), Some(budget)) = (most, budget) {
+        LOG.info(&format!(
+            "models: {} of their {} MB in use at most in the last 10 s",
+            megabytes(most),
+            megabytes(budget)
+        ));
     }
 }
 
