@@ -1,7 +1,7 @@
 ---
 name: BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins
 kind: build-spec
-description: the car selection leaves 278 MB of pictures in the texture pool, and the plan waits for a launch that shows what keeps them
+description: the game empties its store of 278 car pictures before a race and forgets it before free roam, so the mod has it do so before every world loads and gives 278 MB back
 updated: 2026-12-24
 links: [bugs/BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md, docs/systems/ui-engine.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
@@ -13,57 +13,58 @@ born: 2026-12-24
 
 ## Changes
 
-- 2026-12-24, 22:20. Back to a draft before any code, since the cause under Decisions is wrong. The engine drops unused pictures past 32 MB by itself, the game calls the clearing in two places, and the function meant here is the sixth of the table and not the seventh. In the snapshot of 2026-12-22 the engine had no unused picture at all, so the clearing would have freed nothing. The 36 MB of that snapshot were pictures of the menu page still on the screen while the drive loaded, and no leftovers.
-- What keeps the car pictures is measured first, BUG-022. Behaviour, Edge cases, Decisions and Proof below are written anew from what it shows.
+- 2026-12-24, 22:20. The first plan had the menu's engine clear its unused pictures. Its cause was wrong, and it was set back to a draft before any code. The engine never held the car pictures.
+- 2026-12-24, 22:41. Written anew from what the session `menu-1-20261224` showed and the exe says, BUG-022.
 
 ## Goal
 
-Opening the car selection for a second costs 278 MB of the texture pool until the game is quit, BUG-022. After this the pictures are gone by the time a drive begins, and their room goes to the world.
+Opening the car selection once costs 278 MB of the texture pool until the game is quit, BUG-022. The game itself empties that store as a practice or a race starts and forgets it for free roam. After this it is emptied before every world loads, and the room goes to the world.
 
 ## Behaviour
 
-- As the page of a drive or of a replay is loaded, `hud.html` or `replay.html`, the mod notes it. Two seconds later it has the menu's engine drop every picture no page uses any more, once.
-- The engine tells the game of each picture that goes, and the game frees its texture as it does with any other.
-- Pictures the drive itself shows, the small map and the car's displays, are in use and stay.
-- Back in the menu each page loads its pictures again, from the disk, as it does the first time.
-- One log line at the first drive says how much room came back. The summary at exit says how often it was done.
+- As the game begins to load a world, for free roam, a race, a replay or the menu's showroom, the mod has it empty its store of car pictures, with the game's own function for it.
+- It happens before the first texture of the new world is asked for.
+- The car selection loads its pictures again the next time it opens, as it does after a race today.
+- One log line at the first time it emptied some says how many pictures went. The summary at exit says how often it emptied some and how many pictures in all.
 
 ## Edge cases
 
-- The pause menu and back. `hud.html` is loaded again, so the pictures of the pause menu go two seconds later. A second pause loads them again.
-- A drive that begins and ends within two seconds. Nothing is dropped, and the next one does it.
-- The menu, the garage and the car selection. Nothing is dropped there, so pages open as fast as today.
-- A picture asked for at the moment of the clearing. It is in use or on its way, and the engine drops only unused ones.
+- A store that is empty, as in every launch where nobody opened the car selection. Nothing is called.
+- A practice or a race. The game has emptied the store already, so the mod finds nothing and does nothing.
+- A picture of the store that a page still shows. The store only lets go of its own hold, and the texture lives until the page lets go too.
+- Pictures still loading as the page is left. They are in the store from the start and go with it, as at the start of a race.
 - A deleted texture that a shader still names. Its entry reads black since BUILD-023, so the card does not fault.
-- 6 to 24 GB, NVIDIA, AMD, Intel and any resolution. The pictures have one size everywhere, and every card has at most 1,433 MB of textures.
+- 6 to 24 GB, NVIDIA, AMD, Intel and any resolution. The pictures have one size everywhere, and every card has at most 1,433 MB of textures, so the share is the same or larger on a smaller card.
 - Proton. No call into Windows is added.
-- A game build or a menu engine whose bytes differ. Nothing is done, with one line that says why.
-- The game's pages get other names in an update. Nothing is dropped, and the summary says it was done 0 times.
+- A game build whose bytes differ. Nothing is done, with one line that says why.
+- An update in which the game empties the store itself. The mod finds it empty and does nothing.
 
 ## Out of scope
 
 - Loading the car pictures only as one scrolls to them. The page would open faster, and it needs a change to the game's own pages.
-- The displays inside the car.
+- Emptying the store while the menu is open.
 
 ## Decisions
 
-- **Is this the best method?** The cause was read on 2026-12-24 from the game's pages, its exe and the engine's documentation.
-  - The list of the car selection gives each of its 278 models a picture of 1 MB, 12 frames after it is filled, `components.js`. That is the 278 MB of BUG-022.
-  - The engine is Coherent Gameface. Its `System::ClearCachedUnusedImages` "Removes all unused images (raster and svg) from internal caches", and "Images must be unused (orphaned) for them to be cleared". That they stay without it was wrong, see Changes.
-  - The game keeps the engine's `System` at `+0xF8` of its interface object, made at `0xE7A5D7`. It does call that function, at `0xE826D6` and `0xE8016C`.
-  - The game has what is needed for a picture that goes, `Gameface OnUserTextureDestroyed` at `0xE5F2F0`.
-- Doing it at every page was weighed. Going back and forth in the menu would load the same pictures over and over, and the pages would show empty places for a moment.
-- Doing it when the pool runs short was weighed. It would come in the middle of a drive, where a frame that takes longer shows.
-- Freeing the textures from the game's side was weighed. The engine would go on naming textures that are gone.
-- Making the pictures smaller was weighed. They would look worse on the page that shows them, and still stay.
-- **The weakest point** is that the cause comes from reading. The pictures that stay fit what the documentation says of unused ones, and no launch has shown them go at that call yet. Nor has anybody seen the game free 278 pictures at once. The clearing runs right after the engine's own step of a frame, `0xE6FEB3`, on the thread that alone uses the engine, which its documentation asks for. The proof looks at the longest frame around it.
+- **Is this the best method?** The cause was measured on 2026-12-24 and then found in the exe.
+  - The car selection asks for the list of all models, and the answer has the game load a thumbnail for each, `ThumbnailLoadCommandMulti`, sent at `0x169DD86`. They go into a store of the game's own, a map at `+0x580` of the interface object with its count at `+0x588`, filled at `0xE6F260`.
+  - The game has a command that empties the store, `ThumbnailClearCache`, handled at `0x7D74C0` and done at `0xE722A0` under the store's own lock. It is sent from two places, the start of a session at `0x16D0CC5` and the answer of a multiplayer server at `0x1719320`.
+  - The start of a session writes `Request session start` into the game's log. In all logs kept, every practice and every instant race has that line before it, and no free roam drive does, BUG-022.
+- So the fix is the game's own step at the one place it was left out. Nothing is freed in a way the game does not free it itself.
+- Emptying it as the car selection closes was weighed. It would give the menu's showroom the room too, and each visit would load 278 MB again.
+- Sending the game's command at the start of free roam alone was weighed. It would mirror the game, and a replay after the car selection would still be short.
+- Having the store load fewer or smaller pictures was weighed. The page would show empty places or worse pictures.
+- The place is the function that starts every load of a world, `0x7DCCF0`. It belongs to the same object as the handler of the command, so the mod needs nothing it would have to look for. The three sessions read for it show its line `Loading started` at each free roam, race, replay and showroom.
+- **The weakest point** is that no recording shows the memory come back at the game's own clearing, since no kept session opened the car selection and then started a race. The launch shows it. The other is the thread. The game handles its commands on the thread of the same object, and which thread starts the load has to be read before the call is made.
 
 ## Proof
 
-- Tests of when it is due, and of the pages that count by their addresses.
-- A test of the stub at the engine's step, that it still runs the step and gets the engine's object.
+- A test of the stub at the load's start, that the game's call still gets its arguments.
+- Tests that an empty store is left alone and that the count is read from its place.
+- The bytes of every place checked against the exe.
 - `brain gates` green.
-- A launch by the owner. The car selection first, then free roam. The pool's use falls by some 300 MB two seconds after the drive begins, no frame there takes longer than 50 ms, and the menu, the small map and the car's displays look as before after the drive.
+- A launch by the owner, the same as `menu-1-20261224`. The car selection first, then free roam. The pool stands near 850 tiles as the world begins to load, where it had 5,272, and the car selection shows all its pictures again after the drive.
+- What only a player's machine can show is another card. Nothing in it depends on the card.
 
 ## Steps
 

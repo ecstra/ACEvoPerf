@@ -22,25 +22,21 @@ After the car selection page was open for a second, 280 MB of the 1,222 MB textu
 - Within a quarter second the pool went from 12,133 to 16,579 tiles in use, 4,446 more. That is 278 MB, 1 MB for each of the 278 models, which fits one picture each and is not proven.
 - The streamer looked after 572 textures before and after, so the new ones are none of its own. They outlived the menu, the loading of free roam and 11 minutes of driving. At 16:23:47 the textures outside its care still held 7,434 tiles, where 2,900 to 3,400 are usual on the same roads.
 - In session `textures-1-20261224` the owner went from the replay to free roam without that page, and the pool had 845 tiles in use as the world loaded, 5,272 this time.
-- Seen once. No other session whose game log is kept opened the page.
+- Seen again on 2026-12-24 in session `menu-1-20261224`, made for it. The first opening of the page at 22:32:42 took 4,534 tiles within a quarter second, 16 for each of 278 models and 86 for a badge. The second, ten seconds long, took 86. As free roam began to load, the pool stood at 5,272 tiles, the same as the first time.
+- In that session the menu's engine was never handed one of them. The pictures it was handed, the main menu's 1,260 tiles among them, went back within a quarter second of each page's end.
 
 ## Cause
 
-Which textures they are is read, what keeps them is not known. The list of the page gives each car model its thumbnail, a file of 1,048,576 bytes, 278 of them.
+The game loads a thumbnail for each car model as the car selection asks for the list of all models, and keeps them in a store of its own. It empties that store as a session starts, and starts free roam another way, in which the emptying is missing. In all game logs kept, the line `Request session start`, which stands for the way with the emptying, comes before 8 of 8 practices and instant races and before none of 52 free roam drives. `docs/systems/ui-engine.md` has the places, BUILD-030 the fix.
 
-A first answer of 2026-12-24, that the engine keeps unused pictures until told to clear them and the game never does so, was wrong. The engine drops unused pictures past 32 MB by itself, and the game does call the clearing in two places. So the pictures are not on the engine's list of unused ones, or are not counted right there. `docs/systems/ui-engine.md` has the places.
+That the emptying gives the memory back is read and not yet seen, since no kept session opened the page and then started a race.
 
-Two answers are left, and neither is checked.
-
-- The page was open for 1.3 s and closed while its pictures were loading. The game hands a picture over once it is loaded, also after the page is gone, and holds the texture until the engine says it is gone, which it may never do for a page that is closed.
-- The engine still counts the pictures as used, since the closed page's script memory has not been cleaned up.
-
-A launch tells them apart. The page is opened for a second, then for ten, with the counts of pictures waiting, handed over and unused written four times a second.
+Two earlier answers of the same day were wrong, that the menu's engine keeps the pictures until told to clear them, and that it loses track of them where the page closes early.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Find which textures they are and what keeps them, from the calls that take their tiles | | agent | pending |
-| 2 | A fix spec for the owner's ack | | agent | pending |
+| 1 | Find which textures they are and what keeps them, from the calls that take their tiles | | agent | done |
+| 2 | A fix spec for the owner's ack | | agent | done |
 
