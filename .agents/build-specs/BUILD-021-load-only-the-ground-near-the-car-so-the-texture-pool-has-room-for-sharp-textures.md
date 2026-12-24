@@ -91,7 +91,7 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 | 3 | The rules, which blocks are needed and what each piece is answered | | agent | done |
 | 4 | The blocks on the graphics card, their memory, mapping and filling | | agent | done |
 | 5 | The reading thread, the step aside and the log lines | | agent | done |
-| 6 | The docs, BUG-002 and the ground's doc | | agent | pending |
-| 7 | The gates green | | agent | pending |
+| 6 | The docs, BUG-002 and the ground's doc | | agent | done |
+| 7 | The gates green | | agent | done |
 | 8 | The owner's drive | | agent | pending |
 
