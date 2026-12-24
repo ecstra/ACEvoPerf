@@ -60,7 +60,10 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 - Smaller heights, 16 bits or compressed, were weighed. Each needs new shaders in every pass that draws the ground and new data for 230 squares, for a half or a quarter of the size where this takes a fifteenth.
 - **The weakest point** is filling blocks into a texture the card is reading. A test program kept reading 164 blocks of such a texture and checking every texel while it swapped 8 at a time. Mapping and filling on the drawing queue gave no wrong texel on the RTX 3060 and none on the AMD graphics chip, and frames were no slower. Mapping on a separate copy queue gave wrong texels on the AMD chip in both runs, so that way is out. A mistake planted on purpose was caught. The program is kept in `logs/probes/tiles.cpp`, outside git.
 - The second weakest is the rule of four. It is a rule of the code and gets a test over thousands of car places, that no spot of ground is left without a piece and none is drawn twice.
-- Still open is where the mod gets the game's drawing queue from in a player build. The development build finds it already, so it is there. It is the first step, and the work stops there if no safe way turns up.
+- **The drawing queue in a player build**, settled on 2026-12-24 from the 0.10.2 exe. The game ends a frame at `0x1F1CDBB`, with the renderer in hand and every list of the frame on its way to the card, and the renderer leads to the queue. The testbench has taken 765 pictures at that very spot in five passes without a fault. Nothing about it needs a development build, so the mapping and filling go there, between two frames and in their order.
+- **The asking** is the call at `0xC9FB93`, with the square's heights texture in `rcx`, the piece's level in `r14d` and its place in `r15d` and `[rbp-70h]`, counted in pieces of that level. The mod answers there with the level it holds for this one piece. The card's own texture is `+0x10` of what the game's texture holds at `+0x60`, the way the game's own mapping call takes it.
+- **Where it lives.** It is part of `acevo-ground`, which already reads the ground's files, with a name of its own to leave out, `ground-detail`. `acevo-ground-room` stays as it is for whatever the game still loads by itself, and is what holds the pool where the mod steps aside.
+- The game carries a covered spot on from level to level, `0xCA0910`, so a spot is drawn once as long as the four pieces of a coarser one answer alike.
 
 ## Proof
 
@@ -79,7 +82,7 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The game's drawing queue in a player build, and the place where it asks for each piece | | agent | pending |
+| 1 | The game's drawing queue in a player build, and the place where it asks for each piece | | agent | done |
 | 2 | The tests of the rules and of the cover | | agent | pending |
 | 3 | The rules, which blocks are needed and what each piece is answered | | agent | pending |
 | 4 | The blocks on the graphics card, their memory, mapping and filling | | agent | pending |
