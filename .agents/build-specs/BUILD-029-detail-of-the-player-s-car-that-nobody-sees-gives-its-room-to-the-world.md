@@ -1,0 +1,88 @@
+---
+name: BUILD-029-detail-of-the-player-s-car-that-nobody-sees-gives-its-room-to-the-world
+kind: build-spec
+description: the driver's clothes, the dirt and damage maps and the cloth patterns of the player's car stay at 1,024 texels until everything else has its detail, which frees about 190 MB of the texture pool
+updated: 2026-12-24
+links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, build-specs/BUILD-025-textures-on-the-screen-get-their-room-first.md, docs/systems/texture-streamer.md]
+author: ecstra
+editor: ecstra
+status: draft
+branch: feat/hidden-car-detail-gives-way
+born: 2026-12-24
+---
+
+## Goal
+
+The player's own car holds 468 MB of the 950 MB the texture streamer has to share out, at every moment and in every view. About half of that is detail nobody sees. A driver's suit at 4,096 texels with his gloves, shoes and face, the maps for dirt and damage of a clean car, and the patterns of cloth and noise. After this that detail gives its room to what is around the car, with the same memory in use.
+
+## Behaviour
+
+- The mod already sorts what the streamer's textures ask for into twelve places, BUILD-025. One place is split in two. Levels of the player's car finer than 1,024 texels stay where they are for its paint, rims, tyres, lights, inside and glass. For the four kinds below they come after what the card never reports up to 1,024 texels.
+
+| Kind | How it is told, by the texture's path | Held now |
+|---|---|---|
+| The driver and what he wears | `content\characters\` | 159 MB |
+| Dirt and damage | `\damage_dirt\` | 77 MB |
+| Alcantara and noise patterns | `\alcantara\`, `\noise\` | 97 MB with a few other cloths |
+
+- Up to 1,024 texels all of it keeps the place it has, so nothing of the car gets coarser than that for it.
+- Where there is room for everything, all of it loads at its finest as before.
+- The summary at exit says how much room these levels held on average.
+
+## Edge cases
+
+- The view from inside. The gloves and the wheel's alcantara are near the eye there. They keep 1,024 texels, half of what a glove has and a quarter of the alcantara's. The owner looks at it from inside in the proof.
+- A dirty or damaged car. The maps are drawn then and stay at 1,024 texels where room is short. Looked at in the proof after a crash.
+- The garage, the showroom and the photo mode, where the car fills the screen. There the pool is half empty, so everything loads at its finest.
+- A replay with cameras close to the driver. As in the garage where there is room, and 1,024 texels where there is none.
+- A small pool. The rule matters most there. Every card has at most 1,433 MB today, so it helps on 24 GB too. A pool with room for everything never comes to it.
+- Another resolution. At 4K the car covers twice the pixels each way, and its paint keeps its place for that reason. 1,024 texels of a suit still are more than the pixels it covers from behind.
+- Other cars, traffic and people at the road are none of the player's car and keep their places.
+- A path that cannot be read. The texture counts as one of the car's visible ones.
+- NVIDIA, AMD, Intel and Proton. The work is on the processor alone, inside the game's own list.
+- A game build whose places or bytes differ. Nothing is changed, with one line, as today.
+
+## Out of scope
+
+- The 280 MB of car pictures of the car selection page, BUG-022, which is the next piece.
+- Taking the inside of the car away while it is seen from outside, and the other way round. It is 23 MB here.
+- A pool of many blocks, TODO-023.
+
+## Decisions
+
+- **Is this the best method?** What the car holds was listed on 2026-12-24 from session `pieces-1-20261224`, 256 textures. Eleven of them at 4,096 by 4,096 make 246 of 586 MB, counted at a byte a texel. Nine of the eleven are of the four kinds.
+- Five orders were played through the asks of two recorded drives, 90 seconds each, `logs/tools/car_orders.py`.
+
+| Order, on the drive of 18:30 | The car holds | Unreported textures at 1,024 texels or more | Its paint and rims at 4,096 |
+|---|---|---|---|
+| As it is now | 467 MB | 5 of 100 | 23 of 100 |
+| **The four kinds after the unreported ones** | 279 MB | 28 of 100 | 23 of 100 |
+| Its 4,096 levels too | 229 MB | 35 of 100 | 3 of 100 |
+| All of it finer than 1,024 | 187 MB | 41 of 100 | 3 of 100, and 67 at 1,024 |
+| The four kinds last of all | 274 MB | 29 of 100 | 23 of 100 |
+
+- On the drive of 21:11, in a pool of 1,264 MB, the chosen order takes the car from 468 to 385 MB and the unreported textures at 1,024 from 25 to 40 of 100. There the rest had less to ask for, so more of the car stays.
+- The pixels the card reports short of their detail do not change in any order, 0.2 of 100 on paper.
+- A fixed limit on these textures was weighed. It would hold on a card with room for all too, and would need one number for each resolution. A later place needs none.
+- Going by the view was weighed. It gives little more, since the four kinds are the bulk in both views, and a switch of the view would show coarse textures for a moment.
+- Having the card report the car's textures was weighed. The car's shaders give no reports, and each of them would have to be changed.
+- **The weakest point** is that the kinds are told by names the game's makers chose. A car whose folders differ gives up less, never more than it should. The loads go from 52 to 76 MB a second on paper, since the freed room is filled as the car drives. The proof looks at how late textures come and at the frame rate.
+
+## Proof
+
+- Tests of the places, one for each kind and one for each thing of the car that must not give way, with real paths of three cars.
+- `brain gates` green.
+- A drive on the road between the two roundabouts and to the Ringwerk, held against `ground-after-20261224` by place. The car's paint looks the same, more of the world is sharp, the frame rate is the same and no more pixels are short.
+- By eye the driver from outside, the gloves and the wheel from inside, and the car after a crash.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | The spec and the owner's ack | | agent | pending |
+| 2 | The path of a texture in the pass, and the kinds, with their tests | | agent | pending |
+| 3 | The places, with their tests | | agent | pending |
+| 4 | The docs | | agent | pending |
+| 5 | The gates green | | agent | pending |
+| 6 | The owner's drive | | agent | pending |
+

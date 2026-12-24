@@ -1,0 +1,41 @@
+---
+name: TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back
+kind: todo
+description: the texture pool as many blocks of 64 MB behind the game's own tile numbers could give some back for a graphics change or another program without loading everything again
+updated: 2026-12-24
+links: [build-specs/BUILD-028-the-texture-pool-takes-what-the-card-has-left.md, docs/systems/directstorage-and-video-memory.md, bugs/BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md]
+author: ecstra
+editor: ecstra
+status: open
+by: agent
+area: memory
+born: 2026-12-24
+---
+
+## What
+
+The owner on 2026-12-24 at 20:51. "And rework the box itself rather than "just make it big"? wont that work? Risky yeah, but might pay off."
+
+The texture pool is one piece of 1.2 GB. It is there whole or not at all, so it can never use the room a graphics change needs for half a second, some 700 MB on the reference laptop. BUILD-028 took that room and the frame rate fell. A pool of many blocks could use that room while driving and give it back for the moment it is needed.
+
+What is known.
+
+- The game hands out tiles by their number, 0 to the pool's size, and maps them to a texture through one function, `0x2083970`. It gets a list of ranges of 24 bytes, the kind, the first tile's place in bytes at `+0x08` and how many at `+0x10`, and the heap's object, whose `ID3D12Heap` is at `+0x08`.
+- Two places call it with the pool, `0x1EB133C` for taking all tiles away and `0x21AECEB` for a load. So the mod can split a list by block there and hand each part on with the block's own heap. The game's numbers and its list of free tiles stay as they are.
+- A small program showed on the same day that memory evicted before the new renderer is made keeps the card below its budget, and that nothing lands off the card then.
+- The game waits for all loads and for the card before it builds a renderer, `0x8FC31E` and `0x8FC327`.
+
+What is open.
+
+- **Loads that start in between.** A loading thread may put a texture into a block that is evicted. Only blocks whose tiles are all taken can be evicted, so no new load gets a tile there. Whether a texture that is freed in between gives such a tile back at once has to be read.
+- **The old renderer stays for three frames** after the new one is built, and those frames need every block. The game itself empties its queue to free right after a new renderer where it makes a new pool, `0x1EF376A`. Doing the same at every change is close to what hung the machine in BUG-006, where the queue was emptied before the new renderer was built. It needs the owner's word and tries with leaving fullscreen.
+- **What 20 blocks cost.** A load whose tiles lie in several blocks takes several calls. How many that are has to be counted from a recording.
+- **Proton.** Evicting does nothing there, as far as is known. The pool would have to stay at its size of today.
+- **Other programs.** With less room free a browser or a recorder pushes the game over its budget sooner, TODO-021. With many blocks the pool can follow a budget that falls, by dropping the textures in one block at a time. How the game's own dropping can be told which has to be read.
+
+It comes after the room that is wasted inside the pool, BUILD-029 with about 190 MB and BUG-022 with 280 MB. Both make textures sharper with no more memory in use and no risk of this kind. What is still blurry then says how much a larger pool is worth.
+
+## Done when
+
+- What is open is read from the game's code and the recordings, and a small program with 20 blocks goes through a graphics change with loads in between.
+- A build spec stands for the owner's ack, or this is closed with the reason it cannot work.

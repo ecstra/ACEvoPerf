@@ -25,6 +25,7 @@ Built by the brain tool from the folder it lists.
 ### memory
 
 - [TODO-021](TODO-021-choose-what-windows-moves-off-the-graphics-card-first-when-memory-runs-short.md), where another program takes video memory while the game runs, Windows moves some of the game's off the card, and nothing says what should go last
+- [TODO-023](TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back.md), the texture pool as many blocks of 64 MB behind the game's own tile numbers could give some back for a graphics change or another program without loading everything again
 
 ### release
 
