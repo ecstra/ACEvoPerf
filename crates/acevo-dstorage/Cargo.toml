@@ -26,6 +26,7 @@ acevo-diag = { workspace = true, optional = true }
 acevo-ground.workspace = true
 acevo-ground-room.workspace = true
 acevo-hook.workspace = true
+acevo-model-pieces.workspace = true
 acevo-pool-sizing.workspace = true
 acevo-testbench = { workspace = true, optional = true }
 acevo-texture-entries.workspace = true

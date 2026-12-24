@@ -1,0 +1,53 @@
+//! Has the small pieces of the game's models share their memory. Each vertex
+//! and index buffer took whole slots of 64 KB, so in free roam 714 MB held
+//! 435 MB of data and the game's budget for models ran full while a good part
+//! of it was empty. Here the ones up to 256 KB lie side by side in blocks of
+//! 4 MB. Buffers the card writes to stay as they are.
+
+mod places;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use acevo_core::log::Feature;
+use acevo_hook::model_pieces::{self, Block, Found, Home, Memory, Place, Policy};
+
+use crate::places::Places;
+
+/// The name this crate's lines carry in the mod's log.
+const LOG: Feature = Feature::new("model-pieces");
+
+/// Every block and what lies in it. The game's loading threads and the one
+/// that frees models take the lock for the search alone, and no call into the
+/// game or Direct3D is made while it is held.
+static PLACES: Mutex<Places<Block>> = Mutex::new(Places::new());
+
+/// Has the pieces share, where the build is one the mod holds the places of.
+pub fn install() {
+    match model_pieces::install(Policy { find, add, gone }) {
+        Ok(()) => LOG.info("small pieces of models share their memory"),
+        Err(error) => LOG.warning(&format!(
+            "{error}, so every small piece of a model still takes 64 KB of video memory"
+        )),
+    }
+}
+
+/// Writes the session's best, for the summary at the end of the log.
+pub fn write_summary() {
+    LOG.info(&places().most().summary());
+}
+
+fn places() -> MutexGuard<'static, Places<Block>> {
+    PLACES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn find(home: Home, bytes: u64) -> Found<Block> {
+    places().find(home, bytes)
+}
+
+fn add(home: Home, bytes: u64, block: Block) -> Option<Place<Block>> {
+    places().add(home, bytes, block)
+}
+
+fn gone(memory: Memory, at: u32) -> Option<Block> {
+    places().gone(|block| block.memory() == memory, at)
+}

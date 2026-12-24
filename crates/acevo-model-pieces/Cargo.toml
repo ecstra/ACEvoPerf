@@ -1,0 +1,14 @@
+[package]
+name = "acevo-model-pieces"
+description = "Has the small vertex and index buffers of the game's models share blocks of memory, where each took whole slots of 64 KB"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true
