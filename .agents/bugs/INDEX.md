@@ -34,6 +34,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-023](BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md), the game looks once a second at which textures are in view, so at highway speed a sign is passed before it is sharp, and it goes back to blurry within two seconds of leaving the view
 - [BUG-024](BUG-024-things-pop-up-where-one-section-of-the-map-meets-the-next.md), driving through free roam the owner sees things pop up at random at the edges of each section of the map
 - [BUG-025](BUG-025-a-see-through-green-shape-stands-over-a-parked-car-at-a-petrol-station.md), in free roam a bright green see through box with wheels stands around a parked car at the petrol station with the yellow sign, in every run with and without the fixes
+- [BUG-026](BUG-026-the-ground-is-gone-in-places-after-a-graphics-change-remakes-the-texture-pool.md), a graphics change in free roam that makes the game rebuild its texture pool clears the blocks of ground the mod brought in, and the mod does not bring them in again
 
 ## Fixed
 

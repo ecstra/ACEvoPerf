@@ -77,6 +77,23 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 - A pass of the replay, a drive in free roam with two graphics changes and the same stretch before and after them, the car selection page and a race with many cars. The frame rate stays as it is, no model waits for room, and the pixels short stay near 1 of 100.
 - What only other machines can show is a card of 4, 8 GB or more, AMD and Intel, and Proton, TODO-018.
 
+## Changes
+
+- 2026-12-24, 19:42 to 19:56, the first launch, `logs/pool-fit-1-20261224/`. **Not ready to merge.** The pool came to 1,699 MB as planned and the replay ran at 71.7 fps with 0.8 of 100 pixels short, against 72.0 and 2.6. Then two graphics changes in free roam.
+
+| | Pool | Most in use of the budget | Free roam |
+|---|---|---|---|
+| Before | 1,699 MB | 92 percent | 66.6 fps, slowest of 100 at 37.5 |
+| DLSS to Quality | kept | 107 percent, for half a second | 66.1 fps, slowest of 100 at 33.6 |
+| DLSS back to Ultra Quality | remade at 1,570 MB | 124 percent, 6,243 MB, for 1.3 s | 57.7 fps, slowest of 100 at 27.8, the ground gone in places |
+
+- The remaking is the trouble. The game's count of a renderer moves by 129 MB between two changes at the same setting, which two fifths turned into 52 MB, below the 100 MB the game overlooks. The mod hands on all of it, so the game remade the pool for nothing.
+- While it does, the new heap is made before the old one is freed, `0x1EB02F0`, so both are there at once. The drop to 57.7 fps came after that and not after the change that kept the pool, which speaks for memory Windows moved off the card. That is not proven, since the drives were on different roads.
+- The ground went since the mod does not notice a remade pool, BUG-026. That fault is older and in the merged version.
+- Models used up to 1,053 MB of their 1,100, so 1,100 is too tight.
+- What changes in the plan. A graphics change keeps the pool as it is unless the new size is lower by more than what stays free or higher by 500 MB. Where the pool is remade, the old heap is freed first. The mod forgets its blocks of ground at a remade pool and brings them in again. Models get 1,200 MB, and 3 percent of the budget stays free, which leaves the textures at about 1,700 MB on the reference laptop.
+- The menu showed its pictures empty for a while right after the replay. The showroom loaded as fast as in the launch before, the pool was half empty and the pictures had their tiles within a second. No cause was found in this version.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
