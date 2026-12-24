@@ -15,6 +15,7 @@ pub mod exceptions;
 pub mod exit_hook;
 pub mod gpu_timer;
 pub mod ground_loads;
+pub mod ground_materials;
 pub mod ground_tiles;
 pub mod guard;
 pub mod imports;
@@ -27,5 +28,6 @@ pub mod shader_handover;
 #[cfg(feature = "software-gpu")]
 pub mod software_gpu;
 pub mod system;
+pub mod texture_entries;
 pub mod tile_wait;
 pub mod window;

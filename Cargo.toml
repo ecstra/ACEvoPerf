@@ -19,6 +19,7 @@ acevo-ground = { path = "crates/acevo-ground" }
 acevo-ground-room = { path = "crates/acevo-ground-room" }
 acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
 acevo-testbench = { path = "crates/acevo-testbench" }
+acevo-texture-entries = { path = "crates/acevo-texture-entries" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 thiserror = "2.0.21"
 windows-sys = { version = "0.101.0", features = [
