@@ -137,13 +137,14 @@ pub fn rank(asked: &Asked) -> u16 {
     (Place::TooFine as u16 - place as u16) * SPAN + within
 }
 
-/// Below `SPAN`, by the next level the texture lacks. The game loads the
-/// textures in the order of their first asks, each up to all it was granted,
-/// until the pool has no more room, so these asks decide who waits.
+/// By the next level the texture lacks, below `SPAN`, and `SPAN` where
+/// nothing of it is there yet, since no place comes before this one. The
+/// game loads the textures in the order of their first asks, each up to all
+/// it was granted, until the pool has no more room, so these asks decide who
+/// waits.
 fn turn_to_load(asked: &Asked) -> u16 {
     let Ok(loaded) = u8::try_from(asked.loaded) else {
-        // nothing of it is there yet
-        return SPAN - 1;
+        return SPAN;
     };
     let level = loaded.saturating_add(1);
     if u32::from(level) < asked.levels {
