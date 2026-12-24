@@ -1,0 +1,40 @@
+---
+name: TODO-018-a-test-round-on-other-cards-before-the-release
+kind: todo
+description: every fix is tried by players on NVIDIA, AMD and Intel cards from 6 to 24 GB and above 1080p before anyone else gets it, since the reference laptop is one card at one size
+updated: 2026-12-24
+links: [docs/history/what-the-c-mod-learned-on-0-9-1.md, plans/rust-rewrite-for-0-10.md]
+author: ecstra
+editor: ecstra
+status: open
+by: owner
+area: release
+born: 2026-12-24
+---
+
+## What
+
+The owner on 2026-12-24 at 13:04. "We must ensure that this works on all cards (nvidia, amd) at all VRAM levels (6, 8, 12, 16, 24) and at all resolution right? My card cant handle more than 1080p at 6gb vram, but just saying. So no one downloads it and complains \"not working\" like 0.4?"
+
+A release candidate goes to a few players first, picked so each line has at least one.
+
+| | Wanted |
+|---|---|
+| Card | GeForce RTX 20, 30, 40 and 50, Radeon RX 6000, 7000 and 9000, one Intel Arc |
+| Video memory | 6, 8, 12, 16 and 24 GB |
+| Resolution | 1080p, 1440p, 4K, ultrawide or triple screens |
+| System | Windows 11, Windows 10, Linux through Proton with one Radeon |
+
+Each plays free roam for ten minutes over many roads, a car reset, a race with a full grid, a graphics change and a clean exit, and sends the mod's log. The log has to name the card, its driver, the video memory and its budget, the resolution, and for each fix whether it is on, stood down or was left out and why.
+
+## Why
+
+The reference machine is one laptop with an RTX 3060 of 6 GB at 1080p and a small AMD graphics chip. What the memory fixes do on a card with more room was never seen on 0.10, and the old mod's sizes that fitted 6 GB left cards of 12 GB and more with less than the game gives itself, with hangs on some.
+
+- Sizes that follow the budget are to be proven at each budget by tests, 6 to 24 GB, before the round, so the round finds the odd case and not the plain one.
+- Under Proton the budget reads as the whole card, so a rule built on it overfills the card there.
+- Hiding what is not seen and all shaders of our own run other code on each maker's driver.
+
+## Done when
+
+Every line of the table has a log of a real player in which every fix is on or says why not, no fault of the mod is open from it, and the readme names what was tested.

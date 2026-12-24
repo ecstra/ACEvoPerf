@@ -39,6 +39,8 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 - The game's setting for coarser ground. The game does not ask for the finest level then, so nothing of it is loaded.
 - A game build whose places or bytes differ. Nothing is changed, with one line.
 - Proton and AMD cards. The same code runs there. It uses only what the game already uses, on one queue.
+- A card with 8 to 24 GB. The blocks take the same 12.5 MB, and the pool gets the same room back, which matters less where the game made it larger.
+- Another resolution. The pieces around the car and their levels do not depend on it, so the blocks are the same at 1080p and at 4K.
 
 ## Out of scope
 
