@@ -152,10 +152,11 @@ fn coarser_first(asked: &Asked) -> u16 {
     finer * STEP + share(asked.rank, STEP)
 }
 
-/// Below `SPAN`, by how long ago the card saw the texture.
+/// Below `SPAN`, by how long ago the card saw the texture, which is always
+/// more than `LATELY` here.
 fn latest_first(sight: Sight) -> u16 {
     match sight {
-        Sight::Before { frames, .. } => SPAN - 1 - share(frames, SPAN),
+        Sight::Before { frames, .. } => SPAN - share(frames, SPAN),
         Sight::Never | Sight::Now { .. } => 0,
     }
 }
@@ -382,6 +383,8 @@ mod tests {
         };
         assert!(rank(&small(1, 100)) > rank(&small(2, 60_000)));
         assert!(rank(&small(2, 30_000)) > rank(&small(2, 20_000)));
+        // the step the game itself has between two levels still counts
+        assert!(rank(&small(2, 30_100)) > rank(&small(2, 30_000)));
         // past what everything gets, the game's rank alone
         assert!(rank(&unreported(4, 34_400)) > rank(&unreported(3, 14_100)));
         let car = |level, rank| Asked {
@@ -399,6 +402,7 @@ mod tests {
         };
         assert!(rank(&before(1_000)) > rank(&before(2_000)));
         assert!(rank(&before(2_000)) >= rank(&before(65_534)));
+        assert!(rank(&before(10_000)) > rank(&before(10_060)));
     }
 
     #[test]

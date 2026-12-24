@@ -902,6 +902,9 @@ pub mod layout {
     pub const TEXTURE_TILES_PENDING: usize = 0x184;
     pub const TEXTURE_TILES: usize = 0x188;
 
+    /// A streamed texture up to the last of the places above.
+    pub const TEXTURE_BYTES: usize = 0x18C;
+
     /// In the platform object, whether it was asked to save a replay, a byte,
     /// and the pointer to the loaded world. Read on 0.10.2, as the three
     /// below.

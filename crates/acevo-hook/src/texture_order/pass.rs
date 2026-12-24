@@ -119,7 +119,7 @@ struct Texture {
 impl Texture {
     /// The texture of one of the streamer's records, by its key.
     fn read(record: &[u8], sights: &Sights) -> Option<(u64, Texture)> {
-        let mut bytes = [0; layout::TEXTURE_TILES + 4];
+        let mut bytes = [0; layout::TEXTURE_BYTES];
         if !read_memory(word(record, layout::RECORD_TEXTURE)?, &mut bytes) {
             return None;
         }
@@ -252,7 +252,7 @@ pub(super) mod tests {
             let mut kept = Vec::new();
             let mut records: Vec<Vec<u8>> = Vec::new();
             for (number, (size, levels, tiles, class)) in (0..).zip(textures) {
-                let mut texture = vec![0; layout::TEXTURE_TILES + 4];
+                let mut texture = vec![0; layout::TEXTURE_BYTES];
                 put(&mut texture, layout::TEXTURE_SIZE, size[0].to_le_bytes());
                 put(
                     &mut texture,

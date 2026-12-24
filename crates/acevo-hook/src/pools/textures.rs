@@ -109,9 +109,11 @@ pub(crate) fn records(streamer: usize) -> Option<Vec<[u8; layout::RECORD_BYTES]>
     let first = read_pointer(head.checked_add(8)?)?;
     let mut records = Vec::new();
     let mut left = vec![first];
-    let mut steps = 0;
-    while let Some(at) = left.pop().filter(|_| steps < MOST) {
-        steps += 1;
+    // a tree that leads back into itself ends here too
+    for _ in 0..MOST {
+        let Some(at) = left.pop() else {
+            break;
+        };
         let mut record = [0; layout::RECORD_BYTES];
         if at == head || !read_memory(at, &mut record) {
             continue;
@@ -127,7 +129,7 @@ pub(crate) fn records(streamer: usize) -> Option<Vec<[u8; layout::RECORD_BYTES]>
 
 /// The texture of one of the streamer's records.
 fn texture(record: &[u8], feedback: Option<&Feedback>) -> Option<StreamedTexture> {
-    let mut bytes = [0; layout::TEXTURE_LEVEL + 4];
+    let mut bytes = [0; layout::TEXTURE_BYTES];
     if !read_memory(word(record, layout::RECORD_TEXTURE)?, &mut bytes) {
         return None;
     }
@@ -322,7 +324,7 @@ mod tests {
 
     /// A texture as the game lays it out, with a path that lies elsewhere.
     fn texture(path: &[u16], size: [u32; 2], levels: usize, loaded: i32, number: u32) -> Vec<u8> {
-        let mut texture = vec![0; layout::TEXTURE_LEVEL + 4];
+        let mut texture = vec![0; layout::TEXTURE_BYTES];
         let path_at = layout::TEXTURE_PATH;
         if path.len() > 7 {
             put(&mut texture, path_at, path.as_ptr().addr().to_le_bytes());
@@ -446,6 +448,36 @@ mod tests {
                 one(0xA2, "road", [512, 512], 2, 1, 5, None),
             ]
         );
+    }
+
+    #[test]
+    fn a_path_longer_than_any_of_the_game_s_is_not_read() {
+        let units = vec![u16::from(b'a'); LONGEST_PATH + 1];
+        let read = |length| path(&texture(&units[..length], [1, 1], 1, 0, 0));
+        assert_eq!(read(LONGEST_PATH), Some("a".repeat(LONGEST_PATH)));
+        assert_eq!(read(LONGEST_PATH + 1), None);
+    }
+
+    #[test]
+    fn what_the_card_saw_lies_at_the_texture_s_own_number() {
+        let ages = [u16::MAX, u16::MAX, u16::MAX, u16::MAX, u16::MAX, 5];
+        let ages: Vec<u8> = ages.iter().flat_map(|age| age.to_le_bytes()).collect();
+        let counts: Vec<u8> = (20_u32..26).flat_map(u32::to_le_bytes).collect();
+        let feedback = Feedback {
+            first: 100,
+            oldest: 60,
+            size: 6,
+            details: counts.as_ptr().addr(),
+            pixels: counts.as_ptr().addr(),
+            ages: ages.as_ptr().addr(),
+        };
+        let seen = Seen {
+            detail: 25,
+            pixels: 25,
+        };
+        let all: Vec<Option<Seen>> = (99..107).map(|number| feedback.of(number)).collect();
+        let none = None;
+        assert_eq!(all, [none, none, none, none, none, none, Some(seen), none]);
     }
 
     #[test]
