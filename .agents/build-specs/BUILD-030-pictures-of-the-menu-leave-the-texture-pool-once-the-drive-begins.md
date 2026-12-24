@@ -1,7 +1,7 @@
 ---
 name: BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins
 kind: build-spec
-description: the menu's engine keeps every picture it ever showed until it is told to clear the unused ones, which the game never does, so the mod does it as a drive begins and gives 36 to 316 MB back
+description: the car selection leaves 278 MB of pictures in the texture pool, and the plan waits for a launch that shows what keeps them
 updated: 2026-12-24
 links: [bugs/BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md, docs/systems/ui-engine.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
@@ -11,9 +11,14 @@ branch: feat/menu-pictures-go-while-driving
 born: 2026-12-24
 ---
 
+## Changes
+
+- 2026-12-24, 22:20. Back to a draft before any code, since the cause under Decisions is wrong. The engine drops unused pictures past 32 MB by itself, the game calls the clearing in two places, and the function meant here is the sixth of the table and not the seventh. In the snapshot of 2026-12-22 the engine had no unused picture at all, so the clearing would have freed nothing. The 36 MB of that snapshot were pictures of the menu page still on the screen while the drive loaded, and no leftovers.
+- What keeps the car pictures is measured first, BUG-022. Behaviour, Edge cases, Decisions and Proof below are written anew from what it shows.
+
 ## Goal
 
-Opening the car selection for a second costs 278 MB of the texture pool until the game is quit, BUG-022. Other pictures of the menu stay too, 36 MB in the snapshot of 2026-12-22, where that page was never open. After this they are gone two seconds into every drive, and their room goes to the world.
+Opening the car selection for a second costs 278 MB of the texture pool until the game is quit, BUG-022. After this the pictures are gone by the time a drive begins, and their room goes to the world.
 
 ## Behaviour
 
@@ -44,8 +49,8 @@ Opening the car selection for a second costs 278 MB of the texture pool until th
 
 - **Is this the best method?** The cause was read on 2026-12-24 from the game's pages, its exe and the engine's documentation.
   - The list of the car selection gives each of its 278 models a picture of 1 MB, 12 frames after it is filled, `components.js`. That is the 278 MB of BUG-022.
-  - The engine is Coherent Gameface. Its `System::ClearCachedUnusedImages` "Removes all unused images (raster and svg) from internal caches", and "Images must be unused (orphaned) for them to be cleared". Without it they stay.
-  - The game keeps the engine's `System` at `+0xF8` of its interface object, made at `0xE7A5D7`. Nine functions of the interface were found to use it, and none calls that function, the seventh of its table.
+  - The engine is Coherent Gameface. Its `System::ClearCachedUnusedImages` "Removes all unused images (raster and svg) from internal caches", and "Images must be unused (orphaned) for them to be cleared". That they stay without it was wrong, see Changes.
+  - The game keeps the engine's `System` at `+0xF8` of its interface object, made at `0xE7A5D7`. It does call that function, at `0xE826D6` and `0xE8016C`.
   - The game has what is needed for a picture that goes, `Gameface OnUserTextureDestroyed` at `0xE5F2F0`.
 - Doing it at every page was weighed. Going back and forth in the menu would load the same pictures over and over, and the pages would show empty places for a moment.
 - Doing it when the pool runs short was weighed. It would come in the middle of a drive, where a frame that takes longer shows.

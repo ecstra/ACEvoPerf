@@ -15,7 +15,7 @@ Built by the brain tool from the folder it lists.
 
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
-- [BUILD-030](BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins.md), the menu's engine keeps every picture it ever showed until it is told to clear the unused ones, which the game never does, so the mod does it as a drive begins and gives 36 to 316 MB back
+- [BUILD-030](BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins.md), the car selection leaves 278 MB of pictures in the texture pool, and the plan waits for a launch that shows what keeps them
 
 ## Closed
 

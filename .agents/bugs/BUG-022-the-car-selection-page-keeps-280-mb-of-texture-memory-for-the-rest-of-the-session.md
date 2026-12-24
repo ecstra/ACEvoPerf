@@ -26,12 +26,21 @@ After the car selection page was open for a second, 280 MB of the 1,222 MB textu
 
 ## Cause
 
-Read on 2026-12-24 from the game's pages, its exe and the documentation of the menu's engine, and not yet shown in a launch. The list of the page gives each car model its thumbnail, a file of 1,048,576 bytes. The engine keeps pictures no page uses any more until the game has it clear them, and the game never does. `docs/systems/ui-engine.md` has the places, BUILD-030 the fix.
+Which textures they are is read, what keeps them is not known. The list of the page gives each car model its thumbnail, a file of 1,048,576 bytes, 278 of them.
+
+A first answer of 2026-12-24, that the engine keeps unused pictures until told to clear them and the game never does so, was wrong. The engine drops unused pictures past 32 MB by itself, and the game does call the clearing in two places. So the pictures are not on the engine's list of unused ones, or are not counted right there. `docs/systems/ui-engine.md` has the places.
+
+Two answers are left, and neither is checked.
+
+- The page was open for 1.3 s and closed while its pictures were loading. The game hands a picture over once it is loaded, also after the page is gone, and holds the texture until the engine says it is gone, which it may never do for a page that is closed.
+- The engine still counts the pictures as used, since the closed page's script memory has not been cleaned up.
+
+A launch tells them apart. The page is opened for a second, then for ten, with the counts of pictures waiting, handed over and unused written four times a second.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Find which textures they are and what keeps them, from the calls that take their tiles | | agent | done |
-| 2 | A fix spec for the owner's ack | | agent | done |
+| 1 | Find which textures they are and what keeps them, from the calls that take their tiles | | agent | pending |
+| 2 | A fix spec for the owner's ack | | agent | pending |
 
