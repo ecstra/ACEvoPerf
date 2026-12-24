@@ -5,7 +5,7 @@
 //! tile pool and the mesh budget can be read from then on.
 
 mod models;
-mod stub;
+pub(crate) mod stub;
 pub(crate) mod textures;
 
 pub use models::{MeshStreamer, StreamedModel};

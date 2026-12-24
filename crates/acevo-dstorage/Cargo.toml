@@ -19,6 +19,7 @@ diag = ["dep:acevo-diag", "dep:acevo-testbench"]
 tile-wait-safety-test = ["acevo-tile-wait/safety-test"]
 
 [dependencies]
+acevo-car-pictures.workspace = true
 acevo-core.workspace = true
 acevo-culling.workspace = true
 acevo-decompression.workspace = true

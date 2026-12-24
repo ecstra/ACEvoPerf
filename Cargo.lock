@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "acevo-car-pictures"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "acevo-core"
 version = "0.0.0"
 dependencies = [
@@ -37,6 +45,7 @@ dependencies = [
 name = "acevo-dstorage"
 version = "0.0.0"
 dependencies = [
+ "acevo-car-pictures",
  "acevo-core",
  "acevo-culling",
  "acevo-decompression",

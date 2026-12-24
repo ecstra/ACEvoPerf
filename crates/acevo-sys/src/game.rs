@@ -72,6 +72,72 @@ pub struct Build {
     /// How the game makes, finds, fills and frees a model's vertex and index
     /// buffers.
     pub model_pieces: Option<ModelPieces>,
+
+    /// Where the game steps its menus, and where it keeps their pictures.
+    pub menu_pictures: Option<MenuPictures>,
+
+    /// Where a world begins to load, and how the game empties its store of
+    /// car pictures.
+    pub car_pictures: Option<CarPictures>,
+}
+
+/// The start of every load of a world and the game's own emptying of the
+/// store it keeps the car selection's pictures in. The object both belong to
+/// is the one that holds the platform object, called the client here.
+pub struct CarPictures {
+    /// The first call of the load, with the platform object into `rcx`,
+    /// `PLATFORM_IN_CLIENT` into the client, and what is to be loaded into
+    /// `r8`.
+    pub load: CallSpot,
+    /// The thunk to the emptying, which takes the client in `rcx`, and the
+    /// jump that stands there.
+    pub empty: usize,
+    pub empty_bytes: [u8; 5],
+    /// The emptying, which finds the menu's object by the two steps below
+    /// and calls an entry of its table, `sub rsp,28h`, `call`,
+    /// `mov rcx,[rax]`, `mov rdx,[rcx+..]`, `mov rcx,rax`, `add rsp,28h`,
+    /// `jmp rdx`.
+    pub code: usize,
+    pub code_bytes: [u8; 29],
+    /// The two steps, `mov rcx,[rcx+..]`, `jmp` and `mov rax,[rcx+..]`,
+    /// `ret`.
+    pub parts: usize,
+    pub parts_bytes: [u8; 12],
+    pub menu: usize,
+    pub menu_bytes: [u8; 8],
+    /// The table of the menu's object.
+    pub table: usize,
+    /// The entry the table has for it, `mov rcx,[rcx+..]`, `jmp`, and where
+    /// that goes, `mov rcx,[rcx]`, `jmp`, the step to the interface object.
+    pub entry: usize,
+    pub entry_bytes: [u8; 12],
+    pub interface: usize,
+    pub interface_bytes: [u8; 8],
+    /// Setting the count of the emptied store to none, `mov [rsi+..],rdi`.
+    pub count: usize,
+    pub count_bytes: [u8; 7],
+}
+
+/// The step of the menus, the HUD and the car's displays once a frame, and
+/// the reads that name where their pictures are kept.
+pub struct MenuPictures {
+    /// The three calls of the step, each with the interface object into
+    /// `rcx`. Which of them runs depends on how the frame was started.
+    pub steps: [CallSpot; 3],
+    /// Putting the resource handler into the interface object,
+    /// `mov [rbx+..],rax`.
+    pub handler: usize,
+    pub handler_bytes: [u8; 7],
+    /// Taking the engine out of the interface object, `mov rcx,[rbp+..]`.
+    pub engine: usize,
+    pub engine_bytes: [u8; 7],
+    /// In the handler, taking the two lists of pictures that still load,
+    /// `mov rax,[r12+..]`.
+    pub waiting: [usize; 2],
+    pub waiting_bytes: [[u8; 8]; 2],
+    /// Counting a picture handed to the engine, `inc qword ptr [r12+..]`.
+    pub handed: usize,
+    pub handed_bytes: [u8; 8],
 }
 
 /// How the game handles the vertex and index buffers of its models. Each is
@@ -465,6 +531,8 @@ pub const V0_10_1: Build = Build {
     ground_materials: None,
     frame_end: None,
     model_pieces: None,
+    menu_pictures: None,
+    car_pictures: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -974,6 +1042,90 @@ pub const V0_10_2: Build = Build {
         ],
         delete_thunk: 0x15_4961,
     }),
+    menu_pictures: Some(MenuPictures {
+        steps: [
+            CallSpot {
+                run: 0xE4_5D79,
+                bytes: &[
+                    0x48, 0x8B, 0x0F, // mov rcx,[rdi], the interface object
+                    0x4C, 0x8D, 0x87, 0x68, 0x02, 0x00, 0x00, // lea r8,[rdi+268h]
+                    0xE8, 0x84, 0xDC, 0x21, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x6_3A0C,
+            },
+            CallSpot {
+                run: 0xE5_8259,
+                bytes: &[
+                    0x48, 0x8B, 0x0F, // mov rcx,[rdi], the interface object
+                    0x4C, 0x8D, 0x87, 0x68, 0x02, 0x00, 0x00, // lea r8,[rdi+268h]
+                    0xE8, 0xA4, 0xB7, 0x20, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x6_3A0C,
+            },
+            CallSpot {
+                run: 0xE6_4C2B,
+                bytes: &[
+                    0x48, 0x8B, 0x4F, 0x08, // mov rcx,[rdi+8], the interface object
+                    0x4C, 0x8D, 0x87, 0x70, 0x02, 0x00, 0x00, // lea r8,[rdi+270h]
+                    0xE8, 0xD1, 0xED, 0x1F, 0xFF, // call
+                ],
+                call_at: 11,
+                thunk: 0x6_3A0C,
+            },
+        ],
+        handler: 0xE7_A4FA,
+        handler_bytes: [0x48, 0x89, 0x83, 0xE8, 0x00, 0x00, 0x00],
+        engine: 0xE6_FEA0,
+        engine_bytes: [0x48, 0x8B, 0x8D, 0xF8, 0x00, 0x00, 0x00],
+        waiting: [0xE7_7652, 0xE7_7A3A],
+        waiting_bytes: [
+            [0x49, 0x8B, 0x84, 0x24, 0x68, 0x01, 0x00, 0x00],
+            [0x49, 0x8B, 0x84, 0x24, 0x78, 0x01, 0x00, 0x00],
+        ],
+        handed: 0xE7_7968,
+        handed_bytes: [0x49, 0xFF, 0x84, 0x24, 0xA8, 0x00, 0x00, 0x00],
+    }),
+    car_pictures: Some(CarPictures {
+        load: CallSpot {
+            run: 0x7D_CD61,
+            bytes: &[
+                0x48, 0x81, 0xC1, 0xB0, 0x00, 0x00, 0x00, // add rcx,0B0h
+                0x4C, 0x8B, 0xC6, // mov r8,rsi
+                0xE8, 0x46, 0x2B, 0x84, 0xFF, // call
+            ],
+            call_at: 10,
+            thunk: 0x1_F8B6,
+        },
+        empty: 0x18_54A3,
+        empty_bytes: [0xE9, 0x18, 0x20, 0x65, 0x00],
+        code: 0x7D_74C0,
+        code_bytes: [
+            0x48, 0x83, 0xEC, 0x28, // sub rsp,28h
+            0xE8, 0xA7, 0x68, 0x9A, 0xFF, // call
+            0x48, 0x8B, 0x08, // mov rcx,[rax]
+            0x48, 0x8B, 0x91, 0x98, 0x00, 0x00, 0x00, // mov rdx,[rcx+98h]
+            0x48, 0x8B, 0xC8, // mov rcx,rax
+            0x48, 0x83, 0xC4, 0x28, // add rsp,28h
+            0x48, 0xFF, 0xE2, // jmp rdx
+        ],
+        parts: 0x7C_D650,
+        parts_bytes: [
+            0x48, 0x8B, 0x89, 0xA8, 0x00, 0x00, 0x00, 0xE9, 0xB1, 0xBA, 0x8B, 0xFF,
+        ],
+        menu: 0x70_AE50,
+        menu_bytes: [0x48, 0x8B, 0x81, 0x00, 0x01, 0x00, 0x00, 0xC3],
+        table: 0x34B_C6F0,
+        entry: 0x87_E580,
+        entry_bytes: [
+            0x48, 0x8B, 0x89, 0xA8, 0x00, 0x00, 0x00, 0xE9, 0x37, 0x96, 0x7B, 0xFF,
+        ],
+        interface: 0xE7_2290,
+        interface_bytes: [0x48, 0x8B, 0x09, 0xE9, 0xE9, 0xF5, 0x2A, 0xFF],
+        count: 0xE7_230C,
+        count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -1227,6 +1379,47 @@ pub mod layout {
     /// from the ground's pixel shader.
     pub const GROUND_MATERIAL_PLACE: u32 = 4;
     pub const GROUND_MATERIAL_TEXTURES: usize = 168;
+
+    /// In the interface object, the pointers to the handler that answers what
+    /// the menu's pages ask for and to the engine that shows them.
+    pub const MENU_HANDLER: usize = 0xE8;
+    pub const MENU_ENGINE: usize = 0xF8;
+
+    /// In the handler, the list of the pictures handed to the engine and not
+    /// given back yet and the two lists of those that still load. Each is a
+    /// `std::list`, the pointer to its head and right behind it its length.
+    pub const HANDLER_HANDED: usize = 0xA0;
+    pub const HANDLER_WAITING: [usize; 2] = [0x168, 0x178];
+
+    /// In a place of the list of the handed ones, the pointer to the texture.
+    pub const HANDED_TEXTURE: usize = 0x10;
+
+    /// In the engine, its store of pictures, read from the one stamped
+    /// `0x675439C7`. In the store lie how many it knows by their number and
+    /// by their address, its four limits for unused ones, which are
+    /// `UNUSED_LIMITS` in the game, how many are unused and their bytes.
+    pub const ENGINE_PICTURES: usize = 0x2B0;
+    pub const PICTURES_NUMBERED: usize = 0x20;
+    pub const PICTURES_NAMED: usize = 0x68;
+    pub const PICTURES_LIMITS: usize = 0x38;
+    pub const PICTURES_UNUSED: usize = 0xE8;
+    pub const PICTURES_UNUSED_BYTES: usize = 0x100;
+
+    /// The most unused pictures and bytes before the engine drops some, 1,024
+    /// and 32 MB, and what it goes down to, 256 and 8 MB, as the game sets
+    /// them from `0xE7A52E` on.
+    pub const UNUSED_LIMITS: [u32; 4] = [0x400, 0x200_0000, 0x100, 0x80_0000];
+
+    /// The way from the client to the interface object, the client's pointer
+    /// to its parts, in those the one to the menu's object, and in that the
+    /// one to a holder that starts with the interface object's.
+    pub const CLIENT_PARTS: usize = 0xA8;
+    pub const PARTS_MENU: usize = 0x100;
+    pub const MENU_HOLDER: usize = 0xA8;
+
+    /// In the interface object, how many pictures the game's store has, one
+    /// for each car model since the car selection was opened.
+    pub const CAR_PICTURES: usize = 0x588;
 }
 
 #[cfg(test)]
@@ -1616,6 +1809,49 @@ mod tests {
             assert_eq!(displacement(old, 10), layout::STREAMING_TILES_HEAP);
             let memory = &remake.memory_bytes;
             assert_eq!(usize::from(memory[3]), layout::HEAP_MEMORY);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_menu_s_pictures_name_the_places_the_mod_reads() {
+        let menus: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.menu_pictures.as_ref())
+            .collect();
+        assert_eq!(menus.len(), 1);
+        for menu in menus {
+            for step in &menu.steps {
+                assert_eq!(call_goes_to(step), step.thunk);
+            }
+            assert_eq!(displacement(&menu.handler_bytes, 3), layout::MENU_HANDLER);
+            assert_eq!(displacement(&menu.engine_bytes, 3), layout::MENU_ENGINE);
+            for (bytes, list) in menu.waiting_bytes.iter().zip(layout::HANDLER_WAITING) {
+                assert_eq!(displacement(bytes, 4), list);
+            }
+            assert_eq!(
+                displacement(&menu.handed_bytes, 4),
+                layout::HANDLER_HANDED + 8
+            );
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_car_pictures_name_the_way_to_their_store() {
+        let stores: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.car_pictures.as_ref())
+            .collect();
+        assert_eq!(stores.len(), 1);
+        for store in stores {
+            assert_eq!(call_goes_to(&store.load), store.load.thunk);
+            assert_eq!(displacement(store.load.bytes, 3), PLATFORM_IN_CLIENT);
+            assert_eq!(store.empty_bytes[0], 0xE9);
+            let code = store.empty + 5 + displacement(&store.empty_bytes, 1);
+            assert_eq!(code, store.code);
+            assert_eq!(displacement(&store.parts_bytes, 3), layout::CLIENT_PARTS);
+            assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
+            assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
+            assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
         }
     }
 
