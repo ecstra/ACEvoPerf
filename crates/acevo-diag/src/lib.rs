@@ -17,6 +17,7 @@ pub mod sampler;
 pub mod session;
 pub mod session_start;
 pub mod streamer;
+pub mod texture_record;
 
 use acevo_core::log::Feature;
 

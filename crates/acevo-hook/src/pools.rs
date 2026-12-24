@@ -5,6 +5,9 @@
 //! tile pool and the mesh budget can be read from then on.
 
 mod stub;
+mod textures;
+
+pub use textures::{Ask, Asks, Seen, StreamedTexture};
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -73,11 +76,15 @@ impl Pools {
         })
     }
 
-    /// The texture streamer, which lies before the mesh budget block.
+    /// Where the texture streamer lies, before the mesh budget block.
+    fn streamer(&self) -> Option<usize> {
+        self.mesh_block
+            .checked_sub(layout::MESH_BLOCK_AFTER_STREAMER)
+    }
+
+    /// The texture streamer's counts.
     pub fn texture_streamer(&self) -> Option<TextureStreamer> {
-        let streamer = self
-            .mesh_block
-            .checked_sub(layout::MESH_BLOCK_AFTER_STREAMER)?;
+        let streamer = self.streamer()?;
         let streaming = read_pointer(streamer)?;
         let jobs = read_pointer(streamer.checked_add(layout::STREAMER_JOBS)?)?;
         let [state] = read_counts(streamer.checked_add(layout::STREAMER_STATE)?)?;

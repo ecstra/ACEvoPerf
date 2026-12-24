@@ -798,6 +798,43 @@ pub mod layout {
     /// 1,024 tiles and all that textures it does not look after hold.
     pub const STREAMER_BUDGET: usize = 0x154;
 
+    /// In the texture streamer, the head of the tree with a record for every
+    /// texture it looks after, a `std::map`. In a record lie its two
+    /// branches at `+0x00` and `+0x10`, whether it is the head, the hash of
+    /// the texture's path, the texture and the class its best ask was ranked
+    /// in. The head's `+0x08` leads to the first record.
+    pub const STREAMER_RECORDS: usize = 0x40;
+    pub const RECORD_IS_HEAD: usize = 0x19;
+    pub const RECORD_KEY: usize = 0x20;
+    pub const RECORD_TEXTURE: usize = 0x28;
+    pub const RECORD_CLASS: usize = 0x5A;
+    pub const RECORD_BYTES: usize = 0x60;
+
+    /// In the texture streamer, the start and the end of the asks its last
+    /// pass granted, the highest rank first, 16 bytes each. The ones it
+    /// turned down follow behind the end. In an ask lie the texture's key,
+    /// the rank at `+0x08`, the tiles at `+0x0C` and the level at `+0x0E`.
+    pub const STREAMER_ASKS: usize = 0x50;
+
+    /// In the texture streamer, the pointer to what the card saw of each
+    /// texture. In that lie the frames after which a sight no longer counts,
+    /// how many textures it has room for, and three lists by a texture's
+    /// number, the detail wanted, the pixels that showed it and the frames
+    /// since.
+    pub const STREAMER_FEEDBACK: usize = 0xD0;
+    pub const FEEDBACK_OLDEST: usize = 0x00;
+    pub const FEEDBACK_SIZE: usize = 0x10;
+    pub const FEEDBACK_DETAILS: usize = 0x40;
+    pub const FEEDBACK_PIXELS: usize = 0x58;
+    pub const FEEDBACK_AGES: usize = 0x70;
+
+    /// In a streamed texture, its path, a `std::wstring`, its width and its
+    /// height, and its number counted from the first place of the game's
+    /// whole list, where the textures start at `STREAMING_ENTRIES`.
+    pub const TEXTURE_PATH: usize = 0x08;
+    pub const TEXTURE_SIZE: usize = 0x30;
+    pub const TEXTURE_NUMBER: usize = 0x88;
+
     /// In a streamed texture, the pointer to the streaming object.
     pub const TEXTURE_STREAMING: usize = 0x50;
 

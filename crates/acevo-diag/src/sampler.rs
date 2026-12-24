@@ -12,7 +12,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use acevo_core::events;
+use acevo_core::log::WallClock;
 use acevo_hook::dxgi::{self, Adapter};
+use acevo_hook::pools::Pools;
 use acevo_hook::{clock, process};
 
 use crate::LOG;
@@ -21,12 +23,20 @@ use crate::memory::{
 };
 use crate::pools::{POOLS_CSV_HEADER, PoolSample, PoolWindow, pools_row};
 use crate::streamer::{STREAMER_CSV_HEADER, streamer_row};
+use crate::texture_record::{self, TextureRecord};
 
 /// How often the sampler reads.
 const PERIOD: Duration = Duration::from_millis(250);
 
 /// Samples between two summary lines in the log, ten seconds' worth.
 const SAMPLES_PER_SUMMARY: u32 = 40;
+
+/// Samples between two readings of every texture, a second's worth, as often
+/// as the streamer runs a pass.
+const SAMPLES_PER_TEXTURE_READING: u32 = 4;
+
+/// The streamer's state while a pass runs.
+const RUNNING: u32 = 2;
 
 /// The running sampler. Its owner keeps the sender, so the thread runs until
 /// the process ends, and a send or a drop of the sender stops it.
@@ -79,6 +89,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     LOG.info("the memory sampler writes acevo_diag.csv four times a second");
     let mut pools_csv = create_csv(path, "acevo_pools.csv", POOLS_CSV_HEADER);
     let mut streamer_csv = create_csv(path, "acevo_streamer.csv", STREAMER_CSV_HEADER);
+    let mut textures = TextureFiles::create(path);
     let mut pool_window = PoolWindow::default();
     let mut waits_in_window = 0_u64;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
@@ -143,6 +154,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
                 &streamer_row(sample.counter, sample.at, &streamer),
             );
         }
+        write_textures(&mut textures, samples, pools, sample.at);
         samples += 1;
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
@@ -152,17 +164,22 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             if let Some(line) = pool_window.summary() {
                 LOG.info(&line);
             }
-            let waits = std::mem::take(&mut waits_in_window);
-            let unread = events::TILE_WAIT_COUNTER_UNREAD.take();
-            let longest_ms = events::TILE_WAIT_LONGEST_STOP_MS.take();
-            if waits > 0 {
-                LOG.info(&format!(
-                    "tile pool: full for {waits} passes of texture loads waiting on a tile in the last 10 s, frames stood still at most {:.1} s meanwhile, the frame counter unread in {unread}",
-                    Duration::from_millis(longest_ms).as_secs_f64()
-                ));
-            }
+            log_tile_waits(std::mem::take(&mut waits_in_window));
             log_texture_entries();
         }
+    }
+}
+
+/// How often loads found the tile pool full over the last ten seconds, where
+/// any did.
+fn log_tile_waits(waits: u64) {
+    let unread = events::TILE_WAIT_COUNTER_UNREAD.take();
+    let longest_ms = events::TILE_WAIT_LONGEST_STOP_MS.take();
+    if waits > 0 {
+        LOG.info(&format!(
+            "tile pool: full for {waits} passes of texture loads waiting on a tile in the last 10 s, frames stood still at most {:.1} s meanwhile, the frame counter unread in {unread}",
+            Duration::from_millis(longest_ms).as_secs_f64()
+        ));
     }
 }
 
@@ -175,6 +192,63 @@ fn log_texture_entries() {
         LOG.info(&format!(
             "texture entries: {emptied} emptied in the last 10 s, with {longest} microseconds at most spent on it in one frame"
         ));
+    }
+}
+
+/// Adds every texture to its files once a second. They end with a line in
+/// the log at the first row that fails.
+fn write_textures(
+    files: &mut Option<TextureFiles>,
+    samples: u32,
+    pools: Option<Pools>,
+    at: WallClock,
+) {
+    if samples.is_multiple_of(SAMPLES_PER_TEXTURE_READING)
+        && let (Some(open), Some(pools)) = (files.as_mut(), pools)
+        && let Err(error) = open.write(&pools, at)
+    {
+        LOG.warning(&format!(
+            "the textures' files stopped taking rows, {error}, so the textures go unwritten"
+        ));
+        *files = None;
+    }
+}
+
+/// The three files with every texture of the streamer.
+struct TextureFiles {
+    names: File,
+    textures: File,
+    asks: File,
+    record: TextureRecord,
+}
+
+impl TextureFiles {
+    fn create(beside: &Path) -> Option<TextureFiles> {
+        let create = |(name, header)| create_csv(beside, name, header);
+        Some(TextureFiles {
+            names: create(texture_record::NAMES)?,
+            textures: create(texture_record::TEXTURES)?,
+            asks: create(texture_record::ASKS)?,
+            record: TextureRecord::default(),
+        })
+    }
+
+    /// Adds a reading, unless a pass of the streamer runs or ran meanwhile.
+    fn write(&mut self, pools: &Pools, at: WallClock) -> std::io::Result<()> {
+        let before = pools.texture_streamer().filter(|now| now.state != RUNNING);
+        let read = pools.streamed_textures().zip(pools.texture_asks());
+        let after = pools.texture_streamer().filter(|now| now.state != RUNNING);
+        let still = before.zip(after).is_some_and(|(before, after)| {
+            (before.asked, before.granted, before.granted_tiles)
+                == (after.asked, after.granted, after.granted_tiles)
+        });
+        let Some((textures, asks)) = read.filter(|_| still) else {
+            return Ok(());
+        };
+        let rows = self.record.rows(at, &textures, &asks);
+        self.names.write_all(rows.names.as_bytes())?;
+        self.textures.write_all(rows.textures.as_bytes())?;
+        self.asks.write_all(rows.asks.as_bytes())
     }
 }
 
