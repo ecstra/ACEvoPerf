@@ -14,6 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
+- [BUILD-027](BUILD-027-small-model-pieces-share-their-memory.md), the vertex and index buffers of models up to 256 KB share blocks of 4 MB instead of taking 64 KB slots of their own, which gives back about 240 MB on every card
 
 ## Closed
 
