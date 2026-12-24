@@ -32,6 +32,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-020](BUG-020-the-road-behind-the-car-shows-a-grainy-trail-in-the-chase-view.md), from behind the car the road it just drove over is grainy and sharp in the shape of a fan, while the road around it is smooth, with and without the mod's fixes
 - [BUG-021](BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry.md), the ground's old tarmac beside the Ringwerk shows as a smooth blur close to the car, the same with and without the mod's fixes, though its texture is 4,096 texels wide
 - [BUG-022](BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md), opening the car selection page before free roam put about 4,400 tiles of 64 KB into the texture tile pool, held by textures the streamer does not look after, and they stayed until the game quit
+- [BUG-023](BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md), the game looks once a second at which textures are in view, so at highway speed a sign is passed before it is sharp, and it goes back to blurry within two seconds of leaving the view
 
 ## Fixed
 

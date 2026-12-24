@@ -105,6 +105,21 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 - 2026-12-24, 16:45, on the owner's "Build both". The rule keeps the most each texture needed in its last eight passes on the screen, and gives it two levels more. `needs.rs` has it. The places stay as they are, and the summary still counts the card's own word.
 - Checked on paper with the loading and with the card's jumps in it, where a pass never knows the second it is measured by. That gives the first version 4.1 of 100 pixels short and 14.1 drops a minute over the replay, where 4.3 to 5.2 and 15.5 were measured. The new version gives 1.7 and 6.2, over the drive 2.2 and 3.2. Of the pixels that would show two levels more, 23.5 of 100 lack them in the plain game over the replay, 25.5 with the first version and 4.6 now. With 300 MB less room it is 62.7 in the plain game and 6.1 now, and 12 of 100 of the car's textures go down a level.
 - The ground came up through the road in that drive, BUG-004, which is older than this branch.
+- 2026-12-24, 16:58 to 17:13, the third launch, `logs/order-3-20261224/`, a whole pass and 2.4 minutes of free roam, without the car selection page.
+
+| Measured | Before | Second launch | Third launch |
+|---|---|---|---|
+| Pixels short of their detail, replay | 14.7 of 100 | 4.3 and 5.2 | 2.2 and 2.3 |
+| Pixels short of their detail, drive | 20.2 of 100 | 7.6 | 2.7 |
+| Drops below what the screen needs, replay | 3.6 a minute | 15.5 | 7.8 and 7.4 |
+| Drops below what the screen needs, drive | 5.2 a minute | 27.1 | 8.0 |
+| Unreported textures at 256 texels, replay | 59 of 100 | 20 and 23 | 24 and 25 |
+| Promised and not loaded, replay | 117 MB | 55 and 56 | 45 and 48 |
+| Frame rate, replay | 72.5 | 72.1 | 72.0 |
+| Slowest frame of 100 on average, replay | 49.2 | 48.5 | 48.3 |
+
+- The frame rate goal of the proof is met. The pixels short are just above its 2 of 100. The one that no promise stays open for more than 3 s is not, since the textures last in line wait as long as new ones come into view.
+- The owner saw a highway sign blurry at speed and sharp once he came back. It is `signs_albedo.texture`. In the approach at 17:12:54 the game asked for its coarsest alone, a second later for all, and it was there at 17:12:56. So it takes 1 to 2 s from the first look, 45 to 90 m at 160 km/h, since a pass runs once a second. When it left the view it went back to its coarsest within 2 s, though there was room.
 - The test over a recorded pass runs over a made up one, since nothing of the game's content enters the repository.
 
 ## Steps

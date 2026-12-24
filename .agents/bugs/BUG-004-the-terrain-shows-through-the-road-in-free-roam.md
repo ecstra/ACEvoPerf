@@ -37,6 +37,10 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 - The ground's file at that spot has no holes under the road. Its second level lies up to 4 cm above the finest within 16 m, the third up to 15 cm and the fourth up to 24 cm. So a coarser piece of ground than the finest near the car would come through a road, and so would a coarser model of the road. Which of the two it is, is not recorded.
 - The ground's vertex shader leaves out a corner whose texel has bit 24 set, on the levels before the number at `TerrainParams` 1.w, so the map can have holes, only not here.
 - The game draws a piece only where the square's satellite picture is loaded too, `0xC9FC73`, for the four finest levels its finest one.
+- **2026-12-24, 17:10 to 17:13, a strong lead, session `order-3-20261224`, with the recorder of every piece of ground and road.** The ground did not come up in it. The finest ground was there around the camera in all 138 seconds, and for one of them 20 pieces of the second level were refused elsewhere.
+- The mesh streamer loads the nearest models first and gives a coarser step to what no longer fits its budget. **It takes the distance of every road model from the middle of the map.** Over 303 readings of the replay the roads' distance was the camera's own distance from the world's origin, 40 m off in the middle. So the road under the car counts as 5 to 7 km away and is served after every tree and house.
+- From 17:11:24 to 17:11:39 the budget was full, up to 27 loads were held back in a pass, and up to 34 roads of about 215 had less detail than the last frame asked for. The same showed for some seconds at 17:00 and 17:05 in the replay.
+- So whenever the models' memory runs full the roads lose their detail first, and a coarser road sinks under the ground beside it. That fits the ground coming up after some minutes in one place. Not seen yet is one moment with both, the ground through the road and that road short of its detail.
 - Not yet seen: whether it follows the view distance or ground quality settings, the texture streaming, or the camera's distance.
 
 ## Steps
