@@ -45,6 +45,26 @@ impl Tile {
         })
     }
 
+    /// The tile of `level` at this place among the tiles of that level.
+    pub fn new(level: u8, x: i32, z: i32) -> Option<Tile> {
+        (level <= COARSEST).then_some(Tile { level, x, z })
+    }
+
+    /// The tile of the next level that lies over this one and three others.
+    pub fn coarser(self) -> Option<Tile> {
+        Tile::new(self.level + 1, self.x.div_euclid(2), self.z.div_euclid(2))
+    }
+
+    /// The first of the four tiles of the level before that this one lies
+    /// over.
+    pub fn finer(self) -> Option<Tile> {
+        Tile::new(
+            self.level.checked_sub(1)?,
+            self.x.checked_mul(2)?,
+            self.z.checked_mul(2)?,
+        )
+    }
+
     pub fn level(self) -> u8 {
         self.level
     }
@@ -119,6 +139,36 @@ mod tests {
             );
             assert_eq!(tile.first_texel(), texel);
         }
+    }
+
+    #[test]
+    fn a_tile_by_its_place_is_the_one_at_its_corner_s_metres() {
+        for (level, x, z, corner) in [
+            (0, 0, 0, (0.0, 0.0)),
+            (0, 65, -1, (2080.0, -32.0)),
+            (1, -3, 7, (-192.0, 448.0)),
+            (6, -2, 3, (-4096.0, 6144.0)),
+        ] {
+            assert_eq!(Tile::new(level, x, z), Tile::at(corner.0, corner.1, level));
+            assert!(Tile::new(level, x, z).is_some());
+        }
+        assert_eq!(Tile::new(7, 0, 0), None);
+    }
+
+    #[test]
+    fn four_tiles_share_the_coarser_one_over_them() {
+        let tile = |level, x, z| Tile::new(level, x, z).unwrap();
+        for (x, z) in [(6, -4), (7, -4), (6, -3), (7, -3)] {
+            assert_eq!(tile(0, x, z).coarser(), Some(tile(1, 3, -2)));
+        }
+        assert_eq!(tile(1, -1, -2).coarser(), Some(tile(2, -1, -1)));
+        assert_eq!(tile(6, 0, 0).coarser(), None);
+
+        assert_eq!(tile(1, 3, -2).finer(), Some(tile(0, 6, -4)));
+        assert_eq!(tile(6, -1, 0).finer(), Some(tile(5, -2, 0)));
+        assert_eq!(tile(0, 3, 3).finer(), None);
+        assert_eq!(tile(1, i32::MAX, 0).finer(), None);
+        assert_eq!(tile(1, 0, i32::MIN).finer(), None);
     }
 
     #[test]

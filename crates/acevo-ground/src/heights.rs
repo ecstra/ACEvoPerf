@@ -14,7 +14,7 @@ pub const BLOCK_BYTES: usize = 0x1_0000;
 pub const FILE_BLOCKS: u64 = 1566;
 
 /// The texels along a block's side.
-const BLOCK_TEXELS: u32 = 128;
+pub(crate) const BLOCK_TEXELS: u32 = 128;
 
 /// A texel's bytes, and those of one row of a block.
 const TEXEL_BYTES: usize = 4;
@@ -22,7 +22,7 @@ const ROW_BYTES: usize = 512;
 
 /// The first block of each level a tile can have, and the blocks along the
 /// level's side.
-const LEVELS: [(u32, u32); 7] = [
+pub(crate) const LEVELS: [(u32, u32); 7] = [
     (0, 34),
     (1156, 17),
     (1445, 9),

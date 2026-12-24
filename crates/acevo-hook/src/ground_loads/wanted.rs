@@ -26,9 +26,7 @@ impl GroundLoad {
     /// where the memory does not read as the mod knows it.
     pub(super) fn read(texture: usize, level: i32) -> Option<GroundLoad> {
         let streaming = read_pointer(texture.checked_add(layout::TEXTURE_STREAMING)?)?;
-        let [loaded] = read_counts(texture.checked_add(layout::TEXTURE_LEVEL)?)?;
-        // the game writes -1 before the first level, past every real one
-        let loaded = usize::try_from(i32::from_le_bytes(loaded.to_le_bytes())).ok();
+        let loaded = usize::try_from(loaded_level(texture)?).ok();
         let wanted = usize::try_from(level).ok()?;
         let has = match loaded {
             Some(loaded) => tiles_up_to(texture, loaded)?,
@@ -42,6 +40,22 @@ impl GroundLoad {
             frame: frame_of(streaming)?,
         })
     }
+}
+
+/// The level to load of `texture` where `wanted` is asked for and `most` is
+/// the finest allowed, none where it has all of that. The levels count from
+/// the coarsest on.
+pub(super) fn level_to_load(texture: usize, wanted: i32, most: Option<i32>) -> Option<i32> {
+    let Some(most) = most.filter(|&most| wanted > most) else {
+        return Some(wanted);
+    };
+    (loaded_level(texture).is_none_or(|loaded| loaded < most)).then_some(most)
+}
+
+/// The finest level the game has loaded of a texture, -1 before the first.
+fn loaded_level(texture: usize) -> Option<i32> {
+    let [loaded] = read_counts(texture.checked_add(layout::TEXTURE_LEVEL)?)?;
+    Some(loaded.cast_signed())
 }
 
 /// The tiles a texture's levels take together up to this one, which the game
@@ -178,6 +192,32 @@ mod tests {
                 "from {loaded} to {wanted}"
             );
         }
+    }
+
+    #[test]
+    fn heights_load_no_finer_than_they_may() {
+        // the level loaded, the one wanted, the finest allowed, the one to load
+        for (loaded, wanted, most, level) in [
+            (0, 4, None, Some(4)),
+            (0, 4, Some(2), Some(2)),
+            (-1, 4, Some(2), Some(2)),
+            (-1, 0, Some(2), Some(0)),
+            (1, 2, Some(2), Some(2)),
+            (2, 3, Some(2), None),
+            (2, 4, Some(2), None),
+            // already finer, from before the mod held them
+            (3, 4, Some(2), None),
+            (3, 4, None, Some(4)),
+        ] {
+            let laid = laid(loaded, 0, 0);
+            assert_eq!(
+                level_to_load(laid.texture.as_ptr().addr(), wanted, most),
+                level,
+                "{loaded} {wanted} {most:?}"
+            );
+        }
+        // a texture that does not read as one still loads no finer
+        assert_eq!(level_to_load(0x1000, 4, Some(2)), Some(2));
     }
 
     #[test]

@@ -17,6 +17,7 @@ pub const IID_ID3D12_COMMAND_ALLOCATOR: GUID =
     GUID::from_u128(0x6102_dee4_af59_4b09_b999_b44d_73f0_9b24);
 pub const IID_ID3D12_GRAPHICS_COMMAND_LIST: GUID =
     GUID::from_u128(0x5b16_0d0f_ac1b_4185_8ba8_b3ae_42a5_a455);
+pub const IID_ID3D12_HEAP: GUID = GUID::from_u128(0x6b3b_2502_6e51_45b3_90ee_9884_265e_8df3);
 pub const IID_ID3D12_QUERY_HEAP: GUID = GUID::from_u128(0x0d96_58ae_ed45_469e_a61d_970e_c583_cab4);
 pub const IID_ID3D12_RESOURCE: GUID = GUID::from_u128(0x6964_42be_a72e_4059_bc79_5b5c_9804_0fad);
 pub const IID_ID3D12_FENCE: GUID = GUID::from_u128(0x0a75_3dcf_c4d8_4b91_adf6_be5a_60d9_5a76);
@@ -41,7 +42,18 @@ pub const D3D12_COMMAND_LIST_TYPE_COMPUTE: i32 = 2;
 pub const D3D12_COMMAND_LIST_TYPE_COPY: i32 = 3;
 pub const D3D12_QUERY_HEAP_TYPE_TIMESTAMP: i32 = 1;
 pub const D3D12_QUERY_TYPE_TIMESTAMP: i32 = 2;
+pub const D3D12_HEAP_TYPE_DEFAULT: i32 = 1;
+pub const D3D12_HEAP_TYPE_UPLOAD: i32 = 2;
 pub const D3D12_HEAP_TYPE_READBACK: i32 = 3;
+/// A heap for textures no pass draws into, which every card has.
+pub const D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES: i32 = 0x44;
+pub const D3D12_TILE_RANGE_FLAG_NONE: i32 = 0;
+pub const D3D12_TILE_MAPPING_FLAG_NONE: i32 = 0;
+pub const D3D12_TILE_COPY_FLAG_LINEAR_BUFFER_TO_SWIZZLED_TILED_RESOURCE: i32 = 2;
+/// The layout of a texture whose memory is mapped tile by tile.
+pub const D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE: i32 = 2;
+pub const D3D12_RESOURCE_STATE_GENERIC_READ: i32 = 0xAC3;
+pub const DXGI_FORMAT_R32_UINT: u32 = 42;
 pub const D3D12_RESOURCE_DIMENSION_BUFFER: i32 = 1;
 pub const D3D12_TEXTURE_LAYOUT_ROW_MAJOR: i32 = 1;
 pub const D3D12_RESOURCE_STATE_COPY_DEST: i32 = 0x400;
@@ -207,6 +219,38 @@ pub struct D3d12HeapProperties {
     pub visible_node_mask: u32,
 }
 
+/// `D3D12_HEAP_DESC`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct D3d12HeapDesc {
+    pub bytes: u64,
+    pub properties: D3d12HeapProperties,
+    pub alignment: u64,
+    pub flags: i32,
+}
+
+/// `D3D12_TILED_RESOURCE_COORDINATE`, a tile of 64 KB by its place in one
+/// level of a texture.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct D3d12TiledResourceCoordinate {
+    pub x: u32,
+    pub y: u32,
+    pub z: u32,
+    pub subresource: u32,
+}
+
+/// `D3D12_TILE_REGION_SIZE`, so many tiles row by row where no box is used.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct D3d12TileRegionSize {
+    pub tiles: u32,
+    pub use_box: i32,
+    pub width: u32,
+    pub height: u16,
+    pub depth: u16,
+}
+
 /// `DXGI_SAMPLE_DESC`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -314,12 +358,26 @@ pub struct ID3d12DeviceChildVtbl {
 #[repr(C)]
 pub struct ID3d12CommandQueueVtbl {
     pub child: ID3d12DeviceChildVtbl,
-    pub tile_mappings: [Unused; 2],
+    pub update_tile_mappings: unsafe extern "system" fn(
+        this: *mut c_void,
+        resource: *mut c_void,
+        regions: u32,
+        starts: *const D3d12TiledResourceCoordinate,
+        sizes: *const D3d12TileRegionSize,
+        heap: *mut c_void,
+        ranges: u32,
+        range_flags: *const i32,
+        range_starts: *const u32,
+        range_tiles: *const u32,
+        flags: i32,
+    ),
+    pub copy_tile_mappings: Unused,
     pub execute_command_lists: ExecuteCommandLists,
     pub events: [Unused; 3],
     pub signal:
         unsafe extern "system" fn(this: *mut c_void, fence: *mut c_void, value: u64) -> HRESULT,
-    pub wait: Unused,
+    pub wait:
+        unsafe extern "system" fn(this: *mut c_void, fence: *mut c_void, value: u64) -> HRESULT,
     pub get_timestamp_frequency:
         unsafe extern "system" fn(this: *mut c_void, frequency: *mut u64) -> HRESULT,
     pub get_clock_calibration:
@@ -399,7 +457,22 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         resource: *mut *mut c_void,
     ) -> HRESULT,
-    pub heaps_and_sharing: [Unused; 8],
+    pub create_heap: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12HeapDesc,
+        riid: *const GUID,
+        heap: *mut *mut c_void,
+    ) -> HRESULT,
+    pub create_placed_resource: Unused,
+    pub create_reserved_resource: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12ResourceDesc,
+        initial_state: i32,
+        clear_value: *const c_void,
+        riid: *const GUID,
+        resource: *mut *mut c_void,
+    ) -> HRESULT,
+    pub sharing_and_residency: [Unused; 5],
     pub create_fence: unsafe extern "system" fn(
         this: *mut c_void,
         initial_value: u64,
@@ -446,7 +519,17 @@ pub struct ID3d12GraphicsCommandListVtbl {
         from: *const D3d12TextureCopyLocation,
         area: NoBox,
     ),
-    pub copying_and_fixed_state: [Unused; 8],
+    pub copy_resource: Unused,
+    pub copy_tiles: unsafe extern "system" fn(
+        this: *mut c_void,
+        resource: *mut c_void,
+        start: *const D3d12TiledResourceCoordinate,
+        size: *const D3d12TileRegionSize,
+        buffer: *mut c_void,
+        buffer_offset: u64,
+        flags: i32,
+    ),
+    pub resolving_and_fixed_state: [Unused; 6],
     pub set_pipeline_state: unsafe extern "system" fn(this: *mut c_void, state: *mut c_void),
     pub resource_barrier: unsafe extern "system" fn(
         this: *mut c_void,
@@ -549,6 +632,14 @@ const _: () = assert!(size_of::<D3d12PlacedFootprint>() == 32);
 const _: () = assert!(size_of::<D3d12TextureCopyLocation>() == 48);
 const _: () = assert!(offset_of!(D3d12TextureCopyLocation, place) == 16);
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, copy_texture_region) == 16 * SLOT);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, copy_tiles) == 18 * SLOT);
+const _: () = assert!(offset_of!(ID3d12CommandQueueVtbl, update_tile_mappings) == 8 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_heap) == 28 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_reserved_resource) == 30 * SLOT);
+const _: () = assert!(size_of::<D3d12HeapDesc>() == 48);
+const _: () = assert!(offset_of!(D3d12HeapDesc, alignment) == 32);
+const _: () = assert!(size_of::<D3d12TiledResourceCoordinate>() == 16);
+const _: () = assert!(size_of::<D3d12TileRegionSize>() == 16);
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, resource_barrier) == 26 * SLOT);
 const _: () = assert!(offset_of!(ID3d12ResourceVtbl, get_desc) == 10 * SLOT);
 const _: () = assert!(size_of::<D3d12ResourceDesc>() == 56);

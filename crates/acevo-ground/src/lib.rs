@@ -4,10 +4,17 @@
 //! that are nowhere near the view, and never hides one behind a hill. The mod
 //! reads each tile's real heights from the game's own files, on a thread of
 //! its own, and puts them in before the game takes the list.
+//!
+//! It also brings in the ground's finest detail near the car in small blocks,
+//! where the game loads it for whole squares of 2 km (BUG-002).
 
+pub mod blocks;
+pub mod detail;
 pub mod files;
 pub mod heights;
+pub mod in_parts;
 pub mod ledger;
+pub mod nearby;
 pub mod tiles;
 
 use std::path::Path;
