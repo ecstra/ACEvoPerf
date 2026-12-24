@@ -41,13 +41,22 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 - The mesh streamer loads the nearest models first and gives a coarser step to what no longer fits its budget. **It takes the distance of every road model from the middle of the map.** Over 303 readings of the replay the roads' distance was the camera's own distance from the world's origin, 40 m off in the middle. So the road under the car counts as 5 to 7 km away and is served after every tree and house.
 - From 17:11:24 to 17:11:39 the budget was full, up to 27 loads were held back in a pass, and up to 34 roads of about 215 had less detail than the last frame asked for. The same showed for some seconds at 17:00 and 17:05 in the replay.
 - So whenever the models' memory runs full the roads lose their detail first, and a coarser road sinks under the ground beside it. That fits the ground coming up after some minutes in one place. Not seen yet is one moment with both, the ground through the road and that road short of its detail.
-- Not yet seen: whether it follows the view distance or ground quality settings, the texture streaming, or the camera's distance.
+- 2026-12-24, 17:28, the owner's picture `ground-came-up.webp` against the game's own files. The road under the car is one piece of 30 m with three steps of detail, 330, 66 and 22 triangles. Put in its place over the ground's heights, only the coarsest lies below the ground, from the car to a straight line across the road and with a jagged edge behind, as in the picture. No level of the ground reaches the finest road there. So the road went down, and the ground did not come up.
+- Of 161 road pieces around that village none has ground over it at its finest step, 2 at the middle one and 56 at the coarsest, up to 42 cm in the worst tenth.
+- In the launch with the recorder a road beside the car lacked detail for 5 s and one within 50 m for 10 s, all in the drive, and none fell to its coarsest. The ground did not come up in it.
+
+## Cause
+
+A road piece near the car falls to its coarsest version when the memory for models is full, and that version lies below the ground in places.
+
+- The game measures a model that is placed on its own from the camera to the middle of its box as the box lies in its file, `0x1FFFA38`, before the model is put in its place. The placed box is the function's own fifth argument and goes unused for this. All 220 roads in the snapshot of 2026-12-22 count as 5.8 to 6.9 km away, so they are served last.
+- The budget itself was past the nine tenths up to which the game loads anything finer in that snapshot. 213 models went without what they wanted there, 49 roads among them, the nearest 20 m away. With the right distance alone it would have been the same ones.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The owner notes where it shows and whether it changes with distance or settings, from the same spot | | agent | pending |
-| 2 | A cause from the terrain's level of detail around the roads | | agent | pending |
+| 1 | The owner notes where it shows and whether it changes with distance or settings, from the same spot | | agent | done |
+| 2 | A cause from the terrain's level of detail around the roads | | agent | done |
 | 3 | A fix spec for the owner's ack, or a note that it is the game's to fix | | agent | pending |
 

@@ -67,7 +67,10 @@ under the 0.10.1 heading at the end.
 Read on 2026-12-24 from the 0.10.2 exe, the pass at `0x2183300`. Its places are in `layout` of `crates/acevo-sys/src/game.rs`.
 
 - It runs on every fourth call. Each model wants the step of the finest model level the main view drew of it in the last frame, `0x2133D70`. One the main view did not draw wants its coarsest, so a road out of view goes down.
-- A step that is no longer wanted is dropped after 2 s, the 2,000 at `+0xA0`. Loads go by distance, the nearest first, and one that does not fit the budget at `+0x98` gets a coarser step instead. The road models' distance is the camera's from the world's origin, 5 to 7 km on the Eifel map, so they come last, BUG-004.
+- A step that is no longer wanted is dropped after 2 s, the 2,000 at `+0xA0`. Loads go by distance, the nearest first, and one that does not fit the budget at `+0x98` gets a coarser step instead. What it already holds goes up to the whole budget, and a finer step only up to nine tenths of it, the 10 at `+0xA4`. The room counts as the memory really takes, with the rounding of small buffers in it.
+- The distance comes from the function that draws the model. For a model drawn many times at once, `0x1FFFBD0`, it is the nearest point of its placed boxes. For one placed on its own, `0x1FFF8E0`, it is the middle of the box as it lies in the model's file, so such a model counts as far away as the camera is from the world's origin, 5 to 7 km on the Eifel map. The road pieces are drawn that way and come last, BUG-004.
+- An entry's mark at `+0x18` keeps a model out of the budget and sorts it first. The game sets it from bit 6 of the draw's flags, and such a model also gets its finest step at any distance.
+- A model's kind is at `+0x30`, as in its file, and 6 is a road piece. Its box in the file is at `+0x60` and that box's middle at `+0x78`.
 - The road models of free roam lie in `content\tracks\eifel\generated\roadmeshes`, up to three steps each in the snapshot of 2026-12-22.
 
 ## Seen on 0.10.1
