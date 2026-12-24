@@ -86,6 +86,6 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 | 3 | The rule, with its tests | | agent | done |
 | 4 | The log lines, the watch over the budget and the models' use in the recorder | | agent | done |
 | 5 | The docs and BUG-002 | | agent | done |
-| 6 | The gates green | | agent | pending |
+| 6 | The gates green | | agent | done |
 | 7 | The owner's pass, drive and race | | agent | pending |
 
