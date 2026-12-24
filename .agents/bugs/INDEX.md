@@ -34,7 +34,8 @@ Built by the brain tool from the folder it lists.
 - [BUG-023](BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md), the game looks once a second at which textures are in view, so at highway speed a sign is passed before it is sharp, and it goes back to blurry within two seconds of leaving the view
 - [BUG-024](BUG-024-things-pop-up-where-one-section-of-the-map-meets-the-next.md), driving through free roam the owner sees things pop up at random at the edges of each section of the map
 - [BUG-025](BUG-025-a-see-through-green-shape-stands-over-a-parked-car-at-a-petrol-station.md), in free roam a bright green see through box with wheels stands around a parked car at the petrol station with the yellow sign, in every run with and without the fixes
-- [BUG-026](BUG-026-the-ground-is-gone-in-places-after-a-graphics-change-remakes-the-texture-pool.md), a graphics change in free roam that makes the game rebuild its texture pool clears the blocks of ground the mod brought in, and the mod does not bring them in again
+- [BUG-027](BUG-027-textures-and-models-keep-less-memory-after-going-to-a-much-larger-picture-and-back.md), after supersampling at 200 percent and back in free roam both budgets came out a fifth smaller for the rest of the session, since the larger renderer was taken for part of the world
+- [BUG-028](BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md), things in free roam jump to another place for a moment and back, far more often after any graphics change until the game is quit, and more the lower the frame rate
 
 ## Fixed
 
@@ -44,3 +45,4 @@ Built by the brain tool from the folder it lists.
 - [BUG-011](BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md), after a reset of the car the loading screen kept drawing for minutes while the loading threads span on a full texture pool, and the hang fix did not step in since the picture never froze
 - [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), the graphics card faulted as the game jumped or let go of a lot, since the ground was drawn with a texture deleted over a second before, and the mod now empties a deleted texture's entry
 - [BUG-021](BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry.md), the ground's old tarmac beside the Ringwerk shows as a smooth blur close to the car, the same with and without the mod's fixes, though its texture is 4,096 texels wide
+- [BUG-026](BUG-026-the-ground-is-gone-in-places-after-a-graphics-change-remakes-the-texture-pool.md), a graphics change in free roam that makes the game rebuild its texture pool clears the blocks of ground the mod brought in, and the mod does not bring them in again
