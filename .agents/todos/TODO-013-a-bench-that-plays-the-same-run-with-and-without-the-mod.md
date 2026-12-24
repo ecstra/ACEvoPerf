@@ -47,7 +47,7 @@ The owner asked again on 2026-12-23, "I meant that you would record a video play
 On 2026-12-24, counted against the three parts.
 
 - Part 1 is in since BUILD-019, `docs/ops/the-bench.md`, with two frames, both parked. The other frames are still to be captured.
-- Part 2 is built with BUILD-024 and waits for its first passes in the game. A replay is played for each version instead of switching the fixes within one drive, since most of them change what the world loads and keeps for minutes.
+- Part 2 is in since BUILD-024 and proven in the game the same day. A replay is played for each version instead of switching the fixes within one drive, since most of them change what the world loads and keeps for minutes.
 - Part 3, the check for flashing, is not built. A pass keeps a picture every two seconds, which meets a flash only by chance. It needs a few frames in a row at one moment, which the testbench can now have, since it sets the replay's pace and takes the picture of any frame.
 
 ## Done when

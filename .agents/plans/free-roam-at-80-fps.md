@@ -2,7 +2,7 @@
 name: free-roam-at-80-fps
 kind: plan
 description: take free roam from a median of 18.4 ms to 80 fps on the reference machine with the picture unchanged, one measured fix at a time
-updated: 2026-12-22
+updated: 2026-12-24
 links: [docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
@@ -25,6 +25,8 @@ It carries step 6 of the plan `rust-rewrite-for-0-10`, free roam's frame rate an
 ## Order
 
 The first three are lossless and took the owner's own frame from 18.6 to 13.8 ms in the replay. Each later step is tried in the replay first and dropped if it does not pay.
+
+Since 2026-12-24 each step is also held against the owner's drive played back in the game, `docs/research/one-drive-with-and-without-the-mod-2026-12-24.md`. With what was built by then the drive runs at 69 to 71 frames a second, its 1 percent low at 42 to 48, and 22 of its 154 places reach 80. The forests, the highway through them and the country road are the slowest, at 65 to 67, and the built up part the fastest, at 81.
 
 ## Steps
 

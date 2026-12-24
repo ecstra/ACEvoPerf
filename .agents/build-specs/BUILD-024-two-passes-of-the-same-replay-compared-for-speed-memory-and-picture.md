@@ -62,6 +62,7 @@ The owner drives once. After that every version of the mod is played the same dr
 
 ## Changes
 
+- 2026-12-24, 12:51, proven. Two passes with every fix left out and two with every fix on, sessions `pass-2-no-fixes-20261224` and `pass-3-every-fix-20261224`. The cameras stood alike in all 153 pictures, 54 against 71 frames a second, every place faster, and the missing textures the owner had photographed by hand found by the tool. A pass at another clock, heat or size of the pool is told as such. `docs/research/one-drive-with-and-without-the-mod-2026-12-24.md` holds the figures.
 - 2026-12-24, one key press plays the replay twice, once for the speed and once more for the pictures, with a sound after each. The owner starts it once and can walk away, and the pictures still cost the speed nothing. The same keys stop it.
 - 2026-12-24, the first pass in the game, session `pass-1-every-fix-20261224` with every fix on, worked from its start to its end. 153 of 153 pictures, each whole, without the game's menus and exactly on its moment, and 22,211 frames of the speed run at 72.4 a second, 77 of 100 slower than one at 80. Its pictures are not held against later ones, since the camera swings another way since.
 - 2026-12-24, the traffic is set to off in a copy of the drive's file, since the replay carries that setting itself. The owner saw none in the first pass, so the game follows it.
@@ -82,4 +83,4 @@ The owner drives once. After that every version of the mod is played the same dr
 | 5 | The comparison in `acevo-tools` | | agent | done |
 | 6 | The docs and TODO-013 | | agent | done |
 | 7 | The gates green | | agent | pending |
-| 8 | The owner's three passes | | owner | pending |
+| 8 | The owner's three passes | | owner | done |

@@ -2,7 +2,7 @@
 name: docs-index
 kind: doc
 description: index of the knowledge library, one line per doc
-updated: 2026-12-23
+updated: 2026-12-24
 links: [INDEX.md]
 ---
 
@@ -38,6 +38,7 @@ Built by the brain tool from the folder it lists.
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
 - [lighter-content-through-the-package](research/lighter-content-through-the-package.md), how the mod could hand the engine lighter versions of its own meshes and materials, the free roam forests first, built on the player's machine, from the 2026-12-16 research
 - [loading-and-stutter-leads](research/loading-and-stutter-leads.md), what could shorten the startup wait and loads and remove hitches during play on 0.10.1, ranked, from the 2026-12-16 research
+- [one-drive-with-and-without-the-mod-2026-12-24](research/one-drive-with-and-without-the-mod-2026-12-24.md), the same five minute drive played as a replay with every fix left out and with every fix on, 54 against 71 frames a second, 153 of 153 places faster, and the textures that go missing without them
 - [performance-leads-on-0-10-1](research/performance-leads-on-0-10-1.md), ranked leads for frame rate and load times on 0.10.1, with the free roam baseline's Ultra view distances and the startup pipeline preload
 - [ranked-methods-for-free-roam](research/ranked-methods-for-free-roam.md), every method found for making the free roam frame cheaper, ranked by what a replay of the owner's own frame measured first and by other games' numbers after, from the 2026-12-22 capture and two web searches
 - [replacing-render-steps](research/replacing-render-steps.md), which of the game's render steps a mod could replace or make cheaper, how it finds them with no markers, and what other games measured, from the 2026-12-16 research
