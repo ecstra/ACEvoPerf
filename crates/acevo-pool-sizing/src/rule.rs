@@ -14,8 +14,15 @@ pub struct Count {
     started: bool,
     /// What that first sizing showed, where it could be read.
     yardstick: Option<Yardstick>,
-    /// What the newest renderer took.
+    /// What the newest renderer took by its sizing. The last of its pieces
+    /// come after that, 230 MB of them at twice the picture's size.
     newest: Option<i64>,
+    /// What the newest renderer takes in all beyond the one at startup, once
+    /// it has settled.
+    beyond: Option<i64>,
+    /// Until then the remainder before it was built, and the same number of
+    /// the old one, which counted in there.
+    settling: Option<(i64, i64)>,
     /// The answer to the sizing under way, for each time the game asks.
     answer: Option<i64>,
 }
@@ -64,6 +71,8 @@ impl Count {
             started: false,
             yardstick: None,
             newest: None,
+            beyond: None,
+            settling: None,
             answer: None,
         }
     }
@@ -91,12 +100,15 @@ impl Count {
                 startup: own,
                 smallest,
             });
+            self.beyond = took.map(|_| 0);
             return Sizing {
                 remainder: own,
                 change: None,
             };
         }
-        let corrected = self.corrected(before, old, reserve);
+        let beyond = self.beyond.take();
+        self.settling = beyond.filter(|_| before > 0).map(|beyond| (before, beyond));
+        let corrected = self.corrected(before, old, beyond, reserve);
         self.answer = corrected.map(|(remainder, _)| remainder);
         Sizing {
             remainder: self.answer.unwrap_or(own),
@@ -106,18 +118,34 @@ impl Count {
         }
     }
 
+    /// The newest renderer has all it needs by now and the old one is gone,
+    /// with this remainder. Gives what the newest takes beyond the one at
+    /// startup, where that can be told.
+    pub fn settled(&mut self, remainder: i64) -> Option<i64> {
+        let (before, old) = self.settling.take().filter(|_| remainder > 0)?;
+        // the old one went and the newest came, and the world is the same a second later
+        self.beyond = Some(old.saturating_add(before).saturating_sub(remainder));
+        self.beyond
+    }
+
     /// The remainder for the newest renderer, and what is in use beside the
-    /// pools, from the remainder `before` it was built, when the `old` one
-    /// still counted.
+    /// pools, from the remainder `before` it was built, when the old one
+    /// still counted. That one took `old` at its sizing and `beyond` more
+    /// than the one at startup once it had settled.
     fn corrected(
         &mut self,
         before: i64,
         old: Option<i64>,
+        beyond: Option<i64>,
         reserve: Option<i64>,
     ) -> Option<(i64, Holds)> {
         let renderer = self.newest?;
         let yardstick = self.yardstick.as_mut()?;
-        let world = old.map(|old| yardstick.less(old).saturating_sub(before).max(0));
+        // what the old one took at its sizing is short of what it took in the end
+        let beside_old = beyond
+            .map(|beyond| yardstick.startup.saturating_sub(beyond))
+            .or_else(|| old.map(|old| yardstick.less(old)));
+        let world = beside_old.map(|remainder| remainder.saturating_sub(before).max(0));
         yardstick.smallest = yardstick.smallest.min(renderer);
         let (world, reserve) = world.zip(reserve)?;
         let past_reserve = world.saturating_sub(reserve).max(0);
@@ -310,6 +338,78 @@ mod tests {
         // By now the smaller size is known, so all of the difference counts.
         assert_eq!(remake(&mut count, (2459, 659)), corrected(1933, 1800, 597));
         assert_eq!(remake(&mut count, (1336, 659)), corrected(3056, 677, 597));
+    }
+
+    /// Session `ground-after-20261224`, the startup, supersampling at 200
+    /// percent and the way back, and the remainder once the larger renderer
+    /// had all it needed, 230 MB more than at its sizing.
+    const LARGER: [(i64, i64); 3] = [(4068, 3160), (2311, 1354), (1635, 860)];
+    const LARGER_SETTLED: i64 = 1670;
+
+    #[test]
+    fn what_a_larger_picture_takes_after_its_sizing_is_not_the_world_s() {
+        let mut count = Count::new();
+        remake(&mut count, LARGER[0]);
+        assert_eq!(remake(&mut count, LARGER[1]), corrected(3062, 957, 849));
+        assert_eq!(count.settled(LARGER_SETTLED), Some(641));
+        // the world had 1,476 MB here, and the pools lost a fifth to it
+        assert_eq!(remake(&mut count, LARGER[2]), corrected(3076, 775, 884));
+    }
+
+    #[test]
+    fn going_back_and_forth_ends_where_it_began() {
+        let mut count = Count::new();
+        remake(&mut count, LARGER[0]);
+        for _ in 0..20 {
+            remake(&mut count, LARGER[1]);
+            assert_eq!(count.settled(LARGER_SETTLED), Some(641));
+            assert_eq!(remake(&mut count, LARGER[2]), corrected(3076, 775, 884));
+            assert_eq!(count.settled(LARGER[2].0 + 641), Some(0));
+        }
+    }
+
+    #[test]
+    fn a_renderer_whose_settling_was_not_read_goes_by_its_sizing() {
+        for unread in [None, Some(-1), Some(0)] {
+            let mut count = Count::new();
+            remake(&mut count, LARGER[0]);
+            remake(&mut count, LARGER[1]);
+            assert_eq!(unread.and_then(|unread| count.settled(unread)), None);
+            assert_eq!(remake(&mut count, LARGER[2]), corrected(2484, 775, 1476));
+        }
+    }
+
+    #[test]
+    fn a_card_that_was_full_before_the_change_tells_nothing_as_it_settles() {
+        // the game stops at 0, which hides how much more was in use
+        for before in [0, -1] {
+            let mut count = Count::new();
+            remake(&mut count, LARGER[0]);
+            remake(&mut count, (before, 0));
+            assert_eq!(count.settled(1000), None, "{before}");
+        }
+    }
+
+    #[test]
+    fn only_the_first_settling_after_a_change_counts() {
+        let mut count = Count::new();
+        assert_eq!(count.settled(4000), None);
+        remake(&mut count, LARGER[0]);
+        // the world that loads after the startup is not the renderer's
+        assert_eq!(count.settled(2500), None);
+        remake(&mut count, LARGER[1]);
+        count.settled(LARGER_SETTLED);
+        assert_eq!(count.settled(900), None);
+        assert_eq!(remake(&mut count, LARGER[2]), corrected(3076, 775, 884));
+    }
+
+    #[test]
+    fn a_change_that_took_all_there_was_is_known_once_it_settled() {
+        let mut count = Count::new();
+        remake(&mut count, LARGER[0]);
+        assert_eq!(remake(&mut count, (2311, 0)), left_alone(0));
+        assert_eq!(count.settled(1000), Some(1311));
+        assert_eq!(remake(&mut count, (965, 190)), corrected(3076, 775, 884));
     }
 
     #[test]
