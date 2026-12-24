@@ -24,7 +24,10 @@ In free roam the car park the car drives over after the crash in the forest, jus
 - The material there is number 16, counted from 0 in `eifel.terrainnew`, named `old_tarmac`. The forest beside it is 7, `forest_softwood`, the meadows are 4, `grass_medium`, and under the roads lies 33, `under_roads`, which all fit what the pictures show.
 - `old_tarmac.material` names a colour texture of damaged tarmac, 4,096 by 4,096 texels, and mixes the satellite picture in, near the car too. Cracks and stones of that texture do not show anywhere in the pictures.
 - A light patch with a straight edge lies beside it at 2:00, in all three versions. What it is was not looked at.
-- Not known: whether the texture stays at its coarsest because the streamer never asks for more, or is loaded and hardly shows under the satellite picture.
+- 2026-12-24, read from the ground's shaders. The satellite picture is multiplied onto the colour texture and covers none of it, so the tarmac's cracks would show in full. The pictures show detail finer than 8 pixels of 1.1 percent of the brightness there and 5 to 8 percent on the road beside it. The texture has 8 percent with 1,024 texels loaded and 3.6 with 256, its coarsest. So it is loaded at its coarsest or close to it.
+- The ground's feedback shader does note the texture and the detail it needs. Its number is small enough for the shaders, no setting caps it, and no other material shares it.
+- `docs/systems/texture-streamer.md` has how the streamer ranks, read the same day. Textures the card did not see ask up to their finest level by distance alone, and road surfaces among them rank above most of what is on the screen. So room may go to textures nobody looks at. In the snapshot of a loading screen that was about four fifths of all that was asked for. A drive has to show it.
+- Not known yet: at which rank the tarmac asks while the car stands on it, and what takes its room. A development build of 658205a writes every texture and every ask once a second into `acevo_textures.csv` and `acevo_texture_asks.csv` for that.
 
 ## Steps
 

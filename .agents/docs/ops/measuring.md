@@ -102,6 +102,13 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `asked`, `granted` and `granted_tiles` are the finer levels its textures wanted, the ones that fit and their tiles, and `textures` how many it looks after.
 - `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. While there are any, a pass only drops textures.
 
+## The textures' files
+
+- Once a second between two passes, every texture the streamer looks after and everything its last pass was asked for. About 200 KB a second.
+- `acevo_texture_names.csv` says once which number is which texture, with its size and how many levels it has.
+- `acevo_textures.csv` has `loaded`, the finest level counted from the coarsest, `class`, the class its best ask was ranked in, and `detail` and `pixels`, what the card saw of it in the last 60 frames, empty where it saw nothing. The detail less 32 is the power of two of how much of the texture one pixel spans, and `pixels` counts one in 256.
+- `acevo_texture_asks.csv` has the asks in the order of their rank, each for one `level` with the `tiles` it adds, and `granted` 0 for the ones that went without. `docs/systems/texture-streamer.md` has the ranks and the classes.
+
 ## exceptions.log
 
 - The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.

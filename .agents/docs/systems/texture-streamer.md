@@ -26,6 +26,27 @@ Read on 2026-12-22 from the exe, stamp `0x6B22C5E3`, and from a full memory snap
 - **The ground stands outside.** `0xC9E900` picks a level for each square of 2,048 m by the ground tiles drawn in it, and loads or drops it at `0x1EA7230` and `0x1EA3500` without a look at the pool. The finest level of a square's heights is 1,156 tiles in one go, 72 MB.
 - The streamer lies 0x228 before the mesh streamer's budget block. Its counts are in `layout` of `crates/acevo-sys/src/game.rs`, and a development build writes them to `acevo_streamer.csv`.
 
+How a pass ranks, read on 2026-12-24 from the same exe and from the memory snapshot of the loading screen of 2026-12-22.
+
+- A pass takes every material near the camera with its distance, and every texture of those. A texture asks for each of its levels up to the finest it wants, and each ask has a rank. The asks are sorted by it, `0x2189730`, and granted from the top until the room is used up. The list stays in memory until the next pass, at `+0x50` of the streamer, the granted ones first.
+- **The class of a material picks the rank.** It comes from the material's number at `+0x278`, where 6 is none. A rank falls to zero with the distance given, and each finer level costs the last number.
+
+| Class | Rank at the camera | Falls to zero at | Each level less |
+|---|---|---|---|
+| The player's car, flag 4 | 60,000 | never | 500 |
+| Flag 0x10, number 1 | 40,000 | 500 m | 200 |
+| Flag 0x8000, number 5, road surfaces and their decals | 35,000 | 300 m | 150 |
+| Flag 0x2000, number 3 | 25,000 | 150 m | 250 |
+| Any other | 15,000 | 200 m | 300 |
+| Flag 0x4000, number 4 | 10,000 | 100 m | 600 |
+| Flag 8, number 0 | 8,000 | 80 m | 500 |
+
+- **What the card saw.** A pass of its own, `TextureFeedback`, notes for one pixel in 256 which texture it shows and how fine it needs it. Road surfaces and any other material go by that where the card saw them in the last 60 frames. Their rank is then 25,000 plus half the pixels, less 100 a level, and they ask for no more than the card needs. The other classes never look at it.
+- **What the card did not see still asks for everything.** Such a texture goes by its distance alone and asks up to its finest level. A road surface behind the camera so ranks at 35,000, above the same road in front of it, which goes by what the card saw at about 25,000.
+- A level that is loaded gets 2,000 on top, so it does not come and go.
+- The ground's materials are entered each frame with a distance of 65,000 m, `0xC9E3F9`, and are ranked by what the card saw.
+- In that snapshot 1,122 MB were asked for, of which about 208 MB by textures the card had seen. It was taken at a loading screen, so a drive has to confirm the share.
+
 What the mod does about it, from BUILD-020. Since BUILD-021 the two finest levels of the heights no longer come through the pool at all, as `docs/systems/the-free-roam-ground.md` says, so the ground asks it for 120 tiles a square at most.
 
 - `acevo-ground-room` stands at the ground's two loads through `ground_loads` in `acevo-hook`. A level that does not fit with 256 tiles to spare is held back, which the game reads as no load under way, so it asks again on the next frame. The mod's answer also takes the place of the 1,024 at `0x21898D2`, so a pass keeps the tiles of every waiting square free on top, for 10 s at most.
