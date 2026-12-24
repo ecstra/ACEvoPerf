@@ -59,7 +59,17 @@ exclude_globs = [
   # the ground's install, its measuring thread and its callback inside the
   # game, beside the four files with what they do, which its tests run
   "crates/acevo-ground/src/lib.rs",
-  # the ground's loads' install and the two callbacks the game calls, beside
+  # the finest ground's install, its reading thread and its three answers
+  # inside the game, beside blocks.rs, detail.rs and nearby.rs, which its
+  # tests run
+  "crates/acevo-ground/src/in_parts.rs",
+  # the ground's detail's install and the callback the game calls for each
+  # tile, beside ground_detail/card.rs, square.rs and stub.rs, which its tests
+  # run on Windows' software graphics card
+  "crates/acevo-hook/src/ground_detail.rs",
+  # the install at the end of a frame and the callback the game calls there
+  "crates/acevo-hook/src/frame_end.rs",
+  # the ground's loads' install and the three callbacks the game calls, beside
   # ground_loads/wanted.rs and ground_loads/stub.rs, which its tests run
   "crates/acevo-hook/src/ground_loads.rs",
   # the ground's room's install and its two answers inside the game, beside

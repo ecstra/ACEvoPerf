@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use acevo_core::package::{Entry, PackageError, fnv1a64};
 
+use crate::blocks::Block;
 use crate::heights::{self, BLOCK_BYTES, FILE_BLOCKS, Range};
 use crate::tiles::{Square, Tile};
 
@@ -34,6 +35,13 @@ pub enum GroundError {
     Package(#[from] PackageError),
     #[error("the heights in splatmap_{x}_{z} are not laid out as the mod knows")]
     Layout { x: i32, z: i32 },
+    #[error("the game's package has no heights for the square splatmap_{x}_{z}")]
+    NoHeights { x: i32, z: i32 },
+}
+
+/// Where a block starts in its file.
+fn start_of(block: u32) -> u64 {
+    u64::from(block) * BLOCK_BYTES as u64
 }
 
 /// Where files are looked up and read.
@@ -68,18 +76,34 @@ impl<F: Files> Ground<F> {
     /// heights file.
     pub fn measure(&mut self, tile: Tile) -> Result<Option<Range>, GroundError> {
         let square = tile.square();
+        self.look_up(square)?;
+        let Some(Some(entry)) = self.squares.get(&square) else {
+            return Ok(None);
+        };
+        let read = |block: u32, into: &mut [u8]| self.files.read(entry, start_of(block), into);
+        Ok(heights::range(tile, read)?)
+    }
+
+    /// The bytes of one block of the square's heights.
+    pub fn block(&mut self, square: Square, block: Block) -> Result<Vec<u8>, GroundError> {
+        self.look_up(square)?;
+        let Some(Some(entry)) = self.squares.get(&square) else {
+            let Square { x, z } = square;
+            return Err(GroundError::NoHeights { x, z });
+        };
+        let mut bytes = vec![0; BLOCK_BYTES];
+        self.files
+            .read(entry, start_of(block.number()), &mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Looks up the square's heights file where it was not yet.
+    fn look_up(&mut self, square: Square) -> Result<(), GroundError> {
         if !self.squares.contains_key(&square) {
             let entry = self.heights_of(square)?;
             self.squares.insert(square, entry);
         }
-        let Some(Some(entry)) = self.squares.get(&square) else {
-            return Ok(None);
-        };
-        let read = |block: u32, into: &mut [u8]| {
-            let at = u64::from(block) * BLOCK_BYTES as u64;
-            self.files.read(entry, at, into)
-        };
-        Ok(heights::range(tile, read)?)
+        Ok(())
     }
 
     /// The square's heights file, checked against the layout the mod knows.
@@ -237,6 +261,39 @@ mod tests {
                 low: 564.0,
                 high: 564.0
             })
+        );
+    }
+
+    #[test]
+    fn a_block_comes_whole_from_its_own_place_in_the_file() {
+        let fake = Fake::with_header(Some(TEST_HEADER.to_vec()));
+        let mut ground = Ground::new(&fake, KNOWN);
+        let square = Square { x: -2, z: 3 };
+        // the third row of the second level, which starts at block 1156 and is 17 wide
+        for (block, metres) in [((1, 3, 2), 193), ((0, 1, 0), 1), ((0, 33, 33), 155)] {
+            let (level, x, z) = block;
+            let bytes = ground.block(square, Block { level, x, z }).unwrap();
+            assert_eq!(bytes.len(), 65536);
+            let height = u16::from_le_bytes([bytes[0], bytes[1]]);
+            assert_eq!(height, metres * 64, "{block:?}");
+            assert_eq!(bytes[65532..65534], bytes[..2]);
+        }
+        assert_eq!(fake.looked_up.borrow().len(), 2);
+    }
+
+    #[test]
+    fn a_block_of_a_square_without_heights_is_an_error_that_names_it() {
+        let fake = Fake::with_header(Some(TEST_HEADER.to_vec()));
+        let mut ground = Ground::new(&fake, KNOWN);
+        let block = Block {
+            level: 0,
+            x: 0,
+            z: 0,
+        };
+        let error = ground.block(Square { x: 4, z: -3 }, block).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "the game's package has no heights for the square splatmap_4_-3"
         );
     }
 

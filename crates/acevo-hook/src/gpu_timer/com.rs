@@ -8,15 +8,16 @@ use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
 use acevo_sys::d3d12::{
-    D3D12_HEAP_TYPE_READBACK, D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_QUERY_TYPE_TIMESTAMP,
-    D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST,
-    D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc, D3d12HeapProperties, D3d12QueryHeapDesc,
-    D3d12Range, D3d12ResourceDesc, DxgiSampleDesc, ID3d12CommandAllocatorVtbl,
-    ID3d12CommandQueueVtbl, ID3d12DeviceChildVtbl, ID3d12DeviceVtbl, ID3d12FenceVtbl,
-    ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl, ID3d12ResourceVtbl,
-    IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_DEVICE, IID_ID3D12_FENCE,
-    IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE,
-    WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
+    D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES, D3D12_HEAP_TYPE_DEFAULT,
+    D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD, D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+    D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST,
+    D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc,
+    D3d12HeapDesc, D3d12HeapProperties, D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc,
+    DxgiSampleDesc, ID3d12CommandAllocatorVtbl, ID3d12CommandQueueVtbl, ID3d12DeviceChildVtbl,
+    ID3d12DeviceVtbl, ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl,
+    ID3d12ResourceVtbl, IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_DEVICE,
+    IID_ID3D12_FENCE, IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP, IID_ID3D12_QUERY_HEAP,
+    IID_ID3D12_RESOURCE, WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
 };
 use acevo_sys::dxgi::IUnknownVtbl;
 use acevo_sys::win32::GUID;
@@ -55,6 +56,12 @@ impl Owned {
         // SAFETY: as above, taking the reference this Owned gives back when dropped.
         unsafe { (vtbl.add_ref)(object.as_ptr()) };
         Owned(object)
+    }
+}
+
+impl Clone for Owned {
+    fn clone(&self) -> Owned {
+        Owned::add_ref(self.0)
     }
 }
 
@@ -166,7 +173,7 @@ pub(crate) fn device_of(child: *mut c_void) -> Option<Owned> {
 }
 
 /// The queue's description.
-pub(super) fn queue_desc(queue: *mut c_void) -> D3d12CommandQueueDesc {
+pub(crate) fn queue_desc(queue: *mut c_void) -> D3d12CommandQueueDesc {
     let mut desc = D3d12CommandQueueDesc::default();
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
@@ -300,8 +307,27 @@ pub(super) fn create_timestamp_heap(device: *mut c_void, count: u32) -> Option<O
 /// A new buffer of `bytes` the CPU reads back, in the copy destination
 /// state the query resolves write in.
 pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> {
+    create_buffer(
+        device,
+        bytes,
+        D3D12_HEAP_TYPE_READBACK,
+        D3D12_RESOURCE_STATE_COPY_DEST,
+    )
+}
+
+/// A new buffer of `bytes` the CPU writes and the card copies from.
+pub(crate) fn create_upload(device: *mut c_void, bytes: u64) -> Option<Owned> {
+    create_buffer(
+        device,
+        bytes,
+        D3D12_HEAP_TYPE_UPLOAD,
+        D3D12_RESOURCE_STATE_GENERIC_READ,
+    )
+}
+
+fn create_buffer(device: *mut c_void, bytes: u64, heap: i32, state: i32) -> Option<Owned> {
     let heap = D3d12HeapProperties {
-        kind: D3D12_HEAP_TYPE_READBACK,
+        kind: heap,
         ..D3d12HeapProperties::default()
     };
     let desc = D3d12ResourceDesc {
@@ -327,7 +353,7 @@ pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> 
             &raw const heap,
             0,
             &raw const desc,
-            D3D12_RESOURCE_STATE_COPY_DEST,
+            state,
             ptr::null(),
             &IID_ID3D12_RESOURCE,
             &raw mut out,
@@ -338,6 +364,40 @@ pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> 
     } else {
         Owned::from_out(out)
     }
+}
+
+/// New memory of `bytes` on the card for the blocks of textures.
+pub(crate) fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<Owned> {
+    let desc = D3d12HeapDesc {
+        bytes,
+        properties: D3d12HeapProperties {
+            kind: D3D12_HEAP_TYPE_DEFAULT,
+            ..D3d12HeapProperties::default()
+        },
+        alignment: 0,
+        flags: D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the description, the id and the out pointer outlive the call.
+    let result =
+        unsafe { (vtbl.create_heap)(device, &raw const desc, &IID_ID3D12_HEAP, &raw mut out) };
+    if result < 0 {
+        None
+    } else {
+        Owned::from_out(out)
+    }
+}
+
+/// The description of a texture or buffer.
+pub(crate) fn description(resource: *mut c_void) -> D3d12ResourceDesc {
+    let mut desc = D3d12ResourceDesc::default();
+    // SAFETY: the resource is a live ID3D12Resource.
+    let vtbl = unsafe { vtbl::<ID3d12ResourceVtbl>(resource) };
+    // SAFETY: the struct outlives the call, which fills it through the hidden return pointer.
+    unsafe { (vtbl.get_desc)(resource, &raw mut desc) };
+    desc
 }
 
 /// A new fence on `device`, at zero.

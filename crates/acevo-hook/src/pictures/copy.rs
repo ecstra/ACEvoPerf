@@ -11,7 +11,7 @@ use acevo_sys::d3d12::{
     D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3d12CopyPlace, D3d12PlacedFootprint, D3d12ResourceDesc,
     D3d12TextureCopyLocation, D3d12TransitionBarrier, ID3d12CommandQueueVtbl,
-    ID3d12GraphicsCommandListVtbl, ID3d12ResourceVtbl,
+    ID3d12GraphicsCommandListVtbl,
 };
 
 use super::texels::{Kind, TEXEL};
@@ -148,7 +148,7 @@ impl Copier {
         if !self.is_done() {
             return Err(PictureError::Busy);
         }
-        let shape = Shape::of(&description(picture))?;
+        let shape = Shape::of(&com::description(picture.as_ptr()))?;
         let landing = match self.landing.take() {
             Some(landing) if landing.shape == shape => landing,
             _ => Landing::new(&self.device, shape)?,
@@ -243,15 +243,6 @@ impl Copier {
             texels,
         })
     }
-}
-
-fn description(texture: &Owned) -> D3d12ResourceDesc {
-    let mut desc = D3d12ResourceDesc::default();
-    // SAFETY: the texture is a live ID3D12Resource.
-    let table = unsafe { vtbl::<ID3d12ResourceVtbl>(texture.as_ptr()) };
-    // SAFETY: the struct outlives the call, which fills it through the hidden return pointer.
-    unsafe { (table.get_desc)(texture.as_ptr(), &raw mut desc) };
-    desc
 }
 
 #[cfg(test)]

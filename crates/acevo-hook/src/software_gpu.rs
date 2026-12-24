@@ -26,7 +26,7 @@ use acevo_sys::d3d12::{
 };
 use acevo_sys::win32::{GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 
-use crate::dxgi::{self, DxgiError};
+use crate::dxgi::{self, Adapter, DxgiError};
 use crate::gpu_timer::com::{self, Owned, vtbl};
 
 /// How long one run may take before it counts as hung.
@@ -409,6 +409,11 @@ pub(crate) fn device() -> Result<Owned, SoftwareGpuError> {
         .iter()
         .find(|adapter| adapter.is_software())
         .ok_or(SoftwareGpuError::NoCard)?;
+    device_on(card)
+}
+
+/// The Direct3D device of any one card.
+pub(crate) fn device_on(card: &Adapter) -> Result<Owned, SoftwareGpuError> {
     let entry =
         d3d12_entry(c"D3D12CreateDevice").ok_or(SoftwareGpuError::Missing("D3D12CreateDevice"))?;
     // SAFETY: D3D12CreateDevice has the signature d3d12.h gives it.
