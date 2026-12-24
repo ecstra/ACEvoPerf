@@ -17,13 +17,14 @@ use acevo_hook::dxgi::{self, Adapter};
 use acevo_hook::ground_detail::{self, Question};
 use acevo_hook::ground_tiles::{self, GroundTiles};
 use acevo_hook::pools::Pools;
-use acevo_hook::{clock, process};
+use acevo_hook::{clock, menu_pictures, process};
 
 use crate::LOG;
 use crate::ground_record::{self, GroundRecord, Piece, Refused};
 use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
+use crate::menu_pictures::{MENU_PICTURES, menu_pictures_row};
 use crate::pools::{POOLS_CSV_HEADER, PoolSample, PoolWindow, pools_row};
 use crate::streamer::{STREAMER_CSV_HEADER, streamer_row};
 use crate::texture_record::{self, TextureRecord};
@@ -56,6 +57,10 @@ pub fn start(folder: &Path) {
     match acevo_hook::pools::install_capture() {
         Ok(()) => LOG.info("the pools are read from the game's next pool sizing on"),
         Err(error) => LOG.warning(&format!("{error}, so the pools go unread")),
+    }
+    match menu_pictures::install_capture() {
+        Ok(()) => LOG.info("the menu's pictures are read from the menu's next frame on"),
+        Err(error) => LOG.warning(&format!("{error}, so the menu's pictures go unread")),
     }
     let path = folder.join("acevo_diag.csv");
     let (stop, stopped) = mpsc::sync_channel(1);
@@ -92,6 +97,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     LOG.info("the memory sampler writes acevo_diag.csv four times a second");
     let mut pools_csv = create_csv(path, "acevo_pools.csv", POOLS_CSV_HEADER);
     let mut streamer_csv = create_csv(path, "acevo_streamer.csv", STREAMER_CSV_HEADER);
+    let mut menu_csv = create_csv(path, MENU_PICTURES.0, MENU_PICTURES.1);
     let mut textures = TextureFiles::create(path);
     let mut ground = GroundFiles::create(path);
     if ground.is_some() {
@@ -161,6 +167,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
                 &streamer_row(sample.counter, sample.at, &streamer),
             );
         }
+        write_menu_pictures(&mut menu_csv, sample.counter, sample.at);
         write_textures(&mut textures, samples, pools, sample.at);
         write_ground(&mut ground, samples, pools, sample.at);
         samples += 1;
@@ -362,6 +369,19 @@ fn write_streamer(csv: &mut Option<File>, row: &str) {
     {
         LOG.warning(&format!(
             "acevo_streamer.csv stopped taking rows, {error}, so the texture streamer goes unwritten"
+        ));
+        *csv = None;
+    }
+}
+
+/// Adds a row to the menu's pictures' file once the game shows a menu. The
+/// file ends with a line in the log at the first row that fails.
+fn write_menu_pictures(csv: &mut Option<File>, counter: i64, at: WallClock) {
+    if let (Some(file), Some(pictures)) = (csv.as_mut(), menu_pictures::now())
+        && let Err(error) = file.write_all(menu_pictures_row(counter, at, &pictures).as_bytes())
+    {
+        LOG.warning(&format!(
+            "acevo_menu_pictures.csv stopped taking rows, {error}, so the menu's pictures go unwritten"
         ));
         *csv = None;
     }

@@ -72,6 +72,31 @@ pub struct Build {
     /// How the game makes, finds, fills and frees a model's vertex and index
     /// buffers.
     pub model_pieces: Option<ModelPieces>,
+
+    /// Where the game steps its menus, and where it keeps their pictures.
+    pub menu_pictures: Option<MenuPictures>,
+}
+
+/// The step of the menus, the HUD and the car's displays once a frame, and
+/// the reads that name where their pictures are kept.
+pub struct MenuPictures {
+    /// The three calls of the step, each with the interface object into
+    /// `rcx`. Which of them runs depends on how the frame was started.
+    pub steps: [CallSpot; 3],
+    /// Putting the resource handler into the interface object,
+    /// `mov [rbx+..],rax`.
+    pub handler: usize,
+    pub handler_bytes: [u8; 7],
+    /// Taking the engine out of the interface object, `mov rcx,[rbp+..]`.
+    pub engine: usize,
+    pub engine_bytes: [u8; 7],
+    /// In the handler, taking the two lists of pictures that still load,
+    /// `mov rax,[r12+..]`.
+    pub waiting: [usize; 2],
+    pub waiting_bytes: [[u8; 8]; 2],
+    /// Counting a picture handed to the engine, `inc qword ptr [r12+..]`.
+    pub handed: usize,
+    pub handed_bytes: [u8; 8],
 }
 
 /// How the game handles the vertex and index buffers of its models. Each is
@@ -465,6 +490,7 @@ pub const V0_10_1: Build = Build {
     ground_materials: None,
     frame_end: None,
     model_pieces: None,
+    menu_pictures: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -974,6 +1000,51 @@ pub const V0_10_2: Build = Build {
         ],
         delete_thunk: 0x15_4961,
     }),
+    menu_pictures: Some(MenuPictures {
+        steps: [
+            CallSpot {
+                run: 0xE4_5D79,
+                bytes: &[
+                    0x48, 0x8B, 0x0F, // mov rcx,[rdi], the interface object
+                    0x4C, 0x8D, 0x87, 0x68, 0x02, 0x00, 0x00, // lea r8,[rdi+268h]
+                    0xE8, 0x84, 0xDC, 0x21, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x6_3A0C,
+            },
+            CallSpot {
+                run: 0xE5_8259,
+                bytes: &[
+                    0x48, 0x8B, 0x0F, // mov rcx,[rdi], the interface object
+                    0x4C, 0x8D, 0x87, 0x68, 0x02, 0x00, 0x00, // lea r8,[rdi+268h]
+                    0xE8, 0xA4, 0xB7, 0x20, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x6_3A0C,
+            },
+            CallSpot {
+                run: 0xE6_4C2B,
+                bytes: &[
+                    0x48, 0x8B, 0x4F, 0x08, // mov rcx,[rdi+8], the interface object
+                    0x4C, 0x8D, 0x87, 0x70, 0x02, 0x00, 0x00, // lea r8,[rdi+270h]
+                    0xE8, 0xD1, 0xED, 0x1F, 0xFF, // call
+                ],
+                call_at: 11,
+                thunk: 0x6_3A0C,
+            },
+        ],
+        handler: 0xE7_A4FA,
+        handler_bytes: [0x48, 0x89, 0x83, 0xE8, 0x00, 0x00, 0x00],
+        engine: 0xE6_FEA0,
+        engine_bytes: [0x48, 0x8B, 0x8D, 0xF8, 0x00, 0x00, 0x00],
+        waiting: [0xE7_7652, 0xE7_7A3A],
+        waiting_bytes: [
+            [0x49, 0x8B, 0x84, 0x24, 0x68, 0x01, 0x00, 0x00],
+            [0x49, 0x8B, 0x84, 0x24, 0x78, 0x01, 0x00, 0x00],
+        ],
+        handed: 0xE7_7968,
+        handed_bytes: [0x49, 0xFF, 0x84, 0x24, 0xA8, 0x00, 0x00, 0x00],
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -1227,6 +1298,36 @@ pub mod layout {
     /// from the ground's pixel shader.
     pub const GROUND_MATERIAL_PLACE: u32 = 4;
     pub const GROUND_MATERIAL_TEXTURES: usize = 168;
+
+    /// In the interface object, the pointers to the handler that answers what
+    /// the menu's pages ask for and to the engine that shows them.
+    pub const MENU_HANDLER: usize = 0xE8;
+    pub const MENU_ENGINE: usize = 0xF8;
+
+    /// In the handler, the list of the pictures handed to the engine and not
+    /// given back yet and the two lists of those that still load. Each is a
+    /// `std::list`, the pointer to its head and right behind it its length.
+    pub const HANDLER_HANDED: usize = 0xA0;
+    pub const HANDLER_WAITING: [usize; 2] = [0x168, 0x178];
+
+    /// In a place of the list of the handed ones, the pointer to the texture.
+    pub const HANDED_TEXTURE: usize = 0x10;
+
+    /// In the engine, its store of pictures, read from the one stamped
+    /// `0x675439C7`. In the store lie how many it knows by their number and
+    /// by their address, its four limits for unused ones, which are
+    /// `UNUSED_LIMITS` in the game, how many are unused and their bytes.
+    pub const ENGINE_PICTURES: usize = 0x2B0;
+    pub const PICTURES_NUMBERED: usize = 0x20;
+    pub const PICTURES_NAMED: usize = 0x68;
+    pub const PICTURES_LIMITS: usize = 0x38;
+    pub const PICTURES_UNUSED: usize = 0xE8;
+    pub const PICTURES_UNUSED_BYTES: usize = 0x100;
+
+    /// The most unused pictures and bytes before the engine drops some, 1,024
+    /// and 32 MB, and what it goes down to, 256 and 8 MB, as the game sets
+    /// them from `0xE7A52E` on.
+    pub const UNUSED_LIMITS: [u32; 4] = [0x400, 0x200_0000, 0x100, 0x80_0000];
 }
 
 #[cfg(test)]
@@ -1616,6 +1717,29 @@ mod tests {
             assert_eq!(displacement(old, 10), layout::STREAMING_TILES_HEAP);
             let memory = &remake.memory_bytes;
             assert_eq!(usize::from(memory[3]), layout::HEAP_MEMORY);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_menu_s_pictures_name_the_places_the_mod_reads() {
+        let menus: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.menu_pictures.as_ref())
+            .collect();
+        assert_eq!(menus.len(), 1);
+        for menu in menus {
+            for step in &menu.steps {
+                assert_eq!(call_goes_to(step), step.thunk);
+            }
+            assert_eq!(displacement(&menu.handler_bytes, 3), layout::MENU_HANDLER);
+            assert_eq!(displacement(&menu.engine_bytes, 3), layout::MENU_ENGINE);
+            for (bytes, list) in menu.waiting_bytes.iter().zip(layout::HANDLER_WAITING) {
+                assert_eq!(displacement(bytes, 4), list);
+            }
+            assert_eq!(
+                displacement(&menu.handed_bytes, 4),
+                layout::HANDLER_HANDED + 8
+            );
         }
     }
 

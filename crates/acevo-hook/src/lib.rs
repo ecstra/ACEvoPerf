@@ -21,6 +21,7 @@ pub mod ground_materials;
 pub mod ground_tiles;
 pub mod guard;
 pub mod imports;
+pub mod menu_pictures;
 pub mod model_pieces;
 pub mod patch;
 pub mod pictures;

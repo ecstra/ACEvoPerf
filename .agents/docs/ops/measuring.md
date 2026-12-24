@@ -102,6 +102,13 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `asked`, `granted` and `granted_tiles` are the finer levels its textures wanted, the ones that fit and their tiles, and `textures` how many it looks after.
 - `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. While there are any, a pass only drops textures.
 
+## acevo_menu_pictures.csv
+
+- Four rows a second once the game shows a menu, what the game and the menu's engine hold of the pictures of the menu, the HUD and the car's displays. `docs/systems/ui-engine.md` has the places, which are those of 0.10.2.
+- `waiting` is the pictures a page asked for that still load. `handed` is those handed to the engine and not given back, `handed_tiles` the 64 KB tiles their textures hold and `thumbnails` how many of those textures are thumbnails, as the car selection's are.
+- `numbered` and `named` are the pictures the engine knows by number and by address, `unused` and `unused_bytes` the ones no page uses any more. The four are empty where the engine is not the one the mod knows.
+- Thumbnails that stay while the engine's counts fall back are held by the game for an engine that has let them go. Where the engine's counts stay too, the engine still takes them for used.
+
 ## The textures' files
 
 - Once a second between two passes, every texture the streamer looks after and everything its last pass was asked for. About 200 KB a second.

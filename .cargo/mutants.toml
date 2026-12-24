@@ -98,6 +98,9 @@ exclude_globs = [
   # the ground's materials' install and the two callbacks the game calls,
   # beside ground_materials/read.rs, which its tests run
   "crates/acevo-hook/src/ground_materials.rs",
+  # the pointing of the menus' step at the stub, beside menu_pictures/read.rs,
+  # which its tests run
+  "crates/acevo-hook/src/menu_pictures.rs",
   # the watch over the ground's materials inside the game, beside
   # ground_textures.rs, which its tests run
   "crates/acevo-diag/src/ground_watch.rs",
