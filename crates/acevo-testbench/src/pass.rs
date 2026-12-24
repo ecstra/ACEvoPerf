@@ -205,9 +205,9 @@ fn load(
         };
         return (Some(Stage::Loading { run, since, quiet }), answer);
     }
-    let (pace, set_to, _) = go_on(replay.at, seconds, None);
+    let (wish, set_to, _) = go_on(replay.at, seconds, None);
     let answer = Answer {
-        wish: Wish::Pace(pace),
+        wish,
         ..Answer::news(News::SetOff { run, waited, open })
     };
     let stage = Stage::Playing {
@@ -247,9 +247,9 @@ fn play(
     }
     let moment = f64::from(next) / 1000.0;
     let picture = (run == Run::Pictures && moment <= end).then_some(moment);
-    let (pace, set_to, shows_it) = go_on(replay.at, seconds, picture);
+    let (wish, set_to, shows_it) = go_on(replay.at, seconds, picture);
     let answer = Answer {
-        wish: Wish::Pace(pace),
+        wish,
         note: Some(run),
         picture: shows_it.then_some(next),
         news: None,
@@ -262,30 +262,34 @@ fn play(
     (Some(Stage::Playing { run, set_to, next }), answer)
 }
 
-/// The pace a frame of so many seconds goes on at from `at`, the moment that
-/// brings the replay to, and whether that is the one of the picture that
-/// comes next. A frame whose length nobody knows goes on at the replay's own.
-fn go_on(at: f64, seconds: Option<f32>, picture: Option<f64>) -> (f32, f64, bool) {
+/// What a frame of so many seconds asks for as it goes on from `at`, the
+/// moment that brings the replay to, and whether that is the one of the
+/// picture that comes next. Before a picture the frame counts as long as its
+/// step and not as long as it took, for the replay, the camera and the world
+/// alike, so a camera that swings behind the car swings the same in every
+/// pass. Any other frame keeps its own length.
+fn go_on(at: f64, seconds: Option<f32>, picture: Option<f64>) -> (Wish, f64, bool) {
+    let own = Wish::Pace(1.0);
     let Some(seconds) = seconds.filter(|&seconds| seconds > 0.0) else {
-        return (1.0, at, false);
+        return (own, at, false);
     };
     let free = at + f64::from(seconds);
     let Some(picture) = picture.filter(|picture| free >= picture - f64::from(STEPS) * STEP) else {
-        return (1.0, free, false);
+        return (own, free, false);
     };
     let left = ((picture - at) / STEP - OFF).ceil() - 1.0;
     let left = left.clamp(0.0, f64::from(STEPS));
     let to = picture - left * STEP;
-    (pace(to - at, seconds), to, left <= 0.0)
+    (Wish::LastFor(length(to - at)), to, left <= 0.0)
 }
 
-/// The pace that brings a replay on by `way` within a frame of `seconds`.
+/// The length of a frame as the game holds it.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the game holds a pace as 32 bits, which is exact to a millionth of a step"
+    reason = "the game holds it as 32 bits, which is exact to a millionth of a step"
 )]
-fn pace(way: f64, seconds: f32) -> f32 {
-    (way / f64::from(seconds)) as f32
+fn length(seconds: f64) -> f32 {
+    seconds as f32
 }
 
 #[cfg(test)]
@@ -314,6 +318,10 @@ mod tests {
         jumps: Vec<f32>,
         /// The moment every frame showed.
         shown: Vec<f64>,
+        /// Where a camera stands that swings behind the car, and where it
+        /// stood in each picture.
+        swing: f64,
+        swung: Vec<f64>,
     }
 
     impl Game {
@@ -335,6 +343,8 @@ mod tests {
                 pictures: Vec::new(),
                 jumps: Vec::new(),
                 shown: Vec::new(),
+                swing: 0.0,
+                swung: Vec::new(),
             }
         }
 
@@ -358,7 +368,7 @@ mod tests {
                 at: self.at,
                 length: self.length,
             };
-            let seconds = length.as_secs_f32();
+            let mut seconds = length.as_secs_f32();
             let answer = self
                 .pass
                 .step(self.now, held, Some(playing), open, Some(seconds));
@@ -369,6 +379,7 @@ mod tests {
                     self.loads_until = self.now + self.loads_for;
                 }
                 Wish::Pace(pace) => self.pace = pace,
+                Wish::LastFor(wanted) => seconds = wanted,
                 Wish::Nothing => {}
                 Wish::Save | Wish::TakeBack => panic!("a pass saves nothing"),
             }
@@ -377,6 +388,10 @@ mod tests {
             if self.at > self.length {
                 self.at = 0.0;
             }
+            // a car in a bend at 20 m/s, and a camera a fifth of a second behind it by the frame's time
+            let car = 10.0 * (2.0 * self.at).sin();
+            self.swing += (car - self.swing) * (1.0 - (-f64::from(seconds) / 0.2).exp());
+            self.swung.extend(answer.picture.map(|_| self.swing));
             self.shown.push(self.at);
             self.noted.extend(answer.note.map(|run| (run, before)));
             self.pictures
@@ -629,6 +644,20 @@ mod tests {
                 let at = game.shown[shown - back as usize];
                 let wanted = 4.0 - f64::from(back) / 60.0;
                 assert!((at - wanted).abs() < 1e-5, "{back} back at {fps} a second");
+            }
+        }
+    }
+
+    #[test]
+    fn a_camera_that_swings_behind_the_car_stands_alike_in_every_picture() {
+        let mut slow = at_fps(60.0);
+        slow.whole_pass();
+        assert_eq!(slow.swung.len(), 4);
+        for fps in [66.0, 72.4, 80.0] {
+            let mut game = at_fps(fps);
+            game.whole_pass();
+            for (one, other) in slow.swung.iter().zip(&game.swung) {
+                assert!((one - other).abs() < 0.005, "{one} {other} at {fps}");
             }
         }
     }

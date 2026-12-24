@@ -165,6 +165,20 @@ pub struct Replays {
     /// `lea rdx,[rbp-40h]`, `mov rcx,[r12+..]`.
     pub seconds: usize,
     pub seconds_bytes: [u8; 18],
+    /// Where the game notes how long the frame took and right behind it the
+    /// same by its own measure of time, `vmovss [rsp+..],xmm2`,
+    /// `vcvtss2sd xmm0,xmm2,xmm2`, `vmulsd xmm1,xmm0,[r14+..]`,
+    /// `vcvtsd2ss xmm3,xmm1,xmm1`, `vmovss [rsp+..],xmm3`.
+    pub lengths: usize,
+    pub lengths_bytes: [u8; 29],
+    /// Where a replay that plays makes a third of the first one and its pace,
+    /// `vmulss xmm0,xmm2,[rax+..]`, `vmovss [rsp+..],xmm0`.
+    pub replay_length: usize,
+    pub replay_length_bytes: [u8; 14],
+    /// Where the pointer to the first of the three goes into what every part
+    /// of the frame gets, `lea rax,[rsp+..]`, `mov [rbp+..],rax`.
+    pub handed_lengths: usize,
+    pub handed_lengths_bytes: [u8; 9],
     /// Where the game finds the scene to draw from what holds the platform
     /// object `PLATFORM_IN_CLIENT` into it, `mov rdi,[r14+..]`.
     pub scene: usize,
@@ -549,6 +563,18 @@ pub const V0_10_2: Build = Build {
             0xC4, 0xC1, 0x7A, 0x10, 0x55, 0x00, 0x48, 0x8D, 0x55, 0xC0, 0x49, 0x8B, 0x8C, 0x24,
             0xC8, 0x01, 0x00, 0x00,
         ],
+        lengths: 0x79_D933,
+        lengths_bytes: [
+            0xC5, 0xFA, 0x11, 0x54, 0x24, 0x58, 0xC5, 0xEA, 0x5A, 0xC2, 0xC4, 0xC1, 0x7B, 0x59,
+            0x8E, 0x10, 0x14, 0x00, 0x00, 0xC5, 0xF3, 0x5A, 0xD9, 0xC5, 0xFA, 0x11, 0x5C, 0x24,
+            0x5C,
+        ],
+        replay_length: 0x79_D989,
+        replay_length_bytes: [
+            0xC5, 0xEA, 0x59, 0x80, 0xB0, 0x19, 0x00, 0x00, 0xC5, 0xFA, 0x11, 0x44, 0x24, 0x60,
+        ],
+        handed_lengths: 0x79_D9B9,
+        handed_lengths_bytes: [0x48, 0x8D, 0x44, 0x24, 0x58, 0x48, 0x89, 0x45, 0x20],
         scene: 0x79_EF30,
         scene_bytes: [0x49, 0x8B, 0xBE, 0x90, 0x12, 0x00, 0x00],
         camera: 0x9C_F04D,
@@ -762,8 +788,12 @@ pub mod layout {
     pub const REPLAY_PACE: usize = 0x19B0;
 
     /// In the object the frame of a step starts with a pointer to, the
-    /// pointer to the seconds the frame took, an `f32`.
+    /// pointer to how long the frame took, three `f32` in a row. The first is
+    /// in seconds, the second by the game's own measure of time and the third
+    /// at the pace of the replay that plays. Everything the frame does after
+    /// the step reads them, the camera and the world too.
     pub const FRAME_SECONDS: usize = 0x08;
+    pub const FRAME_LENGTHS: usize = 3;
 
     /// In the platform object's surroundings, counted from the platform
     /// object, the pointer to the scene, in that the pointer to its camera,
@@ -996,6 +1026,21 @@ mod tests {
                 displacement(&replays.seconds_bytes, 14),
                 layout::PLATFORM_REPLAY
             );
+        }
+    }
+
+    #[test]
+    fn a_frame_s_three_lengths_lie_in_a_row_behind_the_pointer() {
+        for replays in BUILDS.iter().filter_map(|build| build.replays.as_ref()) {
+            let first = replays.handed_lengths_bytes[4];
+            // the pointer goes into the object right behind its start
+            assert_eq!(replays.handed_lengths_bytes[..4], [0x48, 0x8D, 0x44, 0x24]);
+            let lengths = &replays.lengths_bytes;
+            let replay = &replays.replay_length_bytes;
+            assert_eq!(displacement(replay, 4), layout::REPLAY_PACE);
+            let places = [lengths[5], lengths[28], replay[13]];
+            assert_eq!(places, [first, first + 4, first + 8]);
+            assert_eq!(places.len(), layout::FRAME_LENGTHS);
         }
     }
 

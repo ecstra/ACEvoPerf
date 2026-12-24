@@ -33,13 +33,14 @@ Read on 2026-12-23 from the 0.10.2 exe, stamp `0x6B22C5E3`. RVAs from the exe's 
 - What a mode adds of its own goes through a controller, picked at `0x115FD00`. Time attack, instant race and hot stint have one, everything else gets an empty one, the practice sessions the owner's files come from among them. So free roam would get the empty one as well.
 - The game can jump to a place in a replay, pause it, run it at another speed and change the camera and the car.
 - The replay being played is the object at `+0x1C8` of the platform object, its byte at `+0x19A0` set. `0x1346EF0` jumps to a moment in seconds, `xmm1`, and `0x13470D0` sets the speed, `xmm1` too, which it keeps at `+0x19B0`, 0 for a pause. The buttons call both from `0x7D7B40`.
-- On each frame the replay moves on by the frame's seconds multiplied by its speed, `0x1338EC0`, so the speed set before a frame decides the exact moment it shows. The platform object's step gets those seconds through its second argument, a pointer whose object has at `+0x08` the pointer to them, an `f32`. Past its end the replay starts over.
+- On each frame the replay moves on by the frame's seconds multiplied by its speed, `0x1338EC0`. Past its end it starts over.
+- The game works out how long the last frame took once a frame, at `0x79D933`, and keeps it as three `f32` in a row, in seconds, by its own measure of time, and at the pace of the replay that plays. Whatever comes after in the frame gets a pointer to them, the platform object's step through its second argument, a pointer whose object has the one to the three at `+0x08`. The camera, moved after the step, reads the same three. So setting them in the step decides the moment a frame shows and how far a camera swings, and nothing else has to be told.
 - The step, the drawing of the world and the handing over of the finished picture follow each other in one function on one thread, `0x79D200`, so what is set before the step shows in the same frame's picture.
 - A jump drops and loads much of the world. It queues a few thousand loads, and the game's list of jobs holds a fixed number, past which the game ends, BUG-016.
 
 ## The camera and the finished picture
 
-Read on 2026-12-24, not yet seen in the game.
+Read on 2026-12-24 and used by the testbench in session `pass-1-every-fix-20261224`, where the camera's numbers followed the car and every picture came out whole.
 
 - The scene lies at `+0x1290` of the object that holds the platform object at `+0xB0`, so at `+0x11E0` counted from the platform object. Its camera is at `+0x910`, with the field of view at `+0x28` and a matrix of 16 floats at `+0x2C`, whose rows are its right, its up, the way it looks and where it is.
 - The renderer ends a frame in `0x1F1CB80`. Its last list puts the picture into the state Windows takes it in and goes to the queue at `+0x150` of the renderer. The call after that, at `0x1F1CDBB`, is a note for NVIDIA's latency tool, and the next one hands the picture on. So at `0x1F1CDBB` the picture is whole.
@@ -48,7 +49,7 @@ Read on 2026-12-24, not yet seen in the game.
 ## The traffic a replay asks for
 
 - A free roam replay holds the mode's settings as a protobuf message, `FreeRoam.Specialization`, twice near its start. Its `base` has `traffic_quantity` as field 2, 0 for off, 1 low, 2 medium and 3 high, and `traffic_mode` as field 5.
-- So the traffic of a play comes from the drive and most likely not from the player's setting now. A copy of a file with both numbers set to 0, bytes `10 02` to `10 00` right after `12 0F C2 0C 0C`, should play with none. Not yet seen in the game, whose log names the quantity as it loads, `Traffic Options`.
+- So the traffic of a play comes from the drive and not from the player's setting now. A copy of a file with both numbers set to 0, bytes `10 02` to `10 00` right after `12 0F C2 0C 0C`, plays with none, as the owner saw on 2026-12-24. The game's log then has no line of `[traffic]`.
 
 ## Why free roam has no button
 

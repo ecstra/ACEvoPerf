@@ -35,6 +35,9 @@ pub enum Wish {
     /// The replay that plays goes on at this pace from this frame on, 1 for
     /// its own and 0 to stand still.
     Pace(f32),
+    /// The replay, the camera and the world move on by this many seconds in
+    /// this frame, whatever it took.
+    LastFor(f32),
 }
 
 /// What a feature wants, asked once a frame on the game's own thread, so it
@@ -134,6 +137,9 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (replays.walk, &replays.walk_bytes),
         (replays.frame, &replays.frame_bytes),
         (replays.seconds, &replays.seconds_bytes),
+        (replays.lengths, &replays.lengths_bytes),
+        (replays.replay_length, &replays.replay_length_bytes),
+        (replays.handed_lengths, &replays.handed_lengths_bytes),
         (replays.scene, &replays.scene_bytes),
         (replays.camera, &replays.camera_bytes),
     ])?;
@@ -204,6 +210,9 @@ unsafe extern "system-unwind" fn on_step(platform: usize, frame: usize) -> usize
                 // SAFETY: as for the jump, and the setting only writes two numbers of the replay.
                 unsafe { (installed.pace)(replay, pace, 0) };
             }
+        }
+        Wish::LastFor(seconds) => {
+            frame::set_seconds(frame, seconds);
         }
     }
     // SAFETY: the game's own function with the arguments the game passed.

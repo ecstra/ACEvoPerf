@@ -50,7 +50,8 @@ The owner drives once. After that every version of the mod is played the same dr
 - **Where the picture is taken from**, settled on 2026-12-24 from the 0.10.2 exe. The testbench copies the picture itself, in the game's own end of a frame, `0x1F1CB80`, at the call before the one that hands the picture to Windows. Every list of the frame is on its way to the card by then and the picture is whole and in one known state, so a short list of the testbench's own on the same queue copies it to memory the processor reads. Nothing is copied in a frame that takes no picture.
   - The game has no screenshot of its own. Its one copy of a finished picture belongs to the maker of the car thumbnails, which changes the light for it.
   - Windows can capture the window from outside, but that adds overlays and its own timing, needs far more code and is not there under Proton.
-- **Both passes stand at the same moment for each picture.** The replay moves by the frame's time multiplied by its speed, `0x1338EC0`, so the testbench sets the speed. It leaves the replay at its own pace and has the last half second before each picture go in steps of a sixtieth, which end on the picture's moment. A jump to the moment would load the world anew. Without it the car alone would stand up to a metre further in one pass than in the other.
+- **Both passes stand at the same moment for each picture.** The game works out once a frame how long the last one took, and the replay, the camera and the world all read that one number, `0x79D933`. So for the last half second before each picture the testbench sets it, to steps of a sixtieth that end on the picture's moment. Every other frame keeps its own length. A jump to the moment would load the world anew. Without the steps the car alone would stand up to a metre further in one pass than in the other.
+  - The first pass set the replay's speed instead, which left the camera with the frame's real time. The camera behind the car swings by it, and stood up to 48 cm and 3 degrees off, more than 5 cm in 38 of 153 pictures. In between the two runs agreed to 1 mm on average, and the difference faded within half a second, so it came from the speed alone.
 - **The camera** is the object at `+0x910` of the scene the platform object belongs to, its field of view at `+0x28` and its matrix at `+0x2C`. The hook the save key uses reaches it, so nothing new is hooked for it.
 
 ## Proof
@@ -62,7 +63,8 @@ The owner drives once. After that every version of the mod is played the same dr
 ## Changes
 
 - 2026-12-24, one key press plays the replay twice, once for the speed and once more for the pictures, with a sound after each. The owner starts it once and can walk away, and the pictures still cost the speed nothing. The same keys stop it.
-- 2026-12-24, the traffic is set to off in a copy of the drive's file, since the replay carries that setting itself. The first pass shows whether the game follows it.
+- 2026-12-24, the first pass in the game, session `pass-1-every-fix-20261224` with every fix on, worked from its start to its end. 153 of 153 pictures, each whole, without the game's menus and exactly on its moment, and 22,211 frames of the speed run at 72.4 a second, 77 of 100 slower than one at 80. Its pictures are not held against later ones, since the camera swings another way since.
+- 2026-12-24, the traffic is set to off in a copy of the drive's file, since the replay carries that setting itself. The owner saw none in the first pass, so the game follows it.
 - 2026-12-24, the old version of the first comparison is the same build with every fix left out through `acevo_leave_out.txt`, since a build from before has no testbench that plays a pass.
 - 2026-12-24, the replay stands still at its start while the world loads, in place of playing on and being set back.
 - 2026-12-24, the pictures are 2 s apart with no switch for another distance, since nothing asks for one yet.

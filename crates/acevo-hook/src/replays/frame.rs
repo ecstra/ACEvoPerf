@@ -3,7 +3,7 @@
 
 use acevo_sys::game::layout;
 
-use crate::process::{read_memory, read_pointer};
+use crate::process::{read_memory, read_pointer, write_memory};
 
 /// How many floats the camera's angle and the matrix right behind it take
 /// together.
@@ -38,13 +38,37 @@ impl Frame {
     }
 }
 
+/// Where the frame's lengths lie.
+fn lengths_place(frame: usize) -> Option<usize> {
+    read_pointer(read_pointer(frame)?.checked_add(layout::FRAME_SECONDS)?)
+}
+
 fn seconds(frame: usize) -> Option<f32> {
-    let times = read_pointer(frame)?;
-    let place = read_pointer(times.checked_add(layout::FRAME_SECONDS)?)?;
     let mut bytes = [0; 4];
-    let read = read_memory(place, &mut bytes);
+    let read = read_memory(lengths_place(frame)?, &mut bytes);
     let seconds = f32::from_le_bytes(bytes);
     (read && seconds.is_finite() && seconds >= 0.0).then_some(seconds)
+}
+
+/// Has everything the game does in the rest of the frame take it for one of
+/// `wanted` seconds, and answers whether it will. The game's other two
+/// lengths keep their share of the first.
+pub(super) fn set_seconds(frame: usize, wanted: f32) -> bool {
+    let Some(place) = lengths_place(frame) else {
+        return false;
+    };
+    let mut lengths = [[0; 4]; layout::FRAME_LENGTHS];
+    if !read_memory(place, lengths.as_flattened_mut()) {
+        return false;
+    }
+    let lengths = lengths.map(f32::from_le_bytes);
+    let [first, ..] = lengths;
+    // no share can be taken of nothing, nor of a number that is none
+    if !first.is_normal() || first.is_sign_negative() {
+        return false;
+    }
+    let lengths = lengths.map(|length| (length / first * wanted).to_le_bytes());
+    write_memory(place, lengths.as_flattened())
 }
 
 impl Camera {
@@ -159,6 +183,38 @@ mod tests {
         }
         let blind = laid(f32::INFINITY, MATRIX);
         assert_eq!(Camera::read(blind.platform.as_ptr().addr()), None);
+    }
+
+    /// Sets the length of a frame whose three lengths are given, and answers
+    /// what they are afterwards.
+    fn set(lengths: [f32; 3], wanted: f32) -> (bool, [f32; 3]) {
+        // read and written through their address alone, as the game's are
+        let lengths = std::hint::black_box(Box::new(lengths.map(f32::to_le_bytes)));
+        let mut times = [0_u8; 16];
+        let place = pointer(lengths.as_flattened());
+        put(&mut times, layout::FRAME_SECONDS, &place);
+        let frame = pointer(&times);
+        let is_set = set_seconds(frame.as_ptr().addr(), wanted);
+        let mut now = [[0; 4]; 3];
+        assert!(read_memory(lengths.as_ptr().addr(), now.as_flattened_mut()));
+        (is_set, now.map(f32::from_le_bytes))
+    }
+
+    #[test]
+    fn a_frame_s_length_is_set_and_the_other_two_keep_their_share() {
+        assert_eq!(set([0.02, 0.04, 0.01], 0.5), (true, [0.5, 1.0, 0.25]));
+        // a replay that stands still keeps standing
+        assert_eq!(set([0.02, 0.02, 0.0], 0.5), (true, [0.5, 0.5, 0.0]));
+    }
+
+    #[test]
+    fn a_frame_with_no_length_is_left_as_it_is() {
+        for first in [0.0, -0.02] {
+            let lengths = [first, 0.04, 0.01];
+            assert_eq!(set(lengths, 0.5), (false, lengths));
+        }
+        assert!(!set([f32::NAN, 0.04, 0.01], 0.5).0);
+        assert!(!set_seconds(0, 0.5));
     }
 
     #[test]
