@@ -31,6 +31,22 @@ How to record a run with the development build and PresentMon, so frame times an
 - The file goes to `Replay\Temp` under the game's folder in Saved Games and shows in the game's replay menu under Auto saved. It carries the driver's name and Steam number, so a copy lives in `logs/` alone.
 - A free roam replay starts before the world is whole, and a jump in it loads much of the world anew, for up to 39 s. So a measured pass runs from the start without a jump. `docs/systems/replays.md` says what else is known.
 
+## A pass of a replay
+
+The same drive played for two versions of the mod, so what one of them changed shows.
+
+- With the replay playing, Ctrl+Shift+F7 starts a pass, and the same keys stop it. The camera stays as it is until the end, and nobody touches the game meanwhile. Traffic is made up anew each time, so passes that are compared play a copy of the drive whose traffic is set to off, as `docs/systems/replays.md` says. The one of 2026-12-24 lies in `logs/replay-drive-20261224/`.
+- The pass plays the replay twice from its start to its end. The first run is for the speed. The second keeps the finished picture every 2 s of the replay. Before each run the replay stands at its start until the world is loaded, 60 s at most, and the log says how many loads were still open.
+- Windows' information sound marks the start, the end of the first run and the end of the pass, and its error sound that no replay was playing or the pass was stopped. A pass of a five minute drive takes about 11 minutes.
+- For the last half second before each picture the replay goes in steps of a sixtieth of a second a frame, which end on the picture's moment, so every pass shows the same moment. In between it runs at its own pace.
+- Each pass has a folder of its own in the launch's session folder, `replay-1`, `replay-2` and so on. `frames.csv` has a line for each frame of the first run, the performance counter, the frame's length, the second of the replay it showed and where the camera was, the way it looked and its field of view. `pictures.csv` has the same for the second run. `pictures/` holds the pictures as `.bmp`, named by the millisecond of the replay, some 12 MB each at 2560 by 1600.
+- `acevo-tools replay <old> <new> --again <old>` holds two of these folders against each other, the second pass of the old version as `--again`. It gives the frame rate, the 1 percent low, how many frames took longer than one at 80 a second, the texture memory and the card's clock and heat, then the places of 2 s that got slower or faster and the pictures that changed, the ten most changed of each. Those pictures go side by side into `compared/` in the new pass's folder, old, new, and the new one dark wherever nothing changed.
+- Only what differs by more than the two passes of the old version do counts as a change. The limit is what that very place or picture differed by, or what 19 of 20 did, whichever is more.
+- A place where the cameras lie more than 2 m or 5 degrees apart is left out, and a picture where they lie more than 5 cm or 0.3 degrees apart. The tool says how many were.
+- Pictures are compared by squares of 16 texels, by their colour and their detail, since grain, wind and the smoothing of edges move single texels in any two passes. A texture gone to mush keeps its colour and loses its detail.
+- Passes are held fairly only at the same clocks and with a texture pool of the same size, which the game picks as it starts. The tool says so where they differ, from the session's `gpu.csv` and `acevo_pools.csv`.
+- A pass and its pictures stay in `logs/`, as every session file does.
+
 ## The jump test
 
 - In a replay, Ctrl+Shift+F8 has a development build jump about in it by itself, 30 jumps to the same places at the same pace, and the same keys stop it. It is there to bring on BUG-015 with the fixes and with them left out.

@@ -56,6 +56,9 @@ pub struct Build {
 
     /// The materials of the free roam ground.
     pub ground_materials: Option<GroundMaterials>,
+
+    /// The end of a frame, where its picture is finished.
+    pub frame_end: Option<FrameEnd>,
 }
 
 /// The list of textures and buffers a shader finds by their number. As its
@@ -140,6 +143,58 @@ pub struct Replays {
     /// Where the playing sees that it is over, `vcomisd xmm2,[rcx+..]`.
     pub over: usize,
     pub over_bytes: [u8; 8],
+    /// The thunk to the setting of a replay's pace, which takes the replay in
+    /// `rcx`, the pace in `xmm1`, 1 for its own and 0 to stand still, and in
+    /// `r8b` whether to go back to the pace before, and the jump that stands
+    /// there.
+    pub pace: usize,
+    pub pace_bytes: [u8; 5],
+    /// Where the setting asks for the last of those and else notes the pace,
+    /// from `test r8b,r8b`, `je` to `mov al,1`, `ret`.
+    pub pacing: usize,
+    pub pacing_bytes: [u8; 55],
+    /// Where the playing moves on by the frame's seconds in `xmm2` at its
+    /// pace, `vmulss xmm5,xmm2,[rcx+..]`, `vmovsd xmm0,[rcx+..]`.
+    pub walk: usize,
+    pub walk_bytes: [u8; 16],
+    /// Where the step looks for the frame's seconds, `mov rdx,[rdi]` with the
+    /// frame in `rdi`, some moves of other things and `mov rdx,[rdx+..]`.
+    pub frame: usize,
+    pub frame_bytes: [u8; 25],
+    /// Where those seconds go to the playing, `vmovss xmm2,[r13]`,
+    /// `lea rdx,[rbp-40h]`, `mov rcx,[r12+..]`.
+    pub seconds: usize,
+    pub seconds_bytes: [u8; 18],
+    /// Where the game finds the scene to draw from what holds the platform
+    /// object `PLATFORM_IN_CLIENT` into it, `mov rdi,[r14+..]`.
+    pub scene: usize,
+    pub scene_bytes: [u8; 7],
+    /// Where the scene finds its camera's place, `mov rdx,[r14+..]`,
+    /// `add rdx,..`.
+    pub camera: usize,
+    pub camera_bytes: [u8; 11],
+}
+
+/// Where the game ends a frame. Every list of the frame is on its way to the
+/// card by then, the picture is finished, and Windows gets it next.
+pub struct FrameEnd {
+    /// The last call before the picture is handed on, with the renderer into
+    /// `rcx`, then `vmovaps xmm2,xmm6`, `mov edx,ebx` and
+    /// `mov rcx,[rsi+..]`, the swap chain's holder out of the renderer.
+    pub done: CallSpot,
+    /// Taking the queue's holder out of the renderer, `mov rcx,[rsi+..]`.
+    pub queue: usize,
+    pub queue_bytes: [u8; 7],
+    /// Taking the queue out of its holder, the second of its two pointers and
+    /// the first where that is null, `mov rcx,[rcx+..]`, `test rcx,rcx`,
+    /// `jne`, `mov rcx,[rbx]`.
+    pub queue_of: usize,
+    pub queue_of_bytes: [u8; 12],
+    /// Taking the swap chain out of its holder the same way and asking it for
+    /// its current picture's number, `mov rcx,[rcx+..]`, `test rcx,rcx`,
+    /// `jne`, `mov rcx,[rax+..]`, `mov rax,[rcx]`, `jmp [rax+..]`.
+    pub chain_of: usize,
+    pub chain_of_bytes: [u8; 23],
 }
 
 /// Where the platform object lies in the object the game's bar finds it from.
@@ -269,6 +324,7 @@ pub const V0_10_1: Build = Build {
     replays: None,
     texture_entries: None,
     ground_materials: None,
+    frame_end: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -469,6 +525,36 @@ pub const V0_10_2: Build = Build {
         ],
         over: 0x133_8F62,
         over_bytes: [0xC5, 0xF9, 0x2F, 0x91, 0xC0, 0x18, 0x00, 0x00],
+        pace: 0x1_CC83,
+        pace_bytes: [0xE9, 0x48, 0xA4, 0x32, 0x01],
+        pacing: 0x134_70D8,
+        pacing_bytes: [
+            0x45, 0x84, 0xC0, 0x74, 0x1F, 0xC5, 0xF8, 0x57, 0xC0, 0xC5, 0xF8, 0x2E, 0xC8, 0x7A,
+            0x02, 0x74, 0x1B, 0xC5, 0xFA, 0x10, 0x89, 0xB4, 0x19, 0x00, 0x00, 0xC5, 0xFA, 0x11,
+            0x89, 0xB0, 0x19, 0x00, 0x00, 0xB0, 0x01, 0xC3, 0xC5, 0xFA, 0x11, 0x89, 0xB4, 0x19,
+            0x00, 0x00, 0xC5, 0xFA, 0x11, 0x89, 0xB0, 0x19, 0x00, 0x00, 0xB0, 0x01, 0xC3,
+        ],
+        walk: 0x133_8EDF,
+        walk_bytes: [
+            0xC5, 0xEA, 0x59, 0xA9, 0xB0, 0x19, 0x00, 0x00, 0xC5, 0xFB, 0x10, 0x81, 0xB0, 0x18,
+            0x00, 0x00,
+        ],
+        frame: 0x13A_DB18,
+        frame_bytes: [
+            0x48, 0x8B, 0x17, 0x4C, 0x8D, 0x44, 0x24, 0x50, 0x48, 0x8B, 0xCB, 0xC5, 0xF8, 0x10,
+            0x00, 0xC5, 0xF8, 0x11, 0x44, 0x24, 0x50, 0x48, 0x8B, 0x52, 0x08,
+        ],
+        seconds: 0x13A_E9F8,
+        seconds_bytes: [
+            0xC4, 0xC1, 0x7A, 0x10, 0x55, 0x00, 0x48, 0x8D, 0x55, 0xC0, 0x49, 0x8B, 0x8C, 0x24,
+            0xC8, 0x01, 0x00, 0x00,
+        ],
+        scene: 0x79_EF30,
+        scene_bytes: [0x49, 0x8B, 0xBE, 0x90, 0x12, 0x00, 0x00],
+        camera: 0x9C_F04D,
+        camera_bytes: [
+            0x49, 0x8B, 0x96, 0x10, 0x09, 0x00, 0x00, 0x48, 0x83, 0xC2, 0x2C,
+        ],
     }),
     texture_entries: Some(TextureEntries {
         give_back: CallSpot {
@@ -548,6 +634,31 @@ pub const V0_10_2: Build = Build {
             call_at: 33,
             thunk: 0x7_3A01,
         },
+    }),
+    frame_end: Some(FrameEnd {
+        done: CallSpot {
+            run: 0x1F1_CDB8,
+            bytes: &[
+                0x48, 0x8B, 0xCE, // mov rcx,rsi, the renderer
+                0xE8, 0x79, 0x37, 0x17, 0xFE, // call
+                0xC5, 0xF8, 0x28, 0xD6, // vmovaps xmm2,xmm6
+                0x8B, 0xD3, // mov edx,ebx
+                0x48, 0x8B, 0x8E, 0xB8, 0x01, 0x00, 0x00, // mov rcx,[rsi+1B8h]
+            ],
+            call_at: 3,
+            thunk: 0x9_0539,
+        },
+        queue: 0x1F1_CDF6,
+        queue_bytes: [0x48, 0x8B, 0x8E, 0x50, 0x01, 0x00, 0x00],
+        queue_of: 0x208_90AE,
+        queue_of_bytes: [
+            0x48, 0x8B, 0x49, 0x08, 0x48, 0x85, 0xC9, 0x75, 0x03, 0x48, 0x8B, 0x0B,
+        ],
+        chain_of: 0x207_F663,
+        chain_of_bytes: [
+            0x48, 0x8B, 0x49, 0x28, 0x48, 0x85, 0xC9, 0x75, 0x04, 0x48, 0x8B, 0x48, 0x20, 0x48,
+            0x8B, 0x01, 0x48, 0xFF, 0xA0, 0x20, 0x01, 0x00, 0x00,
+        ],
     }),
 };
 
@@ -646,6 +757,31 @@ pub mod layout {
     pub const REPLAY_OFFSET: usize = 0x18B8;
     pub const REPLAY_END: usize = 0x18C0;
     pub const REPLAY_START: usize = 0x18C8;
+
+    /// In a replay, the pace it plays at, an `f32`, 1 for its own.
+    pub const REPLAY_PACE: usize = 0x19B0;
+
+    /// In the object the frame of a step starts with a pointer to, the
+    /// pointer to the seconds the frame took, an `f32`.
+    pub const FRAME_SECONDS: usize = 0x08;
+
+    /// In the platform object's surroundings, counted from the platform
+    /// object, the pointer to the scene, in that the pointer to its camera,
+    /// and in the camera its field of view, an `f32`, and its place in the
+    /// world, a matrix of 16 `f32` whose rows are its right, its up, the way
+    /// it looks and where it is.
+    pub const PLATFORM_SCENE: usize = 0x11E0;
+    pub const SCENE_CAMERA: usize = 0x910;
+    pub const CAMERA_ANGLE: usize = 0x28;
+    pub const CAMERA_MATRIX: usize = 0x2C;
+
+    /// In the renderer, the holders of the queue it draws on and of the swap
+    /// chain. A holder has two pointers, and the second is the one to use
+    /// where it is not null.
+    pub const RENDERER_QUEUE: usize = 0x150;
+    pub const RENDERER_CHAIN: usize = 0x1B8;
+    pub const QUEUE_HOLDER: [usize; 2] = [0x00, 0x08];
+    pub const CHAIN_HOLDER: [usize; 2] = [0x20, 0x28];
 
     /// In the streaming object, the pointer to the card, the game's copy of
     /// the list of entries, and the numbers of textures and buffers. Those
@@ -832,6 +968,72 @@ mod tests {
             assert_eq!(displacement(moment, 16), layout::REPLAY_OFFSET);
             assert_eq!(displacement(moment, 28), layout::REPLAY_AT);
             assert_eq!(displacement(&replays.over_bytes, 4), layout::REPLAY_END);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_replay_s_pace_name_the_places_the_mod_reads() {
+        for replays in BUILDS.iter().filter_map(|build| build.replays.as_ref()) {
+            // the thunk jumps to the start of the setting, and its question follows 8 bytes into it
+            assert_eq!(replays.pace_bytes[0], 0xE9);
+            let pace = replays.pace + 5 + displacement(&replays.pace_bytes, 1);
+            assert_eq!(pace, 0x134_70D0);
+            assert_eq!(replays.pacing - pace, 8);
+            let pacing = &replays.pacing_bytes;
+            // with r8b at 0 the jump leads to the noting of the pace at both its places
+            assert_eq!(pacing[..4], [0x45, 0x84, 0xC0, 0x74]);
+            let noting = 5 + usize::from(pacing[4]);
+            assert_eq!(displacement(pacing, noting + 4), layout::REPLAY_PACE + 4);
+            assert_eq!(displacement(pacing, noting + 12), layout::REPLAY_PACE);
+            assert_eq!(pacing[noting + 16..], [0xB0, 0x01, 0xC3]);
+            let walk = &replays.walk_bytes;
+            assert_eq!(displacement(walk, 4), layout::REPLAY_PACE);
+            assert_eq!(displacement(walk, 12), layout::REPLAY_AT);
+            let frame = &replays.frame_bytes;
+            assert_eq!(frame[..3], [0x48, 0x8B, 0x17]);
+            assert_eq!(usize::from(frame[24]), layout::FRAME_SECONDS);
+            assert_eq!(
+                displacement(&replays.seconds_bytes, 14),
+                layout::PLATFORM_REPLAY
+            );
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_scene_name_the_way_to_its_camera() {
+        for replays in BUILDS.iter().filter_map(|build| build.replays.as_ref()) {
+            assert_eq!(
+                displacement(&replays.scene_bytes, 3),
+                PLATFORM_IN_CLIENT + layout::PLATFORM_SCENE
+            );
+            let camera = &replays.camera_bytes;
+            assert_eq!(displacement(camera, 3), layout::SCENE_CAMERA);
+            assert_eq!(usize::from(camera[10]), layout::CAMERA_MATRIX);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_frame_s_end_name_the_places_the_mod_reads() {
+        let ends: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.frame_end.as_ref())
+            .collect();
+        assert_eq!(ends.len(), 1);
+        for end in ends {
+            assert_eq!(call_goes_to(&end.done), end.done.thunk);
+            assert_eq!(displacement(end.done.bytes, 17), layout::RENDERER_CHAIN);
+            assert_eq!(displacement(&end.queue_bytes, 3), layout::RENDERER_QUEUE);
+            let queue = &end.queue_of_bytes;
+            // `mov rcx,[rbx]` names no distance, so the first pointer starts the holder
+            assert_eq!(queue[9..], [0x48, 0x8B, 0x0B]);
+            assert_eq!(layout::QUEUE_HOLDER, [0, usize::from(queue[3])]);
+            let chain = &end.chain_of_bytes;
+            let holder = [usize::from(chain[12]), usize::from(chain[3])];
+            assert_eq!(layout::CHAIN_HOLDER, holder);
+            assert_eq!(
+                displacement(chain, 19),
+                crate::dxgi::CURRENT_PICTURE_SLOT * 8
+            );
         }
     }
 

@@ -206,6 +206,16 @@ mod tests {
     }
 
     #[test]
+    fn a_pattern_nobody_sees_is_no_detail() {
+        // steps of two in 255 on one side and none on the other
+        let flat = picture(16, 16, 120, 0);
+        let faint = picture(16, 16, 120, 1);
+        assert_eq!(changed(&compare(&flat, &faint).unwrap()), []);
+        let seen = picture(16, 16, 120, 2);
+        assert_eq!(changed(&compare(&flat, &seen).unwrap()), [0]);
+    }
+
+    #[test]
     fn a_texture_gone_to_mush_is_found_though_its_colour_stays() {
         let old = picture(32, 32, 120, 12);
         let mut new = old.clone();

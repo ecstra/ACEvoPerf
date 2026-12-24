@@ -1612,6 +1612,30 @@ s: 1 frames, avg 100.0 fps, 1% low 100.0 fps, median 10.0 ms, >33ms 0, >100ms 0,
     }
 
     #[test]
+    fn the_surroundings_of_a_stretch_are_those_between_its_counters() {
+        let session = folder("surroundings");
+        fs::write(session.join("acevo_diag.csv"), DIAG_CSV).unwrap();
+        fs::write(session.join("acevo_pools.csv"), POOLS_CSV).unwrap();
+        fs::write(session.join("gpu.csv"), GPU_CSV).unwrap();
+        // from 10:00:01 to 10:00:02.5, the first half second of it ahead of the first counter
+        let found = surroundings(&session, 105_000_000, 0.5, 115_000_000).unwrap();
+        assert_eq!((found.used_mb, found.total_mb), (Some(1216), Some(1280)));
+        assert_eq!(found.waits, Some(12));
+        // the middle one of 1200, 1500 and 1747
+        assert_eq!(found.clock, Some(1500));
+        assert_eq!(found.heat, Some(71.75));
+        // half a second more takes in the 300 of 10:00:00.5
+        let more = surroundings(&session, 105_000_000, 1.0, 115_000_000).unwrap();
+        assert_eq!(more.clock, Some(1500));
+        let later = surroundings(&session, 105_000_000, 0.0, 115_000_000).unwrap();
+        assert_eq!(later.waits, Some(9));
+        fs::remove_file(session.join("acevo_diag.csv")).unwrap();
+        let blind = surroundings(&session, 105_000_000, 0.5, 115_000_000).unwrap();
+        fs::remove_dir_all(&session).unwrap();
+        assert_eq!((blind.waits, blind.clock), (None, None));
+    }
+
+    #[test]
     fn a_session_folder_without_presentmon_or_with_an_unreadable_file_is_an_error() {
         let session = folder("broken");
         fs::write(session.join("acevo_diag.csv"), DIAG_CSV).unwrap();

@@ -322,6 +322,53 @@ fn another_pool_and_other_clocks_are_said_beside_the_result() {
 }
 
 #[test]
+fn clocks_a_hundredth_apart_are_held_fairly() {
+    let one = Session::new("clock-one").with_files(16_384, 1_700);
+    let two = Session::new("clock-two").with_files(16_384, 1_690);
+    let old = one.pass("replay-1", DRIVE);
+    let new = two.pass("replay-1", DRIVE);
+    let text = compared(&old, None, &new).unwrap();
+    assert!(!text.contains("not held fairly"), "{text}");
+}
+
+#[test]
+fn every_figure_stands_under_the_name_of_its_pass() {
+    let session = Session::new("names").with_files(16_384, 1_700);
+    let old = session.pass("replay-1", DRIVE);
+    let new = session.pass("replay-2", DRIVE);
+    for (again, names) in [
+        (None, "old        new"),
+        (Some(old.as_path()), "old  old again        new"),
+    ] {
+        let text = compared(&old, again, &new).unwrap();
+        let first = text.lines().next().unwrap();
+        assert_eq!(first.trim_start(), names);
+        // the last name ends where the last figure does
+        assert_eq!(first.len(), text.lines().nth(1).unwrap().len());
+    }
+}
+
+#[test]
+fn a_pass_counts_what_happened_from_its_first_frame_on() {
+    let session = Session::new("later").with_files(16_384, 1_700);
+    let old = session.pass("replay-1", DRIVE);
+    // the same pass, begun ten seconds into the launch, its first frame of 14 ms among them
+    let text = fs::read_to_string(old.join("frames.csv")).unwrap();
+    let (header, frames) = text.split_once('\n').unwrap();
+    let mut later = format!("{header}\n");
+    for frame in frames.lines() {
+        let (counter, rest) = frame.split_once(',').unwrap();
+        let counter = counter.parse::<i64>().unwrap() + 100_000_000;
+        writeln!(later, "{counter},{rest}").unwrap();
+    }
+    let new = session.pass("replay-2", DRIVE);
+    fs::write(new.join("frames.csv"), later).unwrap();
+    let text = compared(&old, None, &new).unwrap();
+    // seconds 10 to 50, both among them, at two waits each
+    assert_eq!(numbers(&text, "waits for texture memory"), ["82", "82"]);
+}
+
+#[test]
 fn a_session_without_the_card_s_file_and_a_pass_without_pictures_still_compare() {
     let session = Session::new("bare");
     let old = session.pass("replay-1", DRIVE);
@@ -353,6 +400,17 @@ fn more_than_ten_places_and_pictures_are_counted_and_the_ten_worst_named() {
         .collect();
     assert_eq!(named.len(), 10);
     assert_eq!(named[0], "  0:20, 14.0 ms, now 30.0 ms");
+}
+
+#[test]
+fn a_file_of_the_pictures_that_cannot_be_read_is_an_error() {
+    let session = Session::new("unreadable");
+    let old = session.pass("replay-1", DRIVE);
+    let file = old.join("pictures.csv");
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    let error = compared(&old, None, &old).unwrap_err();
+    assert!(matches!(error, ReplayError::Read { path, .. } if path == file));
 }
 
 #[test]

@@ -204,7 +204,7 @@ pub fn compare(old: &[Frame], again: Option<&[Frame]>, new: &[Frame]) -> Speed {
     changed.sort_by(|one, other| other.slower_by().abs().total_cmp(&one.slower_by().abs()));
     let (slower, faster) = changed
         .into_iter()
-        .partition(|place| place.slower_by() > 0.0);
+        .partition(|place| place.slower_by().is_sign_positive());
     Speed {
         compared: places.len(),
         left_out,

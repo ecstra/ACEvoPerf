@@ -255,6 +255,15 @@ mod tests {
     }
 
     #[test]
+    fn a_gap_of_a_second_still_has_a_view_and_a_longer_one_has_none() {
+        assert_eq!(
+            view_at(&[frame(1.0, 10.0), frame(2.0, 20.0)], 1.5),
+            Some(view(15.0))
+        );
+        assert_eq!(view_at(&[frame(1.0, 10.0), frame(2.25, 20.0)], 1.5), None);
+    }
+
+    #[test]
     fn there_is_no_view_outside_the_frames_or_in_a_gap() {
         let mut blind = frame(5.5, 50.0);
         blind.view = None;

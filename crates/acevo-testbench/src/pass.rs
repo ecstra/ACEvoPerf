@@ -1,0 +1,797 @@
+//! One pass of a replay, twice from its start to its end without a jump. The
+//! first time the speed is noted. The second time a picture is kept every
+//! two seconds, which costs time and so stays out of the first. Two versions
+//! of the mod that play the same replay this way go through the same.
+
+use std::time::{Duration, Instant};
+
+use acevo_hook::replays::{Playing, Wish};
+
+use crate::loads::Quiet;
+
+/// Milliseconds of the replay between two pictures.
+const BETWEEN_PICTURES: u32 = 2_000;
+
+/// The replay goes in steps of this many seconds a frame for this many
+/// frames before each picture, so the picture shows the same moment in every
+/// pass and what the game carries over from the frames before is alike too.
+const STEP: f64 = 1.0 / 60.0;
+const STEPS: u32 = 30;
+
+/// How much of a step the replay may be off a step's place.
+const OFF: f64 = 0.01;
+
+/// The replay starts over once it is past its end, so a run stops this many
+/// seconds before.
+const BEFORE_THE_END: f64 = 0.5;
+
+/// How far the replay may stand from where the pass set it before somebody
+/// else moved it, in seconds.
+const MOVED: f64 = 1.0;
+
+/// The least and the most the world gets to load at the start, and how long
+/// it gets where nobody can say how many loads are open.
+const SHORTEST_WAIT: Duration = Duration::from_secs(2);
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
+const BLIND_WAIT: Duration = Duration::from_secs(15);
+
+/// The two runs of a pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    Speed,
+    Pictures,
+}
+
+/// What a frame has to say about the pass.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum News {
+    /// The key was pressed with no replay playing.
+    NoReplay,
+    /// The pass starts in a replay this many seconds long.
+    Started { length: f64 },
+    /// The world is there, or was waited for as long as it gets, and a run
+    /// sets off with this many loads open.
+    SetOff {
+        run: Run,
+        waited: Duration,
+        open: Option<u32>,
+    },
+    /// A run came to the replay's end.
+    Played { run: Run },
+    /// The key was pressed again, the replay was left or somebody moved it,
+    /// at this second of the run.
+    Stopped { run: Run, at: f64 },
+}
+
+/// What a frame of the pass asks for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Answer {
+    pub wish: Wish,
+    /// The run the frame before this one belongs to, where it is to be noted.
+    pub note: Option<Run>,
+    /// The millisecond of the replay this frame shows, where its picture is
+    /// to be kept.
+    pub picture: Option<u32>,
+    pub news: Option<News>,
+}
+
+impl Answer {
+    const NOTHING: Answer = Answer {
+        wish: Wish::Nothing,
+        note: None,
+        picture: None,
+        news: None,
+    };
+
+    fn news(news: News) -> Answer {
+        Answer {
+            news: Some(news),
+            ..Answer::NOTHING
+        }
+    }
+}
+
+/// The key and the pass under way.
+#[derive(Debug, Default)]
+pub struct Pass {
+    held: bool,
+    stage: Option<Stage>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Stage {
+    /// The replay stands at its start while the world loads.
+    Loading {
+        run: Run,
+        since: Instant,
+        quiet: Quiet,
+    },
+    /// The replay plays, set to this second by the frame before, with this
+    /// picture next.
+    Playing { run: Run, set_to: f64, next: u32 },
+}
+
+impl Pass {
+    #[must_use]
+    pub const fn new() -> Pass {
+        Pass {
+            held: false,
+            stage: None,
+        }
+    }
+
+    /// Looks at the key, the replay, the loads still open and the seconds
+    /// this frame moves the game on by, once a frame.
+    pub fn step(
+        &mut self,
+        now: Instant,
+        held: bool,
+        playing: Option<Playing>,
+        open: Option<u32>,
+        seconds: Option<f32>,
+    ) -> Answer {
+        let pressed = held && !self.held;
+        self.held = held;
+        let Some(stage) = &mut self.stage else {
+            return match (pressed, playing) {
+                (false, _) => Answer::NOTHING,
+                (true, None) => Answer::news(News::NoReplay),
+                (true, Some(Playing { length, .. })) => {
+                    self.stage = Some(Stage::loading(Run::Speed, now));
+                    Answer {
+                        wish: Wish::JumpTo(0.0),
+                        ..Answer::news(News::Started { length })
+                    }
+                }
+            };
+        };
+        let Some(replay) = playing.filter(|_| !pressed) else {
+            let stopped = stage.stopped();
+            self.stage = None;
+            // one that still plays was perhaps standing still
+            let wish = playing.map_or(Wish::Nothing, |_| Wish::Pace(1.0));
+            return Answer {
+                wish,
+                ..Answer::news(stopped)
+            };
+        };
+        let (next, answer) = match *stage {
+            Stage::Loading { run, since, quiet } => {
+                load(run, since, quiet, now, open, replay, seconds)
+            }
+            Stage::Playing { run, set_to, next } => play(run, set_to, next, now, replay, seconds),
+        };
+        self.stage = next;
+        answer
+    }
+}
+
+impl Stage {
+    fn loading(run: Run, since: Instant) -> Stage {
+        Stage::Loading {
+            run,
+            since,
+            quiet: Quiet::NOT_YET,
+        }
+    }
+
+    fn stopped(self) -> News {
+        match self {
+            Stage::Loading { run, .. } => News::Stopped { run, at: 0.0 },
+            Stage::Playing { run, set_to, .. } => News::Stopped { run, at: set_to },
+        }
+    }
+}
+
+/// A frame while the world loads around the replay's start.
+fn load(
+    run: Run,
+    since: Instant,
+    mut quiet: Quiet,
+    now: Instant,
+    open: Option<u32>,
+    replay: Playing,
+    seconds: Option<f32>,
+) -> (Option<Stage>, Answer) {
+    let waited = now.saturating_duration_since(since);
+    let is_loaded = match open {
+        Some(open) => quiet.is_loaded(now, open) && waited >= SHORTEST_WAIT,
+        None => waited >= BLIND_WAIT,
+    };
+    if !is_loaded && waited < LONGEST_WAIT {
+        let answer = Answer {
+            wish: Wish::Pace(0.0),
+            ..Answer::NOTHING
+        };
+        return (Some(Stage::Loading { run, since, quiet }), answer);
+    }
+    let (pace, set_to, _) = go_on(replay.at, seconds, None);
+    let answer = Answer {
+        wish: Wish::Pace(pace),
+        ..Answer::news(News::SetOff { run, waited, open })
+    };
+    let stage = Stage::Playing {
+        run,
+        set_to,
+        next: BETWEEN_PICTURES,
+    };
+    (Some(stage), answer)
+}
+
+/// A frame while a run plays.
+fn play(
+    run: Run,
+    set_to: f64,
+    next: u32,
+    now: Instant,
+    replay: Playing,
+    seconds: Option<f32>,
+) -> (Option<Stage>, Answer) {
+    let end = replay.length - BEFORE_THE_END;
+    let is_moved = (replay.at - set_to).abs() > MOVED;
+    // a long frame may have carried the replay over its end, where it starts over
+    if set_to >= end {
+        let (stage, wish) = match run {
+            Run::Speed => (Some(Stage::loading(Run::Pictures, now)), Wish::JumpTo(0.0)),
+            Run::Pictures => (None, Wish::Pace(0.0)),
+        };
+        let answer = Answer {
+            wish,
+            note: (!is_moved).then_some(run),
+            ..Answer::news(News::Played { run })
+        };
+        return (stage, answer);
+    }
+    if is_moved {
+        return (None, Answer::news(News::Stopped { run, at: set_to }));
+    }
+    let moment = f64::from(next) / 1000.0;
+    let picture = (run == Run::Pictures && moment <= end).then_some(moment);
+    let (pace, set_to, shows_it) = go_on(replay.at, seconds, picture);
+    let answer = Answer {
+        wish: Wish::Pace(pace),
+        note: Some(run),
+        picture: shows_it.then_some(next),
+        news: None,
+    };
+    let next = if shows_it {
+        next.saturating_add(BETWEEN_PICTURES)
+    } else {
+        next
+    };
+    (Some(Stage::Playing { run, set_to, next }), answer)
+}
+
+/// The pace a frame of so many seconds goes on at from `at`, the moment that
+/// brings the replay to, and whether that is the one of the picture that
+/// comes next. A frame whose length nobody knows goes on at the replay's own.
+fn go_on(at: f64, seconds: Option<f32>, picture: Option<f64>) -> (f32, f64, bool) {
+    let Some(seconds) = seconds.filter(|&seconds| seconds > 0.0) else {
+        return (1.0, at, false);
+    };
+    let free = at + f64::from(seconds);
+    let Some(picture) = picture.filter(|picture| free >= picture - f64::from(STEPS) * STEP) else {
+        return (1.0, free, false);
+    };
+    let left = ((picture - at) / STEP - OFF).ceil() - 1.0;
+    let left = left.clamp(0.0, f64::from(STEPS));
+    let to = picture - left * STEP;
+    (pace(to - at, seconds), to, left <= 0.0)
+}
+
+/// The pace that brings a replay on by `way` within a frame of `seconds`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the game holds a pace as 32 bits, which is exact to a millionth of a step"
+)]
+fn pace(way: f64, seconds: f32) -> f32 {
+    (way / f64::from(seconds)) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A game that plays a replay of ten seconds at the pace it is told.
+    struct Game {
+        pass: Pass,
+        now: Instant,
+        /// How long each frame takes, and one frame that takes longer.
+        frame: Duration,
+        hitch: Option<(f64, Duration)>,
+        at: f64,
+        pace: f32,
+        length: f64,
+        loads_until: Instant,
+        loads_for: Duration,
+        /// How many loads are open while the world loads, and whether the
+        /// game can say.
+        blind: bool,
+        news: Vec<News>,
+        /// What each noted frame showed, and each kept picture.
+        noted: Vec<(Run, f64)>,
+        pictures: Vec<(u32, f64)>,
+        jumps: Vec<f32>,
+        /// The moment every frame showed.
+        shown: Vec<f64>,
+    }
+
+    impl Game {
+        fn new(frame: Duration) -> Game {
+            let now = Instant::now();
+            Game {
+                pass: Pass::new(),
+                now,
+                frame,
+                hitch: None,
+                at: 4.0,
+                pace: 1.0,
+                length: 10.0,
+                loads_until: now,
+                loads_for: Duration::from_secs(3),
+                blind: false,
+                news: Vec::new(),
+                noted: Vec::new(),
+                pictures: Vec::new(),
+                jumps: Vec::new(),
+                shown: Vec::new(),
+            }
+        }
+
+        fn frame(&mut self, held: bool) {
+            let mut length = self.frame;
+            if let Some((at, hitch)) = self.hitch
+                && self.pace > 0.0
+                && self.at >= at
+            {
+                length = hitch;
+                self.hitch = None;
+            }
+            self.now += length;
+            let open = match (self.blind, self.now < self.loads_until) {
+                (true, _) => None,
+                (false, true) => Some(3_000),
+                (false, false) => Some(4),
+            };
+            let before = self.at;
+            let playing = Playing {
+                at: self.at,
+                length: self.length,
+            };
+            let seconds = length.as_secs_f32();
+            let answer = self
+                .pass
+                .step(self.now, held, Some(playing), open, Some(seconds));
+            match answer.wish {
+                Wish::JumpTo(to) => {
+                    self.at = f64::from(to);
+                    self.jumps.push(to);
+                    self.loads_until = self.now + self.loads_for;
+                }
+                Wish::Pace(pace) => self.pace = pace,
+                Wish::Nothing => {}
+                Wish::Save | Wish::TakeBack => panic!("a pass saves nothing"),
+            }
+            // the game's own sum, a 32 bit product added to a 64 bit moment
+            self.at += f64::from(seconds * self.pace);
+            if self.at > self.length {
+                self.at = 0.0;
+            }
+            self.shown.push(self.at);
+            self.noted.extend(answer.note.map(|run| (run, before)));
+            self.pictures
+                .extend(answer.picture.map(|number| (number, self.at)));
+            self.news.extend(answer.news);
+        }
+
+        /// Plays until the news say so.
+        fn until(&mut self, done: impl Fn(&News) -> bool) {
+            self.while_it(|game| !game.news.iter().any(&done));
+        }
+
+        /// Plays while the game is so, or for five minutes at most.
+        fn while_it(&mut self, is_so: impl Fn(&Game) -> bool) {
+            let end = self.now + Duration::from_secs(300);
+            while is_so(self) {
+                assert!(self.now < end, "never came, {:?}", self.news);
+                self.frame(false);
+            }
+        }
+
+        fn whole_pass(&mut self) {
+            self.frame(true);
+            self.until(|news| {
+                matches!(
+                    news,
+                    News::Played { run: Run::Pictures } | News::Stopped { .. }
+                )
+            });
+        }
+    }
+
+    fn at_fps(fps: f64) -> Game {
+        Game::new(Duration::from_secs_f64(1.0 / fps))
+    }
+
+    #[test]
+    fn a_pass_plays_the_replay_twice_from_its_start_to_its_end() {
+        let mut game = at_fps(75.0);
+        game.whole_pass();
+        assert_eq!(game.jumps, [0.0, 0.0]);
+        let [
+            News::Started { length },
+            News::SetOff {
+                run: Run::Speed,
+                open: Some(4),
+                ..
+            },
+            News::Played { run: Run::Speed },
+            News::SetOff {
+                run: Run::Pictures,
+                open: Some(4),
+                ..
+            },
+            News::Played { run: Run::Pictures },
+        ] = game.news[..]
+        else {
+            panic!("{:?}", game.news);
+        };
+        assert!((length - 10.0).abs() < 1e-9);
+        // the replay stands still afterwards
+        assert!(game.pace <= 0.0);
+        let at = game.at;
+        game.frame(false);
+        assert!((game.at - at).abs() < 1e-9);
+    }
+
+    #[test]
+    fn every_frame_of_the_speed_run_is_noted_at_the_replay_s_own_pace() {
+        let mut game = at_fps(75.0);
+        game.whole_pass();
+        let speed: Vec<f64> = game
+            .noted
+            .iter()
+            .filter(|(run, _)| *run == Run::Speed)
+            .map(|&(_, at)| at)
+            .collect();
+        assert!(speed[0] < 0.1, "starts at {}", speed[0]);
+        assert!(speed.last().unwrap() > &9.4);
+        for pair in speed.windows(2) {
+            let step = pair[1] - pair[0];
+            assert!((step - 1.0 / 75.0).abs() < 1e-6, "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn the_last_frame_of_a_run_is_noted_and_the_start_of_the_next_is_not() {
+        let mut game = at_fps(75.0);
+        game.hitch = Some((9.4, Duration::from_secs(2)));
+        game.whole_pass();
+        let last = |run: Run| {
+            let mut of_run = game.noted.iter().filter(|(noted, _)| *noted == run);
+            of_run.next_back().unwrap().1
+        };
+        // the long frame of the first run carried the replay over its end, where it starts over
+        assert!((9.38..9.42).contains(&last(Run::Speed)));
+        assert!(last(Run::Pictures) >= 9.5);
+        for pair in game.noted.windows(2) {
+            assert!(pair[1].1 > pair[0].1 || pair[1].0 != pair[0].0, "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn between_the_pictures_the_replay_goes_at_its_own_pace() {
+        let mut game = at_fps(75.0);
+        game.whole_pass();
+        let moments: Vec<f64> = game
+            .noted
+            .iter()
+            .filter(|(run, _)| *run == Run::Pictures)
+            .map(|&(_, at)| at)
+            .collect();
+        let own = moments
+            .windows(2)
+            .filter(|pair| pair[1] % 2.0 > 0.1 && pair[1] % 2.0 < 1.4);
+        assert!(own.clone().count() > 300);
+        for pair in own {
+            let step = pair[1] - pair[0];
+            assert!((step - 1.0 / 75.0).abs() < 1e-6, "{pair:?}");
+        }
+    }
+
+    /// A pass whose replay was started at `start`, asked frame by frame.
+    fn started(start: Instant) -> Pass {
+        let mut pass = Pass::new();
+        let answer = pass.step(start, true, Some(replay(4.0)), Some(3_000), Some(0.016));
+        assert_eq!(answer.wish, Wish::JumpTo(0.0));
+        pass
+    }
+
+    fn replay(at: f64) -> Playing {
+        Playing { at, length: 10.0 }
+    }
+
+    #[test]
+    fn a_minute_to_the_moment_is_all_the_world_gets() {
+        let start = Instant::now();
+        let mut pass = started(start);
+        for (millis, wish, sets_off) in [
+            (59_999, Wish::Pace(0.0), false),
+            (60_000, Wish::Pace(1.0), true),
+        ] {
+            let now = start + Duration::from_millis(millis);
+            let answer = pass.step(now, false, Some(replay(0.0)), Some(3_000), Some(0.016));
+            assert_eq!(answer.wish, wish, "after {millis} ms");
+            assert_eq!(answer.news.is_some(), sets_off, "after {millis} ms");
+        }
+    }
+
+    #[test]
+    fn a_replay_is_moved_once_it_stands_more_than_a_second_off() {
+        for (at, stopped) in [(1.0, false), (1.001, true)] {
+            let start = Instant::now();
+            let mut pass = started(start);
+            let later = start + LONGEST_WAIT;
+            // a frame with no length, so the replay is left at the very start
+            pass.step(later, false, Some(replay(0.0)), Some(0), Some(0.0));
+            let answer = pass.step(later, false, Some(replay(at)), Some(0), Some(0.016));
+            let news = Some(News::Stopped {
+                run: Run::Speed,
+                at: 0.0,
+            });
+            assert_eq!(answer.news == news, stopped, "at {at}");
+        }
+    }
+
+    #[test]
+    fn a_frame_with_no_length_just_before_a_picture_leaves_it_to_the_next() {
+        let mut game = at_fps(60.0);
+        game.frame(true);
+        game.until(|news| matches!(news, News::Played { run: Run::Speed }));
+        game.while_it(|game| game.at < 1.9 || game.at > 2.0);
+        let playing = replay(game.at);
+        let answer = game
+            .pass
+            .step(game.now, false, Some(playing), Some(4), Some(0.0));
+        assert_eq!(answer.wish, Wish::Pace(1.0));
+        assert_eq!(answer.picture, None);
+        game.while_it(|game| game.pictures.is_empty());
+        assert!((game.pictures[0].1 - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_replay_stands_at_its_start_until_the_world_is_there() {
+        let mut game = at_fps(60.0);
+        game.loads_for = Duration::from_secs(20);
+        game.frame(true);
+        game.until(|news| matches!(news, News::SetOff { .. }));
+        let Some(News::SetOff { waited, .. }) = game.news.last() else {
+            panic!("{:?}", game.news);
+        };
+        // the loads and a second without
+        assert!(waited.as_secs_f64() > 20.9 && waited.as_secs_f64() < 21.2);
+        assert!(game.at < 0.1, "at {}", game.at);
+        assert_eq!(game.noted, []);
+    }
+
+    #[test]
+    fn a_world_that_never_finishes_loading_is_left_behind_after_a_minute() {
+        let mut game = at_fps(60.0);
+        game.loads_for = Duration::from_secs(1_000);
+        game.frame(true);
+        game.until(|news| matches!(news, News::SetOff { .. }));
+        let Some(News::SetOff { waited, open, .. }) = game.news.last() else {
+            panic!("{:?}", game.news);
+        };
+        assert!(waited.as_secs_f64() >= 60.0 && waited.as_secs_f64() < 60.1);
+        assert_eq!(*open, Some(3_000));
+    }
+
+    #[test]
+    fn where_nobody_counts_the_loads_the_world_gets_a_quarter_of_a_minute() {
+        let mut game = at_fps(60.0);
+        game.blind = true;
+        game.frame(true);
+        game.until(|news| matches!(news, News::SetOff { .. }));
+        let Some(News::SetOff { waited, open, .. }) = game.news.last() else {
+            panic!("{:?}", game.news);
+        };
+        assert!(waited.as_secs_f64() >= 15.0 && waited.as_secs_f64() < 15.1);
+        assert_eq!(*open, None);
+    }
+
+    #[test]
+    fn the_pictures_show_the_same_moments_at_any_frame_rate() {
+        for fps in [23.0, 47.3, 60.0, 71.4, 144.0, 333.0] {
+            let mut game = at_fps(fps);
+            game.whole_pass();
+            let numbers: Vec<u32> = game.pictures.iter().map(|&(number, _)| number).collect();
+            assert_eq!(numbers, [2_000, 4_000, 6_000, 8_000], "at {fps} a second");
+            for &(number, at) in &game.pictures {
+                let wanted = f64::from(number) / 1000.0;
+                assert!((at - wanted).abs() < 1e-5, "{at} at {fps} a second");
+            }
+        }
+    }
+
+    #[test]
+    fn the_frames_before_a_picture_show_the_same_moments_too() {
+        for fps in [31.0, 60.0, 90.0, 143.0] {
+            let mut game = at_fps(fps);
+            game.whole_pass();
+            let picture = game.pictures[1].1;
+            let shown = game
+                .shown
+                .iter()
+                .rposition(|&at| (at - picture).abs() < 1e-9)
+                .unwrap();
+            for back in 0..=30_u32 {
+                let at = game.shown[shown - back as usize];
+                let wanted = 4.0 - f64::from(back) / 60.0;
+                assert!((at - wanted).abs() < 1e-5, "{back} back at {fps} a second");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_frame_loses_no_picture() {
+        // over the start of the last half second, within it and over the picture
+        for at in [3.2, 3.45, 3.7, 3.99] {
+            let mut game = at_fps(60.0);
+            game.whole_pass();
+            let mut late = at_fps(60.0);
+            late.frame(true);
+            late.until(|news| matches!(news, News::Played { run: Run::Speed }));
+            late.hitch = Some((at, Duration::from_millis(900)));
+            late.until(|news| matches!(news, News::Played { run: Run::Pictures }));
+            assert_eq!(late.hitch, None);
+            let numbers = |game: &Game| -> Vec<u32> {
+                game.pictures.iter().map(|&(number, _)| number).collect()
+            };
+            assert_eq!(numbers(&late), numbers(&game), "a long frame at {at}");
+            let (_, shown) = late.pictures[1];
+            assert!((shown - 4.0).abs() < 1e-5, "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_long_frame_at_the_end_still_ends_the_run() {
+        let mut game = at_fps(60.0);
+        game.hitch = Some((9.4, Duration::from_secs(2)));
+        game.whole_pass();
+        assert_eq!(game.hitch, None);
+        assert!(
+            game.news.contains(&News::Played { run: Run::Speed }),
+            "{:?}",
+            game.news
+        );
+        assert!(
+            !game
+                .news
+                .iter()
+                .any(|news| matches!(news, News::Stopped { .. }))
+        );
+    }
+
+    #[test]
+    fn the_key_without_a_replay_starts_nothing() {
+        let mut pass = Pass::new();
+        let now = Instant::now();
+        let answer = pass.step(now, true, None, Some(0), Some(0.016));
+        assert_eq!(answer, Answer::news(News::NoReplay));
+        // held on, and let go
+        for held in [true, false] {
+            let answer = pass.step(now, held, None, Some(0), Some(0.016));
+            assert_eq!(answer, Answer::NOTHING);
+        }
+    }
+
+    #[test]
+    fn without_the_key_nothing_is_asked_of_the_game() {
+        let mut game = at_fps(60.0);
+        for _ in 0..200 {
+            game.frame(false);
+        }
+        assert_eq!(game.news, []);
+        assert_eq!(game.noted, []);
+        assert_eq!(game.jumps, []);
+    }
+
+    #[test]
+    fn the_key_stops_a_pass_and_the_replay_goes_on() {
+        let mut game = at_fps(60.0);
+        game.frame(true);
+        game.until(|news| matches!(news, News::SetOff { .. }));
+        for _ in 0..120 {
+            game.frame(false);
+        }
+        game.frame(true);
+        let Some(News::Stopped {
+            run: Run::Speed,
+            at,
+        }) = game.news.last()
+        else {
+            panic!("{:?}", game.news);
+        };
+        assert!((at - 2.0).abs() < 0.1, "at {at}");
+        assert!((game.pace - 1.0).abs() < 1e-6);
+        let noted = game.noted.len();
+        for _ in 0..60 {
+            game.frame(false);
+        }
+        assert_eq!(game.noted.len(), noted);
+    }
+
+    #[test]
+    fn the_key_stops_a_pass_that_still_loads() {
+        let mut game = at_fps(60.0);
+        game.loads_for = Duration::from_secs(20);
+        game.frame(true);
+        for _ in 0..60 {
+            game.frame(false);
+        }
+        game.frame(true);
+        assert!(matches!(
+            game.news.last(),
+            Some(News::Stopped {
+                run: Run::Speed,
+                ..
+            })
+        ));
+        assert!((game.pace - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_replay_that_is_left_or_moved_ends_the_pass() {
+        let mut game = at_fps(60.0);
+        game.frame(true);
+        game.until(|news| matches!(news, News::SetOff { .. }));
+        for _ in 0..60 {
+            game.frame(false);
+        }
+        let mut moved = game;
+        moved.at = 7.0;
+        moved.frame(false);
+        let Some(News::Stopped {
+            run: Run::Speed,
+            at,
+        }) = moved.news.last()
+        else {
+            panic!("{:?}", moved.news);
+        };
+        assert!((at - 1.0).abs() < 0.1, "at {at}");
+
+        let mut left = at_fps(60.0);
+        left.frame(true);
+        left.until(|news| matches!(news, News::SetOff { .. }));
+        let answer = left.pass.step(left.now, false, None, Some(4), Some(0.016));
+        assert!(matches!(answer.news, Some(News::Stopped { .. })));
+        assert_eq!(answer.wish, Wish::Nothing);
+    }
+
+    #[test]
+    fn a_frame_whose_length_nobody_knows_plays_on_and_keeps_no_picture() {
+        let mut game = at_fps(60.0);
+        game.frame(true);
+        game.until(|news| {
+            matches!(
+                news,
+                News::SetOff {
+                    run: Run::Pictures,
+                    ..
+                }
+            )
+        });
+        for seconds in [None, Some(0.0)] {
+            let playing = Playing {
+                at: game.at,
+                length: 10.0,
+            };
+            let answer = game
+                .pass
+                .step(game.now, false, Some(playing), Some(4), seconds);
+            assert_eq!(answer.wish, Wish::Pace(1.0));
+            assert_eq!(answer.picture, None);
+        }
+    }
+}

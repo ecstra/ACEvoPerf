@@ -20,12 +20,13 @@ pub mod ground_tiles;
 pub mod guard;
 pub mod imports;
 pub mod patch;
+pub mod pictures;
 pub mod pools;
 pub mod process;
 pub mod renderer_remake;
 pub mod replays;
 pub mod shader_handover;
-#[cfg(feature = "software-gpu")]
+#[cfg(any(test, feature = "software-gpu"))]
 pub mod software_gpu;
 pub mod system;
 pub mod texture_entries;

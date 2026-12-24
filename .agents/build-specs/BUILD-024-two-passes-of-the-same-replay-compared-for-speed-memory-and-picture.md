@@ -62,6 +62,8 @@ The owner drives once. After that every version of the mod is played the same dr
 ## Changes
 
 - 2026-12-24, one key press plays the replay twice, once for the speed and once more for the pictures, with a sound after each. The owner starts it once and can walk away, and the pictures still cost the speed nothing. The same keys stop it.
+- 2026-12-24, the traffic is set to off in a copy of the drive's file, since the replay carries that setting itself. The first pass shows whether the game follows it.
+- 2026-12-24, the old version of the first comparison is the same build with every fix left out through `acevo_leave_out.txt`, since a build from before has no testbench that plays a pass.
 - 2026-12-24, the replay stands still at its start while the world loads, in place of playing on and being set back.
 - 2026-12-24, the pictures are 2 s apart with no switch for another distance, since nothing asks for one yet.
 - 2026-12-24, each pass has a folder of its own in the launch's session folder, so the two passes of one version can come from one launch. The tool takes the second pass of the old version as `--again`.
@@ -72,9 +74,9 @@ The owner drives once. After that every version of the mod is played the same dr
 |---|---|---|---|---|
 | 1 | Where the finished picture is taken from, read from the game | | agent | done |
 | 2 | The tests of the comparison | | agent | done |
-| 3 | The pass, with the replay's time and camera for each frame | | agent | pending |
-| 4 | The pictures | | agent | pending |
-| 5 | The comparison in `acevo-tools` | | agent | pending |
-| 6 | The docs and TODO-013 | | agent | pending |
+| 3 | The pass, with the replay's time and camera for each frame | | agent | done |
+| 4 | The pictures | | agent | done |
+| 5 | The comparison in `acevo-tools` | | agent | done |
+| 6 | The docs and TODO-013 | | agent | done |
 | 7 | The gates green | | agent | pending |
 | 8 | The owner's three passes | | owner | pending |

@@ -1,35 +1,47 @@
 //! The testbench, which plays the same drive back in the game for each
 //! version of the mod. It has the game record free roam as it records the
 //! other modes, and one key asks for the save, since free roam has no button
-//! for it. Another key jumps about in a replay the same way each time. Only
-//! the entry crate depends on this one, behind its `diag` feature, so a
-//! player build never carries it.
+//! for it. Another key plays a replay from its start to its end and notes
+//! what `acevo-tools replay` holds against another version's, and a third
+//! jumps about in one the same way each time. Only the entry crate depends
+//! on this one, behind its `diag` feature, so a player build never carries
+//! it.
 
 pub mod jump_test;
+mod loads;
+pub mod pass;
+pub mod record;
 pub mod save_key;
 
-use std::sync::{Mutex, TryLockError};
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock, TryLockError};
 use std::time::Instant;
 
 use acevo_core::log::Feature;
-use acevo_hook::pools;
-use acevo_hook::replays::{self, Playing, Recording, Wish};
+use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::window::{self, Key, Sound};
+use acevo_hook::{clock, pictures, pools};
 
 use crate::jump_test::JumpTest;
+use crate::pass::{Pass, Run};
+use crate::record::{Recorder, Shown};
 use crate::save_key::SaveKey;
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("testbench");
 
-/// The keys that together save the drive, and the ones that start and stop
-/// the jump test.
+/// The keys that together save the drive, the ones that start and stop the
+/// jump test and the ones that start and stop a pass.
 const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
+const PASS_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F7];
 
 struct Bench {
     save: SaveKey,
     jumps: JumpTest,
+    pass: Pass,
+    /// The writing of the pass under way.
+    recorder: Option<Recorder>,
 }
 
 /// What is under way, looked at by the game's thread alone, so the lock is
@@ -37,14 +49,26 @@ struct Bench {
 static BENCH: Mutex<Bench> = Mutex::new(Bench {
     save: SaveKey::new(),
     jumps: JumpTest::new(),
+    pass: Pass::new(),
+    recorder: None,
 });
 
-/// Watches the keys, where the build is one the mod holds the places of.
-pub fn install() {
+/// The launch's session folder, where the passes go.
+static SESSION: OnceLock<PathBuf> = OnceLock::new();
+
+/// Watches the keys, where the build is one the mod holds the places of. A
+/// pass is written into `session`, and without one nothing of it is kept.
+pub fn install(session: Option<PathBuf>) {
+    if let Some(session) = session {
+        SESSION.get_or_init(|| session);
+    }
+    if let Err(error) = pictures::install() {
+        LOG.warning(&format!("{error}, so a pass keeps no pictures"));
+    }
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, and Ctrl+Shift+F8 starts the jump test in one",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, and in one Ctrl+Shift+F7 starts a pass and Ctrl+Shift+F8 the jump test",
             );
         }
         Err(error) => LOG.warning(&format!(
@@ -54,20 +78,28 @@ pub fn install() {
 }
 
 /// Once a frame, on the game's own thread.
-fn step(recording: &Recording, playing: Option<Playing>) -> Wish {
+fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish {
     let mut bench = match BENCH.try_lock() {
         Ok(bench) => bench,
         Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
         Err(TryLockError::WouldBlock) => return Wish::Nothing,
     };
     let now = Instant::now();
-    let (wish, saved) = bench
+    let (saving, saved) = bench
         .save
         .step(now, window::keys_held(&SAVE_KEYS), recording);
     let (jump, jumped) =
         bench
             .jumps
             .step(now, window::keys_held(&JUMP_KEYS), playing, open_loads());
+    let answer = bench.pass.step(
+        now,
+        window::keys_held(&PASS_KEYS),
+        playing,
+        open_loads(),
+        frame.seconds,
+    );
+    note(&mut bench.recorder, &answer, playing, frame);
     drop(bench);
     let sounds = [
         saved.and_then(|news| {
@@ -78,13 +110,68 @@ fn step(recording: &Recording, playing: Option<Playing>) -> Wish {
             tell_of_jumps(news);
             sound_of_jumps(news)
         }),
+        answer.news.and_then(|news| {
+            tell_of_pass(news);
+            sound_of_pass(news)
+        }),
     ];
     for sound in sounds.into_iter().flatten() {
         window::play(sound);
     }
-    match (wish, jump) {
-        (Wish::Nothing, Some(to)) => Wish::JumpTo(seconds(to)),
-        (wish, _) => wish,
+    let jump = jump.map_or(Wish::Nothing, |to| Wish::JumpTo(seconds(to)));
+    [saving, answer.wish, jump]
+        .into_iter()
+        .find(|&wish| wish != Wish::Nothing)
+        .unwrap_or(Wish::Nothing)
+}
+
+/// Hands what the pass has to say of this frame to its writing, which starts
+/// and ends with it.
+fn note(
+    recorder: &mut Option<Recorder>,
+    answer: &pass::Answer,
+    playing: Option<Playing>,
+    frame: &Frame,
+) {
+    if let Some(pass::News::Started { .. }) = answer.news {
+        *recorder =
+            SESSION.get().and_then(
+                |session| match Recorder::start(session, pictures::collect) {
+                    Ok(recorder) => Some(recorder),
+                    Err(error) => {
+                        LOG.warning(&format!("the pass has no thread to write it, {error}"));
+                        None
+                    }
+                },
+            );
+    }
+    if let Some(writing) = recorder {
+        if let Some(((run, playing), counter)) =
+            answer.note.zip(playing).zip(clock::performance_counter())
+        {
+            writing.shown(
+                run,
+                Shown {
+                    counter,
+                    at: playing.at,
+                    camera: frame.camera,
+                },
+            );
+        }
+        if let Some(number) = answer.picture {
+            pictures::ask(number);
+            writing.picture(number);
+        }
+    }
+    if let Some(pass::News::Played { run: Run::Pictures } | pass::News::Stopped { .. }) =
+        answer.news
+    {
+        let lost = recorder.take().map_or(0, |recorder| recorder.lost());
+        if lost > 0 {
+            LOG.warning(&format!(
+                "{lost} frames or pictures of the pass found no room and are not written"
+            ));
+        }
     }
 }
 
@@ -118,6 +205,15 @@ fn sound_of_jumps(news: jump_test::News) -> Option<Sound> {
         jump_test::News::Started { .. } | jump_test::News::Done { .. } => Some(Sound::Done),
         jump_test::News::NoReplay | jump_test::News::Stopped { .. } => Some(Sound::Refused),
         jump_test::News::Jump { .. } => None,
+    }
+}
+
+/// What the driver hears of a pass, its start and the end of each run.
+fn sound_of_pass(news: pass::News) -> Option<Sound> {
+    match news {
+        pass::News::Started { .. } | pass::News::Played { .. } => Some(Sound::Done),
+        pass::News::NoReplay | pass::News::Stopped { .. } => Some(Sound::Refused),
+        pass::News::SetOff { .. } => None,
     }
 }
 
@@ -157,14 +253,12 @@ fn tell_of_jumps(news: jump_test::News) {
             to,
             waited,
             open,
-        } => {
-            let open = open.map_or_else(|| "an unknown number of".to_owned(), |n| n.to_string());
-            LOG.info(&format!(
-                "jump {number} of {} to {to:.1} s, {:.1} s after the last, with {open} loads open",
-                jump_test::JUMPS,
-                waited.as_secs_f64()
-            ));
-        }
+        } => LOG.info(&format!(
+            "jump {number} of {} to {to:.1} s, {:.1} s after the last, with {} loads open",
+            jump_test::JUMPS,
+            waited.as_secs_f64(),
+            counted(open)
+        )),
         jump_test::News::Stopped { jumps } => {
             LOG.warning(&format!("the jump test was stopped after {jumps} jumps"));
         }
@@ -172,4 +266,39 @@ fn tell_of_jumps(news: jump_test::News) {
             LOG.info(&format!("the jump test is done, {jumps} jumps made"));
         }
     }
+}
+
+fn tell_of_pass(news: pass::News) {
+    let name = |run| match run {
+        Run::Speed => "speed",
+        Run::Pictures => "pictures",
+    };
+    match news {
+        pass::News::Started { length } => LOG.info(&format!(
+            "a pass starts in a replay of {length:.0} s, once for the speed and once for the pictures"
+        )),
+        pass::News::NoReplay => {
+            LOG.warning("no replay is playing, so there is no pass to start");
+        }
+        pass::News::SetOff { run, waited, open } => LOG.info(&format!(
+            "the run for the {} sets off after {:.1} s, with {} loads open",
+            name(run),
+            waited.as_secs_f64(),
+            counted(open)
+        )),
+        pass::News::Played { run } => {
+            LOG.info(&format!("the run for the {} is done", name(run)));
+        }
+        pass::News::Stopped { run, at } => LOG.warning(&format!(
+            "the pass was stopped {at:.0} s into the run for the {}",
+            name(run)
+        )),
+    }
+}
+
+fn counted(open: Option<u32>) -> String {
+    open.map_or_else(
+        || "an unknown number of".to_owned(),
+        |open| open.to_string(),
+    )
 }

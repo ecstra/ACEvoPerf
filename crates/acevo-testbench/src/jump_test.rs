@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use acevo_hook::replays::Playing;
 
+use crate::loads::Quiet;
+
 /// How many jumps a test makes.
 pub const JUMPS: u32 = 30;
 
@@ -21,11 +23,6 @@ const LONGEST_WAIT: Duration = Duration::from_secs(45);
 
 /// The wait where nobody can say how many loads are open.
 const BLIND_WAIT: Duration = Duration::from_secs(15);
-
-/// The world is loaded once no more loads than this were open for a second.
-/// A few come and go in it at any time.
-const FEW_LOADS: u32 = 20;
-const QUIET_FOR: Duration = Duration::from_secs(1);
 
 /// The share of the replay the places lie in. It ends early, since the
 /// replay plays on while the world loads, and starts over at its end.
@@ -68,7 +65,7 @@ pub struct JumpTest {
 struct Run {
     jumps: u32,
     last: Instant,
-    quiet_since: Option<Instant>,
+    quiet: Quiet,
 }
 
 impl JumpTest {
@@ -101,7 +98,7 @@ impl JumpTest {
             self.run = Some(Run {
                 jumps: 0,
                 last: now,
-                quiet_since: None,
+                quiet: Quiet::NOT_YET,
             });
             return (
                 None,
@@ -128,7 +125,7 @@ impl JumpTest {
         *run = Run {
             jumps: number,
             last: now,
-            quiet_since: None,
+            quiet: Quiet::NOT_YET,
         };
         (
             Some(to),
@@ -156,12 +153,7 @@ impl Run {
         let Some(open) = open else {
             return waited >= BLIND_WAIT;
         };
-        if open > FEW_LOADS {
-            self.quiet_since = None;
-            return false;
-        }
-        let quiet = now.saturating_duration_since(*self.quiet_since.get_or_insert(now));
-        waited >= SHORTEST_WAIT && quiet >= QUIET_FOR
+        self.quiet.is_loaded(now, open) && waited >= SHORTEST_WAIT
     }
 }
 

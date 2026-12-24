@@ -2,8 +2,8 @@
 name: TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod
 kind: todo
 description: one recorded run played with the old and the new build, so speed and picture are compared at the same places and a flash or a wrong material is caught before a player sees it
-updated: 2026-12-22
-links: [docs/research/free-roam-frame-capture-2026-12-22.md]
+updated: 2026-12-24
+links: [docs/research/free-roam-frame-capture-2026-12-22.md, build-specs/BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md]
 author: ecstra
 editor: ecstra
 status: open
@@ -41,6 +41,14 @@ The owner asked again on 2026-12-23, "I meant that you would record a video play
 - A camera path of 60 places a second for eight minutes would be about 2 MB.
 - A drive played back in the live game is never the same to the pixel. The same build is played twice first, and only what differs by more than those two do counts. The captured frames stay for the check to the pixel.
 - The exe has a free camera, `CameraFree`. Whether the mod can lead it along a path in free roam, and whether the world loads around it, is not checked yet.
+
+## Where it stands
+
+On 2026-12-24, counted against the three parts.
+
+- Part 1 is in since BUILD-019, `docs/ops/the-bench.md`, with two frames, both parked. The other frames are still to be captured.
+- Part 2 is built with BUILD-024 and waits for its first passes in the game. A replay is played for each version instead of switching the fixes within one drive, since most of them change what the world loads and keeps for minutes.
+- Part 3, the check for flashing, is not built. A pass keeps a picture every two seconds, which meets a flash only by chance. It needs a few frames in a row at one moment, which the testbench can now have, since it sets the replay's pace and takes the picture of any frame.
 
 ## Done when
 
