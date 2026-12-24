@@ -109,6 +109,14 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `acevo_textures.csv` has `loaded`, the finest level counted from the coarsest, `class`, the class its best ask was ranked in, and `detail` and `pixels`, what the card saw of it in the last 60 frames, empty where it saw nothing. The detail less 32 is the power of two of how much of the texture one pixel spans, and `pixels` counts one in 256.
 - `acevo_texture_asks.csv` has the asks in the order of their rank, each for one `level` with the `tiles` it adds, and `granted` 0 for the ones that went without. `docs/systems/texture-streamer.md` has the ranks and the classes. Since BUILD-025 the ranks are the mod's own, unless the launch goes without `texture-order`.
 
+## The ground's and the roads' files
+
+- Once a second, for BUG-004, where the ground comes through a road.
+- `acevo_ground.csv` has one frame's pieces of ground up to the fourth finest level. `drawn` are the ones the game drew, by their level and their corner in metres, a piece being 32 m wide at level 0 and twice as wide at each next one. `refused` are the ones it asked for whose detail was not there, with the finest level the game itself has `loaded` in that square, 255 for none. The camera is in the middle of the pieces of level 0.
+- `acevo_roads.csv` has every road model the mesh streamer looks after, by the number in its file's name, with how many `steps` of detail it has, the one the last frame `wanted` and the one `loaded`, both counted from the coarsest, and its distance as the streamer takes it.
+- `acevo_models.csv` counts all models, those in the last pass's list, those `short` of what they want, the loads and drops since the start, the drops that wait for their 2 s and the loads the budget held back.
+- The mod's own log says once where blocks of the finest ground have been on their way for 5 s.
+
 ## exceptions.log
 
 - The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.

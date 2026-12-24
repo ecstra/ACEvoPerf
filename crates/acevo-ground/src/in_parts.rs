@@ -17,7 +17,7 @@ use acevo_hook::ground_loads;
 use crate::PACKAGE;
 use crate::detail::PLACES;
 use crate::files::{Ground, HEADER};
-use crate::nearby::{Arrival, Card, Landing, Nearby, Note, Wanted};
+use crate::nearby::{Arrival, Card, LATE, Landing, Nearby, Note, Wanted};
 use crate::tiles::Tile;
 
 /// The name these lines carry in the mod's log.
@@ -155,6 +155,10 @@ fn end_frame(end: &FrameEnd) {
             Note::Crowded => LOG.warning(
                 "more ground is near the car than the mod has room for, so some of it stays coarser",
             ),
+            Note::Late(blocks) => LOG.warning(&format!(
+                "{blocks} blocks of the ground near the car have been on their way for {} s, so some of it stays coarser",
+                LATE.as_secs()
+            )),
             Note::StepsAside(why) => LOG.warning(&format!(
                 "{why}, so the game loads its ground in whole squares again"
             )),

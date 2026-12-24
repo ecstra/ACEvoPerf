@@ -64,6 +64,12 @@ under the 0.10.1 heading at the end.
   LOD0 and LOD1 detail being drawn, not an engine fault.
 - `-log_info=meshStreamer` on the command line makes it log `tracked N, used N MB, budget N MB`.
 
+Read on 2026-12-24 from the 0.10.2 exe, the pass at `0x2183300`. Its places are in `layout` of `crates/acevo-sys/src/game.rs`.
+
+- It runs on every fourth call. Each model wants the step of the finest model level the main view drew of it in the last frame, `0x2133D70`. One the main view did not draw wants its coarsest, so a road out of view goes down.
+- A step that is no longer wanted is dropped after 2 s, the 2,000 at `+0xA0`. Loads go by distance, the nearest first, and one that does not fit the budget at `+0x98` gets a coarser step instead.
+- The road models of free roam lie in `content\tracks\eifel\generated\roadmeshes`, up to three steps each in the snapshot of 2026-12-22.
+
 ## Seen on 0.10.1
 
 - With no mod the game logs `[DirectStorage] staging buffer 128 MB`, the same cap the old mod applied.

@@ -6,18 +6,21 @@
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
-use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use acevo_core::events;
 use acevo_core::log::WallClock;
 use acevo_hook::dxgi::{self, Adapter};
+use acevo_hook::ground_detail::{self, Question};
+use acevo_hook::ground_tiles::{self, GroundTiles};
 use acevo_hook::pools::Pools;
 use acevo_hook::{clock, process};
 
 use crate::LOG;
+use crate::ground_record::{self, GroundRecord, Piece, Refused};
 use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
@@ -90,6 +93,10 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     let mut pools_csv = create_csv(path, "acevo_pools.csv", POOLS_CSV_HEADER);
     let mut streamer_csv = create_csv(path, "acevo_streamer.csv", STREAMER_CSV_HEADER);
     let mut textures = TextureFiles::create(path);
+    let mut ground = GroundFiles::create(path);
+    if ground.is_some() {
+        watch_ground();
+    }
     let mut pool_window = PoolWindow::default();
     let mut waits_in_window = 0_u64;
     let adapters = dxgi::adapters().unwrap_or_else(|error| {
@@ -155,6 +162,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             );
         }
         write_textures(&mut textures, samples, pools, sample.at);
+        write_ground(&mut ground, samples, pools, sample.at);
         samples += 1;
         if samples == SAMPLES_PER_SUMMARY {
             samples = 0;
@@ -211,6 +219,100 @@ fn write_textures(
             "the textures' files stopped taking rows, {error}, so the textures go unwritten"
         ));
         *files = None;
+    }
+}
+
+/// Adds the ground and the roads around the camera to their files once a
+/// second. They end with a line in the log at the first row that fails.
+fn write_ground(
+    files: &mut Option<GroundFiles>,
+    samples: u32,
+    pools: Option<Pools>,
+    at: WallClock,
+) {
+    if samples.is_multiple_of(SAMPLES_PER_TEXTURE_READING)
+        && let (Some(open), Some(pools)) = (files.as_mut(), pools)
+        && let Err(error) = open.write(&pools, at)
+    {
+        LOG.warning(&format!(
+            "the ground's files stopped taking rows, {error}, so the ground goes unwritten"
+        ));
+        *files = None;
+    }
+}
+
+/// The game's thread adds to it and never waits, and the sampler holds it
+/// only to take a frame out.
+static GROUND: Mutex<GroundRecord> = Mutex::new(GroundRecord::new());
+
+/// Has the ground's pieces heard from now on, once a feature takes them.
+fn watch_ground() {
+    let first = [
+        ground_tiles::watch(on_drawn),
+        ground_detail::watch(on_refused),
+    ];
+    if first.contains(&false) {
+        LOG.warning("the ground's pieces were already watched");
+    }
+}
+
+fn on_refused(question: &Question<'_>) {
+    let width = 32.0 * f32::from(1_u16 << question.level.min(8));
+    let corner = |place: i32| i16::try_from(place).map(|place| f32::from(place) * width);
+    if let (Ok(mut ground), Ok(x), Ok(z)) =
+        (GROUND.try_lock(), corner(question.x), corner(question.z))
+    {
+        ground.refuse(Refused {
+            piece: Piece {
+                level: question.level,
+                x,
+                z,
+            },
+            loaded: question.loaded,
+        });
+    }
+}
+
+fn on_drawn(tiles: &mut GroundTiles<'_>) {
+    if let Ok(mut ground) = GROUND.try_lock() {
+        ground.draw(tiles.iter_mut().map(|tile| Piece {
+            level: tile.level,
+            x: tile.x,
+            z: tile.z,
+        }));
+    }
+}
+
+/// The three files with the ground, the roads and the counts of all models.
+struct GroundFiles {
+    ground: File,
+    roads: File,
+    models: File,
+}
+
+impl GroundFiles {
+    fn create(beside: &Path) -> Option<GroundFiles> {
+        let create = |(name, header)| create_csv(beside, name, header);
+        Some(GroundFiles {
+            ground: create(ground_record::GROUND)?,
+            roads: create(ground_record::ROADS)?,
+            models: create(ground_record::MODELS)?,
+        })
+    }
+
+    fn write(&mut self, pools: &Pools, at: WallClock) -> std::io::Result<()> {
+        let frame = GROUND.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some(frame) = frame {
+            self.ground
+                .write_all(ground_record::ground_rows(at, &frame).as_bytes())?;
+        }
+        if let Some((streamer, models)) = pools.mesh_streamer().zip(pools.streamed_models()) {
+            self.roads
+                .write_all(ground_record::road_rows(at, &models).as_bytes())?;
+            self.models
+                .write_all(ground_record::models_row(at, &streamer, &models).as_bytes())?;
+        }
+        Ok(())
     }
 }
 

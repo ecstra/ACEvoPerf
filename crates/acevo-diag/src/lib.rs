@@ -8,6 +8,7 @@ pub mod experiment;
 pub mod experiment_apply;
 pub mod gpu_steps;
 pub mod gpu_timing;
+pub mod ground_record;
 pub mod ground_textures;
 pub mod ground_watch;
 pub mod left_out;

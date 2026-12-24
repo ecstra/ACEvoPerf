@@ -148,22 +148,26 @@ fn texture(record: &[u8], feedback: Option<&Feedback>) -> Option<StreamedTexture
     })
 }
 
-/// A texture's path, which lies in the texture itself where it is short.
 fn path(texture: &[u8]) -> Option<String> {
+    path_at(texture, layout::TEXTURE_PATH)
+}
+
+/// The path `at` bytes into one of the game's objects, a `std::wstring`,
+/// which holds a short one itself.
+pub(super) fn path_at(object: &[u8], at: usize) -> Option<String> {
     /// The units a `std::wstring` holds without memory of its own.
     const OWN_ROOM: usize = 7;
-    let at = layout::TEXTURE_PATH;
-    let length = word(texture, at + 16)?;
+    let length = word(object, at + 16)?;
     if length > LONGEST_PATH {
         return None;
     }
     let mut bytes = vec![0; length * 2];
-    if word(texture, at + 24)? > OWN_ROOM {
-        if !read_memory(word(texture, at)?, &mut bytes) {
+    if word(object, at + 24)? > OWN_ROOM {
+        if !read_memory(word(object, at)?, &mut bytes) {
             return None;
         }
     } else {
-        bytes.copy_from_slice(texture.get(at..at + length * 2)?);
+        bytes.copy_from_slice(object.get(at..at + length * 2)?);
     }
     let units: Vec<u16> = bytes
         .as_chunks::<2>()

@@ -62,6 +62,10 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
+/// Who else hears of a tile the feature has no detail for, for a development
+/// build.
+static WATCHER: OnceLock<fn(&Question<'_>)> = OnceLock::new();
+
 /// The squares asked about. It is taken before any lock of the feature's,
 /// and only on the one thread.
 static SQUARES: Mutex<Squares> = Mutex::new(Squares::new());
@@ -157,7 +161,17 @@ fn answer(
         z,
         loaded: missing.loaded,
     };
-    (policy.is_there)(&question).then_some(missing.wanted)
+    let is_there = (policy.is_there)(&question);
+    if !is_there && let Some(watcher) = WATCHER.get() {
+        watcher(&question);
+    }
+    is_there.then_some(missing.wanted)
+}
+
+/// Tells `watcher` of each tile the feature has no detail for. Answers
+/// whether it is the first to ask.
+pub fn watch(watcher: fn(&Question<'_>)) -> bool {
+    WATCHER.set(watcher).is_ok()
 }
 
 fn on_frame_end(end: &FrameEnd) {

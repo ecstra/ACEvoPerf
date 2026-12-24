@@ -4,9 +4,11 @@
 //! sizing. That call is pointed at a stub that keeps both, so the texture
 //! tile pool and the mesh budget can be read from then on.
 
+mod models;
 mod stub;
 pub(crate) mod textures;
 
+pub use models::{MeshStreamer, StreamedModel};
 pub use textures::{Ask, Asks, Seen, StreamedTexture};
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

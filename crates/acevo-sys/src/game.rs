@@ -841,6 +841,33 @@ pub mod layout {
     /// stores.
     pub const MESH_BUDGET: usize = 0x98;
 
+    /// In the mesh streamer's budget block, how many models it looks after,
+    /// then the start and the end of the list its last pass made of them, 32
+    /// bytes each, and the loads and the drops it began since the start, the
+    /// drops that wait for their two seconds and the loads the budget held
+    /// back in that pass. Read on 0.10.2, as the places in a model below.
+    pub const MODELS_TRACKED: usize = 0x28;
+    pub const MODELS_LIST: usize = 0x58;
+    pub const MODELS_LOADS: usize = 0xB0;
+    pub const MODELS_DROPS: usize = 0xB8;
+    pub const MODELS_DROPS_WAITING: usize = 0xC0;
+    pub const MODELS_HELD_BACK: usize = 0xC4;
+
+    /// In an entry of that list, the model, the step of its detail the last
+    /// frame asked for, counted from the coarsest, and its distance.
+    pub const LISTED_BYTES: usize = 0x20;
+    pub const LISTED_WANTED: usize = 0x10;
+    pub const LISTED_METRES: usize = 0x14;
+
+    /// In a streamed model, its path, a `std::wstring`, the pointer to the
+    /// step that is loaded, and the start and the end of its steps, 8 bytes
+    /// each.
+    pub const MODEL_PATH: usize = 0x10;
+    pub const MODEL_LOADED: usize = 0x128;
+    pub const MODEL_STEPS: usize = 0x130;
+    pub const MODEL_STEP_BYTES: usize = 0x08;
+    pub const MODEL_BYTES: usize = 0x140;
+
     /// The texture streamer lies this far before the mesh streamer's budget
     /// block, both parts of one object. It starts with the pointer to the
     /// streaming object. Read on 0.10.2, as all of its places below.

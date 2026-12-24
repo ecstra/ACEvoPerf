@@ -43,6 +43,9 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
+/// Who else gets to see each frame's tiles, for a development build.
+static WATCHER: OnceLock<Policy> = OnceLock::new();
+
 /// Why the ground is left as the game has it.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
@@ -102,6 +105,12 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
+/// Shows `watcher` the tiles of each frame too, after the feature. Answers
+/// whether it is the first to ask.
+pub fn watch(watcher: Policy) -> bool {
+    WATCHER.set(watcher).is_ok()
+}
+
 unsafe extern "system-unwind" fn on_hand_over(
     builder: usize,
     one: f32,
@@ -127,6 +136,9 @@ unsafe extern "system-unwind" fn on_hand_over(
         // SAFETY: the pointers are the game's own arguments, whose lists it filled on this thread and hands on only after this.
         if let Some(mut tiles) = unsafe { lists.tiles() } {
             (installed.policy)(&mut tiles);
+            if let Some(watcher) = WATCHER.get() {
+                watcher(&mut tiles);
+            }
         }
     });
     // SAFETY: the game's own function with the arguments the game passed.

@@ -16,6 +16,10 @@ use crate::tiles::{Square, Tile};
 /// few.
 const CROWDED: u32 = 60;
 
+/// How long a block may be on its way before the log says so. The slowest
+/// one of the owner's drives took a third of a second.
+pub const LATE: Duration = Duration::from_secs(5);
+
 /// A block to read, for a place on the card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wanted {
@@ -54,6 +58,8 @@ pub enum Note {
     Begins,
     /// More ground is asked for than there are places.
     Crowded,
+    /// This many blocks have been on their way for longer than `LATE`.
+    Late(usize),
     /// The game loads its ground by itself from now on, and why.
     StepsAside(String),
 }
@@ -69,6 +75,7 @@ pub struct Nearby<T> {
     trouble: String,
     told_aside: bool,
     told_crowded: bool,
+    told_late: bool,
     crowded_frames: u32,
     landed: u64,
     most: usize,
@@ -87,6 +94,7 @@ impl<T: Clone + Eq + Hash> Nearby<T> {
             trouble: String::new(),
             told_aside: false,
             told_crowded: false,
+            told_late: false,
             crowded_frames: 0,
             landed: 0,
             most: 0,
@@ -141,6 +149,11 @@ impl<T: Clone + Eq + Hash> Nearby<T> {
             self.told_crowded = true;
             notes.push(Note::Crowded);
         }
+        if !self.told_late {
+            let late = self.late(now);
+            self.told_late = late > 0;
+            notes.extend(self.told_late.then_some(Note::Late(late)));
+        }
         if self.stands_aside() && !self.told_aside {
             self.told_aside = true;
             notes.push(Note::StepsAside(self.trouble.clone()));
@@ -183,6 +196,17 @@ impl<T: Clone + Eq + Hash> Nearby<T> {
             });
         }
         before == 0 && self.landed > 0
+    }
+
+    /// How many blocks have been on their way for too long.
+    fn late(&self, now: Instant) -> usize {
+        let waits = |place: usize| self.detail.awaited(place).is_some();
+        self.asked_at
+            .iter()
+            .filter(|&(&place, &asked_at)| {
+                now.saturating_duration_since(asked_at) >= LATE && waits(place)
+            })
+            .count()
     }
 
     /// Whether nothing is on the card or on its way there.
@@ -361,6 +385,29 @@ mod tests {
         card.room = 8;
         assert_eq!(frame(&mut nearby, &mut card).1, [Note::Begins]);
         assert!(frame(&mut nearby, &mut card).0);
+    }
+
+    #[test]
+    #[expect(
+        clippy::similar_names,
+        reason = "nearly is a time and nearby the blocks"
+    )]
+    fn blocks_that_take_too_long_are_told_once() {
+        let (mut nearby, disk) = nearby(8);
+        let start = Instant::now();
+        let mut card = Kept::new(8);
+        let mut at = |nearby: &mut Nearby<&'static str>, passed: Duration| {
+            nearby.ask(&HEIGHTS, tile(), 2);
+            nearby.end_frame(start + passed, Some(&mut card))
+        };
+        assert_eq!(at(&mut nearby, Duration::ZERO), []);
+        let wanted: Vec<Wanted> = disk.wanted.try_iter().collect();
+        disk.answer(wanted[0].place, Ok(vec![1]));
+        let nearly = LATE.saturating_sub(Duration::from_millis(1));
+        assert_eq!(at(&mut nearby, nearly), [Note::Begins]);
+        // one of the four is there
+        assert_eq!(at(&mut nearby, LATE), [Note::Late(3)]);
+        assert_eq!(at(&mut nearby, LATE * 2), []);
     }
 
     #[test]
