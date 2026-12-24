@@ -57,10 +57,10 @@ fn setup() -> Option<Core> {
     }
     catch_exit();
     #[cfg(feature = "diag")]
-    let diag_home = acevo_diag::session_start::start();
+    let diag = acevo_diag::session_start::start();
     #[cfg(feature = "diag")]
     let left_out = {
-        let fixes = acevo_diag::left_out::read(diag_home.as_deref());
+        let fixes = acevo_diag::left_out::read(diag.home.as_deref());
         move |fix: &str| fixes.has(fix)
     };
     #[cfg(not(feature = "diag"))]
@@ -84,14 +84,14 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
-    acevo_testbench::install();
+    acevo_testbench::install(diag.session);
     match Core::load(folder) {
         Ok(core) => {
             if !left_out("decompression") {
                 acevo_decompression::install(&core);
             }
             #[cfg(feature = "diag")]
-            if let Some(home) = &diag_home {
+            if let Some(home) = &diag.home {
                 acevo_diag::experiment_apply::apply(home, &core);
             }
             match core.sdk_version() {

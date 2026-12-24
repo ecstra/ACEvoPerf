@@ -41,6 +41,15 @@ pub enum Command {
         pid: Option<u32>,
         stretches: Vec<String>,
     },
+    /// Holds two passes of one replay against each other.
+    Replay {
+        old: PathBuf,
+        new: PathBuf,
+        /// A second pass of the old version.
+        again: Option<PathBuf>,
+        /// Where the pictures that changed go, side by side.
+        out: PathBuf,
+    },
     Hang {
         target: HangTarget,
         out: PathBuf,
@@ -254,6 +263,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Invocation, CliEr
             session: PathBuf::from(words.next("a session folder")?),
             stretches: std::mem::take(&mut words.words),
         },
+        "replay" => replay(&mut words)?,
         "hang" => hang(&mut words)?,
         "bench" => bench(&mut words)?,
         _ => return Err(CliError::Unknown(group)),
@@ -354,6 +364,19 @@ fn exe(words: &mut Words) -> Result<Command, CliError> {
         other => return Err(CliError::Unknown(other.to_owned())),
     };
     Ok(Command::Exe { exe, action })
+}
+
+fn replay(words: &mut Words) -> Result<Command, CliError> {
+    let again = words.option("--again")?.map(PathBuf::from);
+    let out = words.option("--out")?.map(PathBuf::from);
+    let old = PathBuf::from(words.next("the old pass's folder")?);
+    let new = PathBuf::from(words.next("the new pass's folder")?);
+    Ok(Command::Replay {
+        out: out.unwrap_or_else(|| new.join("compared")),
+        old,
+        new,
+        again,
+    })
 }
 
 fn hang(words: &mut Words) -> Result<Command, CliError> {
@@ -717,6 +740,36 @@ mod tests {
                 name: "content\\a\\b".to_owned(),
             }
         );
+    }
+
+    #[test]
+    fn replay_takes_two_passes_and_a_second_of_the_old_version() {
+        assert_eq!(
+            parse_words("replay a/replay-1 b/replay-1").unwrap().command,
+            Command::Replay {
+                old: PathBuf::from("a/replay-1"),
+                new: PathBuf::from("b/replay-1"),
+                again: None,
+                out: PathBuf::from("b/replay-1").join("compared"),
+            }
+        );
+        assert_eq!(
+            parse_words("replay a b --again c --out d").unwrap().command,
+            Command::Replay {
+                old: PathBuf::from("a"),
+                new: PathBuf::from("b"),
+                again: Some(PathBuf::from("c")),
+                out: PathBuf::from("d"),
+            }
+        );
+        assert!(matches!(
+            parse_words("replay a"),
+            Err(CliError::Missing("the new pass's folder"))
+        ));
+        assert!(matches!(
+            parse_words("replay a b c"),
+            Err(CliError::Unknown(word)) if word == "c"
+        ));
     }
 
     #[test]

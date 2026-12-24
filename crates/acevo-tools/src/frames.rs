@@ -521,7 +521,62 @@ fn frame_line(name: &str, frames: &[&Frame], rows: &[&DiagRow]) -> String {
     )
 }
 
-fn sorted(values: impl Iterator<Item = f64>) -> Vec<f64> {
+/// The texture memory and the card over a stretch of a session, each none
+/// where the session has no file of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Surroundings {
+    /// The most texture memory in use and all there is, in MB.
+    pub(crate) used_mb: Option<u64>,
+    pub(crate) total_mb: Option<u64>,
+    /// Passes of a load through its wait for a free tile.
+    pub(crate) waits: Option<u64>,
+    /// The card's typical clock in MHz and its highest heat in C.
+    pub(crate) clock: Option<u64>,
+    pub(crate) heat: Option<f64>,
+}
+
+/// Reads the surroundings of a stretch that starts `ahead` seconds before
+/// the counter reads `from` and ends as it reads `to`.
+pub(crate) fn surroundings(
+    session: &Path,
+    from: i64,
+    ahead: f64,
+    to: i64,
+) -> Result<Surroundings, FramesError> {
+    let Some(diag) = read_optional(&session.join(DIAG))? else {
+        return Ok(Surroundings::default());
+    };
+    let clock = Clock::new(&read_diag(&diag)?)?;
+    let (from, to) = (clock.seconds(from) - ahead, clock.seconds(to));
+    let inside = |at: f64| from <= at && at <= to;
+    let mut found = Surroundings::default();
+    if let Some(pools) = read_optional(&session.join(POOLS))? {
+        let rows = read_pools(&pools)?;
+        let rows = rows.iter().filter(|row| inside(row.time.seconds_of_day()));
+        for row in rows {
+            let megabytes = |tiles: Option<u64>| tiles.map(|tiles| tiles / TILES_PER_MB);
+            found.used_mb = found.used_mb.max(megabytes(row.used));
+            found.total_mb = found.total_mb.max(megabytes(row.total));
+            if let Some(waits) = row.waits {
+                found.waits = Some(found.waits.unwrap_or_default().saturating_add(waits));
+            }
+        }
+    }
+    if let Some(gpu) = read_optional(&session.join(GPU))? {
+        let samples = read_gpu(&gpu)?;
+        let samples: Vec<&GpuSample> = samples.iter().filter(|sample| inside(sample.at)).collect();
+        let mut clocks: Vec<u64> = samples.iter().filter_map(|sample| sample.clock).collect();
+        clocks.sort_unstable();
+        found.clock = clocks.get(clocks.len() / 2).copied();
+        found.heat = samples
+            .iter()
+            .filter_map(|sample| sample.temperature)
+            .reduce(f64::max);
+    }
+    Ok(found)
+}
+
+pub(crate) fn sorted(values: impl Iterator<Item = f64>) -> Vec<f64> {
     let mut values: Vec<f64> = values.collect();
     values.sort_by(f64::total_cmp);
     values
@@ -1554,6 +1609,30 @@ QPC rate 10000000/s, game frames 1
 s: 1 frames, avg 100.0 fps, 1% low 100.0 fps, median 10.0 ms, >33ms 0, >100ms 0, max 10 ms | GPU busy median 9.0 ms, CPU busy median 5.0 ms | VRAM 100..300 of 4900..5100 MB, commit 1000..3000 MB
 "
         );
+    }
+
+    #[test]
+    fn the_surroundings_of_a_stretch_are_those_between_its_counters() {
+        let session = folder("surroundings");
+        fs::write(session.join("acevo_diag.csv"), DIAG_CSV).unwrap();
+        fs::write(session.join("acevo_pools.csv"), POOLS_CSV).unwrap();
+        fs::write(session.join("gpu.csv"), GPU_CSV).unwrap();
+        // from 10:00:01 to 10:00:02.5, the first half second of it ahead of the first counter
+        let found = surroundings(&session, 105_000_000, 0.5, 115_000_000).unwrap();
+        assert_eq!((found.used_mb, found.total_mb), (Some(1216), Some(1280)));
+        assert_eq!(found.waits, Some(12));
+        // the middle one of 1200, 1500 and 1747
+        assert_eq!(found.clock, Some(1500));
+        assert_eq!(found.heat, Some(71.75));
+        // half a second more takes in the 300 of 10:00:00.5
+        let more = surroundings(&session, 105_000_000, 1.0, 115_000_000).unwrap();
+        assert_eq!(more.clock, Some(1500));
+        let later = surroundings(&session, 105_000_000, 0.0, 115_000_000).unwrap();
+        assert_eq!(later.waits, Some(9));
+        fs::remove_file(session.join("acevo_diag.csv")).unwrap();
+        let blind = surroundings(&session, 105_000_000, 0.5, 115_000_000).unwrap();
+        fs::remove_dir_all(&session).unwrap();
+        assert_eq!((blind.waits, blind.clock), (None, None));
     }
 
     #[test]

@@ -11,14 +11,23 @@ use acevo_hook::clock;
 
 use crate::{LOG, exception_log, gpu_timing, sampler, session};
 
-/// Starts the session and answers the development build's home, where the
-/// experiment file lives, none where `LOCALAPPDATA` is not set.
-pub fn start() -> Option<PathBuf> {
+/// Where a development build keeps its files.
+#[derive(Debug, Default)]
+pub struct Folders {
+    /// Its home, where the experiment file lives, none where `LOCALAPPDATA`
+    /// is not set.
+    pub home: Option<PathBuf>,
+    /// This launch's folder in it, none where it could not be made.
+    pub session: Option<PathBuf>,
+}
+
+/// Starts the session and answers its folders.
+pub fn start() -> Folders {
     let Some(home) = session::home(std::env::var_os("LOCALAPPDATA")) else {
         LOG.warning("LOCALAPPDATA is not set, so the development files go nowhere");
-        return None;
+        return Folders::default();
     };
-    match session::create(&home, clock::local_date_time()) {
+    let session = match session::create(&home, clock::local_date_time()) {
         Ok(folder) => {
             if let Err(error) = log::copy_to(&folder.join("acevo_perf.log")) {
                 LOG.warning(&format!(
@@ -32,11 +41,18 @@ pub fn start() -> Option<PathBuf> {
             exception_log::start(&folder);
             sampler::start(&folder);
             gpu_timing::start(&folder);
+            Some(folder)
         }
-        Err(error) => LOG.warning(&format!(
-            "could not make a session folder under {}, {error}, so the development files go nowhere",
-            home.display()
-        )),
+        Err(error) => {
+            LOG.warning(&format!(
+                "could not make a session folder under {}, {error}, so the development files go nowhere",
+                home.display()
+            ));
+            None
+        }
+    };
+    Folders {
+        home: Some(home),
+        session,
     }
-    Some(home)
 }

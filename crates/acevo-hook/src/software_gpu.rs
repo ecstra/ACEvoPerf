@@ -259,60 +259,20 @@ impl Program {
             layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
             ..D3d12ResourceDesc::default()
         })?;
-        // SAFETY: the resource is a live ID3D12Resource.
-        let table = unsafe { vtbl::<ID3d12ResourceVtbl>(object.as_ptr()) };
         for (level, texels) in (0_u32..).zip(texture.levels) {
             let width = (texture.width >> level).max(1);
             let height = (texture.height >> level).max(1);
-            if texels.len() as u64 != u64::from(width) * u64::from(height) {
-                return Err(SoftwareGpuError::Failed("measuring the texture's level"));
-            }
-            // SAFETY: the resource lies in memory the CPU may write, and a null place asks for no pointer.
-            let result =
-                unsafe { (table.map)(object.as_ptr(), level, ptr::null(), ptr::null_mut()) };
-            answered("Map", result)?;
-            // SAFETY: the level is mapped, and the texels hold a whole level of rows this wide.
-            let result = unsafe {
-                (table.write_to_subresource)(
-                    object.as_ptr(),
-                    level,
-                    ptr::null(),
-                    texels.as_ptr().cast(),
-                    width * 4,
-                    width * height * 4,
-                )
-            };
-            answered("WriteToSubresource", result)?;
+            let bytes: Vec<u8> = texels
+                .iter()
+                .flat_map(|texel| texel.to_le_bytes())
+                .collect();
+            write_level(&object, level, (width, height), &bytes)?;
         }
         Ok(object)
     }
 
-    /// A resource in memory the processor and the software card share, so
-    /// nothing is copied and no state is changed by hand.
     fn resource(&self, desc: &D3d12ResourceDesc) -> Result<Owned, SoftwareGpuError> {
-        let heap = D3d12HeapProperties {
-            kind: D3D12_HEAP_TYPE_CUSTOM,
-            cpu_page_property: D3D12_CPU_PAGE_PROPERTY_WRITE_BACK,
-            memory_pool_preference: D3D12_MEMORY_POOL_L0,
-            ..D3d12HeapProperties::default()
-        };
-        let mut out = ptr::null_mut();
-        // SAFETY: the device is a live ID3D12Device.
-        let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
-        // SAFETY: the heap properties, the description, the id and the out pointer outlive the call, and no clear value is given.
-        let result = unsafe {
-            (table.create_committed_resource)(
-                self.device.as_ptr(),
-                &raw const heap,
-                0,
-                desc,
-                D3D12_RESOURCE_STATE_COMMON,
-                ptr::null(),
-                &IID_ID3D12_RESOURCE,
-                &raw mut out,
-            )
-        };
-        made("CreateCommittedResource", result, out)
+        resource(&self.device, desc)
     }
 
     /// A heap a shader may see, with the texture's one descriptor.
@@ -381,8 +341,69 @@ impl Buffer {
     }
 }
 
+/// A resource in memory the processor and the software card share, so
+/// nothing is copied and no state is changed by hand.
+pub(crate) fn resource(
+    device: &Owned,
+    desc: &D3d12ResourceDesc,
+) -> Result<Owned, SoftwareGpuError> {
+    let heap = D3d12HeapProperties {
+        kind: D3D12_HEAP_TYPE_CUSTOM,
+        cpu_page_property: D3D12_CPU_PAGE_PROPERTY_WRITE_BACK,
+        memory_pool_preference: D3D12_MEMORY_POOL_L0,
+        ..D3d12HeapProperties::default()
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
+    // SAFETY: the heap properties, the description, the id and the out pointer outlive the call, and no clear value is given.
+    let result = unsafe {
+        (table.create_committed_resource)(
+            device.as_ptr(),
+            &raw const heap,
+            0,
+            desc,
+            D3D12_RESOURCE_STATE_COMMON,
+            ptr::null(),
+            &IID_ID3D12_RESOURCE,
+            &raw mut out,
+        )
+    };
+    made("CreateCommittedResource", result, out)
+}
+
+/// Writes a whole level of a texture `resource` made, whose texels take four
+/// bytes each, row by row.
+pub(crate) fn write_level(
+    texture: &Owned,
+    level: u32,
+    (width, height): (u32, u32),
+    texels: &[u8],
+) -> Result<(), SoftwareGpuError> {
+    if texels.len() as u64 != u64::from(width) * u64::from(height) * 4 {
+        return Err(SoftwareGpuError::Failed("measuring the texture's level"));
+    }
+    // SAFETY: the resource is a live ID3D12Resource.
+    let table = unsafe { vtbl::<ID3d12ResourceVtbl>(texture.as_ptr()) };
+    // SAFETY: the resource lies in memory the CPU may write, and a null place asks for no pointer.
+    let result = unsafe { (table.map)(texture.as_ptr(), level, ptr::null(), ptr::null_mut()) };
+    answered("Map", result)?;
+    // SAFETY: the level is mapped, and the texels hold a whole level of rows this wide.
+    let result = unsafe {
+        (table.write_to_subresource)(
+            texture.as_ptr(),
+            level,
+            ptr::null(),
+            texels.as_ptr().cast(),
+            width * 4,
+            width * height * 4,
+        )
+    };
+    answered("WriteToSubresource", result)
+}
+
 /// The software graphics card's Direct3D device.
-fn device() -> Result<Owned, SoftwareGpuError> {
+pub(crate) fn device() -> Result<Owned, SoftwareGpuError> {
     let adapters = dxgi::adapters()?;
     let card = adapters
         .iter()

@@ -116,7 +116,29 @@ pub struct IDxgiAdapter3Vtbl {
     ) -> HRESULT,
 }
 
+/// `IDXGISwapChain3` up to `GetCurrentBackBufferIndex`.
+#[repr(C)]
+pub struct IDxgiSwapChain3Vtbl {
+    pub unknown: IUnknownVtbl,
+    pub object_and_device: [Unused; 5],
+    pub present: Unused,
+    pub get_buffer: unsafe extern "system" fn(
+        this: *mut c_void,
+        number: u32,
+        riid: *const GUID,
+        buffer: *mut *mut c_void,
+    ) -> HRESULT,
+    pub sizes_and_waits: [Unused; 26],
+    pub get_current_back_buffer_index: unsafe extern "system" fn(this: *mut c_void) -> u32,
+}
+
 const SLOT: usize = size_of::<usize>();
+/// The slot of `GetCurrentBackBufferIndex`, which the game's own code calls
+/// by its number.
+pub const CURRENT_PICTURE_SLOT: usize =
+    offset_of!(IDxgiSwapChain3Vtbl, get_current_back_buffer_index) / SLOT;
+const _: () = assert!(CURRENT_PICTURE_SLOT == 36);
+const _: () = assert!(offset_of!(IDxgiSwapChain3Vtbl, get_buffer) == 9 * SLOT);
 const _: () = assert!(size_of::<DxgiAdapterDesc1>() == 312);
 const _: () = assert!(size_of::<DxgiQueryVideoMemoryInfo>() == 32);
 const _: () = assert!(offset_of!(IDxgiFactory1Vtbl, enum_adapters1) == 12 * SLOT);

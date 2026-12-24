@@ -41,7 +41,7 @@ pub mod win32 {
         GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F8, VK_F9, VK_SHIFT,
+        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F7, VK_F8, VK_F9, VK_SHIFT,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONERROR,

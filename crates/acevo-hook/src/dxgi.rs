@@ -54,7 +54,7 @@ impl Adapter {
     }
 
     /// The adapter itself, live for as long as this is.
-    #[cfg(feature = "software-gpu")]
+    #[cfg(any(test, feature = "software-gpu"))]
     pub(crate) fn as_ptr(&self) -> *mut c_void {
         self.this.as_ptr()
     }

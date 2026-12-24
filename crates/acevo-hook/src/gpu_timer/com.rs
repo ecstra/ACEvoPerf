@@ -49,7 +49,7 @@ impl Owned {
     }
 
     /// Takes a new reference to a live object.
-    pub(super) fn add_ref(object: NonNull<c_void>) -> Owned {
+    pub(crate) fn add_ref(object: NonNull<c_void>) -> Owned {
         // SAFETY: the object is live, so its vtable starts with IUnknown's entries.
         let vtbl = unsafe { vtbl::<IUnknownVtbl>(object.as_ptr()) };
         // SAFETY: as above, taking the reference this Owned gives back when dropped.
@@ -83,7 +83,7 @@ pub(crate) unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
 /// Whether `object` looks like a COM object, by its structure alone: its
 /// first field points into a loaded module, and so does that vtable's first
 /// entry. Nothing is read that could fault.
-pub(super) fn plausible(object: *mut c_void) -> bool {
+pub(crate) fn plausible(object: *mut c_void) -> bool {
     let word = |address: usize| {
         let mut bytes = [0; size_of::<usize>()];
         process::read_memory(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
@@ -152,7 +152,7 @@ fn private_data(object: *mut c_void, key: &GUID, data: *mut c_void, room: usize)
 }
 
 /// The device that made `child`.
-pub(super) fn device_of(child: *mut c_void) -> Option<Owned> {
+pub(crate) fn device_of(child: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the child is a live object a device made.
     let vtbl = unsafe { vtbl::<ID3d12DeviceChildVtbl>(child) };
@@ -299,7 +299,7 @@ pub(super) fn create_timestamp_heap(device: *mut c_void, count: u32) -> Option<O
 
 /// A new buffer of `bytes` the CPU reads back, in the copy destination
 /// state the query resolves write in.
-pub(super) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> {
+pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> {
     let heap = D3d12HeapProperties {
         kind: D3D12_HEAP_TYPE_READBACK,
         ..D3d12HeapProperties::default()
@@ -381,7 +381,7 @@ pub(crate) fn completed(fence: *mut c_void) -> u64 {
 }
 
 /// Frees the memory an allocator's lists used, once the GPU is done with it.
-pub(super) fn reset_allocator(allocator: *mut c_void) -> bool {
+pub(crate) fn reset_allocator(allocator: *mut c_void) -> bool {
     // SAFETY: the allocator is a live ID3D12CommandAllocator.
     let vtbl = unsafe { vtbl::<ID3d12CommandAllocatorVtbl>(allocator) };
     // SAFETY: the caller resets it only once the GPU has finished every list recorded into it.
@@ -397,12 +397,11 @@ pub(super) fn record_stamp(
     index: u32,
     resolve: Option<Resolve>,
 ) -> bool {
-    // SAFETY: the list is a live ID3D12GraphicsCommandList.
-    let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
-    // SAFETY: the list is closed and not executing, and the allocator is of its kind with no other list recording into it.
-    if unsafe { (vtbl.reset)(list, allocator, ptr::null_mut()) } < 0 {
+    if !reopen(list, allocator) {
         return false;
     }
+    // SAFETY: the list is a live ID3D12GraphicsCommandList.
+    let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
     // SAFETY: the heap is a live timestamp heap and the index lies inside it.
     unsafe { (vtbl.end_query)(list, heap, D3D12_QUERY_TYPE_TIMESTAMP, index) };
     if let Some(resolve) = resolve {
@@ -431,10 +430,19 @@ pub(super) struct Resolve {
     pub(super) offset: u64,
 }
 
-fn close(list: *mut c_void) -> bool {
+/// Has a closed list the GPU is done with record again, into `allocator`.
+pub(crate) fn reopen(list: *mut c_void, allocator: *mut c_void) -> bool {
     // SAFETY: the list is a live ID3D12GraphicsCommandList.
     let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
-    // SAFETY: the list is recording, opened by its creation or by record_stamp.
+    // SAFETY: the list is closed and not executing, and the allocator is of its kind with no other list recording into it.
+    unsafe { (vtbl.reset)(list, allocator, ptr::null_mut()) >= 0 }
+}
+
+/// Closes a recording list.
+pub(crate) fn close(list: *mut c_void) -> bool {
+    // SAFETY: the list is a live ID3D12GraphicsCommandList.
+    let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
+    // SAFETY: the list is recording, opened by its creation or by reopen.
     unsafe { (vtbl.close)(list) >= 0 }
 }
 

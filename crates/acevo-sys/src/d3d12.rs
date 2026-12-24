@@ -45,6 +45,18 @@ pub const D3D12_HEAP_TYPE_READBACK: i32 = 3;
 pub const D3D12_RESOURCE_DIMENSION_BUFFER: i32 = 1;
 pub const D3D12_TEXTURE_LAYOUT_ROW_MAJOR: i32 = 1;
 pub const D3D12_RESOURCE_STATE_COPY_DEST: i32 = 0x400;
+pub const D3D12_RESOURCE_STATE_COPY_SOURCE: i32 = 0x800;
+/// The state Windows takes a finished picture in, the same as `COMMON`.
+pub const D3D12_RESOURCE_STATE_PRESENT: i32 = 0;
+pub const D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX: i32 = 0;
+pub const D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT: i32 = 1;
+/// The bytes a row of a texture fills up to where it lies in a buffer.
+pub const D3D12_TEXTURE_DATA_PITCH_ALIGNMENT: u32 = 256;
+pub const DXGI_FORMAT_R10G10B10A2_UNORM: u32 = 24;
+pub const DXGI_FORMAT_R8G8B8A8_UNORM: u32 = 28;
+pub const DXGI_FORMAT_R8G8B8A8_UNORM_SRGB: u32 = 29;
+pub const DXGI_FORMAT_B8G8R8A8_UNORM: u32 = 87;
+pub const DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: u32 = 91;
 
 pub const D3D12_HEAP_TYPE_CUSTOM: i32 = 4;
 pub const D3D12_CPU_PAGE_PROPERTY_WRITE_BACK: i32 = 3;
@@ -227,6 +239,48 @@ pub struct D3d12Range {
     pub end: usize,
 }
 
+/// `D3D12_RESOURCE_BARRIER` with the transition it holds, its kind and flags
+/// 0 for a plain one.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12TransitionBarrier {
+    pub kind: i32,
+    pub flags: i32,
+    pub resource: *mut c_void,
+    pub subresource: u32,
+    pub before: i32,
+    pub after: i32,
+}
+
+/// `D3D12_PLACED_SUBRESOURCE_FOOTPRINT`, a texture's rows in a buffer.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct D3d12PlacedFootprint {
+    pub offset: u64,
+    pub format: u32,
+    pub width: u32,
+    pub height: u32,
+    pub depth: u32,
+    pub row_pitch: u32,
+}
+
+/// The union inside `D3D12_TEXTURE_COPY_LOCATION`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union D3d12CopyPlace {
+    pub footprint: D3d12PlacedFootprint,
+    pub subresource: u32,
+}
+
+/// `D3D12_TEXTURE_COPY_LOCATION`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct D3d12TextureCopyLocation {
+    pub resource: *mut c_void,
+    pub kind: i32,
+    pub place: D3d12CopyPlace,
+}
+
 /// A vtable entry the mod never calls.
 type Unused = usize;
 
@@ -382,9 +436,24 @@ pub struct ID3d12GraphicsCommandListVtbl {
     ) -> HRESULT,
     pub drawing: [Unused; 3],
     pub dispatch: unsafe extern "system" fn(this: *mut c_void, x: u32, y: u32, z: u32),
-    pub copying_and_fixed_state: [Unused; 10],
+    pub copy_buffer_region: Unused,
+    pub copy_texture_region: unsafe extern "system" fn(
+        this: *mut c_void,
+        to: *const D3d12TextureCopyLocation,
+        x: u32,
+        y: u32,
+        z: u32,
+        from: *const D3d12TextureCopyLocation,
+        area: NoBox,
+    ),
+    pub copying_and_fixed_state: [Unused; 8],
     pub set_pipeline_state: unsafe extern "system" fn(this: *mut c_void, state: *mut c_void),
-    pub barriers_and_bundles: [Unused; 2],
+    pub resource_barrier: unsafe extern "system" fn(
+        this: *mut c_void,
+        count: u32,
+        barriers: *const D3d12TransitionBarrier,
+    ),
+    pub execute_bundle: Unused,
     pub set_descriptor_heaps:
         unsafe extern "system" fn(this: *mut c_void, count: u32, heaps: *const *mut c_void),
     pub set_compute_root_signature:
@@ -455,7 +524,11 @@ pub struct ID3d12ResourceVtbl {
         data: *mut *mut c_void,
     ) -> HRESULT,
     pub unmap: Unused,
-    pub get_desc: Unused,
+    /// Returns its struct through a hidden pointer, as the queue's does.
+    pub get_desc: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *mut D3d12ResourceDesc,
+    ) -> *mut D3d12ResourceDesc,
     pub get_gpu_virtual_address: unsafe extern "system" fn(this: *mut c_void) -> u64,
     pub write_to_subresource: unsafe extern "system" fn(
         this: *mut c_void,
@@ -471,6 +544,13 @@ const SLOT: usize = size_of::<usize>();
 const _: () = assert!(size_of::<D3d12CommandQueueDesc>() == 16);
 const _: () = assert!(size_of::<D3d12QueryHeapDesc>() == 12);
 const _: () = assert!(size_of::<D3d12HeapProperties>() == 20);
+const _: () = assert!(size_of::<D3d12TransitionBarrier>() == 32);
+const _: () = assert!(size_of::<D3d12PlacedFootprint>() == 32);
+const _: () = assert!(size_of::<D3d12TextureCopyLocation>() == 48);
+const _: () = assert!(offset_of!(D3d12TextureCopyLocation, place) == 16);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, copy_texture_region) == 16 * SLOT);
+const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, resource_barrier) == 26 * SLOT);
+const _: () = assert!(offset_of!(ID3d12ResourceVtbl, get_desc) == 10 * SLOT);
 const _: () = assert!(size_of::<D3d12ResourceDesc>() == 56);
 const _: () = assert!(offset_of!(D3d12ResourceDesc, width) == 16);
 const _: () = assert!(offset_of!(D3d12ResourceDesc, format) == 32);

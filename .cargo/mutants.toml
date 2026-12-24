@@ -80,8 +80,11 @@ exclude_globs = [
   # the replays' install and the callback the game calls on each step, beside
   # replays/recording.rs, which its tests run
   "crates/acevo-hook/src/replays.rs",
+  # the pictures' install and the callback the game calls at the end of each
+  # frame, beside pictures/copy.rs and pictures/texels.rs, which its tests run
+  "crates/acevo-hook/src/pictures.rs",
   # the testbench's install and its answer inside the game, beside
-  # save_key.rs, which its tests run
+  # save_key.rs, jump_test.rs, pass.rs and record.rs, which its tests run
   "crates/acevo-testbench/src/lib.rs",
   # the software graphics card, which only a shader's tests call and no build
   # of the mod holds
