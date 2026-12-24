@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/the-free-roam-ground.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/load-the-ground-in-parts
 born: 2026-12-23
+done: 2026-12-24
 ---
 
 ## Goal
@@ -83,7 +84,8 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 - 2026-12-24, the filling was tried on the RTX 3060 and the AMD graphics chip with the mod's own code, `cargo test -p acevo-hook -- --ignored blocks_land_on_every_real_card`. An Intel card is what only a player's machine can show.
 - 2026-12-24, the first launch with it, session `ground-1-20261224`, commit 0b47d39, one whole pass of the replay and no crash. 6,165 blocks came in, none failed, the slowest took 274 ms, and the ground never waited for room. The memory outside the streamer's care fell from 317 MB on average to 195, and none of the 16 jumps of about 72 MB is left. Frames a second are the same, 71.1 against 70.8 and 69.0, and so is the 1 percent low, 46.9 against 47.6 and 42.2.
 - All 153 pictures were looked at, small, with no hole, no step and no wrong patch in the ground. The tool named 7 as changed, 5 with the dust of the crash and 1 each with the replay's bar and with moving leaves.
-- The jump back to the start between the two runs of the pass worked, which is what a car reset does to the ground. **A free drive with a car reset is still missing.** The log of that launch goes from the replay to the menu and ends 30 s later.
+- The jump back to the start between the two runs of the pass worked, which is what a car reset does to the ground. A free drive with a car reset was still missing, since the log of that launch goes from the replay to the menu and ends 30 s later.
+- 2026-12-24, 14:17 to 14:21, that drive in free roam with traffic, session `ground-2-drive-20261224`, and one car reset at 14:19:52. 1,626 blocks came in, none failed, the slowest took 183 ms, no load gave up and nothing waited for room. No jump of the memory outside the streamer's care above 40 MB. The owner named nothing wrong with the ground.
 
 ## Steps
 
@@ -96,5 +98,5 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 | 5 | The reading thread, the step aside and the log lines | | agent | done |
 | 6 | The docs, BUG-002 and the ground's doc | | agent | done |
 | 7 | The gates green | | agent | done |
-| 8 | The owner's drive | | agent | pending |
+| 8 | The owner's drive | | agent | done |
 

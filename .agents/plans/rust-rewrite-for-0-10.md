@@ -60,7 +60,7 @@ On 2026-12-22 at 21:23, with the first two steps merged, the owner asked to "lay
 6. Better looks as an option, DEC-008, the distant shadows, light and grass above all.
 7. The frame generation add-on, and then the release.
 
-On 2026-12-23 the owner put the testbench before the second step, and on 2026-12-24 the crash of the graphics card, BUG-015, was fixed on the way with BUILD-023. He confirmed the order from there on 2026-12-24, "no, lets do comparision first?". First the comparison of two passes of one replay, BUILD-024. Then the ground that loads only near the car, BUILD-021, which starts the second step. Then what the replay showed, one at a time, BUG-004, BUG-017, BUG-018, BUG-019 and TODO-015.
+On 2026-12-23 the owner put the testbench before the second step, and on 2026-12-24 the crash of the graphics card, BUG-015, was fixed on the way with BUILD-023. He confirmed the order from there on 2026-12-24, "no, lets do comparision first?". First the comparison of two passes of one replay, BUILD-024. Then the ground that loads only near the car, BUILD-021, which starts the second step. Then what the replay showed, one at a time, BUG-004, BUG-017, BUG-018, BUG-019 and TODO-015. The first two are done since 2026-12-24, and the blurry car park of BUG-021, which showed in the pass for the second, goes with BUG-004.
 
 BUG-004 is looked at with the terrain work, and BUG-003 is only watched, since it did not come back.
 
