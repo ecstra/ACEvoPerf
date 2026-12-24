@@ -78,7 +78,22 @@ The player's own car holds 468 MB of the 950 MB the texture streamer has to shar
 
 - 2026-12-24, 21:35, the owner's word. "and what about car dirt, dust, etc...? build fuill and i can run the replay." The dirt on the windows and the windshield lies in the same folders and one looks through it all the time, so glass is left out. As built the car goes from 467 to 298 MB on the drive of 18:30 and from 468 to 390 MB on the one of 21:11, `logs/tools/car_orders_built.py`. Unreported textures at 1,024 texels or more go from 5 to 26 of 100 and from 25 to 39.
 - The line of the summary was dropped. The streamer's asks do not carry what a texture holds, and the recorder of a development build already writes every texture down.
-- The proof gets a shorter replay, the owner's idea. "Perhaps I run the game and record a shorter version of eifel (rouindabout) than the 5m version?" Two passes of it with the version before and one with this one.
+- The proof was planned with a shorter replay, the owner's idea. He then chose the usual one of five minutes, since `pieces-1` has a whole pass of it with the version before.
+- 2026-12-24, 21:41 to 22:02, the owner's launch, `logs/car-1-20261224/`, held against `pieces-1` and `order-3` over the same replay.
+
+| Over the replay | Before | Now |
+|---|---|---|
+| Frame rate, slowest of 100 | 72.0 and 47.9 | 71.9 and 47.3 |
+| Pixels short of their detail | 2.6 of 100 | 1.7 of 100 |
+| Textures short, a second | 5.7 | 3.7 |
+| Unreported textures at 1,024 texels or more | 14 of 100 | 29 of 100 |
+| Textures that waited over 10 s | 547 | 196 |
+| The four kinds of the car hold | 333 MB | 87 MB |
+
+- The pool had 1,264 MB in place of 1,224, which helps a little of that. The detail in all 153 pictures is 6.58 in place of 6.54, and around the car 5.25 in place of 5.23. The forest floor at 1:06 is blurry and is so in one pass of the morning too, `pass-3`, `replay-2`. Two seconds before and after it is sharp in all.
+- Free roam ran at 67.1 and 68.9 fps on average, with 28 seconds at 80 or more.
+- The owner from inside, `glove-light.webp`. "light on gloves look wierd... idk if it was happening before as well or not..." The glove is sharp in his picture. Its maps were at 1,024 texels at 21:56 and at 2,048 at 21:58. Whether the light is new has to be seen with the version before.
+- A pass of the streamer took the mod 80 ms at the longest, 8 to 34 in the launches before. It runs on a loading thread, and why this one was longer is not looked at.
 
 ## Steps
 

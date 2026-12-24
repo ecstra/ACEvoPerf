@@ -42,4 +42,4 @@ Measure again once the renderer has settled. 60 frames after each new one, when 
 
 Weighed and left. Holding on to the size the pool had, as BUILD-028 does, hides a wrong count and lets a larger one through. Taking the world as never larger than it was before would be wrong after a race with many cars.
 
-A drive has to show it, with supersampling at 200 percent and back.
+2026-12-24, 21:59, session `car-1-20261224`. At 200 percent the pool went from 1,264 to 1,134 MB, since that renderer was counted at 1,233 MB this time, and the one settled at 492 MB beyond the startup's. On the way back the models got 1,197 MB and were never held back in 132 s, where it was 39 of 94 s before. The pool stayed at 1,134 MB, since the 1,197 there was room for are within the 100 MB the game overlooks. So the session ends 130 MB of textures short in place of 271. What is left is the pool that does not grow back for less than 100 MB.
