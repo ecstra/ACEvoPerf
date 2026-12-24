@@ -89,6 +89,9 @@ fn setup() -> Option<Core> {
     }
     if !left_out("model-pieces") {
         acevo_model_pieces::install();
+        if !left_out("skeletons") {
+            acevo_model_pieces::install_skeletons();
+        }
     }
     if !left_out("car-pictures") {
         acevo_car_pictures::install();

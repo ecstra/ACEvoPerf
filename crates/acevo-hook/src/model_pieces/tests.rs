@@ -7,6 +7,7 @@ use super::*;
 const ADDRESS: u64 = 0x12_3400_0000;
 const RENDERER: *const c_void = ptr::without_provenance(0x5000);
 const KIND: u32 = 26;
+const SKELETON_BYTES: u64 = 128;
 
 /// The references to the made up card's one buffer.
 static HOLDS: AtomicU32 = AtomicU32::new(0);
@@ -103,8 +104,13 @@ fn find(home: Home, bytes: u64) -> Found<Block> {
     let expected = Home {
         renderer: 0x5000,
         kind: KIND,
+        written: home.written,
     };
     assert_eq!(home, expected);
+    // of the pieces the card may write to this feature shares those of 700 and 128 bytes alone
+    if home.written != matches!(bytes, 700 | SKELETON_BYTES) {
+        return Found::Own;
+    }
     match (*BLOCK.lock().unwrap(), bytes) {
         (_, 500) => Found::Own,
         (Some(block), _) => Found::Place(Place { block, at: 256 }),
@@ -142,6 +148,10 @@ fn counted(buffer: *mut Buffer) -> u64 {
 }
 
 #[test]
+#[expect(
+    clippy::bool_assert_comparison,
+    reason = "an assertion once written stays as it is"
+)]
 fn a_small_piece_shares_and_its_block_goes_with_the_last() {
     let policy = Policy { find, add, gone };
     let installed = Installed {
@@ -191,4 +201,52 @@ fn a_small_piece_shares_and_its_block_goes_with_the_last() {
     let last = ["freed 0", "gone from 256", "freed 4096", "deleted 4096"];
     assert_eq!(taken(), last);
     assert_eq!(HOLDS.load(Ordering::SeqCst), 0);
+
+    // one the card may write to lies in a block it may write to as well
+    let bending = piece(700, 4, 0);
+    assert_eq!(taken(), ["made 4096 with flags 4"]);
+    assert_eq!(counted(bending), 0);
+    assert_eq!(BLOCK.lock().unwrap().take().is_some(), true);
+    // with any other mark it stays as the game has it
+    for flags in [1, 5, 8] {
+        assert_eq!(counted(piece(700, flags, 0)), 700);
+        assert_eq!(taken(), [format!("made 700 with flags {flags}")]);
+    }
+
+    skeletons_share_and_what_else_comes_their_way_does_not();
+}
+
+/// Has the game make what a skeleton is made as.
+fn skeleton(bytes: u64, flags: u32, seventh: u32) -> *mut Buffer {
+    let heap = ptr::without_provenance(0x6000);
+    // SAFETY: the arguments only reach the stand ins.
+    unsafe { on_make_skeleton(RENDERER, bytes, 1, KIND, heap, flags, seventh, ptr::null()) }
+}
+
+/// The last part of the test above, which alone may set what is installed.
+fn skeletons_share_and_what_else_comes_their_way_does_not() {
+    let shape = Skeleton {
+        bytes: SKELETON_BYTES,
+        state: 1,
+        kind: KIND,
+    };
+    // before it is known what a skeleton is, nothing shares
+    assert_eq!(counted(skeleton(SKELETON_BYTES, 4, 0)), SKELETON_BYTES);
+    assert_eq!(taken(), ["made 128 with flags 4"]);
+    assert!(SKELETON.set(shape).is_ok());
+    let first = skeleton(SKELETON_BYTES, 4, 0);
+    assert_eq!(taken(), ["made 4096 with flags 4"]);
+    let second = skeleton(SKELETON_BYTES, 4, 0);
+    assert_eq!(taken(), [""; 0]);
+    for (skeleton, at) in [(first, 0), (second, 256)] {
+        // SAFETY: a live object the mod just wrote.
+        let skeleton = unsafe { &*skeleton };
+        assert_eq!((skeleton.at, skeleton.counted), (at, 0));
+        assert_eq!(skeleton.address, stub::SHARES | (ADDRESS + u64::from(at)));
+    }
+    // another size or mark is no skeleton
+    for (bytes, flags) in [(700, 4), (SKELETON_BYTES, 0), (SKELETON_BYTES, 5)] {
+        assert_eq!(counted(skeleton(bytes, flags, 0)), bytes);
+        assert_eq!(taken(), [format!("made {bytes} with flags {flags}")]);
+    }
 }

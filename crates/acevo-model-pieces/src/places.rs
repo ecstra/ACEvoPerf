@@ -204,6 +204,7 @@ mod tests {
     const HOME: Home = Home {
         renderer: 0x1000,
         kind: 26,
+        written: false,
     };
 
     /// Puts a piece into the blocks, a new one numbered `block` where none
@@ -289,6 +290,10 @@ mod tests {
                 ..HOME
             },
             Home { kind: 27, ..HOME },
+            Home {
+                written: true,
+                ..HOME
+            },
         ] {
             assert_eq!(places.find(home, 100), no_room, "{home:?}");
         }
