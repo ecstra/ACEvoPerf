@@ -29,7 +29,7 @@ After the car selection page was open for a second, 280 MB of the 1,222 MB textu
 
 The game loads a thumbnail for each car model as the car selection asks for the list of all models, and keeps them in a store of its own. It empties that store as a session starts, and starts free roam another way, in which the emptying is missing. In all game logs kept, the line `Request session start`, which stands for the way with the emptying, comes before 8 of 8 practices and instant races and before none of 52 free roam drives. `docs/systems/ui-engine.md` has the places, BUILD-030 the fix.
 
-That the emptying gives the memory back is read and not yet seen, since no kept session opened the page and then started a race.
+With BUILD-030 the emptying gives the memory back, session `menu-2-20261224`. The game let go of 279 pictures as free roam began to load, 4,362 tiles went within a quarter second, and the pool stood at 864 tiles where it had 5,272. In the drive the textures outside the streamer's care held 279 MB in place of 557, and the world had 945 MB to share out in place of 707. The page opened again after the drive had every picture, as the owner saw.
 
 Two earlier answers of the same day were wrong, that the menu's engine keeps the pictures until told to clear them, and that it loses track of them where the page closes early.
 

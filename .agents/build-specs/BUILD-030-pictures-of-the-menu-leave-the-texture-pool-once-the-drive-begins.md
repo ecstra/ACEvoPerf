@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [bugs/BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md, docs/systems/ui-engine.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/menu-pictures-go-while-driving
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Changes
@@ -65,6 +66,7 @@ Opening the car selection once costs 278 MB of the texture pool until the game i
 - `brain gates` green.
 - A launch by the owner, the same as `menu-1-20261224`. The car selection first, then free roam. The pool stands near 850 tiles as the world begins to load, where it had 5,272, and the car selection shows all its pictures again after the drive.
 - What only a player's machine can show is another card. Nothing in it depends on the card.
+- Shown on 2026-12-24 in session `menu-2-20261224`, 864 tiles as the world begins to load and all pictures there after the drive. BUG-022 has the numbers. A replay and a race after the car selection were not driven, and both go through the same start of a load.
 
 ## Steps
 
@@ -76,5 +78,5 @@ Opening the car selection once costs 278 MB of the texture pool until the game i
 | 4 | The hook and the log lines | | agent | done |
 | 5 | The docs and BUG-022 | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's launch | | agent | pending |
+| 7 | The owner's launch | | agent | done |
 
