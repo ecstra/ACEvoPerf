@@ -16,10 +16,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 
-## Acked
-
-- [BUILD-029](BUILD-029-detail-of-the-player-s-car-that-nobody-sees-gives-its-room-to-the-world.md), the driver's clothes, the dirt and damage maps and the cloth patterns of the player's car stay at 1,024 texels until everything else has its detail, which frees about 190 MB of the texture pool
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -48,3 +44,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-024](BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md), the test build notes where each frame of a replay stands and keeps pictures of it, and a tool lines two passes up and says what got slower and which pictures changed
 - [BUILD-025](BUILD-025-textures-on-the-screen-get-their-room-first.md), the texture streamer serves what the graphics card shows before anything else and promises only the room there is, so ground, signs and cars near the player come in sharp without more memory
 - [BUILD-027](BUILD-027-small-model-pieces-share-their-memory.md), the vertex and index buffers of models up to 256 KB share blocks of 4 MB instead of taking 64 KB slots of their own, which gives back about 240 MB on every card
+- [BUILD-029](BUILD-029-detail-of-the-player-s-car-that-nobody-sees-gives-its-room-to-the-world.md), the driver's clothes, the dirt and damage maps and the cloth patterns of the player's car stay at 1,024 texels until everything else has its detail, which frees about 190 MB of the texture pool

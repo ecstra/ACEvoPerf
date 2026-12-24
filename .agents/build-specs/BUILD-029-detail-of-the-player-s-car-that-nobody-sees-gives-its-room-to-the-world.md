@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, build-specs/BUILD-025-textures-on-the-screen-get-their-room-first.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/hidden-car-detail-gives-way
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Goal

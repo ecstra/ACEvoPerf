@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, build-specs/BUILD-028-the-texture-pool-takes-what-the-card-has-left.md]
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: bug
 area: memory
 reported: 2026-12-24
