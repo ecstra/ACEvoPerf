@@ -56,6 +56,15 @@ under the 0.10.1 heading at the end.
 - On a 6 GB card the game's 1024 MB staging buffers left both pools near 400 MB, the blurry texture
   bug. With 128 MB they came out near 1115 MB.
 
+Read on 2026-12-24 from the 0.10.2 exe, whose remainder is the budget less 800 MB less what is in use beyond the pools, as `docs/research/where-the-video-memory-goes-2026-12-22.md` has it.
+
+- **By itself the game never takes its texture pool above 1,433 MB, whatever the card.** The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144, and the setting is not in the menu, so it stays at the lowest. A card with 8 GB and one with 24 GB both end up there.
+- The mesh budget is 0.4 of the same remainder, at least 256 MB, `0x1EA1B80`, with no upper limit. The game asks for the two one after the other, at the sizing `0x1EF3710`, each through a call of its own, so they can be given different answers.
+- The pool is one heap, made at `0x1EB02F0`, with a list of its free tiles beside it. The game can remake it at another size while it runs, `0x1EB0560`. That waits for every load, lets go of every texture, waits for the card, makes the new heap, frees the old one and loads the textures again, so it suits a loading screen and not a drive. On 2026-12-24 it took 7 s in free roam and 10 more until the pool was full again.
+- Of a texture whose byte at `+0x178` is set only the coarsest level comes back then, which is all but 64 of them in the snapshot of 2026-12-22, and the streamer or the ground asks for the rest. The others, mostly pictures of the menu, come back as they were. Together that was 400 MB.
+- No other code maps a whole texture to nothing, `0x1EB1100`, so only a new pool takes away what the mod mapped.
+- The heap is used at two places alone, where tiles are mapped to a texture, `0x1EB1326` and `0x21AECDD`.
+
 ## The mesh streamer
 
 - No hysteresis. A mesh with no demand last frame drops to its coarsest tier at once.
@@ -131,6 +140,23 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
 - What a renderer takes is the remainder before it is built less the one its pools are sized from. At
   startup about 300 MB more load beside the first one and stay, 956 MB against the 653 its freeing
   gave back on 2026-12-22.
+- BUILD-028, set aside on 2026-12-24 and on a branch of its own, had the mod share the remainder out by
+  itself. The game asks for models first and for textures second, so each can be answered with two and
+  a half times its size. The limit at `+0xD3CC` is loaded after the second ask, and the budget the game
+  goes by is the first one it was told, at `+0xD3D0`.
+- A graphics change takes about 716 MB more for under half a second on the reference machine, while
+  the old renderer waits to be freed. The texture pool stays the same one through it, since its new
+  size is within 100 MB of the old.
+- **So the fifth of the remainder the game leaves free has a use**, it holds that second renderer. With
+  less free the change goes past the budget for a moment, and the frame rate can stay low until the
+  game is quit, seen twice on 2026-12-24 with pools of 1,699 and 1,704 MB. Whatever is made past the
+  budget may lie off the card, where it reads at 6 GB a second in place of 118.
+- Where a new pool has to come, `pool_remake` in `acevo-hook` stands at the call `0x1EB0880`. It evicts
+  the old heap first, the object at `+0xD3B8` with the heap at its `+0x08`, and the game frees it as
+  before once the new one is made. It also counts the new pools, which is how the ground of
+  `ground-detail` knows that its blocks are gone (BUG-026).
+- What the mesh budget is held against is the sum of four counters in the renderer's memory, at
+  `+0x480`, `+0x538`, `+0x540` and `+0x5E0`, read by `0x1EAA960`.
 
 Sources are the C++ mod's brain, `docs/systems/directstorage-streaming.md`,
 `docs/research/mesh-level-of-detail-2026-09-14.md` and `memory/game-requests-1gb-staging-buffer.md`.

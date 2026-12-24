@@ -3,13 +3,15 @@
 //! waits to be freed, and sets memory aside for a world that is already
 //! loaded, so it halved both pools for the rest of the session. This crate
 //! corrects that count and frees nothing itself (BUG-006). The game's own
-//! sizing does the rest.
+//! sizing does the rest. Where that needs a texture pool of another size, the
+//! old one makes room first, so the card never holds both.
 
 pub mod rule;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use acevo_core::log::Feature;
+use acevo_hook::pool_remake;
 use acevo_hook::renderer_remake::{self, Policy};
 
 use crate::rule::Count;
@@ -28,9 +30,16 @@ pub fn install() {
         renderer_comes: |remainder| count().renderer_comes(remainder),
         remainder,
     }) {
-        Ok(()) => LOG.info(
-            "a graphics change keeps the texture pool and the mesh budget, since the old renderer and the loaded world are no longer counted against them",
-        ),
+        Ok(()) => {
+            LOG.info(
+                "a graphics change keeps the texture pool and the mesh budget, since the old renderer and the loaded world are no longer counted against them",
+            );
+            if let Err(error) = pool_remake::make_room_first() {
+                LOG.warning(&format!(
+                    "{error}, so where a graphics change needs a texture pool of another size, the card holds the old one and the new one for a moment"
+                ));
+            }
+        }
         Err(error) => LOG.warning(&format!(
             "{error}, so a graphics change may shrink the texture pool as the game does it"
         )),

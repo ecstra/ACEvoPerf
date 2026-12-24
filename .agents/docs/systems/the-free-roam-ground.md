@@ -44,6 +44,7 @@ From BUILD-021, in `acevo-ground` and `ground_detail` of `acevo-hook`, under the
 - It answers the game's asking at `0xC9FB93`. The four pieces of a coarser one always hear the same, and a yes needs the coarser one's level to be there too. `detail.rs` has these rules, and `detail/cover.rs` plays the game's own walk over them at thousands of places, where every spot must be drawn exactly once.
 - A thread of the mod's own reads the blocks from the package. Up to 8 a frame go on the card at the end of a frame, `0x1F1CDBB`, on the queue the game draws with. All lists of that frame are on the queue by then, so a frame never reads a block that is half there.
 - A block nobody asked for in the last 4 frames may give its place away, the one unused the longest first. It is not unmapped, as the game does not either. Once nobody has asked for 3,600 frames all blocks and the memory go back.
+- Where the game makes its texture pool anew, at a graphics change, it takes every tile off every texture, the mod's blocks too. The mod counts the new pools and brings all blocks in again, from the first question after one on (BUG-026).
 - After three failures in a row, or where the game's texture is not laid out as known, the mod steps aside for the session. It answers no first, waits until the card is done with its last blocks, and only then lets the game load whole levels.
 - What it needs does not change with the resolution or the card, 7.6 MB on average and 164 blocks at most.
 

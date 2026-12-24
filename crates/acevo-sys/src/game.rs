@@ -38,6 +38,9 @@ pub struct Build {
     /// The remaking of the renderer, where it was read from this build.
     pub renderer_remake: Option<RendererRemake>,
 
+    /// The making of the texture pool anew, where it was read from this build.
+    pub pool_remake: Option<PoolRemake>,
+
     /// The handing over of the main view's culling shader, where it was read
     /// from this build.
     pub culling_shader: Option<ShaderHandover>,
@@ -397,6 +400,25 @@ pub struct RendererRemake {
     pub world_reserve_mb: usize,
 }
 
+/// How the game makes its texture pool anew, at a sizing that comes to
+/// another size. Every texture has let go of its tiles by then and the card
+/// is done with them all, and right after it each is loaded again.
+pub struct PoolRemake {
+    /// The call that makes the new pool, with the streaming object in `rcx`
+    /// and the size in MB in `rdx`. It makes the new memory first and frees
+    /// the old after, so for that moment the card holds both.
+    pub make: CallSpot,
+    /// Where it takes the old memory's object from
+    /// `layout::STREAMING_TILES_HEAP` to free it, with the new one's put
+    /// there.
+    pub old: usize,
+    pub old_bytes: [u8; 14],
+    /// Where the memory in that object is let go of, at
+    /// `layout::HEAP_MEMORY`.
+    pub memory: usize,
+    pub memory_bytes: [u8; 10],
+}
+
 /// Where the call starts in the slot wait's yield run.
 pub const SLOT_WAIT_YIELD_CALL_AT: usize = 8;
 /// `movzx ecx,byte ptr [rdi]`, `nop`, `test cl,cl`, `jne`.
@@ -432,6 +454,7 @@ pub const V0_10_1: Build = Build {
     pool_sizing_thunk: 0xA_14F6,
     tile_pool_mb_setting: 0x720_3520,
     renderer_remake: None,
+    pool_remake: None,
     culling_shader: None,
     ground: None,
     ground_loads: None,
@@ -495,6 +518,29 @@ pub const V0_10_2: Build = Build {
             },
         ],
         world_reserve_mb: 0x675_1F18,
+    }),
+    pool_remake: Some(PoolRemake {
+        make: CallSpot {
+            run: 0x1EB_0879,
+            bytes: &[
+                0x48, 0x8B, 0x55, 0x50, // mov rdx,[rbp+50h], the size
+                0x49, 0x8B, 0xCC, // mov rcx,r12, the streaming object
+                0xE8, 0xA6, 0x3E, 0x17, 0xFE, // call
+            ],
+            call_at: 7,
+            thunk: 0x2_472B,
+        },
+        old: 0x1EB_0389,
+        old_bytes: [
+            0x48, 0x8B, 0x9F, 0xB8, 0xD3, 0x00, 0x00, // mov rbx,[rdi+0D3B8h], the old one
+            0x48, 0x89, 0x87, 0xB8, 0xD3, 0x00, 0x00, // mov [rdi+0D3B8h],rax, the new one
+        ],
+        memory: 0x206_D187,
+        memory_bytes: [
+            0x48, 0x8B, 0x4B, 0x08, // mov rcx,[rbx+8]
+            0x48, 0x8B, 0x01, // mov rax,[rcx]
+            0xFF, 0x50, 0x10, // call [rax+10h], its Release
+        ],
     }),
     // `InstanceVisibilityInstanceCullWithHiZOcclusionCulling`, 24,760 bytes
     culling_shader: Some(ShaderHandover {
@@ -953,6 +999,12 @@ pub mod layout {
     /// size in tiles, tiles in use and peak follow from `+0x08`.
     pub const STREAMING_TILE_POOL: usize = 0xD3C0;
     pub const TILE_POOL_COUNTS: usize = 0x08;
+
+    /// In the streaming object, the pointer to the object that holds the
+    /// texture pool's memory, and in that the pointer to the memory, an
+    /// `ID3D12Heap`. Read on 0.10.2.
+    pub const STREAMING_TILES_HEAP: usize = 0xD3B8;
+    pub const HEAP_MEMORY: usize = 0x08;
 
     /// In the streaming object, the tiles its loads still wait for.
     pub const STREAMING_TILES_PENDING: usize = 0xD3C8;
@@ -1547,6 +1599,23 @@ mod tests {
             assert_eq!(usize::from(upload[12]), layout::VALUES_LENGTH);
             assert_eq!(usize::from(upload[16]), layout::ON_CARD_AT);
             assert_eq!(usize::from(upload[20]), layout::VALUES_COPY);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_pool_s_remaking_name_what_the_mod_uses() {
+        let remakes: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.pool_remake.as_ref())
+            .collect();
+        assert_eq!(remakes.len(), 1);
+        for remake in remakes {
+            assert_eq!(call_goes_to(&remake.make), remake.make.thunk);
+            let old = &remake.old_bytes;
+            assert_eq!(displacement(old, 3), layout::STREAMING_TILES_HEAP);
+            assert_eq!(displacement(old, 10), layout::STREAMING_TILES_HEAP);
+            let memory = &remake.memory_bytes;
+            assert_eq!(usize::from(memory[3]), layout::HEAP_MEMORY);
         }
     }
 

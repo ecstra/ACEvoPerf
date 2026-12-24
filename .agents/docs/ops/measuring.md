@@ -44,6 +44,7 @@ The same drive played for two versions of the mod, so what one of them changed s
 - Only what differs by more than the two passes of the old version do counts as a change. The limit is what that very place or picture differed by, or what 19 of 20 did, whichever is more.
 - A place where the cameras lie more than 2 m or 5 degrees apart is left out, and a picture where they lie more than 5 cm or 0.3 degrees apart. The tool says how many were.
 - Pictures are compared by squares of 16 texels, by their colour and their detail, since grain, wind and the smoothing of edges move single texels in any two passes. A texture gone to mush keeps its colour and loses its detail.
+- What the development build's recorders themselves cost in frame rate has not been measured. So its drives are held against each other and never against a player build.
 - Passes are held fairly only at the same clocks and with a texture pool of the same size, which the game picks as it starts. The tool says so where they differ, from the session's `gpu.csv` and `acevo_pools.csv`.
 - The baseline is the two passes of 2026-12-24 with every fix on, `logs/pass-3-every-fix-20261224/replay-1` and `replay-2`, of commit 1530627. So a new version needs one pass, `acevo-tools replay <replay-1> <new> --again <replay-2>`. What they showed is in `docs/research/one-drive-with-and-without-the-mod-2026-12-24.md`.
 - Two passes of one version differ by about 1 ms a frame at 19 of 20 places, so a smaller gain at a place needs more passes, while the whole drive's figures say more.
@@ -93,7 +94,6 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `mesh_budget_mb` is the mesh streamer's budget, and `tile_waits` the passes texture loads made through the wait for a free tile since the row before, each a moment the pool was full.
 - `mesh_w80` to `mesh_wb8` are raw words of the mesh budget block, kept while the meshes' use is still to be found.
 - Every 10 s the log gets the pool's use and the most tiles in use in those 10 s, and, where loads waited, how often and how long the frames stood still meanwhile.
-
 ## acevo_streamer.csv
 
 - Four rows a second beside the pools, what the game's texture streamer left after its last pass. Its places are those of 0.10.2.

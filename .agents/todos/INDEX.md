@@ -22,6 +22,10 @@ Built by the brain tool from the folder it lists.
 
 - [TODO-012](TODO-012-find-what-the-free-roam-load-does-in-its-two-longest-blocks.md), the physics scene and the world setup hold the game's thread for about 10 of the 28.8 s of a free roam load, and nobody has looked inside
 
+### memory
+
+- [TODO-021](TODO-021-choose-what-windows-moves-off-the-graphics-card-first-when-memory-runs-short.md), where another program takes video memory while the game runs, Windows moves some of the game's off the card, and nothing says what should go last
+
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
@@ -40,6 +44,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-010](TODO-010-measure-a-full-grid-and-an-online-session.md), every measurement so far is from driving alone, so nobody knows whether the CPU, the GPU or loading holds back a race with many cars
 - [TODO-011](TODO-011-check-what-nvidia-s-game-filters-and-reflex-boost-cost.md), the filter DLL runs in nearly every logged session and the owner plays on Reflex On with Boost, and either may slow the game or heat the laptop
 - [TODO-013](TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md), one recorded run played with the old and the new build, so speed and picture are compared at the same places and a flash or a wrong material is caught before a player sees it
+- [TODO-022](TODO-022-measure-what-the-test-version-s-recorders-cost-in-frame-rate.md), every drive so far was recorded with the development build, and nobody knows how many frames its recorders take from it
 
 ## Closed
 
