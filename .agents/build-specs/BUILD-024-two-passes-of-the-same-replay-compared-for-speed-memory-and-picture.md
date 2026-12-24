@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [todos/TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md, build-specs/BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md, docs/systems/replays.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/compare-two-passes-of-a-replay
 born: 2026-12-24
 ---

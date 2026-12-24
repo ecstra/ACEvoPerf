@@ -14,6 +14,9 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-021](BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md), the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
+
+## Acked
+
 - [BUILD-024](BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md), the test build notes where each frame of a replay stands and keeps pictures of it, and a tool lines two passes up and says what got slower and which pictures changed
 
 ## Closed
