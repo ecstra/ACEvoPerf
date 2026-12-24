@@ -56,6 +56,13 @@ under the 0.10.1 heading at the end.
 - On a 6 GB card the game's 1024 MB staging buffers left both pools near 400 MB, the blurry texture
   bug. With 128 MB they came out near 1115 MB.
 
+Read on 2026-12-24 from the 0.10.2 exe, whose remainder is the budget less 800 MB less what is in use beyond the pools, as `docs/research/where-the-video-memory-goes-2026-12-22.md` has it.
+
+- **The texture pool never goes above 1,433 MB, whatever the card.** The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144, and the setting is not in the menu, so it stays at the lowest. A card with 8 GB and one with 24 GB both end up there.
+- The mesh budget is 0.4 of the same remainder, at least 256 MB, `0x1EA1B80`, with no upper limit. The game asks for the two one after the other, at the sizing `0x1EF3710`, each through a call of its own, so they can be given different answers.
+- The pool is one heap, made at `0x1EB02F0`, with a list of its free tiles beside it. The game can remake it at another size while it runs, `0x1EB0560`. That lets go of every texture, waits for the card, makes the new heap and loads the textures again, so it suits a loading screen and not a drive.
+- The heap is used at two places alone, where tiles are mapped to a texture, `0x1EB1326` and `0x21AECDD`.
+
 ## The mesh streamer
 
 - No hysteresis. A mesh with no demand last frame drops to its coarsest tier at once.
