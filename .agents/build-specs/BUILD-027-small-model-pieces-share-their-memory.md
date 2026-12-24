@@ -92,6 +92,6 @@ Every vertex and index buffer of a model takes whole slots of 64 KB, however sma
 | 3 | The list of places and blocks, with its tests | | agent | done |
 | 4 | The stubs and the feature's crate, its log line and its summary | | agent | done |
 | 5 | The docs | | agent | done |
-| 6 | The gates green | | agent | pending |
+| 6 | The gates green | | agent | done |
 | 7 | The owner's passes, drive and race track | | agent | pending |
 
