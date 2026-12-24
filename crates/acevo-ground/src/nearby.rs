@@ -71,6 +71,8 @@ pub struct Nearby<T> {
     arrived: Receiver<Arrival>,
     /// When the block each place waits for was asked for.
     asked_at: HashMap<usize, Instant>,
+    /// How often the game had made its texture pool when last heard of.
+    pools: u64,
     /// What went wrong last.
     trouble: String,
     told_aside: bool,
@@ -91,6 +93,7 @@ impl<T: Clone + Eq + Hash> Nearby<T> {
             to_read,
             arrived,
             asked_at: HashMap::new(),
+            pools: 0,
             trouble: String::new(),
             told_aside: false,
             told_crowded: false,
@@ -217,6 +220,17 @@ impl<T: Clone + Eq + Hash> Nearby<T> {
     /// The card is gone, and every block with it.
     pub fn forget(&mut self) {
         self.detail.give_up_all();
+    }
+
+    /// Hears how often the game has made its texture pool so far. A new one
+    /// has taken every block off its texture. Answers whether there were any,
+    /// which now come in again.
+    pub fn pool_made(&mut self, times: u64) -> bool {
+        if std::mem::replace(&mut self.pools, times) == times || self.is_empty() {
+            return false;
+        }
+        self.forget();
+        true
     }
 
     /// Leaves the ground to the game for good.
@@ -509,6 +523,45 @@ mod tests {
         frame(&mut nearby, &mut card);
         assert!(frame(&mut nearby, &mut card).0);
         assert_eq!(card.blocks.len(), 4);
+    }
+
+    #[test]
+    fn a_new_texture_pool_brings_the_ground_in_again() {
+        let (mut nearby, disk) = nearby(8);
+        let mut card = Kept::new(8);
+        // the pool of the startup, with no ground there yet
+        assert!(!nearby.pool_made(1));
+        frame(&mut nearby, &mut card);
+        let first = disk.read();
+        frame(&mut nearby, &mut card);
+        assert!(!nearby.pool_made(1));
+        assert!(frame(&mut nearby, &mut card).0);
+
+        assert!(nearby.pool_made(2));
+        // not there from the first question on, or a hole is drawn
+        assert_eq!(frame(&mut nearby, &mut card), (false, vec![]));
+        assert_eq!(disk.read(), first);
+        frame(&mut nearby, &mut card);
+        assert!(!nearby.pool_made(2));
+        assert!(frame(&mut nearby, &mut card).0);
+        assert_eq!(card.blocks.len(), 8);
+    }
+
+    #[test]
+    fn a_new_texture_pool_while_blocks_are_read_has_them_read_again() {
+        let (mut nearby, disk) = nearby(8);
+        let mut card = Kept::new(8);
+        frame(&mut nearby, &mut card);
+        let first = disk.read();
+        assert!(nearby.pool_made(1));
+        frame(&mut nearby, &mut card);
+        assert_eq!(card.blocks, []);
+        let blocks = |wanted: &[Wanted]| -> Vec<Block> {
+            wanted.iter().map(|wanted| wanted.block).collect()
+        };
+        assert_eq!(blocks(&disk.read()), blocks(&first));
+        frame(&mut nearby, &mut card);
+        assert!(frame(&mut nearby, &mut card).0);
     }
 
     #[test]
