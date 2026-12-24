@@ -1,6 +1,8 @@
 //! What happens around each step of the remaking, apart from the patching
 //! that brings the game's calls here.
 
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+
 use acevo_sys::game::layout;
 
 use crate::guard::guard;
@@ -21,8 +23,8 @@ pub(super) struct Game {
     pub(super) remainder: Answers,
 }
 
-/// What a feature does with the remaking. Both run on the game's thread, so
-/// they answer at once.
+/// What a feature does with the remaking. All of it runs on the game's
+/// thread, so it answers at once.
 #[derive(Clone, Copy)]
 pub struct Policy {
     /// Told before each renderer is built, the first at startup and one more
@@ -31,17 +33,47 @@ pub struct Policy {
     pub renderer_comes: fn(i64),
     /// Answers the remainder the game sizes a pool from, given its own.
     pub remainder: fn(i64) -> i64,
+    /// Told once after each renderer, when it has drawn for a while and the
+    /// old one is gone, with the remainder then.
+    pub settled: fn(i64),
 }
+
+/// The frames after which a renderer has settled. The game keeps what it
+/// frees for three, and the newest one's last pieces come within half a
+/// second.
+const SETTLING: u32 = 60;
 
 /// One remaking after the other, all on the game's thread.
 pub(super) struct Flow {
     game: Game,
     policy: Policy,
+    /// The streaming object of the newest renderer.
+    streaming: AtomicUsize,
+    /// The frames until that one has settled, 0 where it has.
+    frames_left: AtomicU32,
 }
 
 impl Flow {
     pub(super) const fn new(game: Game, policy: Policy) -> Flow {
-        Flow { game, policy }
+        Flow {
+            game,
+            policy,
+            streaming: AtomicUsize::new(0),
+            frames_left: AtomicU32::new(0),
+        }
+    }
+
+    /// The game has drawn a frame.
+    pub(super) fn frame_end(&self) {
+        let left = self.frames_left.load(Ordering::Relaxed);
+        if left == 0 {
+            return;
+        }
+        self.frames_left.store(left - 1, Ordering::Relaxed);
+        if left == 1 {
+            let remainder = self.read_remainder(self.streaming.load(Ordering::Relaxed));
+            guard((), || (self.policy.settled)(remainder));
+        }
     }
 
     /// The game builds a renderer, the first one or the next.
@@ -49,6 +81,8 @@ impl Flow {
         let streaming = guard(None, || streaming_of(core)).unwrap_or_default();
         let remainder = self.read_remainder(streaming);
         guard((), || (self.policy.renderer_comes)(remainder));
+        self.streaming.store(streaming, Ordering::Relaxed);
+        self.frames_left.store(SETTLING, Ordering::Relaxed);
         // SAFETY: the game's own function with the arguments the game passed.
         unsafe { (self.game.build)(memory, core, settings) }
     }
@@ -108,10 +142,15 @@ mod tests {
         ran(format!("a renderer comes at {remainder}"));
     }
 
+    fn settled(remainder: i64) {
+        ran(format!("settled at {remainder}"));
+    }
+
     fn flow() -> Flow {
         flow_with(Policy {
             renderer_comes,
             remainder: |own| own + 766,
+            settled,
         })
     }
 
@@ -162,6 +201,77 @@ mod tests {
     }
 
     #[test]
+    fn each_renderer_settles_once_after_its_frames() {
+        let flow = flow();
+        // frames of the menu's loading screen, before any renderer is known
+        for _ in 0..SETTLING * 2 {
+            flow.frame_end();
+        }
+        assert_eq!(all_that_ran(), [""; 0]);
+        let core = core_with(0x5000);
+        for (before, after) in [(4012, 3056), (2459, 1700)] {
+            REMAINDERS.set(vec![before, after]);
+            flow.build(0x2000, core.as_ptr().addr(), 0x3000);
+            all_that_ran();
+            for _ in 1..SETTLING {
+                flow.frame_end();
+            }
+            assert_eq!(all_that_ran(), [""; 0]);
+            for _ in 0..SETTLING * 3 {
+                flow.frame_end();
+            }
+            assert_eq!(
+                all_that_ran(),
+                [
+                    format!("remainder of 0x5000 is {after}"),
+                    format!("settled at {after}"),
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn a_renderer_that_comes_before_the_last_one_settled_starts_the_wait_over() {
+        let flow = flow();
+        let core = core_with(0x5000);
+        REMAINDERS.set(vec![4012, 2459, 1700]);
+        flow.build(0x2000, core.as_ptr().addr(), 0x3000);
+        for _ in 1..SETTLING {
+            flow.frame_end();
+        }
+        flow.build(0x2000, core.as_ptr().addr(), 0x3000);
+        all_that_ran();
+        for _ in 1..SETTLING {
+            flow.frame_end();
+        }
+        assert_eq!(all_that_ran(), [""; 0]);
+        flow.frame_end();
+        assert_eq!(
+            all_that_ran(),
+            ["remainder of 0x5000 is 1700", "settled at 1700"]
+        );
+    }
+
+    #[test]
+    fn a_policy_that_panics_as_a_renderer_settles_leaves_the_frame_alone() {
+        let flow = flow_with(Policy {
+            renderer_comes,
+            remainder: |own| own,
+            settled: |_| panic!("the feature failed"),
+        });
+        let core = core_with(0x5000);
+        REMAINDERS.set(vec![4012, 3056]);
+        flow.build(0x2000, core.as_ptr().addr(), 0x3000);
+        for _ in 0..SETTLING * 2 {
+            flow.frame_end();
+        }
+        assert_eq!(
+            all_that_ran().last().unwrap(),
+            "remainder of 0x5000 is 3056"
+        );
+    }
+
+    #[test]
     fn the_remainder_the_game_gets_is_the_policy_s() {
         REMAINDERS.set(vec![2031]);
         assert_eq!(flow().remainder(0x5000), 2797);
@@ -173,6 +283,7 @@ mod tests {
         let flow = flow_with(Policy {
             renderer_comes: |_| panic!("the feature failed"),
             remainder: |_| panic!("the feature failed"),
+            settled: |_| panic!("the feature failed"),
         });
         let core = core_with(0x5000);
         REMAINDERS.set(vec![2031, 2031]);

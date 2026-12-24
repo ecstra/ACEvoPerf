@@ -29,6 +29,7 @@ pub fn install() {
     match renderer_remake::install(Policy {
         renderer_comes: |remainder| count().renderer_comes(remainder),
         remainder,
+        settled,
     }) {
         Ok(()) => {
             LOG.info(
@@ -48,6 +49,16 @@ pub fn install() {
 
 fn count() -> MutexGuard<'static, Count> {
     COUNT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A new renderer has all it needs by now, and the old one is gone.
+fn settled(remainder: i64) {
+    let beyond = count().settled(remainder);
+    if let Some(beyond) = beyond {
+        LOG.info(&format!(
+            "the new renderer has settled, {beyond:+} MB against the one at startup, which the next graphics change will not take for the world's"
+        ));
+    }
 }
 
 /// The game asks what it may share between its meshes and its textures.

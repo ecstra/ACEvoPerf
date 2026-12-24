@@ -140,6 +140,9 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
 - What a renderer takes is the remainder before it is built less the one its pools are sized from. At
   startup about 300 MB more load beside the first one and stay, 956 MB against the 653 its freeing
   gave back on 2026-12-22.
+- That number is short of what a renderer takes in the end, by 230 MB at supersampling of 200 percent. So
+  60 frames after each new one the mod asks for the remainder again, through the end of a frame. The
+  difference to the one before the change is what the new one takes beyond the old one (BUG-027).
 - BUILD-028, set aside on 2026-12-24 and on a branch of its own, had the mod share the remainder out by
   itself. The game asks for models first and for textures second, so each can be answered with two and
   a half times its size. The limit at `+0xD3CC` is loaded after the second ask, and the budget the game

@@ -22,8 +22,8 @@ type Done = unsafe extern "system-unwind" fn(renderer: usize);
 /// Set before any call reaches the mod.
 static DONE: OnceLock<Done> = OnceLock::new();
 
-/// Who is called, the pictures and the ground.
-static LISTENERS: [OnceLock<Listener>; 2] = [OnceLock::new(), OnceLock::new()];
+/// Who is called, the pictures, the ground and the remaking of the renderer.
+static LISTENERS: [OnceLock<Listener>; 3] = [const { OnceLock::new() }; 3];
 
 /// Whether the spot is patched. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);

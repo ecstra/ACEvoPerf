@@ -2,8 +2,8 @@
 //! a graphics change the game empties its queue of memory to free, destroys
 //! the old renderer into that queue, builds the new one and sizes its
 //! memory pools with the old one still counted (BUG-002). Here a feature is
-//! told of each renderer and may correct the remainder the pools are sized
-//! from. When memory is freed stays the game's own, since freeing the old
+//! told of each renderer, may correct the remainder the pools are sized from
+//! and hears what is left once the renderer has settled (BUG-027). When memory is freed stays the game's own, since freeing the old
 //! renderer before the new one is built hung the graphics card (BUG-006).
 
 mod flow;
@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 
 use acevo_sys::game::{self, CallSpot, RendererRemake};
 
+use crate::frame_end;
 use crate::patch::{Cave, Image, PatchError, redirect_call};
 use crate::process;
 
@@ -41,6 +42,8 @@ pub enum InstallError {
     NotOnThisBuild(&'static str),
     #[error("the remaking of the renderer is already watched")]
     AlreadyInstalled,
+    #[error(transparent)]
+    FrameEnd(#[from] frame_end::InstallError),
     #[error(transparent)]
     Patch(#[from] PatchError),
 }
@@ -76,6 +79,11 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     {
         return Err(InstallError::AlreadyInstalled);
     }
+    frame_end::listen(|_| {
+        if let Some(flow) = FLOW.get() {
+            flow.frame_end();
+        }
+    })?;
     let cave = Cave::reserve(image, jump::CAVE_LEN)?;
     cave.fill(&jump::cave([
         on_build as extern "system-unwind" fn(usize, usize, usize) -> usize as usize,
