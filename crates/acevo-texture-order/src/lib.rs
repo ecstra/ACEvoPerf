@@ -4,6 +4,7 @@
 //! asks of each pass get a rank of the mod's own, by what the graphics card
 //! reported, and the room already taken is counted out.
 
+mod hidden;
 mod needs;
 pub mod rule;
 
@@ -32,8 +33,11 @@ pub fn install() {
         order,
         took,
         unread,
+        hidden: hidden::is_hidden,
     }) {
-        Ok(()) => LOG.info("the textures on the screen get their room first"),
+        Ok(()) => LOG.info(
+            "the textures on the screen get their room first, and what nobody sees of the player's car gets its finest detail last",
+        ),
         Err(error) => LOG.warning(&format!(
             "{error}, so textures on the screen may stay blurry while others take their room"
         )),

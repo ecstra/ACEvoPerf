@@ -9,8 +9,8 @@ mod pass;
 mod stub;
 
 use std::slice;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use acevo_sys::game::{self, TextureOrder};
@@ -19,7 +19,7 @@ use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 use crate::process::read_pointer;
 
-use pass::Ask;
+use pass::{Ask, Hidden};
 pub use pass::{Asked, Pass, Sight};
 
 /// The most asks a pass is ordered for, far above what the game has.
@@ -40,6 +40,9 @@ pub struct Policy {
     /// Told of a pass that did not read as the mod knows it, which so keeps
     /// the game's own ranks.
     pub unread: fn(),
+    /// Told the path of each texture once, and answers whether nobody sees
+    /// it at its finest where it belongs to the player's own car.
+    pub hidden: fn(&str) -> bool,
 }
 
 struct Installed {
@@ -47,6 +50,8 @@ struct Installed {
     /// The rule the game sorts by.
     rule: usize,
     policy: Policy,
+    /// One pass runs at a time, so no pass waits for another here.
+    hidden: Mutex<Hidden>,
 }
 
 /// Set before any call reaches the mod.
@@ -101,6 +106,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         sort: unsafe { std::mem::transmute::<usize, Sort>(sort) },
         rule: image.address(order.rule).ok_or(PatchError::OutOfReach)?,
         policy,
+        hidden: Mutex::new(Hidden::new(policy.hidden)),
     };
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
@@ -161,7 +167,7 @@ unsafe extern "system-unwind" fn on_sort(
         })?;
         // SAFETY: the game's own list, whose start, end and count agree, which this thread alone holds until its pass has granted from it.
         let asks = unsafe { slice::from_raw_parts_mut(first, asks) };
-        Some(rank(streamer, asks, &installed.policy))
+        Some(rank(streamer, asks, installed))
     });
     HELD.store(held.unwrap_or(0), Ordering::Relaxed);
     // SAFETY: the game's own function with the arguments the game passed, the rule put back in its place.
@@ -169,9 +175,17 @@ unsafe extern "system-unwind" fn on_sort(
 }
 
 /// Ranks a pass's asks and answers the tiles its room goes without.
-fn rank(streamer: usize, asks: &mut [Ask], policy: &Policy) -> u32 {
+fn rank(streamer: usize, asks: &mut [Ask], installed: &Installed) -> u32 {
     let started = Instant::now();
-    let Some(pass) = pass::read(streamer, asks) else {
+    let policy = &installed.policy;
+    let pass = {
+        let mut hidden = installed
+            .hidden
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        pass::read(streamer, asks, &mut hidden)
+    };
+    let Some(pass) = pass else {
         (policy.unread)();
         return 0;
     };
@@ -221,11 +235,13 @@ mod tests {
             order: |pass| (0..).take(pass.asks.len()).collect(),
             took: |_| (),
             unread: || UNREAD.store(true, Ordering::SeqCst),
+            hidden: |_| false,
         };
         let installed = Installed {
             sort,
             rule: RULE,
             policy,
+            hidden: Mutex::new(Hidden::new(policy.hidden)),
         };
         assert!(INSTALLED.set(installed).is_ok());
 

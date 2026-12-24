@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, build-specs/BUILD-025-textures-on-the-screen-get-their-room-first.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/hidden-car-detail-gives-way
 born: 2026-12-24
 ---
@@ -21,13 +21,12 @@ The player's own car holds 468 MB of the 950 MB the texture streamer has to shar
 
 | Kind | How it is told, by the texture's path | Held now |
 |---|---|---|
-| The driver and what he wears | `content\characters\` | 159 MB |
-| Dirt and damage | `\damage_dirt\` | 77 MB |
-| Alcantara and noise patterns | `\alcantara\`, `\noise\` | 97 MB with a few other cloths |
+| The driver and what he wears | under `content\characters\` | 159 MB |
+| Dirt and damage, but for the glass and the windshield | `\damage_dirt\` under `content\cars\` | about 50 MB |
+| Alcantara and noise patterns | `\textures\alcantara\`, `\textures\noise\` under `content\cars\` | 97 MB with a few other cloths |
 
 - Up to 1,024 texels all of it keeps the place it has, so nothing of the car gets coarser than that for it.
 - Where there is room for everything, all of it loads at its finest as before.
-- The summary at exit says how much room these levels held on average.
 
 ## Edge cases
 
@@ -75,14 +74,20 @@ The player's own car holds 468 MB of the 950 MB the texture streamer has to shar
 - A drive on the road between the two roundabouts and to the Ringwerk, held against `ground-after-20261224` by place. The car's paint looks the same, more of the world is sharp, the frame rate is the same and no more pixels are short.
 - By eye the driver from outside, the gloves and the wheel from inside, and the car after a crash.
 
+## Changes
+
+- 2026-12-24, 21:35, the owner's word. "and what about car dirt, dust, etc...? build fuill and i can run the replay." The dirt on the windows and the windshield lies in the same folders and one looks through it all the time, so glass is left out. As built the car goes from 467 to 298 MB on the drive of 18:30 and from 468 to 390 MB on the one of 21:11, `logs/tools/car_orders_built.py`. Unreported textures at 1,024 texels or more go from 5 to 26 of 100 and from 25 to 39.
+- The line of the summary was dropped. The streamer's asks do not carry what a texture holds, and the recorder of a development build already writes every texture down.
+- The proof gets a shorter replay, the owner's idea. "Perhaps I run the game and record a shorter version of eifel (rouindabout) than the 5m version?" Two passes of it with the version before and one with this one.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The path of a texture in the pass, and the kinds, with their tests | | agent | pending |
-| 3 | The places, with their tests | | agent | pending |
-| 4 | The docs | | agent | pending |
-| 5 | The gates green | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The path of a texture in the pass, and the kinds, with their tests | | agent | done |
+| 3 | The places, with their tests | | agent | done |
+| 4 | The docs | | agent | done |
+| 5 | The gates green | | agent | done |
 | 6 | The owner's drive | | agent | pending |
 

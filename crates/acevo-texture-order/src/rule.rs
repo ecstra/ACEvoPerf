@@ -1,6 +1,6 @@
 //! In which order the texture streamer serves what its textures ask for.
-//! Each ask falls into one of twelve places, by what the graphics card said
-//! of its texture and by how fine the level is.
+//! Each ask falls into one of thirteen places, by what the graphics card
+//! said of its texture and by how fine the level is.
 
 use std::time::Duration;
 
@@ -39,6 +39,9 @@ pub enum Place {
     /// What the card showed a moment ago, up to the detail it needed.
     Lately,
     UnreportedMiddling,
+    /// What nobody sees of the car at its finest, the driver's suit and the
+    /// like (BUILD-029).
+    OwnCarHidden,
     Unreported,
     /// What it showed longer ago, up to the detail it needed.
     LongAgo,
@@ -47,7 +50,7 @@ pub enum Place {
 }
 
 /// How many ranks there are for each place.
-const SPAN: u16 = u16::MAX / 12;
+const SPAN: u16 = u16::MAX / 13;
 
 pub fn place(asked: &Asked) -> Place {
     if asked.level == 0 {
@@ -60,7 +63,12 @@ pub fn place(asked: &Asked) -> Place {
         _ => rest,
     };
     if asked.class == OWN_CAR {
-        return by_texels(Place::OwnCarLittle, Place::OwnCarMiddling, Place::OwnCar);
+        let rest = if asked.hidden {
+            Place::OwnCarHidden
+        } else {
+            Place::OwnCar
+        };
+        return by_texels(Place::OwnCarLittle, Place::OwnCarMiddling, rest);
     }
     let level = u32::from(asked.level);
     match asked.sight {
@@ -139,9 +147,11 @@ pub fn rank(asked: &Asked) -> u16 {
         | Place::UnreportedLittle
         | Place::Nearer
         | Place::Lately => coarser_first(asked),
-        Place::OwnCar | Place::UnreportedMiddling | Place::Unreported | Place::TooFine => {
-            share(asked.rank, SPAN)
-        }
+        Place::OwnCar
+        | Place::UnreportedMiddling
+        | Place::OwnCarHidden
+        | Place::Unreported
+        | Place::TooFine => share(asked.rank, SPAN),
         Place::LongAgo => latest_first(asked.sight),
     };
     (Place::TooFine as u16 - place as u16) * SPAN + within
@@ -267,6 +277,7 @@ mod tests {
         level: 1,
         loaded: 0,
         rank: 34_850,
+        hidden: false,
     };
 
     /// The card's word for needing the level of this many texels of a
@@ -316,6 +327,55 @@ mod tests {
         ];
         for (asked, expected) in cases {
             assert_eq!(place(&asked), expected, "{asked:?}");
+        }
+    }
+
+    #[test]
+    fn what_nobody_sees_of_the_car_gives_way_above_1024_texels() {
+        let suit = Asked {
+            class: 0,
+            hidden: true,
+            ..ROAD
+        };
+        for (asked, expected) in [
+            (at(0, suit), Place::Coarsest),
+            (at(1, suit), Place::OwnCarLittle),
+            (at(2, suit), Place::OwnCarMiddling),
+            (at(3, suit), Place::OwnCarHidden),
+            (at(4, suit), Place::OwnCarHidden),
+            // the same folders on another car, in the traffic or at the road
+            (at(3, Asked { class: 6, ..suit }), Place::Unreported),
+        ] {
+            assert_eq!(place(&asked), expected, "{asked:?}");
+        }
+    }
+
+    #[test]
+    fn it_comes_after_the_world_at_1024_texels_and_before_the_world_at_more() {
+        let detail = needs(1024);
+        let least_and_most = |asked: Asked| [0, u16::MAX].map(|rank| Asked { rank, ..asked });
+        let suit = Asked {
+            class: 0,
+            hidden: true,
+            ..ROAD
+        };
+        let paint = Asked { class: 0, ..ROAD };
+        let lately = Asked {
+            sight: Sight::Before { detail, frames: 60 },
+            ..ROAD
+        };
+        let [suit_least, suit_most] = [3, 4].map(|level| least_and_most(at(level, suit)));
+        for before in [at(4, paint), at(2, lately), at(2, ROAD)] {
+            for [before, suit] in [
+                [least_and_most(before)[0], suit_least[1]],
+                [least_and_most(before)[0], suit_most[1]],
+            ] {
+                assert!(rank(&before) > rank(&suit), "{before:?} {suit:?}");
+            }
+        }
+        for after in least_and_most(at(3, ROAD)) {
+            assert!(rank(&suit_least[0]) >= rank(&after), "{after:?}");
+            assert!(rank(&suit_most[0]) >= rank(&after), "{after:?}");
         }
     }
 
@@ -509,6 +569,7 @@ mod tests {
                                     level: u8::try_from(level).unwrap(),
                                     loaded: i32::try_from(loaded).unwrap(),
                                     rank: u16::try_from(15_000 + more - 300 * level).unwrap(),
+                                    hidden: class == 0 && side == 4096,
                                 })
                             })
                             .collect();

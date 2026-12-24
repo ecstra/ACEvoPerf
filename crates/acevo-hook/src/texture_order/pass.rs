@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use acevo_sys::game::layout;
 
-use crate::pools::textures::{count, field, records, word};
+use crate::pools::textures::{count, field, path, records, word};
 use crate::process::{read_counts, read_memory, read_pointer};
 
 /// The most textures the card's sights are read for, far above what the
@@ -63,6 +63,8 @@ pub struct Asked {
     /// The game's own rank.
     pub rank: u16,
     pub sight: Sight,
+    /// What the feature said of the texture's path.
+    pub hidden: bool,
 }
 
 /// Everything a pass is asked for.
@@ -74,13 +76,43 @@ pub struct Pass {
     pub held: u32,
 }
 
+/// What the feature said of each texture's path, by the texture's key. That
+/// is the hash of the path, so a word once given holds for the session.
+pub(super) struct Hidden {
+    ask: fn(&str) -> bool,
+    said: HashMap<u64, bool>,
+}
+
+impl Hidden {
+    pub(super) fn new(ask: fn(&str) -> bool) -> Hidden {
+        Hidden {
+            ask,
+            said: HashMap::new(),
+        }
+    }
+
+    /// The feature's word on the texture with this key, whose object reads
+    /// as `texture`. One whose path cannot be read hides nothing.
+    fn of(&mut self, key: u64, texture: &[u8]) -> bool {
+        if let Some(&said) = self.said.get(&key) {
+            return said;
+        }
+        let Some(path) = path(texture) else {
+            return false;
+        };
+        let said = (self.ask)(&path);
+        self.said.insert(key, said);
+        said
+    }
+}
+
 /// Reads the pass the streamer at `streamer` is about to sort, or nothing
 /// where any of it does not read as the mod knows it.
-pub(super) fn read(streamer: usize, asks: &[Ask]) -> Option<Pass> {
+pub(super) fn read(streamer: usize, asks: &[Ask], hidden: &mut Hidden) -> Option<Pass> {
     let sights = Sights::read(streamer)?;
     let textures: HashMap<u64, Texture> = records(streamer)?
         .iter()
-        .map(|record| Texture::read(record, &sights))
+        .map(|record| Texture::read(record, &sights, hidden))
         .collect::<Option<_>>()?;
     let asked: HashSet<u64> = asks.iter().map(|ask| ask.texture).collect();
     let held = textures
@@ -122,7 +154,7 @@ struct Texture {
 
 impl Texture {
     /// The texture of one of the streamer's records, by its key.
-    fn read(record: &[u8], sights: &Sights) -> Option<(u64, Texture)> {
+    fn read(record: &[u8], sights: &Sights, hidden: &mut Hidden) -> Option<(u64, Texture)> {
         let mut bytes = [0; layout::TEXTURE_BYTES];
         if !read_memory(word(record, layout::RECORD_TEXTURE)?, &mut bytes) {
             return None;
@@ -142,6 +174,7 @@ impl Texture {
                 class: *record.get(layout::RECORD_CLASS)?,
                 rank: 0,
                 sight: sights.of(count(&bytes, layout::TEXTURE_NUMBER)?),
+                hidden: hidden.of(key, &bytes),
             },
             tiles: count(&bytes, layout::TEXTURE_TILES_PENDING)?
                 .saturating_add(count(&bytes, layout::TEXTURE_TILES)?),
@@ -201,6 +234,8 @@ impl Sights {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use std::cell::RefCell;
+
     use super::*;
 
     pub(in crate::texture_order) fn put<const N: usize>(
@@ -241,7 +276,8 @@ pub(super) mod tests {
     pub(in crate::texture_order) struct Game {
         pub(in crate::texture_order) streamer: Vec<u8>,
         feedback: Vec<u8>,
-        _kept: Vec<Vec<u8>>,
+        /// The textures first, by their numbers, and all else behind them.
+        kept: Vec<Vec<u8>>,
     }
 
     /// A texture's sides, levels, tiles waited for, tiles held, class and
@@ -324,13 +360,30 @@ pub(super) mod tests {
             Game {
                 streamer,
                 feedback,
-                _kept: kept,
+                kept,
             }
         }
 
         fn read(&self, asks: &[Ask]) -> Option<Pass> {
             read(self.streamer.as_ptr().addr(), asks)
         }
+
+        /// Gives the texture of this number a path, as the game keeps it.
+        fn name(&mut self, number: usize, path: &str) {
+            let units: Vec<u8> = path.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            let length = u64::try_from(units.len() / 2).unwrap();
+            let texture = &mut self.kept[number];
+            put(texture, layout::TEXTURE_PATH, address(&units));
+            for at in [16, 24] {
+                put(texture, layout::TEXTURE_PATH + at, length.to_le_bytes());
+            }
+            self.kept.push(units);
+        }
+    }
+
+    /// A pass read by a feature that hides nothing.
+    fn read(streamer: usize, asks: &[Ask]) -> Option<Pass> {
+        super::read(streamer, asks, &mut Hidden::new(|_| false))
     }
 
     pub(in crate::texture_order) const ROAD: Made = ([4096, 2048], 5, [0, 4], 6, 1);
@@ -365,6 +418,7 @@ pub(super) mod tests {
             class: 6,
             rank,
             sight,
+            hidden: false,
         };
         let car = Asked {
             texture: 0xA1,
@@ -376,6 +430,7 @@ pub(super) mod tests {
             class: 0,
             rank: 58_000,
             sight: Sight::Never,
+            hidden: false,
         };
         let before = Sight::Before {
             detail: 23,
@@ -395,6 +450,58 @@ pub(super) mod tests {
                 held: 0,
             })
         );
+    }
+
+    #[test]
+    fn the_feature_hears_each_path_once_and_its_word_stays_with_the_texture() {
+        thread_local! {
+            static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+        }
+        let mut game = Game::new(&[CAR, ROAD, CAR], &[NEVER; 3], &[u32::MAX; 3]);
+        game.name(0, r"content\characters\2_suits\suit_2.texture");
+        game.name(1, r"content\roads\tarmac_ä.texture");
+        // the third has a path the game never set
+        let mut hidden = Hidden::new(|path| {
+            HEARD.with_borrow_mut(|heard| heard.push(path.to_owned()));
+            path.contains("characters")
+        });
+        let asks = [ask(0xA0, 9, 0), ask(0xA1, 9, 0), ask(0xA2, 9, 0)];
+        for _ in 0..3 {
+            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut hidden).unwrap();
+            let said: Vec<bool> = pass.asks.iter().map(|asked| asked.hidden).collect();
+            assert_eq!(said, [true, false, false]);
+        }
+        let mut heard = HEARD.with_borrow_mut(std::mem::take);
+        heard.sort_unstable();
+        assert_eq!(
+            heard,
+            [
+                "",
+                r"content\characters\2_suits\suit_2.texture",
+                r"content\roads\tarmac_ä.texture"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_path_that_cannot_be_read_hides_nothing_and_is_read_again() {
+        let mut game = Game::new(&[CAR], &[NEVER], &[u32::MAX]);
+        game.name(0, r"content\characters\2_suits\suit_2.texture");
+        let good = game.kept[0].clone();
+        put(
+            &mut game.kept[0],
+            layout::TEXTURE_PATH,
+            0x10_u64.to_le_bytes(),
+        );
+        let mut hidden = Hidden::new(|_| true);
+        let mut said = |game: &Game| {
+            let asks = [ask(0xA0, 9, 0)];
+            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut hidden);
+            pass.unwrap().asks[0].hidden
+        };
+        assert!(!said(&game));
+        game.kept[0].copy_from_slice(&good);
+        assert!(said(&game));
     }
 
     #[test]
