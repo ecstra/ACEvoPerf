@@ -47,7 +47,11 @@ The owner drives once. After that every version of the mod is played the same dr
 - A replay ran at 77.5 fps where its drive ran at 66.4, so passes are held against passes and never against a drive.
 - The drive is the owner's of 2026-12-24, five minutes over many roads, in session `entries-3-drive-20261224`.
 - **The weakest point** is that clouds and wind move by themselves. The two passes of one version measure how much that is. If it hides what matters, pausing the replay for each picture is the next thing to try, which the game can do.
-- Still open is where the finished picture is taken from, the picture the game hands to Windows or its own screenshot. It is the first step, and it is settled by which one costs the game no change.
+- **Where the picture is taken from**, settled on 2026-12-24 from the 0.10.2 exe. The testbench copies the picture itself, in the game's own end of a frame, `0x1F1CB80`, at the call before the one that hands the picture to Windows. Every list of the frame is on its way to the card by then and the picture is whole and in one known state, so a short list of the testbench's own on the same queue copies it to memory the processor reads. Nothing is copied in a frame that takes no picture.
+  - The game has no screenshot of its own. Its one copy of a finished picture belongs to the maker of the car thumbnails, which changes the light for it.
+  - Windows can capture the window from outside, but that adds overlays and its own timing, needs far more code and is not there under Proton.
+- **Both passes stand at the same moment for each picture.** The replay moves by the frame's time multiplied by its speed, `0x1338EC0`, so the testbench sets the speed. It leaves the replay at its own pace and has the last half second before each picture go in steps of a sixtieth, which end on the picture's moment. A jump to the moment would load the world anew. Without it the car alone would stand up to a metre further in one pass than in the other.
+- **The camera** is the object at `+0x910` of the scene the platform object belongs to, its field of view at `+0x28` and its matrix at `+0x2C`. The hook the save key uses reaches it, so nothing new is hooked for it.
 
 ## Proof
 
@@ -57,13 +61,16 @@ The owner drives once. After that every version of the mod is played the same dr
 
 ## Changes
 
-None yet.
+- 2026-12-24, one key press plays the replay twice, once for the speed and once more for the pictures, with a sound after each. The owner starts it once and can walk away, and the pictures still cost the speed nothing. The same keys stop it.
+- 2026-12-24, the replay stands still at its start while the world loads, in place of playing on and being set back.
+- 2026-12-24, the pictures are 2 s apart with no switch for another distance, since nothing asks for one yet.
+- 2026-12-24, each pass has a folder of its own in the launch's session folder, so the two passes of one version can come from one launch. The tool takes the second pass of the old version as `--again`.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Where the finished picture is taken from, read from the game | | agent | pending |
+| 1 | Where the finished picture is taken from, read from the game | | agent | done |
 | 2 | The tests of the comparison | | agent | pending |
 | 3 | The pass, with the replay's time and camera for each frame | | agent | pending |
 | 4 | The pictures | | agent | pending |
