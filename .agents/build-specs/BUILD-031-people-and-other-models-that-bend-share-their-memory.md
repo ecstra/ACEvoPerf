@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [build-specs/BUILD-027-small-model-pieces-share-their-memory.md, docs/systems/directstorage-and-video-memory.md, todos/TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/people-share-their-memory
 born: 2026-12-24
 ---
@@ -21,13 +21,13 @@ It makes nothing sharper by itself. While driving the card had 845 MB or more to
 
 - **The meshes.** A vertex, skinning or shadow buffer of a model that bends, up to 256 KB, gets a place in a block of 4 MB as in BUILD-027. The blocks of these carry the same mark their pieces had, and no other piece lies in them.
 - **The skeletons.** Each bending model on the map keeps two buffers of 16,384 bytes, room for 256 bones, for this frame and the last. Each gets a place in such a block too, where it takes a slot of 64 KB today.
-- The game works with a skeleton at five more places, and the mod adds the place inside the block at each. The making at `0x1E942CE`, the two views for reading and writing as it is made, `0x1E943D1` and `0x1E943A5`, the same two after each copy, `0x1EAC21B` and `0x1EAC1EF`, and the copy itself, `0x1EAC0DA`.
-- The log line of BUILD-027 and its summary count these pieces too.
+- The making of a skeleton, `0x1E942CE`, gives a place in a block. The game reads, writes and fills a skeleton through three functions of its own, the view for reading `0x207A360`, the one for writing `0x207B3A0` and the copy `0x2078260`, and the mod adds the place inside the block in each.
+- One log line says that the skeletons share, or why not. The summary of BUILD-027 counts these pieces too.
 
 ## Edge cases
 
 - Two skeletons of one block copied in one frame. The game sets the state of the buffer before each copy and back after it, one after the other in one list, so the block goes through the same states one copy at a time. All 75 of the captured frame lie in one list.
-- A skeleton read on the card's second queue while another of its block is copied. Which queue reads them has to be read before the code is written, and the skeletons stay as they are if it is not the first.
+- A skeleton read on the card's second queue while another of its block is copied. It does not happen. Everything of a frame runs on one queue, and the second one only gets the changes of state around DirectStorage's loads, which leave skeletons out, `0x21AEF86`.
 - A mesh the card does write to, of which none was seen. The mark stays on its block, so writing stays allowed.
 - The player's own car. Its parts are larger than 256 KB, or few, and nothing changes for most of them.
 - A graphics change, no memory for a block, many threads and many pieces freed at once. As in BUILD-027, whose places these use.
@@ -57,7 +57,8 @@ It makes nothing sharper by itself. While driving the card had 845 MB or more to
 - Making a skeleton only while its model is in sight was weighed. It would save as much, and the game's code for these models expects both buffers to stay.
 - Buffers of their own instead of places in the game's pool, and Direct3D's tight alignment, were weighed in BUILD-027 and lose here for the same reasons, the time each takes to make and the cards that do not know it.
 - Doing the texture pool first was weighed. It is what makes this room visible, and it is also the riskiest step left. With about 90 percent of the budget as the limit the pool could grow by some 360 MB today and by some 520 with this.
-- **The weakest point** is the skeletons' state, which now belongs to a whole block. It holds as long as all copies and reads lie on one queue, and that is the first thing to read.
+- **The weakest point** is the skeletons' state, which now belongs to a whole block. It holds as long as all copies and reads lie on one queue. That was read first, from the queues a session of 2026-12-24 recorded and the code that hands lists to the second one.
+- The meshes' loads change the state of a buffer too, on the second queue and for each piece, BUILD-027's among them. So a block may be named more than once in one change. Direct3D's own rules frown on that, and they do on the game's change as it stands, since a buffer is back in the common state by then. A buffer has no layout, so to the card each is only a wait. The launches of BUILD-027 ran with it.
 
 ## Proof
 
@@ -72,11 +73,11 @@ It makes nothing sharper by itself. While driving the card had 845 MB or more to
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The queue that reads the skeletons, and the places with their bytes | | agent | pending |
-| 3 | The meshes in blocks of their own mark, tests first | | agent | pending |
-| 4 | The skeletons, their views and their copy, tests first | | agent | pending |
-| 5 | The docs | | agent | pending |
-| 6 | The gates green | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The queue that reads the skeletons, and the places with their bytes | | agent | done |
+| 3 | The meshes in blocks of their own mark, tests first | | agent | done |
+| 4 | The skeletons, their views and their copy, tests first | | agent | done |
+| 5 | The docs | | agent | done |
+| 6 | The gates green | | agent | done |
 | 7 | The owner's passes and drive | | agent | pending |
 

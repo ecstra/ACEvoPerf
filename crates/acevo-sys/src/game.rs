@@ -79,6 +79,9 @@ pub struct Build {
     /// Where a world begins to load, and how the game empties its store of
     /// car pictures.
     pub car_pictures: Option<CarPictures>,
+
+    /// The skeletons of models that bend.
+    pub skeletons: Option<Skeletons>,
 }
 
 /// The start of every load of a world and the game's own emptying of the
@@ -116,6 +119,41 @@ pub struct CarPictures {
     /// Setting the count of the emptied store to none, `mov [rsi+..],rdi`.
     pub count: usize,
     pub count_bytes: [u8; 7],
+}
+
+/// A run of the game's code of which a few instructions, whole ones, give
+/// way to a call.
+pub struct CodeSpot {
+    /// Where the run of bytes starts.
+    pub run: usize,
+    pub bytes: &'static [u8],
+    /// Where the instructions start in the run, and how many bytes they are.
+    pub at: usize,
+    pub len: usize,
+}
+
+/// The two buffers with the bones of a model that bends, one for each of
+/// two frames, and the three functions they go through.
+pub struct Skeletons {
+    /// Asking for one, with the bytes of a bone into `r9` and how many bones
+    /// there is room for into `r8`.
+    pub ask: CallSpot,
+    /// Before that, its kind, `mov dword ptr [rbp-..],kind`.
+    pub kind: usize,
+    pub kind_bytes: [u8; 7],
+    /// The making of a buffer the card may write to, for this and others of
+    /// its sort, with the flags and the heap's type onto the stack.
+    pub make: CallSpot,
+    /// Filling a view for reading, with the card's holder in `rbx`, the
+    /// buffer's object in `rdi` and the bytes of an element in `eax`, up to
+    /// `mov rcx,[rbx+18h]`, `mov [rsp+3Ch],eax`.
+    pub read_view: CodeSpot,
+    /// Filling a view for writing, with the buffer's object in `rdi`, up to
+    /// `mov eax,[rsp+0A0h]`, `mov [rsp+44h],eax`.
+    pub write_view: CodeSpot,
+    /// Copying into a buffer, with its object in `r11`, up to
+    /// `mov r8,[rsp+60h]`, where in it the copy goes.
+    pub copy: CodeSpot,
 }
 
 /// The step of the menus, the HUD and the car's displays once a frame, and
@@ -533,6 +571,7 @@ pub const V0_10_1: Build = Build {
     model_pieces: None,
     menu_pictures: None,
     car_pictures: None,
+    skeletons: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1126,6 +1165,117 @@ pub const V0_10_2: Build = Build {
         count: 0xE7_230C,
         count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
     }),
+    skeletons: Some(Skeletons {
+        ask: CallSpot {
+            run: 0x20E_CC04,
+            bytes: &[
+                0x41, 0xB9, 0x40, 0x00, 0x00, 0x00, // mov r9d,40h
+                0x41, 0xB8, 0x00, 0x01, 0x00, 0x00, // mov r8d,100h
+                0x48, 0x8B, 0x17, // mov rdx,[rdi]
+                0x49, 0x8B, 0xCC, // mov rcx,r12
+                0xC5, 0xF8, 0x77, // vzeroupper
+                0xE8, 0x7C, 0x7F, 0xFD, 0xFD, // call
+            ],
+            call_at: 21,
+            thunk: 0xC_4B9A,
+        },
+        kind: 0x20E_CBE0,
+        kind_bytes: [0xC7, 0x45, 0xEF, 0x2F, 0x00, 0x00, 0x00],
+        make: CallSpot {
+            run: 0x1E9_42B8,
+            bytes: &[
+                0x89, 0x44, 0x24, 0x30, // mov [rsp+30h],eax
+                0xC7, 0x44, 0x24, 0x28, 0x04, 0x00, 0x00, 0x00, // mov dword ptr [rsp+28h],4
+                0x48, 0x8D, 0x44, 0x24, 0x68, // lea rax,[rsp+68h]
+                0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+                0xE8, 0x8C, 0xD0, 0x27, 0xFE, // call
+            ],
+            call_at: 22,
+            thunk: 0x11_135F,
+        },
+        read_view: CodeSpot {
+            run: 0x207_A360,
+            bytes: &[
+                0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+                0x57, // push rdi
+                0x48, 0x83, 0xEC, 0x50, // sub rsp,50h
+                0x48, 0x8B, 0xDA, // mov rbx,rdx
+                0x49, 0x8B, 0xF9, // mov rdi,r9
+                0x48, 0x8D, 0x54, 0x24, 0x68, // lea rdx,[rsp+68h]
+                0xE8, 0xF7, 0xAD, 0x0E, 0xFE, // call
+                0x8B, 0x8C, 0x24, 0x80, 0x00, 0x00, 0x00, // mov ecx,[rsp+80h]
+                0x33, 0xC0, // xor eax,eax
+                0xC5, 0xF9, 0xEF, 0xC0, // vpxor xmm0,xmm0,xmm0
+                0xC5, 0xFC, 0x11, 0x44, 0x24, 0x20, // vmovups [rsp+20h],ymm0
+                0xC7, 0x44, 0x24, 0x24, 0x01, 0x00, 0x00, 0x00, // mov dword ptr [rsp+24h],1
+                0x48, 0x89, 0x44, 0x24, 0x40, // mov [rsp+40h],rax
+                0xC5, 0xF8, 0x77, // vzeroupper
+                0xE8, 0xA9, 0xAA, 0x14, 0xFE, // call
+                0x4C, 0x8B, 0x4C, 0x24, 0x68, // mov r9,[rsp+68h]
+                0x4C, 0x8D, 0x44, 0x24, 0x20, // lea r8,[rsp+20h]
+                0x48, 0x8B, 0x57, 0x10, // mov rdx,[rdi+10h]
+                0x33, 0xC9, // xor ecx,ecx
+                0x39, 0x8C, 0x24, 0x98, 0x00, 0x00, 0x00, // cmp [rsp+98h],ecx
+                0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
+                0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],eax
+                0x0F, 0x95, 0xC1, // setne cl
+                0x8B, 0x84, 0x24, 0x90, 0x00, 0x00, 0x00, // mov eax,[rsp+90h]
+                0x89, 0x4C, 0x24, 0x40, // mov [rsp+40h],ecx
+                0x48, 0x8B, 0x4B, 0x18, // mov rcx,[rbx+18h]
+                0x89, 0x44, 0x24, 0x3C, // mov [rsp+3Ch],eax
+            ],
+            at: 112,
+            len: 8,
+        },
+        write_view: CodeSpot {
+            run: 0x207_B3A0,
+            bytes: &[
+                0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+                0x57, // push rdi
+                0x48, 0x83, 0xEC, 0x60, // sub rsp,60h
+                0x48, 0x8B, 0xDA, // mov rbx,rdx
+                0x49, 0x8B, 0xF9, // mov rdi,r9
+                0x48, 0x8D, 0x54, 0x24, 0x78, // lea rdx,[rsp+78h]
+                0xE8, 0xB7, 0x9D, 0x0E, 0xFE, // call
+                0x8B, 0x8C, 0x24, 0x90, 0x00, 0x00, 0x00, // mov ecx,[rsp+90h]
+                0x33, 0xC0, // xor eax,eax
+                0xC5, 0xF9, 0xEF, 0xC0, // vpxor xmm0,xmm0,xmm0
+                0xC5, 0xFC, 0x11, 0x44, 0x24, 0x30, // vmovups [rsp+30h],ymm0
+                0xC7, 0x44, 0x24, 0x34, 0x01, 0x00, 0x00, 0x00, // mov dword ptr [rsp+34h],1
+                0x48, 0x89, 0x44, 0x24, 0x50, // mov [rsp+50h],rax
+                0xC5, 0xF8, 0x77, // vzeroupper
+                0xE8, 0x69, 0x9A, 0x14, 0xFE, // call
+                0x48, 0x8B, 0x4B, 0x18, // mov rcx,[rbx+18h]
+                0x4C, 0x8D, 0x4C, 0x24, 0x30, // lea r9,[rsp+30h]
+                0x48, 0x8B, 0x57, 0x10, // mov rdx,[rdi+10h]
+                0x89, 0x44, 0x24, 0x30, // mov [rsp+30h],eax
+                0x8B, 0x84, 0x24, 0x98, 0x00, 0x00, 0x00, // mov eax,[rsp+98h]
+                0x89, 0x44, 0x24, 0x40, // mov [rsp+40h],eax
+                0x8B, 0x84, 0x24, 0xA0, 0x00, 0x00, 0x00, // mov eax,[rsp+0A0h]
+                0x89, 0x44, 0x24, 0x44, // mov [rsp+44h],eax
+            ],
+            at: 94,
+            len: 11,
+        },
+        copy: CodeSpot {
+            run: 0x207_8260,
+            bytes: &[
+                0x48, 0x83, 0xEC, 0x38, // sub rsp,38h
+                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
+                0x4D, 0x8B, 0xD9, // mov r11,r9
+                0x4C, 0x8B, 0x4A, 0x10, // mov r9,[rdx+10h]
+                0x48, 0x8B, 0x01, // mov rax,[rcx]
+                0x49, 0x8B, 0x53, 0x10, // mov rdx,[r11+10h]
+                0x4C, 0x8B, 0x50, 0x78, // mov r10,[rax+78h]
+                0x48, 0x8B, 0x44, 0x24, 0x68, // mov rax,[rsp+68h]
+                0x48, 0x89, 0x44, 0x24, 0x28, // mov [rsp+28h],rax
+                0x4C, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],r8
+                0x4C, 0x8B, 0x44, 0x24, 0x60, // mov r8,[rsp+60h]
+            ],
+            at: 41,
+            len: 5,
+        },
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -1420,6 +1570,11 @@ pub mod layout {
     /// In the interface object, how many pictures the game's store has, one
     /// for each car model since the car selection was opened.
     pub const CAR_PICTURES: usize = 0x588;
+
+    /// What a skeleton is made as, room for 256 bones of 64 bytes, and the
+    /// kind the game counts it as. Its state as it is made is 0.
+    pub const SKELETON_BYTES: u64 = 0x4000;
+    pub const SKELETON_KIND: u32 = 0x2F;
 }
 
 #[cfg(test)]
@@ -1852,6 +2007,42 @@ mod tests {
             assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
             assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
             assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
+        }
+    }
+
+    #[test]
+    fn the_bytes_around_the_skeletons_name_their_size_and_what_is_replaced() {
+        let skeletons: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.skeletons.as_ref())
+            .collect();
+        assert_eq!(skeletons.len(), 1);
+        for skeletons in skeletons {
+            for spot in [&skeletons.ask, &skeletons.make] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            let ask = skeletons.ask.bytes;
+            let bytes = displacement(ask, 2) * displacement(ask, 8);
+            assert_eq!(u64::try_from(bytes).unwrap(), layout::SKELETON_BYTES);
+            let kind = displacement(&skeletons.kind_bytes, 3);
+            assert_eq!(u32::try_from(kind).unwrap(), layout::SKELETON_KIND);
+            // the instructions that give way are the last ones of each run
+            for (spot, own) in [
+                (
+                    &skeletons.read_view,
+                    &[0x48, 0x8B, 0x4B, 0x18, 0x89, 0x44, 0x24, 0x3C][..],
+                ),
+                (
+                    &skeletons.write_view,
+                    &[
+                        0x8B, 0x84, 0x24, 0xA0, 0x00, 0x00, 0x00, 0x89, 0x44, 0x24, 0x44,
+                    ],
+                ),
+                (&skeletons.copy, &[0x4C, 0x8B, 0x44, 0x24, 0x60]),
+            ] {
+                assert_eq!(&spot.bytes[spot.at..], own, "at {:#X}", spot.run);
+                assert_eq!(spot.len, own.len(), "at {:#X}", spot.run);
+            }
         }
     }
 

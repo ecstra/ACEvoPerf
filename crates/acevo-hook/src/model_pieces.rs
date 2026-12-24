@@ -8,7 +8,12 @@
 //! and its place. The game asks for that address, tells its loads where the
 //! data goes and frees the object in one function or two each, and there the
 //! mod answers for a piece. Any other use of the object goes on as before.
+//!
+//! The two skeletons of a model that bends are buffers of the same sort. The
+//! game reads one through a view and fills it with a copy, each in one
+//! function, and there the mod adds the skeleton's place.
 
+mod skeleton_stub;
 mod stub;
 
 use std::ffi::c_void;
@@ -17,7 +22,7 @@ use std::ptr::{self, NonNull};
 use std::sync::OnceLock;
 
 use acevo_sys::d3d12::ID3d12ResourceVtbl;
-use acevo_sys::game::{self, ModelPieces, layout};
+use acevo_sys::game::{self, CodeSpot, ModelPieces, layout};
 
 use crate::gpu_timer::com::{Owned, vtbl};
 use crate::guard::guard;
@@ -25,6 +30,10 @@ use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 
 /// The flags of a buffer the card only reads.
 const ONLY_READ: u32 = 0;
+
+/// The flags of one it may write to,
+/// `D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS`.
+const MAY_WRITE: u32 = 4;
 
 /// The heap an object names before it has memory of its own, which the game
 /// counts nothing for.
@@ -77,6 +86,9 @@ type Delete = unsafe extern "system-unwind" fn(buffer: *mut Buffer, bytes: usize
 pub struct Home {
     pub renderer: usize,
     pub kind: u32,
+    /// Whether the card may write to them, which the game marks in the
+    /// models that bend. A block takes the mark over from its pieces.
+    pub written: bool,
 }
 
 /// A buffer the game made for pieces to share.
@@ -137,6 +149,17 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
+/// What the game makes each of a bending model's two skeletons as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Skeleton {
+    bytes: u64,
+    state: u32,
+    kind: u32,
+}
+
+/// Set once every place that uses a skeleton knows one that shares.
+static SKELETON: OnceLock<Skeleton> = OnceLock::new();
+
 /// Why the pieces are left as the game has them.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
@@ -150,6 +173,8 @@ pub enum InstallError {
     NotOnThisBuild(&'static str),
     #[error("the models' pieces are already shared")]
     AlreadyInstalled,
+    #[error("the models' pieces do not share")]
+    PiecesFirst,
     #[error(transparent)]
     Patch(#[from] PatchError),
 }
@@ -272,6 +297,81 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
+/// Has the skeletons of bending models share too, once `install` has the
+/// pieces of models do so.
+pub fn share_skeletons() -> Result<(), InstallError> {
+    if SKELETON.get().is_some() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    if INSTALLED.get().is_none() {
+        return Err(InstallError::PiecesFirst);
+    }
+    let image = Image::main().ok_or(InstallError::NoImage)?;
+    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
+    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
+    let places = build
+        .skeletons
+        .as_ref()
+        .ok_or(InstallError::NotOnThisBuild(build.name))?;
+    let spots = [&places.read_view, &places.write_view, &places.copy];
+    let [read_view, write_view, copy] = spots;
+    image.check(&[
+        (places.ask.run, places.ask.bytes),
+        (places.kind, &places.kind_bytes),
+        (places.make.run, places.make.bytes),
+        (read_view.run, read_view.bytes),
+        (write_view.run, write_view.bytes),
+        (copy.run, copy.bytes),
+    ])?;
+    // the making goes last, so no skeleton shares before its views and copies know it
+    call_instead(image, read_view, &skeleton_stub::read_view())?;
+    call_instead(image, write_view, &skeleton_stub::write_view())?;
+    call_instead(image, copy, &skeleton_stub::copy())?;
+    let shape = Skeleton {
+        bytes: layout::SKELETON_BYTES,
+        state: 0,
+        kind: layout::SKELETON_KIND,
+    };
+    if SKELETON.set(shape).is_err() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    let ours: Make = on_make_skeleton;
+    let make = cave(image, &code::jump(ours as usize))?;
+    let spot = &places.make;
+    let call = spot
+        .run
+        .checked_add(spot.call_at)
+        .ok_or(PatchError::OutOfReach)?;
+    redirect_call(image, call, spot.thunk, make)?;
+    Ok(())
+}
+
+/// Puts a call to `code` in the place of a spot's instructions.
+fn call_instead(image: Image, spot: &CodeSpot, code: &[u8]) -> Result<(), PatchError> {
+    let rva = spot
+        .run
+        .checked_add(spot.at)
+        .ok_or(PatchError::OutOfReach)?;
+    let own = spot
+        .bytes
+        .get(spot.at..)
+        .and_then(|bytes| bytes.get(..spot.len))
+        .ok_or(PatchError::OutOfReach)?;
+    let target = cave(image, code)?;
+    let site = image.address(rva).ok_or(PatchError::OutOfReach)?;
+    let call = code::call(site, target).ok_or(PatchError::OutOfReach)?;
+    let rest = own
+        .len()
+        .checked_sub(call.len())
+        .ok_or(PatchError::OutOfReach)?;
+    overwrite(
+        image,
+        rva,
+        own,
+        &[&call[..], &vec![code::NOP; rest]].concat(),
+    )
+}
+
 fn check(image: Image, pieces: &ModelPieces) -> Result<(), PatchError> {
     let [vertices, indices] = &pieces.make;
     let mut runs: Vec<(usize, &[u8])> = vec![
@@ -350,37 +450,94 @@ unsafe extern "system-unwind" fn on_make(
     // SAFETY: the object is the caller's own argument, and it reads the same word right after this call.
     let commands = unsafe { filling.wrapping_add(1).read() };
     // a list of commands would fill the block from its start, past the loads
-    if flags != ONLY_READ || commands != 0 {
+    if !matches!(flags, ONLY_READ | MAY_WRITE) || commands != 0 {
         return make(bytes);
     }
     let home = Home {
         renderer: renderer.addr(),
         kind,
+        written: flags == MAY_WRITE,
     };
-    let place = match guard(Found::Own, || (installed.policy.find)(home, bytes)) {
-        Found::Own => None,
-        Found::Place(place) => Some(place),
-        Found::NoRoom { block_bytes } => {
-            let buffer = make(block_bytes);
-            // SAFETY: the game's own function just made it for the mod.
-            let block = unsafe { Block::of(buffer) };
-            let place =
-                block.and_then(|block| guard(None, || (installed.policy.add)(home, bytes, block)));
-            if place.is_none() && !buffer.is_null() {
-                // SAFETY: nothing took the block in, so this is the only hold on it.
-                unsafe { give_back(installed, buffer) };
-            }
-            place
-        }
+    installed.share(renderer, home, bytes, make)
+}
+
+/// The game is about to make a buffer of the kind the skeletons of bending
+/// models are. A skeleton is filled through a list of commands in every frame
+/// it is drawn, which sets the state of the buffer and back around each copy,
+/// one after the other, so a block may stand in for it.
+unsafe extern "system-unwind" fn on_make_skeleton(
+    renderer: *const c_void,
+    bytes: u64,
+    state: u32,
+    kind: u32,
+    heap: *const c_void,
+    flags: u32,
+    seventh: u32,
+    eighth: *const usize,
+) -> *mut Buffer {
+    let Some(installed) = INSTALLED.get() else {
+        return ptr::null_mut();
     };
-    let Some(place) = place else {
+    let make = |bytes| {
+        // SAFETY: the game's own function with the arguments the game passed. A block's size is the only other one.
+        unsafe { (installed.make)(renderer, bytes, state, kind, heap, flags, seventh, eighth) }
+    };
+    let asked = Skeleton { bytes, state, kind };
+    if SKELETON.get() != Some(&asked) || (flags, seventh) != (MAY_WRITE, 0) {
         return make(bytes);
+    }
+    let home = Home {
+        renderer: renderer.addr(),
+        kind,
+        written: true,
     };
-    // SAFETY: the game's own function with the size it passes itself. Out of memory it throws and answers nothing.
-    let object = unsafe { (installed.new)(layout::BUFFER_BYTES) };
-    // SAFETY: fresh memory of the object's size, aligned for any object.
-    unsafe { object.write(place.object(renderer)) };
-    object
+    installed.share(renderer, home, bytes, make)
+}
+
+impl Installed {
+    /// Gives a new piece a place in a block, or has the game `make` it a
+    /// buffer of its own.
+    fn share(
+        &self,
+        renderer: *const c_void,
+        home: Home,
+        bytes: u64,
+        make: impl Fn(u64) -> *mut Buffer,
+    ) -> *mut Buffer {
+        let Some(place) = self.place(home, bytes, &make) else {
+            return make(bytes);
+        };
+        // SAFETY: the game's own function with the size it passes itself. Out of memory it throws and answers nothing.
+        let object = unsafe { (self.new)(layout::BUFFER_BYTES) };
+        // SAFETY: fresh memory of the object's size, aligned for any object.
+        unsafe { object.write(place.object(renderer)) };
+        object
+    }
+
+    /// A place for a piece, in a new block where none has room.
+    fn place(
+        &self,
+        home: Home,
+        bytes: u64,
+        make: impl Fn(u64) -> *mut Buffer,
+    ) -> Option<Place<Block>> {
+        match guard(Found::Own, || (self.policy.find)(home, bytes)) {
+            Found::Own => None,
+            Found::Place(place) => Some(place),
+            Found::NoRoom { block_bytes } => {
+                let buffer = make(block_bytes);
+                // SAFETY: the game's own function just made it for the mod.
+                let block = unsafe { Block::of(buffer) };
+                let place =
+                    block.and_then(|block| guard(None, || (self.policy.add)(home, bytes, block)));
+                if place.is_none() && !buffer.is_null() {
+                    // SAFETY: nothing took the block in, so this is the only hold on it.
+                    unsafe { give_back(self, buffer) };
+                }
+                place
+            }
+        }
+    }
 }
 
 /// The game is freeing a piece. Its loads and frames are done with it by

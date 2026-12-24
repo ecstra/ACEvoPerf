@@ -2,7 +2,9 @@
 //! and index buffer took whole slots of 64 KB, so in free roam 714 MB held
 //! 435 MB of data and the game's budget for models ran full while a good part
 //! of it was empty. Here the ones up to 256 KB lie side by side in blocks of
-//! 4 MB. Buffers the card writes to stay as they are.
+//! 4 MB. Those of models that bend, people and birds, carry the mark that the
+//! card may write to them and lie in blocks with that mark. So do the two
+//! skeletons each such model has, 16 KB that took 64 as well.
 
 mod places;
 
@@ -27,6 +29,16 @@ pub fn install() {
         Ok(()) => LOG.info("small pieces of models share their memory"),
         Err(error) => LOG.warning(&format!(
             "{error}, so every small piece of a model still takes 64 KB of video memory"
+        )),
+    }
+}
+
+/// Has the skeletons of models that bend share too, once the pieces do.
+pub fn install_skeletons() {
+    match model_pieces::share_skeletons() {
+        Ok(()) => LOG.info("the skeletons of people and other models that bend share too"),
+        Err(error) => LOG.warning(&format!(
+            "{error}, so every skeleton of a person or another model that bends still takes 64 KB of video memory"
         )),
     }
 }
