@@ -475,7 +475,7 @@ mod tests {
         for _ in 0..4 {
             there = nearby.ask(&HEIGHTS, tile(), 2);
             // a new card is only made once there is something for it
-            let card = Some(&mut card).filter(|_| !nearby.is_empty());
+            let card = (!nearby.is_empty()).then_some(&mut card);
             nearby.end_frame(Instant::now(), card);
             disk.read();
         }
