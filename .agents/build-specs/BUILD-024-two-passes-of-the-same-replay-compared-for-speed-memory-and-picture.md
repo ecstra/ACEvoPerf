@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [todos/TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md, build-specs/BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md, docs/systems/replays.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/compare-two-passes-of-a-replay
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Goal
@@ -82,5 +83,5 @@ The owner drives once. After that every version of the mod is played the same dr
 | 4 | The pictures | | agent | done |
 | 5 | The comparison in `acevo-tools` | | agent | done |
 | 6 | The docs and TODO-013 | | agent | done |
-| 7 | The gates green | | agent | pending |
+| 7 | The gates green | | agent | done |
 | 8 | The owner's three passes | | owner | done |

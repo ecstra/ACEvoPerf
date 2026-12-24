@@ -15,10 +15,6 @@ Built by the brain tool from the folder it lists.
 
 - [BUILD-021](BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md), the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
 
-## Acked
-
-- [BUILD-024](BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md), the test build notes where each frame of a replay stands and keeps pictures of it, and a tool lines two passes up and says what got slower and which pictures changed
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -43,3 +39,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-020](BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md), the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
 - [BUILD-022](BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md), the test build saves a free roam drive as one of the game's own replays, plays it for the old and the new mod and compares speed, memory and pictures at the same moments
 - [BUILD-023](BUILD-023-a-deleted-texture-leaves-an-empty-entry-behind-so-the-graphics-card-no-longer-crashes.md), the mod empties a texture's entry in the card's list as the game takes its number back, so a stale number reads black in place of a crash, and a development build finds who holds the stale number
+- [BUILD-024](BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md), the test build notes where each frame of a replay stands and keeps pictures of it, and a tool lines two passes up and says what got slower and which pictures changed
