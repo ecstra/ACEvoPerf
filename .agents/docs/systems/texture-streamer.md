@@ -2,7 +2,7 @@
 name: texture-streamer
 kind: doc
 description: how the texture streamer shares out the pool on 0.10.2, why the ground runs it over, and the 0.9.1 findings still to recheck
-updated: 2026-12-22
+updated: 2026-12-24
 links: []
 author: ecstra
 editor: ecstra
@@ -26,7 +26,7 @@ Read on 2026-12-22 from the exe, stamp `0x6B22C5E3`, and from a full memory snap
 - **The ground stands outside.** `0xC9E900` picks a level for each square of 2,048 m by the ground tiles drawn in it, and loads or drops it at `0x1EA7230` and `0x1EA3500` without a look at the pool. The finest level of a square's heights is 1,156 tiles in one go, 72 MB.
 - The streamer lies 0x228 before the mesh streamer's budget block. Its counts are in `layout` of `crates/acevo-sys/src/game.rs`, and a development build writes them to `acevo_streamer.csv`.
 
-What the mod does about it, from BUILD-020.
+What the mod does about it, from BUILD-020. Since BUILD-021 the two finest levels of the heights no longer come through the pool at all, as `docs/systems/the-free-roam-ground.md` says, so the ground asks it for 120 tiles a square at most.
 
 - `acevo-ground-room` stands at the ground's two loads through `ground_loads` in `acevo-hook`. A level that does not fit with 256 tiles to spare is held back, which the game reads as no load under way, so it asks again on the next frame. The mod's answer also takes the place of the 1,024 at `0x21898D2`, so a pass keeps the tiles of every waiting square free on top, for 10 s at most.
 - `acevo-tile-wait` cancels a wait once the pool has been full for 5 s in a row, 20 s for a texture's first load. The loop at `0x1EA02D0` holds the texture's count of tiles in `r12`, 8 bytes past its level, which is -1 before the first load.

@@ -368,13 +368,7 @@ fn record<'a>(
     upload: *mut c_void,
     fills: impl Iterator<Item = (usize, &'a Fill<'a>)> + Clone,
 ) {
-    let mut levels = Vec::new();
-    for (_, fill) in fills.clone() {
-        let level = (fill.heights.as_ptr(), u32::from(fill.level));
-        if !levels.contains(&level) {
-            levels.push(level);
-        }
-    }
+    let levels = levels_of(fills.clone().map(|(_, fill)| fill));
     let change = |before: i32, after: i32| {
         let barriers: Vec<D3d12TransitionBarrier> = levels
             .iter()
@@ -413,6 +407,18 @@ fn record<'a>(
         }
     }
     change(D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
+}
+
+/// The textures and levels these blocks go into, each once.
+fn levels_of<'a>(fills: impl Iterator<Item = &'a Fill<'a>>) -> Vec<(*mut c_void, u32)> {
+    let mut levels = Vec::new();
+    for fill in fills {
+        let level = (fill.heights.as_ptr(), u32::from(fill.level));
+        if !levels.contains(&level) {
+            levels.push(level);
+        }
+    }
+    levels
 }
 
 /// Has the queue map each of these blocks of `heights` to its place in the

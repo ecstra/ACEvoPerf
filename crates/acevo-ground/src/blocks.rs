@@ -2,8 +2,6 @@
 //! game loads a level of a square whole, 72 MB at the finest, and the mod
 //! brings in only the blocks that are read.
 
-use std::ops::RangeInclusive;
-
 use crate::heights::{BLOCK_TEXELS, LEVELS};
 use crate::tiles::{CELLS, Tile};
 
@@ -49,10 +47,12 @@ pub fn under(coarser: Tile) -> impl Iterator<Item = Block> {
 
 /// The blocks two tiles side by side read along one side, from their first
 /// texel on.
-fn along(first: u32) -> RangeInclusive<u32> {
+fn along(first: u32) -> impl Iterator<Item = u32> {
     // two tiles end at the corner that begins a third
     let last = first + 2 * CELLS;
-    first.saturating_sub(BEFORE) / BLOCK_TEXELS..=(last + PAST) / BLOCK_TEXELS
+    let blocks = first.saturating_sub(BEFORE) / BLOCK_TEXELS..=(last + PAST) / BLOCK_TEXELS;
+    // 132 texels lie in three blocks at most
+    blocks.take(3)
 }
 
 #[cfg(test)]

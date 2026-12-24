@@ -2,8 +2,8 @@
 name: the-free-roam-ground
 kind: doc
 description: how the game places, culls and stores the free roam terrain, read from the 0.10.2 exe and package, with every address the hidden ground work needs
-updated: 2026-12-22
-links: [docs/research/free-roam-frame-capture-2026-12-22.md, docs/ops/reading-the-game-s-code-and-memory.md, build-specs/BUILD-017-hidden-ground-is-no-longer-drawn.md]
+updated: 2026-12-24
+links: [docs/research/free-roam-frame-capture-2026-12-22.md, docs/ops/reading-the-game-s-code-and-memory.md, build-specs/BUILD-017-hidden-ground-is-no-longer-drawn.md, build-specs/BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md]
 author: ecstra
 editor: ecstra
 ---
@@ -25,13 +25,27 @@ Read on 2026-12-22 from the 0.10.2 exe, stamp `0x6B22C5E3`, and its package. Onl
 Read on 2026-12-23 from the same exe and from the shaders of the captured frames.
 
 - `0xC9E900` goes from the finest level to the coarsest, 10 by 10 pieces a level around the camera. The finest pieces are 32 m wide, so they reach about 160 m.
-- For each piece it asks at `0xC9FB93` through `0x1EA4B30` which level of the square's heights is loaded, and at `0xC9FC23` the same for the square's picture. A piece whose level is not there is skipped.
+- A level's window reaches four pieces to each side of the camera and out to whole groups of four, from `floor((c - 4w) / 2w) * 2` to `ceil((c + 4w) / 2w) * 2 - 1` on each axis, with `w` the piece's width and `c` the camera. So the four pieces of a coarser one are always asked about together.
+- For each piece, a covered one too, it asks at `0xC9FB93` through `0x1EA4B30` which level of the square's heights is loaded, and at `0xC9FC23` the same for the square's picture. A piece whose level is not there is skipped. The levels loaded count from the coarsest, 0 to 4, and -1 is none. The heights' texture is in `rcx`, the piece's level in `r14d`, and its place among those of its level in `r15d` and `[rbp-70h]`.
 - **A drawn piece marks the place of its coarser piece as covered**, and the coarser one is then skipped. So where one of four finer pieces is drawn and another is not, a hole is left. The game never meets that, since the four always lie in one square and a level is loaded for a whole square.
 - Only the ground's two vertex shaders read the heights. They take the level from the low byte of the instance's 16 bits, and read from one texel before to two past each corner.
 - Each texture has six views, one for each of its five levels to start at and one that follows the loaded level. The ground's shaders always get the one that starts at the finest, so its level numbers are those of the file.
 - The game leaves these textures in the common state and writes no barrier for them.
 - `0x1EA7790` loads a level. It takes a list of blocks from the pool at `0x1EA02D0`, maps them one by one and reads the whole level from the file.
+- `0x1EA3500` drops levels. It gives their tiles back to the pool and maps nothing anew, so a block the game let go of stays mapped until another takes its place.
+- A game texture holds its memory at `+0x60`, and that the card's own texture at `+0x10`, which is how the game's mapping call at `0x2083C76` takes it.
 - In the captured frame the 100 finest pieces read 49 of the 1,156 blocks of their level. Over random places the two finest levels need 7.6 MB on average and 10.2 at most, and the game loads 127 MB on average and 361 at most.
+
+## How the mod brings in the finest detail
+
+From BUILD-021, in `acevo-ground` and `ground_detail` of `acevo-hook`, under the name `ground-detail` in the log.
+
+- The game loads the heights up to the third finest level, 120 tiles a square, and is held there at its own load. The mod brings in the two finest by block, 64 KB each, into 200 places of its own, 12.5 MB outside the texture pool.
+- It answers the game's asking at `0xC9FB93`. The four pieces of a coarser one always hear the same, and a yes needs the coarser one's level to be there too. `detail.rs` has these rules, and `detail/cover.rs` plays the game's own walk over them at thousands of places, where every spot must be drawn exactly once.
+- A thread of the mod's own reads the blocks from the package. Up to 8 a frame go on the card at the end of a frame, `0x1F1CDBB`, on the queue the game draws with. All lists of that frame are on the queue by then, so a frame never reads a block that is half there.
+- A block nobody asked for in the last 4 frames may give its place away, the one unused the longest first. It is not unmapped, as the game does not either. Once nobody has asked for 3,600 frames all blocks and the memory go back.
+- After three failures in a row, or where the game's texture is not laid out as known, the mod steps aside for the session. It answers no first, waits until the card is done with its last blocks, and only then lets the game load whole levels.
+- What it needs does not change with the resolution or the card, 7.6 MB on average and 164 blocks at most.
 
 ## Why it is never hidden
 

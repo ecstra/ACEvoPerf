@@ -77,6 +77,10 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 ## Changes
 
 - 2026-12-24, one more reason, from the owner's drive in session `entries-3-drive-20261224`. A square of the ground asked for its finest level, 72 MB, while the pool had 69 MB free, and it stayed at the coarser one for 34 s. The square's wait is what BUILD-020 has it do, and the streamer keeps the pool about that full. With only the blocks near the car to load there is nothing to wait for.
+- 2026-12-24, blocks that give their place away are not unmapped. The game does not unmap what it drops either, nobody reads there, and an unmapping could reach the card after a mapping of the game's own.
+- 2026-12-24, stepping aside waits until the card is done with the mod's last blocks before the game may load whole levels, so nothing of the mod's lands in the game's blocks.
+- 2026-12-24, the line on too many blocks comes after a second in which some found no place, since a car reset asks for new ones a few frames before the old ones may go.
+- 2026-12-24, the filling was tried on the RTX 3060 and the AMD graphics chip with the mod's own code, `cargo test -p acevo-hook -- --ignored blocks_land_on_every_real_card`. An Intel card is what only a player's machine can show.
 
 ## Steps
 

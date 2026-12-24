@@ -465,6 +465,24 @@ mod tests {
     }
 
     #[test]
+    fn the_ground_comes_back_where_the_card_went_with_every_place_waited_for() {
+        let (mut nearby, disk) = nearby(4);
+        let mut card = Kept::new(8);
+        frame(&mut nearby, &mut card);
+        disk.read();
+        nearby.forget();
+        let mut there = false;
+        for _ in 0..4 {
+            there = nearby.ask(&HEIGHTS, tile(), 2);
+            // a new card is only made once there is something for it
+            let card = Some(&mut card).filter(|_| !nearby.is_empty());
+            nearby.end_frame(Instant::now(), card);
+            disk.read();
+        }
+        assert!(there);
+    }
+
+    #[test]
     fn too_much_ground_is_told_once_where_it_stays_so() {
         let (mut nearby, disk) = nearby(4);
         let mut card = Kept::new(8);

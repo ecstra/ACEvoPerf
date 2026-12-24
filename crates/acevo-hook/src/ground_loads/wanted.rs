@@ -203,6 +203,8 @@ mod tests {
             (-1, 4, Some(2), Some(2)),
             (-1, 0, Some(2), Some(0)),
             (1, 2, Some(2), Some(2)),
+            // a load the mod has nothing against goes on as the game asked
+            (2, 2, Some(2), Some(2)),
             (2, 3, Some(2), None),
             (2, 4, Some(2), None),
             // already finer, from before the mod held them

@@ -1,6 +1,7 @@
 //! Runs the card's work on the software graphics card every Windows has,
 //! against textures laid out as the game's own.
 
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::ptr;
 use std::time::Instant;
 
@@ -362,6 +363,62 @@ fn only_a_texture_laid_out_as_a_square_s_heights_is_held() {
         assert!(hold(&other).is_none());
         assert_eq!(references(&Heights(other)), 1);
     }
+}
+
+#[test]
+fn a_texture_is_told_from_another_by_where_it_lies() {
+    let bench = Bench::new();
+    let (first, second) = (bench.heights(), bench.heights());
+    let at = |heights: &Heights| NonNull::new(heights.as_ptr());
+    assert!(first.are_at(at(&first)));
+    assert!(!first.are_at(at(&second)) && !first.are_at(None));
+    let hashed =
+        |heights: &Heights| BuildHasherDefault::<DefaultHasher>::default().hash_one(heights);
+    assert_eq!(hashed(&first), hashed(&first.clone()));
+    assert_ne!(hashed(&first), hashed(&second));
+    assert_eq!(
+        format!("{first:?}"),
+        format!("Heights({:p})", first.as_ptr())
+    );
+}
+
+#[test]
+fn a_whole_batch_lands_at_once() {
+    let bench = Bench::new();
+    let queue = bench.queue();
+    let heights = bench.heights();
+    let mut card = Card::new(&queue, 8).unwrap();
+    let bytes: Vec<Vec<u8>> = (1..=8).map(block).collect();
+    let fills: Vec<Fill> = (0..8_u32)
+        .zip(&bytes)
+        .map(|(x, bytes)| fill(&heights, (0, x, 3), x, bytes))
+        .collect();
+    assert_eq!(fills.len(), BATCH);
+    card.fill(&queue, &fills).unwrap();
+    for (x, bytes) in (0..8).zip(&bytes) {
+        assert!(bench.read(&heights, 0, x, 3) == *bytes, "block {x}");
+    }
+}
+
+#[test]
+fn each_level_changes_its_state_once() {
+    let bench = Bench::new();
+    let (first, second) = (bench.heights(), bench.heights());
+    let fills = [
+        fill(&first, (0, 1, 1), 0, &[]),
+        fill(&first, (0, 2, 1), 1, &[]),
+        fill(&second, (0, 1, 1), 2, &[]),
+        fill(&first, (1, 1, 1), 3, &[]),
+        fill(&second, (0, 9, 1), 4, &[]),
+    ];
+    assert_eq!(
+        levels_of(fills.iter()),
+        [
+            (first.as_ptr(), 0),
+            (second.as_ptr(), 0),
+            (first.as_ptr(), 1)
+        ]
+    );
 }
 
 #[test]
