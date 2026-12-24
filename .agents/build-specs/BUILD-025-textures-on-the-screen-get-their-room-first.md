@@ -86,6 +86,22 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 - 2026-12-24, 15:30. The agreed plan had what the card cannot report go by its real distance. The game does not keep one. It holds the finest model step the main view draws of each mesh and takes 0, 50, 200, 500 m and so on for it, `0x21842E0`. So those things go by how fine a level is instead, everything a little before anything in full, and what is known to be off the screen or finer than needed makes the room. That is why finer levels no longer keep the game's rank.
 - 2026-12-24, 15:52, after the first launch, `logs/order-1-20261224/`, where the owner saw his own car blurry at 15:47. All of the car was granted and 12 of 100 of its textures never loaded. Two mistakes of the first version did that. It took the idle tiles off the whole room, which the loads are held against too, so they counted twice. And it gave every coarsest level the same rank, whose order is the order of the loads, so chance decided what was left out. Now the idle tiles come off the granting alone, the coarsest levels go by what their texture lacks, and the rest of the car moves up two places.
 - The check on paper had left the game's loading out. It has it now, with its order, its limit and the 2 s before a drop. For the game as it is it gives 15.7 and 17.9 of 100 pixels short over the replay and the drive, where 14.7 and 20.2 were measured, and for this version 1.9 and 2.7, with all of the car at its finest. The numbers under Decisions are from before that.
+- 2026-12-24, 16:00 to 16:24, the second launch, `logs/order-2-20261224/`, a whole pass of the replay and 11 minutes of free roam. The owner's car stayed at its finest in the replay. Not ready to merge.
+
+| Measured | Before, `textures-1` | Now, `order-2` |
+|---|---|---|
+| Pixels short of their detail, replay | 14.7 of 100 | 4.3 and 5.2 of 100 |
+| Pixels short of their detail, drive | 20.2 of 100 | 7.6 of 100 |
+| Unreported textures at 256 texels, replay | 59 of 100 | 20 and 23 of 100 |
+| Unreported textures at 256 texels, drive | 74 of 100 | 19 of 100 |
+| Promised and not loaded, replay | 117 MB | 55 and 56 MB |
+| Drops below what the screen needs, replay | 3.6 a minute | 15.5 a minute |
+| Drops below what the screen needs, drive | 5.2 a minute | 27.1 a minute |
+| Frame rate, replay | 72.5 | 72.1 |
+
+- The drive had about 280 MB less room, since the car selection page had filled it, BUG-022. With that the fire truck reached 512 texels of 2,048 and the car lost some of its finest levels, 6.6 a minute.
+- **The drops are the rule's own fault.** What the card needs of a texture changes from second to second, since it reports one pixel in 256, and the rule follows each change. So ground such as `gravelblack2_4x4` loses a level and gets it back within seconds. The detail a texture needed has to hold for some seconds before it goes down.
+- The ground came up through the road in that drive, BUG-004, which is older than this branch.
 - The test over a recorded pass runs over a made up one, since nothing of the game's content enters the repository.
 
 ## Steps

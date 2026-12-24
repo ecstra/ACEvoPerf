@@ -31,6 +31,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-019](BUG-019-the-ground-is-drawn-with-another-object-s-texture-number-for-a-moment.md), right after a jump the ground's shader read a small texture that was never the ground's and had been deleted, which no longer crashes the card and may show as a black or wrong patch
 - [BUG-020](BUG-020-the-road-behind-the-car-shows-a-grainy-trail-in-the-chase-view.md), from behind the car the road it just drove over is grainy and sharp in the shape of a fan, while the road around it is smooth, with and without the mod's fixes
 - [BUG-021](BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry.md), the ground's old tarmac beside the Ringwerk shows as a smooth blur close to the car, the same with and without the mod's fixes, though its texture is 4,096 texels wide
+- [BUG-022](BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md), opening the car selection page before free roam put about 4,400 tiles of 64 KB into the texture tile pool, held by textures the streamer does not look after, and they stayed until the game quit
 
 ## Fixed
 
