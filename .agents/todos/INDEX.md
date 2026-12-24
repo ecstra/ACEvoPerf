@@ -14,6 +14,10 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
+### foundation
+
+- [TODO-019](TODO-019-every-fix-says-what-kind-it-is-and-how-to-tell-that-the-game-no-longer-needs-it.md), each part of the mod is sorted into repairs of the game, video memory, quality of life or a faster part of our own, with the check that shows Kunos fixed it, so it can be taken out or adapted cleanly
+
 ### loading
 
 - [TODO-012](TODO-012-find-what-the-free-roam-load-does-in-its-two-longest-blocks.md), the physics scene and the world setup hold the game's thread for about 10 of the 28.8 s of a free roam load, and nobody has looked inside
