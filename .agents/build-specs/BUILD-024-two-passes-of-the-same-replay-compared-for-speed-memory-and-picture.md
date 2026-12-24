@@ -66,6 +66,7 @@ The owner drives once. After that every version of the mod is played the same dr
 - 2026-12-24, the first pass in the game, session `pass-1-every-fix-20261224` with every fix on, worked from its start to its end. 153 of 153 pictures, each whole, without the game's menus and exactly on its moment, and 22,211 frames of the speed run at 72.4 a second, 77 of 100 slower than one at 80. Its pictures are not held against later ones, since the camera swings another way since.
 - 2026-12-24, the traffic is set to off in a copy of the drive's file, since the replay carries that setting itself. The owner saw none in the first pass, so the game follows it.
 - 2026-12-24, the old version of the first comparison is the same build with every fix left out through `acevo_leave_out.txt`, since a build from before has no testbench that plays a pass.
+- 2026-12-24, that old version is not the game without the mod. The guard against the hang, `acevo-tile-wait`, stays in, and on a full texture pool it lets a texture's first load go after 20 s, so some paving stayed black or pale blue, BUG-004. The comparison says so.
 - 2026-12-24, the replay stands still at its start while the world loads, in place of playing on and being set back.
 - 2026-12-24, the pictures are 2 s apart with no switch for another distance, since nothing asks for one yet.
 - 2026-12-24, each pass has a folder of its own in the launch's session folder, so the two passes of one version can come from one launch. The tool takes the second pass of the old version as `--again`.
