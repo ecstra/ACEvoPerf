@@ -2,7 +2,7 @@
 name: directstorage-and-video-memory
 kind: doc
 description: the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
-updated: 2026-12-13
+updated: 2026-12-24
 links: []
 author: ecstra
 editor: ecstra
@@ -72,6 +72,17 @@ Read on 2026-12-24 from the 0.10.2 exe, the pass at `0x2183300`. Its places are 
 - An entry's mark at `+0x18` keeps a model out of the budget and sorts it first. The game sets it from bit 6 of the draw's flags, and such a model also gets its finest step at any distance.
 - A model's kind is at `+0x30`, as in its file, and 6 is a road piece. Its box in the file is at `+0x60` and that box's middle at `+0x78`.
 - The road models of free roam lie in `content\tracks\eifel\generated\roadmeshes`, up to three steps each in the snapshot of 2026-12-22.
+
+### The buffers of a model
+
+Read on 2026-12-24 from the 0.10.2 exe. The places are in `ModelPieces` of the same file.
+
+- One function builds a level of a model, `0x20E26F0`. It makes a buffer for the vertices, one for the outline shadows are drawn with and one for the indices, and up to four more where the card bends the model. Data at hand goes through `0x1E94620` for vertices and `0x1E922C0` for indices.
+- Each buffer is an object of 0x38 bytes, made at `0x2078C00`, around a resource of its own in the game's pool for models. That pool gives out whole slots of 64 KB. The object has the resource at `+0x10` and the bytes the game counts for it at `+0x28`.
+- Drawing takes a buffer's address once, as it is made, through `0x207FA20`. The data comes with a DirectStorage request, whose place in the buffer is the load's own at `+0x80`, always 0 in the game, `0x21AF3AC` and `0x21AF8FB`. A few are filled through a list of commands the maker is handed.
+- A deleted level's objects go into one of three lists, by the frame's number, `0x1EAF5B0`, and are freed at `0x206D000` once their list comes round, three frames later. The game's allocator may give the memory out again at once.
+- Nothing else in the exe takes the resource out of these objects. That was looked for from the four fields of a level that hold them, `+0xD0` to `+0xE8`, through every function between `0x900000` and `0x2260000`.
+- What the mod does about it since BUILD-027. `acevo-model-pieces` hands out places in shared blocks of 4 MB, and `model_pieces` in `acevo-hook` answers for a piece in those functions. A piece's object has the block's resource, no allocation and nothing counted. The top bit of its word at `+0x18`, where an upload buffer has the address a program writes at, marks it, with its address on the card below the bit, and its place is in the unused last four bytes.
 
 ## Seen on 0.10.1
 

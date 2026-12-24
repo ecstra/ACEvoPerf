@@ -65,6 +65,50 @@ pub struct Build {
 
     /// The end of a frame, where its picture is finished.
     pub frame_end: Option<FrameEnd>,
+
+    /// How the game makes, finds, fills and frees a model's vertex and index
+    /// buffers.
+    pub model_pieces: Option<ModelPieces>,
+}
+
+/// How the game handles the vertex and index buffers of its models. Each is
+/// a buffer of the card's own behind an object of `BUFFER_BYTES`.
+pub struct ModelPieces {
+    /// The calls that make a vertex and an index buffer whose data is at
+    /// hand. `rcx` has the renderer's memory, `rdx` the bytes, `r8d` the
+    /// state and `r9d` the kind. The stack has the pointer to the heap's
+    /// type, then the flags and two numbers that are zero.
+    pub make: [CallSpot; 2],
+    /// Right after each, whether what is in `r15` has a list of commands to
+    /// fill the buffer through. Without one a load of its own fills it.
+    pub filling: [usize; 2],
+    pub filling_bytes: [u8; 4],
+
+    /// The function that answers a buffer's address on the card, whole.
+    pub address: usize,
+    pub address_bytes: [u8; 11],
+
+    /// The function that frees what an object holds, as it starts. The
+    /// objects of deleted models wait three frames before it is called.
+    pub free: usize,
+    pub free_bytes: [u8; 28],
+    /// Its first instruction, whole.
+    pub free_first: usize,
+
+    /// The two places where a load is told where in the buffer it goes, with
+    /// the object in `rax`'s place in the load, which `rbx` and `r14` hold.
+    pub fill: [usize; 2],
+    pub fill_bytes: [[u8; 10]; 2],
+    /// Where each of them took the card's buffer out of the object before.
+    pub filled: [usize; 2],
+    pub filled_bytes: [[u8; 8]; 2],
+
+    /// The making of an object's memory, and how it is given back.
+    pub new: CallSpot,
+    pub delete: usize,
+    pub delete_bytes: [u8; 18],
+    /// The thunk that jump goes to.
+    pub delete_thunk: usize,
 }
 
 /// The list of textures and buffers a shader finds by their number. As its
@@ -397,6 +441,7 @@ pub const V0_10_1: Build = Build {
     texture_entries: None,
     ground_materials: None,
     frame_end: None,
+    model_pieces: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -808,6 +853,81 @@ pub const V0_10_2: Build = Build {
             0x8B, 0x01, 0x48, 0xFF, 0xA0, 0x20, 0x01, 0x00, 0x00,
         ],
     }),
+    model_pieces: Some(ModelPieces {
+        make: [
+            CallSpot {
+                run: 0x1E9_46B3,
+                bytes: &[
+                    0x44, 0x8B, 0x4E, 0x20, // mov r9d,[rsi+20h], the kind
+                    0x41, 0xB8, 0x01, 0x00, 0x00, 0x00, // mov r8d,1, for vertices
+                    0x49, 0x8B, 0x0A, // mov rcx,[r10]
+                    0xE8, 0x9A, 0xCC, 0x27, 0xFE, // call
+                ],
+                call_at: 13,
+                thunk: 0x11_135F,
+            },
+            CallSpot {
+                run: 0x1E9_2348,
+                bytes: &[
+                    0x44, 0x8B, 0x4E, 0x20, // mov r9d,[rsi+20h], the kind
+                    0x41, 0xB8, 0x02, 0x00, 0x00, 0x00, // mov r8d,2, for indices
+                    0x49, 0x8B, 0x0A, // mov rcx,[r10]
+                    0xE8, 0x05, 0xF0, 0x27, 0xFE, // call
+                ],
+                call_at: 13,
+                thunk: 0x11_135F,
+            },
+        ],
+        filling: [0x1E9_46FA, 0x1E9_238B],
+        filling_bytes: [0x4D, 0x39, 0x6F, 0x08], // cmp [r15+8],r13, none
+        address: 0x207_FA20,
+        address_bytes: [
+            0x48, 0x8B, 0x49, 0x10, // mov rcx,[rcx+10h]
+            0x48, 0x8B, 0x01, // mov rax,[rcx]
+            0x48, 0xFF, 0x60, 0x58, // jmp [rax+58h]
+        ],
+        free: 0x206_D000,
+        free_bytes: [
+            0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+            0x48, 0x89, 0x74, 0x24, 0x10, // mov [rsp+10h],rsi
+            0x57, // push rdi
+            0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
+            0x48, 0x8B, 0xD9, // mov rbx,rcx
+            0x33, 0xF6, // xor esi,esi
+            0x48, 0x39, 0x71, 0x10, // cmp [rcx+10h],rsi
+            0x74, 0x7B, // je
+            0x48, 0x8B, // the start of the next
+        ],
+        free_first: 5,
+        fill: [0x21A_F3AC, 0x21A_F8FB],
+        fill_bytes: [
+            [0x48, 0x8B, 0x8B, 0x80, 0x00, 0x00, 0x00, 0x48, 0x03, 0xCF], // mov rcx,[rbx+80h], add rcx,rdi
+            [0x49, 0x8B, 0x8E, 0x80, 0x00, 0x00, 0x00, 0x48, 0x03, 0xCB], // mov rcx,[r14+80h], add rcx,rbx
+        ],
+        filled: [0x21A_F34E, 0x21A_F8A5],
+        filled_bytes: [
+            [0x48, 0x8B, 0x43, 0x68, 0x48, 0x8B, 0x48, 0x10], // mov rax,[rbx+68h], mov rcx,[rax+10h]
+            [0x49, 0x8B, 0x46, 0x68, 0x48, 0x8B, 0x48, 0x10], // mov rax,[r14+68h], mov rcx,[rax+10h]
+        ],
+        new: CallSpot {
+            run: 0x207_8C21,
+            bytes: &[
+                0xB9, 0x38, 0x00, 0x00, 0x00, // mov ecx,38h
+                0xE8, 0x61, 0x8D, 0xF9, 0xFD, // call
+            ],
+            call_at: 5,
+            thunk: 0x1_198C,
+        },
+        delete: 0x1E9_7546,
+        delete_bytes: [
+            0xBA, 0x38, 0x00, 0x00, 0x00, // mov edx,38h
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0x48, 0x83, 0xC4, 0x20, // add rsp,20h
+            0x5B, // pop rbx
+            0xE9, 0x09, 0xD4, 0x2B, 0xFE, // jmp
+        ],
+        delete_thunk: 0x15_4961,
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -836,6 +956,17 @@ pub mod layout {
 
     /// In the streaming object, the tiles its loads still wait for.
     pub const STREAMING_TILES_PENDING: usize = 0xD3C8;
+
+    /// The object behind each of the renderer's buffers, how long it is and
+    /// where it has the card's own buffer, an `ID3D12Resource`. Read on
+    /// 0.10.2, as the two below.
+    pub const BUFFER_BYTES: usize = 0x38;
+    pub const BUFFER_RESOURCE: usize = 0x10;
+
+    /// In a load that fills a buffer, the pointer to that object and where in
+    /// the buffer the data goes.
+    pub const LOAD_BUFFER: usize = 0x68;
+    pub const LOAD_PLACE: usize = 0x80;
 
     /// In the mesh streamer's budget block, the budget in bytes the sizing
     /// stores.
@@ -1275,6 +1406,40 @@ mod tests {
                 displacement(&replays.seconds_bytes, 14),
                 layout::PLATFORM_REPLAY
             );
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_model_s_pieces_name_the_places_the_mod_uses() {
+        let pieces: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.model_pieces.as_ref())
+            .collect();
+        assert_eq!(pieces.len(), 1);
+        for pieces in pieces {
+            let [vertices, indices] = &pieces.make;
+            for spot in [vertices, indices, &pieces.new] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            assert_eq!(vertices.thunk, indices.thunk);
+            // an object is made and given back at the size the mod makes it
+            let size = u32::try_from(layout::BUFFER_BYTES).unwrap().to_le_bytes();
+            assert_eq!(pieces.new.bytes[1..5], size);
+            assert_eq!(pieces.delete_bytes[1..5], size);
+            assert_eq!(pieces.delete_bytes[13], 0xE9);
+            let next = pieces.delete + pieces.delete_bytes.len();
+            let jump = i32::from_le_bytes(pieces.delete_bytes[14..].try_into().unwrap());
+            let thunk = next.checked_add_signed(isize::try_from(jump).unwrap());
+            assert_eq!(thunk, Some(pieces.delete_thunk));
+            // the card's buffer is taken from the same place everywhere
+            let resource = u8::try_from(layout::BUFFER_RESOURCE).unwrap();
+            assert_eq!(pieces.address_bytes[3], resource);
+            assert_eq!(pieces.free_bytes[23], resource);
+            for (filled, fill) in pieces.filled_bytes.iter().zip(&pieces.fill_bytes) {
+                assert_eq!(filled[7], resource);
+                assert_eq!(usize::from(filled[3]), layout::LOAD_BUFFER);
+                assert_eq!(displacement(fill, 3), layout::LOAD_PLACE);
+            }
         }
     }
 

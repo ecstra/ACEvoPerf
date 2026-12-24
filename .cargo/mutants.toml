@@ -88,6 +88,13 @@ exclude_globs = [
   # the textures' order's install and its three answers inside the game,
   # beside rule.rs, which its tests run
   "crates/acevo-texture-order/src/lib.rs",
+  # the models' pieces' install and the two callbacks the game calls, whose
+  # test runs them against stand ins for the game's functions and the card's
+  # buffer, beside model_pieces/stub.rs
+  "crates/acevo-hook/src/model_pieces.rs",
+  # the pieces' install and its three answers inside the game, beside
+  # places.rs, which its tests run
+  "crates/acevo-model-pieces/src/lib.rs",
   # the ground's materials' install and the two callbacks the game calls,
   # beside ground_materials/read.rs, which its tests run
   "crates/acevo-hook/src/ground_materials.rs",

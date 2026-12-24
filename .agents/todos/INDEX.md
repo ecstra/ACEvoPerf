@@ -27,6 +27,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
 - [TODO-016](TODO-016-no-built-file-carries-the-builder-s-user-name.md), the DLL holds paths of the Rust toolchain in the builder's own folder, 31 times in the player build of 8d3f333, and a release must carry none
 - [TODO-018](TODO-018-a-test-round-on-other-cards-before-the-release.md), every fix is tried by players on NVIDIA, AMD and Intel cards from 6 to 24 GB and above 1080p before anyone else gets it, since the reference laptop is one card at one size
+- [TODO-020](TODO-020-everything-a-player-sees-is-ready-before-the-release-of-0-5.md), a proper changelog, a better readme, the Overtake page, a GitHub page, a trailer, a before and after comparison and tags that say what was tested on which card, all done before 0.5 goes out
 
 ### render
 
