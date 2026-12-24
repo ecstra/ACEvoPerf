@@ -24,6 +24,7 @@ pub mod imports;
 pub mod model_pieces;
 pub mod patch;
 pub mod pictures;
+pub mod pool_remake;
 pub mod pools;
 pub mod process;
 pub mod renderer_remake;

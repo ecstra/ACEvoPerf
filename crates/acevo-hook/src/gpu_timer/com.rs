@@ -390,6 +390,19 @@ pub(crate) fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<O
     }
 }
 
+/// Tells Windows that nothing needs `heap` on the card any more, so its room
+/// goes to whoever asks next. It has to be a live `ID3D12Heap` whose last
+/// use on the card is over. Answers whether Windows took it.
+pub(crate) fn evict(heap: *mut c_void) -> bool {
+    let Some(device) = device_of(heap) else {
+        return false;
+    };
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
+    // SAFETY: one live heap of that device in an array that outlives the call.
+    unsafe { (vtbl.evict)(device.as_ptr(), 1, &raw const heap) >= 0 }
+}
+
 /// The description of a texture or buffer.
 pub(crate) fn description(resource: *mut c_void) -> D3d12ResourceDesc {
     let mut desc = D3d12ResourceDesc::default();

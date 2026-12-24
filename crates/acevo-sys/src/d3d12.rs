@@ -472,7 +472,12 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         resource: *mut *mut c_void,
     ) -> HRESULT,
-    pub sharing_and_residency: [Unused; 5],
+    pub sharing_and_making_resident: [Unused; 4],
+    pub evict: unsafe extern "system" fn(
+        this: *mut c_void,
+        count: u32,
+        objects: *const *mut c_void,
+    ) -> HRESULT,
     pub create_fence: unsafe extern "system" fn(
         this: *mut c_void,
         initial_value: u64,

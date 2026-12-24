@@ -28,6 +28,10 @@ The mod forgets its blocks only where the queue the game draws with is another o
 
 It is in the merged version too. There it takes a change that moves the pool by 100 MB or more, such as another resolution, while free roam is loaded.
 
+## Fix
+
+In BUILD-028. The mod stands at the one call that makes a new pool, `0x1EB0880`, and counts them. The ground looks at that count before it answers the first question of a frame, so the first frame after a new pool already draws the coarser ground and the blocks come in again. No other code of the game takes a whole texture's tiles away, `0x1EB1100` has one caller and that one has the remaking alone. So no other case is left. Where the count cannot be had, the game loads its ground by itself.
+
 ## Steps
 
 | # | Step | Points at | By | Status |

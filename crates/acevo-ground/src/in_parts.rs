@@ -12,7 +12,7 @@ use std::time::Instant;
 use acevo_core::log::Feature;
 use acevo_core::package::{Catalogue, PackageError};
 use acevo_hook::ground_detail::{self, Fill, FrameEnd, Heights, Policy, Question, Queue};
-use acevo_hook::ground_loads;
+use acevo_hook::{ground_loads, pool_remake};
 
 use crate::PACKAGE;
 use crate::detail::PLACES;
@@ -67,6 +67,8 @@ enum StartError {
     Loads(#[from] ground_loads::InstallError),
     #[error(transparent)]
     Detail(#[from] ground_detail::InstallError),
+    #[error(transparent)]
+    Pool(#[from] pool_remake::InstallError),
     #[error("the thread that reads the ground could not be started, {0}")]
     Thread(#[from] std::io::Error),
 }
@@ -85,6 +87,7 @@ fn start(game_folder: &Path) -> Result<(), StartError> {
             _reading: reading,
         })
     });
+    pool_remake::watch()?;
     // the game may load everything until the mod answers for what it holds back
     ground_loads::hold_heights(finest)?;
     ground_detail::install(Policy {
@@ -125,8 +128,20 @@ fn finest() -> Option<i32> {
 fn is_there(question: &Question<'_>) -> bool {
     let tile = Tile::new(question.level, question.x, question.z);
     working().zip(tile).is_some_and(|(mut working, tile)| {
+        // before the answer, or the first frame after a new pool draws holes
+        hear_of_the_pool(&mut working.nearby);
         working.nearby.ask(question.heights, tile, question.loaded)
     })
+}
+
+/// Has the ground come in again where the game made its texture pool anew,
+/// which took every block off its texture (BUG-026).
+fn hear_of_the_pool(nearby: &mut Nearby<Heights>) {
+    if nearby.pool_made(pool_remake::times()) {
+        LOG.info(
+            "the game made its texture pool anew, so the ground around the car comes in once more",
+        );
+    }
 }
 
 fn unknown() {
@@ -145,6 +160,7 @@ fn end_frame(end: &FrameEnd) {
     };
     let notes = {
         let Working { nearby, card, .. } = &mut *working;
+        hear_of_the_pool(nearby);
         step(nearby, card, end)
     };
     for note in notes {
