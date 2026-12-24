@@ -2,7 +2,7 @@
 name: BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full
 kind: bug
 description: other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
-updated: 2026-12-22
+updated: 2026-12-24
 links: [bugs/BUG-001-the-game-hangs-after-free-roam-with-its-resource-manager-spinning.md]
 author: ecstra
 editor: ecstra
@@ -50,6 +50,7 @@ In free roam, textures on other cars stay blurry and the ground under the grass 
 - 2026-12-22, 22:41 to 22:48, the same kind of drive with BUILD-020, `logs/verify-7-room-stock-20261222/`. The pool never filled, so the jam is off the list. **The blur is still there**, the owner says, and the numbers say why. The streamer had 716 to 890 MB to share out and used all of it, yet only 40 to 45 percent of the finer levels its textures asked for fitted, 49 in the drive of 21:51. Of the video memory budget 683 MB lay unused at the same time on average, and never less than 529. What is left of this bug is room, so it waits on the video memory step of the plan, which has to keep clear of the slowdown the 1280 MB launches of 2026-12-13 showed near the budget.
 - 2026-12-24, 13:54 to 14:04, the replay of the owner's drive with the ground in parts (BUILD-021), `logs/ground-1-20261224/`, held against the same replay without that, `logs/pass-3-every-fix-20261224/replay-1`. Textures outside the streamer's care held 195 MB in place of 317 on average, so it had 1,003 MB to share out in place of 881, and never less than 931 in place of 749. Of the finer levels asked for 64 percent fitted, 56 before. Of the 16 jumps of about 72 MB none is left. Video memory stood at 4,288 MB of a budget of 5,030, so about 740 MB still lie unused.
 - 2026-12-24, 13:57, the owner in the same launch: "the buildings and paintings on side of buildings are blurry, lets not forget that". Which textures those are, and whether they lack room or are never asked for, is not looked at yet. The blurry car park he named beside them has a bug of its own, since it looks the same whatever the room.
+- 2026-12-24, 14:23, the owner as he gave the word to merge BUILD-021: "dont forget about moving textures, blurry cars, buildings and posters". So this bug is only done once the cars, the buildings and the posters on them are sharp near the car. The moving textures are BUG-008.
 
 ## How the game sizes its pools
 
