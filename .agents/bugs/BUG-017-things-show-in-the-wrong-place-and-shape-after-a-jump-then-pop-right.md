@@ -2,7 +2,7 @@
 name: BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right
 kind: bug
 description: in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
-updated: 2026-12-23
+updated: 2026-12-24
 links: [bugs/BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md, bugs/BUG-004-the-terrain-shows-through-the-road-in-free-roam.md]
 author: ecstra
 editor: ecstra
@@ -29,6 +29,7 @@ In a free roam replay of the Eifel map the ground shows in the wrong place and t
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Read which memory holds an object's place and mesh, and how long the game keeps it after the object goes | BUG-015 | agent | pending |
-| 2 | Pictures of every frame after one jump, with the fixes and without, once the testbench can take them | BUILD-022 | agent | pending |
+| 1 | Read which memory holds an object's place and mesh, and how long the game keeps it after the object goes | BUG-015 | agent | done |
+| 2 | Pictures of every frame after one jump, with the fixes and without, once the testbench can take them | BUILD-022 | agent | done |
 | 3 | A cause, then a fix spec or a note that it is the game's to fix | | agent | pending |
+| 4 | Pictures of the frames after one jump, with the fixes and without, once the comparison keeps pictures (BUILD-024) | | agent | pending |

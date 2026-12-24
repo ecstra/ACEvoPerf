@@ -2,7 +2,7 @@
 name: build-specs-index
 kind: doc
 description: index of the build specs, one per branch, open first
-updated: 2026-12-23
+updated: 2026-12-24
 links: [INDEX.md]
 ---
 
@@ -14,11 +14,7 @@ Built by the brain tool from the folder it lists.
 ## Draft
 
 - [BUILD-021](BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures.md), the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
-
-## Acked
-
-- [BUILD-022](BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md), the test build saves a free roam drive as one of the game's own replays, plays it for the old and the new mod and compares speed, memory and pictures at the same moments
-- [BUILD-023](BUILD-023-a-deleted-texture-leaves-an-empty-entry-behind-so-the-graphics-card-no-longer-crashes.md), the mod empties a texture's entry in the card's list as the game takes its number back, so a stale number reads black in place of a crash, and a development build finds who holds the stale number
+- [BUILD-024](BUILD-024-two-passes-of-the-same-replay-compared-for-speed-memory-and-picture.md), the test build notes where each frame of a replay stands and keeps pictures of it, and a tool lines two passes up and says what got slower and which pictures changed
 
 ## Closed
 
@@ -42,3 +38,5 @@ Built by the brain tool from the folder it lists.
 - [BUILD-018](BUILD-018-keep-the-texture-pool-without-freeing-the-old-renderer-early.md), the pool fix no longer has the game free its old renderer before the new one is built, and only corrects the game's count, so the pools keep their size and the graphics card no longer hangs when the monitor's resolution is put back
 - [BUILD-019](BUILD-019-a-bench-that-plays-captured-frames-with-and-without-our-shaders.md), one command turns a PIX capture into a program, plays it with the game's shaders and with ours, and lists every picture that changed and the time each took, with no launch of the game
 - [BUILD-020](BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md), the free roam ground loads its finest heights only once the texture streamer has made room for them, and a load that waits on a full pool for long gives up, so no loading screen or drive hangs on it
+- [BUILD-022](BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too.md), the test build saves a free roam drive as one of the game's own replays, plays it for the old and the new mod and compares speed, memory and pictures at the same moments
+- [BUILD-023](BUILD-023-a-deleted-texture-leaves-an-empty-entry-behind-so-the-graphics-card-no-longer-crashes.md), the mod empties a texture's entry in the card's list as the game takes its number back, so a stale number reads black in place of a crash, and a development build finds who holds the stale number

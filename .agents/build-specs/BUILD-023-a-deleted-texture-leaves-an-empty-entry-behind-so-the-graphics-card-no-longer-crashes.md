@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [bugs/BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md, bugs/BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/empty-the-entry-of-a-deleted-texture
 born: 2026-12-23
+done: 2026-12-24
 ---
 
 ## Goal
@@ -96,7 +97,7 @@ A development build also carries a probe that looks for the real mistake.
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The testbench branch merged into 0.5 as it stands, on the owner's word | BUILD-022 | agent | pending |
+| 1 | The testbench branch merged into 0.5 as it stands, on the owner's word | BUILD-022 | agent | done |
 | 2 | The tests of the rule and of the probe | | agent | done |
 | 3 | The places in the game for 0.10.2 and the hook | | agent | done |
 | 4 | The feature, its log lines and its name in the leave-out file | | agent | done |
@@ -105,4 +106,4 @@ A development build also carries a probe that looks for the real mistake.
 | 7 | The gates green | | agent | done |
 | 8 | The jump test, 300 jumps without the other fixes and 300 with them | | owner | done |
 | 9 | The owner's drive | | owner | done |
-| 10 | What the probe found, and a plan or a bug for it | BUG-015 | agent | pending |
+| 10 | What the probe found, and a plan or a bug for it | BUG-015 | agent | done |

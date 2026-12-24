@@ -1,12 +1,12 @@
 ---
 name: BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends
 kind: bug
-description: five times the graphics card faulted as the game jumped or let go of a lot, and a crash dump shows the ground being drawn with a texture that was deleted over a second before
-updated: 2026-12-23
+description: the graphics card faulted as the game jumped or let go of a lot, since the ground was drawn with a texture deleted over a second before, and the mod now empties a deleted texture's entry
+updated: 2026-12-24
 links: [build-specs/BUILD-020-the-ground-asks-for-room-before-it-loads-so-the-texture-pool-no-longer-jams.md, docs/systems/replays.md]
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: breaks
 area: stability
 reported: 2026-12-23
@@ -60,9 +60,11 @@ Read on 2026-12-23 in the exe of 0.10.2, stamp 0x6b22c5e3. Addresses are RVAs. I
 
 The game's own report cannot name the address. It prints `DRED Page fault Virtual Address: 0` and an empty list of freed things in all three reports that have the part. The game's switch for NVIDIA's crash tool, `dx12_nv_aftermath`, is there, but this build logs `GPU crash guard not available` and holds no trace of the tool's library.
 
-## The fix
+## Fix
 
-BUILD-023 holds the plan. The mod empties an entry as its number is given back, and a development build finds who holds the wrong number. `docs/ops/measuring.md` says how a crash dump is taken.
+Commit 3187929, planned in BUILD-023. The cause of the fault is that the game gives a deleted texture's number back and leaves its entry in the card's list, so a shader that still asks for it reads memory that is gone. The mod empties the entry first, as the game itself fills the list when it starts, and such a read gives black.
+
+561 jumps and a drive went by on 2026-12-24 with no fault, where one in 57 had brought it before. How the ground comes to ask for a texture that is not its own is a mistake of its own and stays open as BUG-019. `docs/ops/measuring.md` says how a crash dump is taken.
 
 ## Steps
 
@@ -70,5 +72,5 @@ BUILD-023 holds the plan. The mod empties an entry as its number is given back, 
 |---|---|---|---|---|
 | 1 | Read how the game lets go of memory and how long it waits | | agent | done |
 | 2 | The jump test once under NVIDIA's monitor, on the owner's word to install it | | owner | done |
-| 3 | The cause from the dump, with a fix spec or a note that it is the game's to fix | | agent | pending |
-| 4 | 300 clean jumps with the fix | | owner | pending |
+| 3 | The cause from the dump, with a fix spec or a note that it is the game's to fix | | agent | done |
+| 4 | 300 clean jumps with the fix | | owner | done |

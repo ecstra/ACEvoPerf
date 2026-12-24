@@ -2,13 +2,14 @@
 name: BUILD-022-a-testbench-that-plays-the-same-drive-back-in-the-game-free-roam-too
 kind: build-spec
 description: the test build saves a free roam drive as one of the game's own replays, plays it for the old and the new mod and compares speed, memory and pictures at the same moments
-updated: 2026-12-23
+updated: 2026-12-24
 links: [todos/TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md, docs/systems/replays.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/testbench-that-plays-a-drive-back
 born: 2026-12-23
+done: 2026-12-24
 ---
 
 ## Goal
@@ -68,7 +69,7 @@ The owner drives once. After that every version of the mod is played the same dr
 - **The traffic is not part of the replay.** The game makes it up anew for each play, and it goes on while the replay is paused or runs backwards. So two passes never show the same cars. Passes that are compared are played with traffic set to off where the replay follows that setting, and otherwise the allowance from two passes of one version has to cover it.
 - Before the comparison comes a jump test. The testbench jumps to the same places of the replay at the same pace and waits for the loads to be done in between, through the game's own function for it. Jumps by hand cannot settle BUG-015, since they differ each time and outran the game in the third launch, BUG-016.
 - A sound tells the driver whether the save went through, since nothing on the screen does and the first launch left the owner guessing.
-- 2026-12-23, the save key and the jump test merged into 0.5 on the owner's word, before the comparison, since the fix for BUG-015 needs the jump test. Steps 3 to 8 go on in a branch of their own after it.
+- 2026-12-23, the save key and the jump test merged into 0.5 on the owner's word, before the comparison, since the fix for BUG-015 needs the jump test. Steps 3 to 8, the comparison, moved to BUILD-024 with a branch of its own on 2026-12-24.
 
 ## Steps
 
@@ -76,11 +77,11 @@ The owner drives once. After that every version of the mod is played the same dr
 |---|---|---|---|---|
 | 1 | The key that saves a free roam drive, in the new crate | | agent | done |
 | 2 | The owner's launch, does a free roam replay save, load and look right | | agent | done |
-| 3 | The tests of the comparison | | agent | pending |
-| 4 | The replay's time and camera for each frame, and the pictures | | agent | pending |
-| 5 | The comparison in `acevo-tools` | | agent | pending |
-| 6 | The docs, TODO-013 and the rule | | agent | pending |
-| 7 | The gates green | | agent | pending |
-| 8 | The owner's three passes | | agent | pending |
+| 3 | The tests of the comparison | | agent | skipped |
+| 4 | The replay's time and camera for each frame, and the pictures | | agent | skipped |
+| 5 | The comparison in `acevo-tools` | | agent | skipped |
+| 6 | The docs, TODO-013 and the rule | | agent | skipped |
+| 7 | The gates green | | agent | skipped |
+| 8 | The owner's three passes | | agent | skipped |
 | 9 | The jump test for BUG-015, before step 3, the same jumps with and without the fixes | | agent | done |
 

@@ -13,10 +13,6 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
-### breaks
-
-- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), five times the graphics card faulted as the game jumped or let go of a lot, and a crash dump shows the ground being drawn with a texture that was deleted over a second before
-
 ### bug
 
 - [BUG-002](BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md), other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
@@ -40,3 +36,4 @@ Built by the brain tool from the folder it lists.
 - [BUG-005](BUG-005-planted-bug-test-output-is-committed-and-names-the-user.md), cargo mutants output was committed to 0.5 and pushed, and its debug log names the Windows user in file paths
 - [BUG-006](BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md), the graphics card hung when the game put the desktop's resolution back after 1280x720 fullscreen, since the mod's pool fix had freed the old renderer early, and no longer does once the fix frees nothing
 - [BUG-011](BUG-011-a-car-reset-in-free-roam-can-leave-the-loading-screen-up-for-good.md), after a reset of the car the loading screen kept drawing for minutes while the loading threads span on a full texture pool, and the hang fix did not step in since the picture never froze
+- [BUG-015](BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md), the graphics card faulted as the game jumped or let go of a lot, since the ground was drawn with a texture deleted over a second before, and the mod now empties a deleted texture's entry
