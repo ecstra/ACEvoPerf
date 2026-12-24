@@ -14,7 +14,7 @@ born: 2026-12-24
 
 ## What
 
-The owner on 2026-12-24 at 20:34, after a drive with the development build at 64 fps. "It never reached 80-90 like it usually does with the previous mod on". No recorded drive on that road reaches 80, with any version, so either the recorders cost much or the frame rate he remembers is from another place.
+The owner on 2026-12-24 at 20:34, after a drive with the development build at 64 fps. "It never reached 80-90 like it usually does with the previous mod on". His overlay had shown it with the shared blocks of BUILD-027, and that recording has seconds of up to 83 fps in free roam and 86.4 on average in the race. All of those launches were development builds, so the recorders are not what lies between the versions. What they cost against a player build is still open, and a player sees that number.
 
 ## Done when
 
