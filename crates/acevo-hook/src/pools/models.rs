@@ -57,11 +57,11 @@ impl Pools {
     pub fn streamed_models(&self) -> Option<Vec<StreamedModel>> {
         let [start, end] = read_words(self.mesh_block.checked_add(layout::MODELS_LIST)?)?;
         let bytes = usize::try_from(end.checked_sub(start)?).ok()?;
-        if bytes > MOST * layout::LISTED_BYTES {
+        if bytes.div_ceil(layout::LISTED_BYTES) > MOST {
             return None;
         }
         let mut list = vec![0; bytes];
-        if bytes > 0 && !read_memory(usize::try_from(start).ok()?, &mut list) {
+        if !read_memory(usize::try_from(start).ok()?, &mut list) {
             return None;
         }
         let listed = list.as_chunks::<{ layout::LISTED_BYTES }>().0;
@@ -203,6 +203,19 @@ mod tests {
         };
         assert_eq!(nowhere.streamed_models(), None);
         assert_eq!(nowhere.mesh_streamer(), None);
+    }
+
+    #[test]
+    fn a_list_is_read_up_to_the_most_the_game_could_have() {
+        // entries that name no model
+        let list = vec![0; (MOST + 1) * layout::LISTED_BYTES];
+        let mut block = vec![0; layout::MODELS_HELD_BACK + 4];
+        put(&mut block, layout::MODELS_LIST, address(&list));
+        for (entries, read) in [(1, Some(vec![])), (MOST, Some(vec![])), (MOST + 1, None)] {
+            let end = list.as_ptr().addr() + entries * layout::LISTED_BYTES;
+            put(&mut block, layout::MODELS_LIST + 8, end.to_le_bytes());
+            assert_eq!(pools(&block).streamed_models(), read);
+        }
     }
 
     #[test]
