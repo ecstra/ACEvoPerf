@@ -11,8 +11,15 @@ const GAME_TEXTURE_LIMIT: i64 = 1433;
 const LEAST_TEXTURES: i64 = 512;
 const LEAST_MODELS: i64 = 256;
 
-/// What models need where textures are short of room.
-const MODELS_NEED: i64 = 1100;
+/// What models need where textures are short of room. Free roam used up to
+/// 1,053 of 1,100.
+const MODELS_NEED: i64 = 1200;
+
+/// The part of the budget by which the pool that is there may differ from
+/// the size there would be room for. The game's count of a renderer moves by
+/// up to 170 MB between two changes at the same setting, of 5,226, and the
+/// game used 92 percent at most where 95 were given out.
+const CLOSE: i64 = 20;
 
 /// Room for every texture free roam asks for at its finest. Past it more
 /// goes to textures only once models have the game's own share.
@@ -50,6 +57,23 @@ impl Shares {
         Shares {
             textures,
             models: room.saturating_sub(textures).max(need),
+        }
+    }
+
+    /// What each gets where `now` is what they have. A pool of another size
+    /// has every texture load again, so one close to it stays as it is.
+    pub(crate) fn or_keep(self, now: Shares, budget: i64) -> Shares {
+        let close = budget / CLOSE;
+        let more = self.textures.saturating_sub(now.textures);
+        if more.abs() > close {
+            return self;
+        }
+        let left = self.models.saturating_add(more);
+        Shares {
+            textures: now.textures,
+            models: left
+                .max(self.models.min(MODELS_NEED))
+                .max(now.models.min(left.saturating_add(close))),
         }
     }
 
@@ -135,22 +159,22 @@ mod tests {
         for (card, (remainder, budget, kept), expected) in [
             (
                 "6 GB at 1080p, measured",
-                (3_060, 5_226, 5),
-                shares(1_699, 1_100),
+                (3_060, 5_226, 3),
+                shares(1_704, 1_200),
             ),
-            ("6 GB at 1440p", (2_676, 5_226, 5), shares(1_345, 1_070)),
-            ("6 GB at 4K", (1_726, 5_226, 5), shares(775, 690)),
+            ("6 GB at 1440p", (2_676, 5_226, 3), shares(1_450, 1_070)),
+            ("6 GB at 4K", (1_726, 5_226, 3), shares(880, 690)),
             // all of the game's textures fit, so models get the rest
-            ("8 GB at 1440p", (4_750, 7_300, 5), shares(3_072, 1_313)),
-            ("8 GB at 4K", (3_800, 7_300, 5), shares(2_335, 1_100)),
+            ("8 GB at 1440p", (4_750, 7_300, 3), shares(3_072, 1_459)),
+            ("8 GB at 4K", (3_800, 7_300, 3), shares(2_381, 1_200)),
             // models have the game's own share and textures still more
-            ("12 GB at 1440p", (8_650, 11_200, 5), shares(4_630, 3_460)),
-            ("16 GB at 4K", (11_700, 15_200, 5), shares(6_144, 4_796)),
-            ("24 GB at 4K", (19_500, 23_000, 5), shares(6_144, 12_206)),
+            ("12 GB at 1440p", (8_650, 11_200, 3), shares(4_854, 3_460)),
+            ("16 GB at 4K", (11_700, 15_200, 3), shares(6_144, 5_100)),
+            ("24 GB at 4K", (19_500, 23_000, 3), shares(6_144, 12_666)),
             (
                 "6 GB under Proton",
                 (3_978, 6_144, 15),
-                shares(1_957, 1_100),
+                shares(1_857, 1_200),
             ),
         ] {
             let found = Shares::of_the_card(remainder, budget, kept);
@@ -173,18 +197,91 @@ mod tests {
     fn nobody_gets_less_than_from_the_game_but_models_past_their_need() {
         for budget in (3_000..=24_000).step_by(250) {
             for remainder in (0..budget).step_by(130) {
-                for kept in [5, 15] {
+                for kept in [3, 5, 15] {
                     let card = Shares::of_the_card(remainder, budget, kept);
                     let game = Shares::of_the_game(remainder);
                     let which = format!("{remainder} of {budget}, {kept} kept");
                     assert!(card.textures >= game.textures, "{which}");
-                    assert!(card.models >= game.models.min(1_100), "{which}");
+                    assert!(card.models >= game.models.min(1_200), "{which}");
                     assert!(card.textures <= 6_144, "{which}");
                     // more than the game takes only from what is really there
                     let left = remainder - budget * kept / 100;
                     let taken = card.textures + card.models;
-                    let own = game.textures + game.models.min(1_100);
+                    let own = game.textures + game.models.min(1_200);
                     assert!(taken <= left.max(own), "{which}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_size_close_to_the_pool_that_is_there_leaves_it_as_it_is() {
+        const SIX: i64 = 5_226;
+        const FOUR: i64 = 3_300;
+        for (what, (budget, now, card), expected) in [
+            (
+                "the same setting again, 129 MB apart, measured",
+                (SIX, shares(1_704, 1_200), shares(1_575, 1_200)),
+                shares(1_704, 1_200),
+            ),
+            (
+                "a twentieth of the budget less",
+                (SIX, shares(1_704, 1_200), shares(1_443, 1_200)),
+                shares(1_704, 1_200),
+            ),
+            (
+                "one more than that",
+                (SIX, shares(1_704, 1_200), shares(1_442, 1_200)),
+                shares(1_442, 1_200),
+            ),
+            (
+                "a twentieth more, which models get",
+                (SIX, shares(1_443, 1_200), shares(1_704, 1_200)),
+                shares(1_443, 1_461),
+            ),
+            (
+                "one more than that too",
+                (SIX, shares(1_442, 1_200), shares(1_704, 1_200)),
+                shares(1_704, 1_200),
+            ),
+            (
+                "models past their need give way first",
+                (SIX, shares(1_704, 1_200), shares(1_604, 1_250)),
+                shares(1_704, 1_200),
+            ),
+            (
+                "models short of it keep what they got",
+                (SIX, shares(980, 690), shares(880, 690)),
+                shares(980, 690),
+            ),
+            (
+                "a small card has less to spare",
+                (FOUR, shares(800, 600), shares(635, 600)),
+                shares(800, 600),
+            ),
+            (
+                "one more than that there",
+                (FOUR, shares(800, 600), shares(634, 600)),
+                shares(634, 600),
+            ),
+        ] {
+            assert_eq!(card.or_keep(now, budget), expected, "{what}");
+        }
+    }
+
+    #[test]
+    fn a_pool_that_is_kept_never_takes_more_than_a_twentieth_beyond_the_plan() {
+        for budget in (3_000..=24_000).step_by(700) {
+            for remainder in (0..budget).step_by(170) {
+                let card = Shares::of_the_card(remainder, budget, 3);
+                for pool in (512..=6_144).step_by(90) {
+                    let kept = card.or_keep(shares(pool, 1_200), budget);
+                    let which = format!("{pool} there, {remainder} of {budget}");
+                    let planned = card.textures + card.models;
+                    let taken = kept.textures + kept.models;
+                    assert!(taken <= planned + budget / 20, "{which}");
+                    assert!(kept.models >= card.models.min(1_200), "{which}");
+                    assert!([pool, card.textures].contains(&kept.textures), "{which}");
                 }
             }
         }

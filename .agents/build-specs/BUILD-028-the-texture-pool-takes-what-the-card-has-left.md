@@ -18,26 +18,30 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 ## Behaviour
 
 - The game works out its remainder at startup and at each graphics change, the budget less 800 MB for the world less what is in use beyond textures and models. It then asks for the models' share and for the textures' share. The mod answers the two apart. The rest of the sizing stays the game's own.
-- **Kept free:** 5 percent of the budget, and 15 percent under Proton, where the budget is the whole card.
-- **Models:** 1,100 MB, or the game's own share where that is smaller. They need less since BUILD-027.
+- **Kept free:** 3 percent of the budget, and 15 percent under Proton, where the budget is the whole card.
+- **Models:** 1,200 MB, or the game's own share where that is smaller. They need less since BUILD-027.
 - **Textures:** all that is left after those two, up to 3,072 MB. Where the models keep the game's own two fifths and more than that is still left, the textures get it, up to 6,144 MB, the largest size the game knows itself.
 - Neither ever gets less than the game would give it, but for the models on a card where textures are short.
 - The game's upper limit of 1,433 MB is lifted for that.
 
 | Card, first row measured, the others worked out from guesses of what is in use | The game, textures and models | The mod, textures and models |
 |---|---|---|
-| 6 GB at 1080p | 1,224 and 1,224 MB | 1,699 and 1,100 MB |
-| 6 GB at 1440p | 1,070 and 1,070 MB | 1,345 and 1,070 MB |
-| 6 GB at 4K | 690 and 690 MB | 775 and 690 MB |
-| 8 GB at 1440p | 1,433 and 1,900 MB | 3,072 and 1,313 MB |
-| 12 GB at 1440p | 1,433 and 3,460 MB | 4,630 and 3,460 MB |
-| 24 GB at 4K | 1,433 and 7,800 MB | 6,144 and 12,206 MB |
+| 6 GB at 1080p | 1,224 and 1,224 MB | 1,704 and 1,200 MB |
+| 6 GB at 1440p | 1,070 and 1,070 MB | 1,450 and 1,070 MB |
+| 6 GB at 4K | 690 and 690 MB | 880 and 690 MB |
+| 8 GB at 1440p | 1,433 and 1,900 MB | 3,072 and 1,459 MB |
+| 12 GB at 1440p | 1,433 and 3,460 MB | 4,854 and 3,460 MB |
+| 24 GB at 4K | 1,433 and 7,800 MB | 6,144 and 12,666 MB |
 
-- One log line at startup and at each graphics change says the budget, both sizes and what the game would have given.
+- **At a graphics change** the pool stays as it is where the size there would be room for is within a twentieth of the budget of it, 261 MB on the reference laptop. The game's own count of a renderer moves by up to 170 MB between two changes at the same setting, and a new pool has every texture load again.
+- **Where a new pool has to come**, the old one makes room on the card first, so the card never holds both. The mod's own ground comes in again after it, from the first frame on (BUG-026).
+- One log line at startup and at each graphics change says the budget, both sizes and what the game would have given, and one more where the pool stays.
 
 ## Edge cases
 
-- A graphics change. The new renderer stands beside the old one for about half a second and takes some 700 MB more. With the larger pool that goes past the budget for that moment, 5,440 of 5,100 MB on the reference laptop. The proof looks at the frame rate before and after it. The game keeps the pool as it is where the new size is within 100 MB of the old.
+- A graphics change. The new renderer stands beside the old one for about half a second and takes some 700 MB more. With the larger pool that goes past the budget for that moment, 5,440 of 5,100 MB on the reference laptop. The proof looks at the frame rate before and after it.
+- A graphics change that cannot be read, or not whole. Both keep what they have. Where the new renderer takes all that was left and more, as 4K on a 6 GB card, the game reads 0. Then what is left is at most what the startup leaves beside so large a renderer, which can shrink the pool and never grows it.
+- A smaller picture than the one at startup. The pool grows back to the size of the startup and no further, since what a smaller renderer leaves was never measured. The next launch has it.
 - A budget that is already small at startup, since another program holds video memory. The sizes follow the budget the game sees then.
 - A budget that falls while playing. The pool keeps its size, as the game's own does. Up to 97 percent of the budget the frame rate did not change. Past it Windows moves memory out of the card, so one line in the log says it when the game has been over its budget for 10 s.
 - A remainder that is very small. The game's own answer stands, which is at least 512 MB for textures.
@@ -68,7 +72,18 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 - Lifting the limit alone was weighed. It helps from 8 GB on and gives a 6 GB card nothing, since two fifths of its remainder are below the limit.
 - Several heaps that come and go were weighed. They would follow a budget that falls. The game hands its tiles out all over the pool, so giving a heap back means moving or dropping the textures in it first. That is a large change for a case the game does not handle today either.
 - The game's own remaking of the pool while it runs was weighed for that case. It drops and loads every texture again, which shows. It stays a way out if players run over their budget.
-- **The weakest point** is what else needs memory at the worst moment, a heavier place than the replay, a graphics change or another program. The 5 percent and the drive in the proof are there for that. The models' 1,100 MB is worked out and not measured yet, so the recorder writes down what they use.
+- **Three ways to make a new pool** were measured on 2026-12-24 with the game closed, on 32 percent of the budget beside other memory of 60 percent.
+
+| Way | RTX 3060 Laptop, time and most in use | Radeon of the same laptop, a pool of 1 GB beside 1 GB |
+|---|---|---|
+| The game's, the new one and then the old one freed | 183 to 256 ms, 122 percent | 124 ms, 3,020 MB |
+| The old one freed first | 177 ms, 92 percent | 109 ms, 2,060 MB |
+| The old one evicted first, `ID3D12Device::Evict` | 184 ms, 92 percent | 111 ms, 2,060 MB |
+
+- Evicting is the one taken. It costs the same as freeing first, and the old pool's object stays where a loading thread may look for it, while freeing first leaves nothing there for as long as the new one is made. Under Proton evicting does nothing, as far as is known, so there the game's own way stays, with 15 percent kept free.
+- Loading less after a new pool, so a smaller one does not run over, was weighed and is not needed. The game itself starts nearly every texture over at its coarsest level, the byte at `+0x178`, 6,408 tiles or 400 MB in the snapshot of 2026-12-22. The freeze of that day after a pool of 586 MB fits the ground's whole squares, which wait for room since then.
+- Both cards made a heap of 6,144 MB in one piece, the largest pool there is.
+- **The weakest point** is the moment of a graphics change, when the old renderer and the new one are both there. That goes 7 percent past the budget on the reference laptop for half a second, and more at a larger picture. The card's work on shadows and objects was the same before and after it, so nothing had been moved off the card. Freeing the old renderer earlier hung the card before (BUG-006). TODO-018 has other cards look at it.
 
 ## Proof
 
@@ -88,10 +103,11 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 | DLSS back to Ultra Quality | remade at 1,570 MB | 124 percent, 6,243 MB, for 1.3 s | 57.7 fps, slowest of 100 at 27.8, the ground gone in places |
 
 - The remaking is the trouble. The game's count of a renderer moves by 129 MB between two changes at the same setting, which two fifths turned into 52 MB, below the 100 MB the game overlooks. The mod hands on all of it, so the game remade the pool for nothing.
-- While it does, the new heap is made before the old one is freed, `0x1EB02F0`, so both are there at once. The drop to 57.7 fps came after that and not after the change that kept the pool, which speaks for memory Windows moved off the card. That is not proven, since the drives were on different roads.
+- While it does, the new heap is made before the old one is freed, `0x1EB02F0`, so both are there at once. The drop to 57.7 fps came after that and not after the change that kept the pool. The owner drove the same road from one roundabout to the other and back each time, and changed the setting at the same spot, so the drop is real.
+- The card's work a frame was 23.8 million cycles before, 22.9 at Quality and 29.4 falling to 26.3 after the new pool. Shadows took up to 2.9 times as much and objects 1.2 to 1.4 times. Memory moved off the card would do that, and so might the ground that was gone. Which of the two it was is not known, and both are dealt with.
 - The ground went since the mod does not notice a remade pool, BUG-026. That fault is older and in the merged version.
 - Models used up to 1,053 MB of their 1,100, so 1,100 is too tight.
-- What changes in the plan. A graphics change keeps the pool as it is unless the new size is lower by more than what stays free or higher by 500 MB. Where the pool is remade, the old heap is freed first. The mod forgets its blocks of ground at a remade pool and brings them in again. Models get 1,200 MB, and 3 percent of the budget stays free, which leaves the textures at about 1,700 MB on the reference laptop.
+- What changes in the plan, built the same evening on the owner's "Build the fixes. We really need to make our fixes bulletproof." A graphics change keeps the pool where the new size is close to it. A new pool has the old one make room first. The mod forgets its blocks of ground at a new pool and brings them in again. Models get 1,200 MB, and 3 percent of the budget stays free, which leaves the textures at about 1,700 MB on the reference laptop. Behaviour, Edge cases and Decisions say it as it is now.
 - The menu showed its pictures empty for a while right after the replay. The showroom loaded as fast as in the launch before, the pool was half empty and the pictures had their tiles within a second. No cause was found in this version.
 
 ## Steps

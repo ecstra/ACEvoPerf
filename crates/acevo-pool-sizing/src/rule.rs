@@ -106,6 +106,17 @@ impl Count {
         }
     }
 
+    /// The remainder beside a renderer of this size, by what the startup
+    /// showed alone.
+    pub(crate) fn left_beside(&self, renderer: i64) -> Option<i64> {
+        self.yardstick.map(|yardstick| yardstick.less(renderer))
+    }
+
+    /// The same beside the newest renderer, where its size could be read.
+    pub(crate) fn left_beside_the_newest(&self) -> Option<i64> {
+        self.newest.and_then(|newest| self.left_beside(newest))
+    }
+
     /// The remainder for the newest renderer, and what is in use beside the
     /// pools, from the remainder `before` it was built, when the `old` one
     /// still counted.

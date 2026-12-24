@@ -8,12 +8,16 @@
 //! At a graphics change the game also counts the memory in use while the old
 //! renderer still waits to be freed, and sets memory aside for a world that
 //! is already loaded, so it halved both pools for the rest of the session.
-//! That count is corrected first. This crate frees nothing itself (BUG-006),
-//! and the game's own sizing does the rest.
+//! That count is corrected first, and a pool close to the size there would
+//! be room for stays as it is, since a new one has every texture load again.
+//! Where one has to come, the old one makes room first, so the card never
+//! holds both. This crate frees nothing itself (BUG-006), and the game's own
+//! sizing does the rest.
 
 mod over;
 pub mod rule;
 mod shares;
+mod sizer;
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
@@ -23,24 +27,23 @@ use std::time::Duration;
 use acevo_core::header::System;
 use acevo_core::log::Feature;
 use acevo_hook::renderer_remake::{self, Policy};
-use acevo_hook::{dxgi, system};
+use acevo_hook::{dxgi, pool_remake, system};
 
 use crate::over::Over;
-use crate::rule::Count;
-use crate::shares::{Ask, LARGEST_TEXTURES_MB, Shares, Turn};
+use crate::shares::LARGEST_TEXTURES_MB;
+use crate::sizer::{Card, Sizer};
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("pool-sizing");
 
 /// The percent of the budget that stays free, and the one under Wine, where
 /// the budget is the whole card and leaves nothing for other programs.
-const KEPT: i64 = 5;
+const KEPT: i64 = 3;
 const KEPT_UNDER_WINE: i64 = 15;
 
-/// What the sizings so far have shown, and which ask comes next. Only the
-/// game's thread that remakes the renderer comes here, so the lock is never
-/// waited on.
-static SIZINGS: Mutex<(Count, Turn)> = Mutex::new((Count::new(), Turn::new()));
+/// What the sizings so far have shown and given. Only the game's thread that
+/// remakes the renderer comes here, so the lock is never waited on.
+static SIZER: Mutex<Sizer> = Mutex::new(Sizer::new());
 
 /// The percent that stays free on this system.
 static KEPT_HERE: OnceLock<i64> = OnceLock::new();
@@ -58,17 +61,18 @@ pub fn install() {
     };
     KEPT_HERE.get_or_init(|| kept);
     match renderer_remake::install(Policy {
-        renderer_comes: |remainder| {
-            let (count, turn) = &mut *sizings();
-            count.renderer_comes(remainder);
-            turn.renderer_comes();
-        },
+        renderer_comes: |remainder| sizer().renderer_comes(remainder),
         remainder,
     }) {
         Ok(()) => {
             LOG.info(&format!(
                 "textures get what the card has left, with {kept} percent of it kept free, at startup and at each graphics change"
             ));
+            if let Err(error) = pool_remake::make_room_first() {
+                LOG.warning(&format!(
+                    "{error}, so where a graphics change needs a texture pool of another size, the card holds the old one and the new one for a moment"
+                ));
+            }
             watch_the_budget();
         }
         Err(error) => LOG.warning(&format!(
@@ -77,40 +81,26 @@ pub fn install() {
     }
 }
 
-fn sizings() -> MutexGuard<'static, (Count, Turn)> {
-    SIZINGS.lock().unwrap_or_else(PoisonError::into_inner)
+fn sizer() -> MutexGuard<'static, Sizer> {
+    SIZER.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The game asks what is left for its models, and then the same for its
 /// textures.
 fn remainder(own: i64) -> i64 {
-    let (sizing, ask) = {
-        let (count, turn) = &mut *sizings();
-        let sizing = count.sized(own, renderer_remake::world_reserve_mb());
-        (sizing, turn.next())
+    let card = Card {
+        reserve: renderer_remake::world_reserve_mb(),
+        budget: renderer_remake::budget_mb(),
+        kept: KEPT_HERE.get().copied().unwrap_or(KEPT),
     };
-    if let Some(change) = sizing.change {
-        LOG.info(&rule::change_line(own, sizing.remainder, change));
+    let answer = sizer().asked(own, card);
+    for (level, line) in &answer.lines {
+        LOG.write(*level, line);
     }
-    let remainder = sizing.remainder;
-    let Some(budget) = renderer_remake::budget_mb().filter(|_| remainder > 0) else {
-        if ask == Ask::Textures {
-            LOG.warning("the card's memory could not be read, so the game shares it out by itself");
-        }
-        return remainder;
-    };
-    let kept = KEPT_HERE.get().copied().unwrap_or(KEPT);
-    let shares = Shares::of_the_card(remainder, budget, kept);
-    match ask {
-        Ask::Models => shares::answer(shares.models),
-        Ask::Textures => {
-            if !renderer_remake::raise_texture_limit_mb(LARGEST_TEXTURES_MB) {
-                LOG.warning("the game's limit on its texture pool could not be raised");
-            }
-            LOG.info(&shares.line(budget, Shares::of_the_game(remainder)));
-            shares::answer(shares.textures)
-        }
+    if answer.sizes_textures && !renderer_remake::raise_texture_limit_mb(LARGEST_TEXTURES_MB) {
+        LOG.warning("the game's limit on its texture pool could not be raised");
     }
+    answer.remainder
 }
 
 /// Starts the thread that says it once where the game stays over its budget.

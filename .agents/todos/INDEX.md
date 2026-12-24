@@ -22,6 +22,10 @@ Built by the brain tool from the folder it lists.
 
 - [TODO-012](TODO-012-find-what-the-free-roam-load-does-in-its-two-longest-blocks.md), the physics scene and the world setup hold the game's thread for about 10 of the 28.8 s of a free roam load, and nobody has looked inside
 
+### memory
+
+- [TODO-021](TODO-021-choose-what-windows-moves-off-the-graphics-card-first-when-memory-runs-short.md), where another program takes video memory while the game runs, Windows moves some of the game's off the card, and nothing says what should go last
+
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
