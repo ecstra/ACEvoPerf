@@ -148,7 +148,8 @@ fn texture(record: &[u8], feedback: Option<&Feedback>) -> Option<StreamedTexture
     })
 }
 
-fn path(texture: &[u8]) -> Option<String> {
+/// The path of a texture whose object reads as this, in the game's package.
+pub(crate) fn path(texture: &[u8]) -> Option<String> {
     path_at(texture, layout::TEXTURE_PATH)
 }
 

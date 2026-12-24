@@ -112,6 +112,7 @@ mod tests {
         level: 1,
         loaded: 0,
         rank: 25_000,
+        hidden: false,
     };
 
     /// The card's word for needing this many texels of it.
