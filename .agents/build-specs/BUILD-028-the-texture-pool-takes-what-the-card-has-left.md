@@ -108,6 +108,7 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 - The ground went since the mod does not notice a remade pool, BUG-026. That fault is older and in the merged version.
 - Models used up to 1,053 MB of their 1,100, so 1,100 is too tight.
 - What changes in the plan, built the same evening on the owner's "Build the fixes. We really need to make our fixes bulletproof." A graphics change keeps the pool where the new size is close to it. A new pool has the old one make room first. The mod forgets its blocks of ground at a new pool and brings them in again. Models get 1,200 MB, and 3 percent of the budget stays free, which leaves the textures at about 1,700 MB on the reference laptop. Behaviour, Edge cases and Decisions say it as it is now.
+- The second launch has to show three things. The frame rate and the card's work on the same road stay the same through DLSS to Quality and back, with the pool kept both times. Supersampling at 150 percent makes a new pool, with no more than the renderers' moment past the budget and the ground whole after it. Back at the first settings the pool, the ground and the frame rate are what they were.
 - The menu showed its pictures empty for a while right after the replay. The showroom loaded as fast as in the launch before, the pool was half empty and the pictures had their tiles within a second. No cause was found in this version.
 
 ## Steps

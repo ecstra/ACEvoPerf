@@ -36,6 +36,6 @@ In BUILD-028. The mod stands at the one call that makes a new pool, `0x1EB0880`,
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | A test of a remade pool, and the mod forgetting its blocks at one | | agent | pending |
+| 1 | A test of a remade pool, and the mod forgetting its blocks at one | | agent | done |
 | 2 | A drive with a change that remakes the pool | | agent | pending |
 
