@@ -11,6 +11,10 @@ links: [INDEX.md]
 One build spec per branch, what it builds and how it proves it, open first.
 Built by the brain tool from the folder it lists.
 
+## Draft
+
+- [BUILD-025](BUILD-025-textures-on-the-screen-get-their-room-first.md), the texture streamer serves what the graphics card shows before anything else and promises only the room there is, so ground, signs and cars near the player come in sharp without more memory
+
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates

@@ -27,12 +27,13 @@ In free roam the car park the car drives over after the crash in the forest, jus
 - 2026-12-24, read from the ground's shaders. The satellite picture is multiplied onto the colour texture and covers none of it, so the tarmac's cracks would show in full. The pictures show detail finer than 8 pixels of 1.1 percent of the brightness there and 5 to 8 percent on the road beside it. The texture has 8 percent with 1,024 texels loaded and 3.6 with 256, its coarsest. So it is loaded at its coarsest or close to it.
 - The ground's feedback shader does note the texture and the detail it needs. Its number is small enough for the shaders, no setting caps it, and no other material shares it.
 - `docs/systems/texture-streamer.md` has how the streamer ranks, read the same day. Textures the card did not see ask up to their finest level by distance alone, and road surfaces among them rank above most of what is on the screen. So room may go to textures nobody looks at. In the snapshot of a loading screen that was about four fifths of all that was asked for. A drive has to show it.
-- Not known yet: at which rank the tarmac asks while the car stands on it, and what takes its room. A development build of 658205a writes every texture and every ask once a second into `acevo_textures.csv` and `acevo_texture_asks.csv` for that.
+- **The cause, 2026-12-24, 15:02 to 15:13, session `textures-1-20261224`.** A development build of 658205a wrote every texture and every ask once a second, first over the replay and then in free roam. At 1:56 to 2:02 of the replay the tarmac was loaded at its coarsest, 256 texels, while the card needed the finest. It asked at ranks 24,651 to 25,080, and the last ask granted in those seconds had 24,250 to 24,800, so it came and went at the edge. What was granted, up to 1,024 texels, did not load in those 6 s, since the game promises room that is taken. Both are in `docs/systems/texture-streamer.md`.
+- The same recording at the owner's stops, 15:10 beside the hotel's sign and the Ringwerk, and 15:12 beside a fire truck. The truck's textures stayed at their coarsest from 15:12:27 to 15:12:42 though a finer level was granted all the time. The card never reports them, and they had the same rank as everything else within about 50 m.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | See which level of the old tarmac's colour texture is loaded while the car stands on it | | agent | pending |
-| 2 | Where it stays coarse, find how the streamer ranks the textures of the ground's materials | | agent | pending |
+| 1 | See which level of the old tarmac's colour texture is loaded while the car stands on it | | agent | done |
+| 2 | Where it stays coarse, find how the streamer ranks the textures of the ground's materials | | agent | done |
 | 3 | A fix spec for the owner's ack, or a note that the material is made this way | | agent | pending |

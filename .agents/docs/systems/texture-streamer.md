@@ -41,11 +41,27 @@ How a pass ranks, read on 2026-12-24 from the same exe and from the memory snaps
 | Flag 0x4000, number 4 | 10,000 | 100 m | 600 |
 | Flag 8, number 0 | 8,000 | 80 m | 500 |
 
-- **What the card saw.** A pass of its own, `TextureFeedback`, notes for one pixel in 256 which texture it shows and how fine it needs it. Road surfaces and any other material go by that where the card saw them in the last 60 frames. Their rank is then 25,000 plus half the pixels, less 100 a level, and they ask for no more than the card needs. The other classes never look at it.
-- **What the card did not see still asks for everything.** Such a texture goes by its distance alone and asks up to its finest level. A road surface behind the camera so ranks at 35,000, above the same road in front of it, which goes by what the card saw at about 25,000.
+- **What the card saw.** A pass of its own, `TextureFeedback`, notes for one pixel in 256 which texture it shows and how fine it needs it. Road surfaces and any other material go by that where the card saw them in the last 60 frames. Up to the detail the card needs their rank is then 25,000 plus half the pixels, less 100 a level, and finer levels are asked for by distance as if nothing was seen. The other classes never look at it. Many shaders report nothing, the player's car and the traffic's trucks among them.
+- **What the card did not report still asks for everything.** Such a texture goes by its distance alone and asks up to its finest level. A road surface behind the camera so ranks at 35,000, above the same road in front of it, which goes by what the card saw at about 25,000.
 - A level that is loaded gets 2,000 on top, so it does not come and go.
 - The ground's materials are entered each frame with a distance of 65,000 m, `0xC9E3F9`, and are ranked by what the card saw.
-- In that snapshot 1,122 MB were asked for, of which about 208 MB by textures the card had seen. It was taken at a loading screen, so a drive has to confirm the share.
+- **The distance comes in steps.** Most materials carry a ring's number instead, for 0, 50, 200, 500 m and so on, so everything in the first ring has the same rank, and equal ranks fall as they come.
+- **The room is promised twice.** The share leaves out what textures hold that ask for nothing, their coarsest levels, which are never given back. So the loads reach the margin before all that was granted is there, and which one is left out has nothing to do with its rank.
+
+Recorded on 2026-12-24 over the owner's replay and a drive, session `textures-1-20261224`, a pool of 1,222 MB and about 950 MB to share out.
+
+| Granted, on average over the replay | MB |
+|---|---|
+| The player's own car, 256 textures, the driver's shoes and the seats among them | 468 |
+| Road surfaces that never report | 127 |
+| Plants near the road, flag 0x2000 | 124 |
+| Other textures off the screen that did report before | 73 |
+| Other textures that never report | 46 |
+| On the screen, as fine as the card needs | 53 |
+| On the screen, finer than it needs | 70 |
+
+- 70 to 170 MB of what was granted was not loaded at any moment, also after 28 s of standing still. Textures that asked for nothing held 65 to 130 MB, which accounts for it.
+- 17 of 100 reported pixels showed a texture coarser than they needed.
 
 What the mod does about it, from BUILD-020. Since BUILD-021 the two finest levels of the heights no longer come through the pool at all, as `docs/systems/the-free-roam-ground.md` says, so the ground asks it for 120 tiles a square at most.
 
