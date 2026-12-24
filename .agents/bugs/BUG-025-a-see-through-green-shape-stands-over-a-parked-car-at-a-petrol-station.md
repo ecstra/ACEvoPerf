@@ -20,6 +20,8 @@ At 4:30 of the bench's replay a bright green, see through shape stands around a 
 
 - It is in the pictures `0270000.bmp` of four passes, `pass-1-every-fix-20261224`, `pass-2-no-fixes-20261224`, `order-3-20261224` and `pieces-1-20261224`, the same in each. Side by side in `logs/pieces-1-20261224/green-shape-over-a-parked-car.png`.
 - So none of the fixes makes it. The shape is a box around the car with wheels of its own, which looks like a car's outline for crashes. That is a guess.
+- 2026-12-24, 18:53, the owner says it stands at every petrol station. "Might just be the pump plastic."
+- **Most likely the game's own mark for where to refuel, and so no bug.** The package has a `refueling_indication.scene` in `common_assets\meshes\props\misc\refueling`, with a base, its sides and a floating picture named `fuel_logo`, the first two drawn see through. That replaces the guess above. Not seen up close yet, and the colour was not read from its textures.
 
 ## Steps
 
