@@ -1,0 +1,35 @@
+---
+name: BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry
+kind: bug
+description: the ground's old tarmac beside the Ringwerk shows as a smooth blur close to the car, the same with and without the mod's fixes, though its texture is 4,096 texels wide
+updated: 2026-12-24
+links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/texture-numbers.md]
+author: ecstra
+editor: ecstra
+status: open
+severity: bug
+area: streaming
+reported: 2026-12-24
+---
+
+## Problem
+
+In free roam the car park the car drives over after the crash in the forest, just before the Ringwerk, is a smooth brown and grey blur right in front of the car. The road beside it is sharp. The owner sees it there every time, and similar ground in other places. Seen on 0.10.2 in the replay of the owner's drive, from 1:56 to 2:00.
+
+## Evidence
+
+- The owner on 2026-12-24, 13:57 to 14:06, in chat: "There is this one place where blurry texture is still there. The forest itself wasnt blurry anymorer.", "That blurry ground always stays there", "there is grass coming through the blurry ground, so perhaps that ground should have never been there at all?" and "I saw similar blurry gound elsewhere as well". His screenshot is `blurry-ground-at-the-ringwerk.webp` in session `ground-1-20261224`.
+- Pictures `0116000.bmp` to `0120000.bmp` of three versions show the same blur, with no fix in `pass-2-no-fixes-20261224`, with every fix in `pass-3-every-fix-20261224` and with the ground in parts in `ground-1-20261224`. The texture memory was 1,024 MB in the first and 1,262 MB in the others, and the last gave other textures 121 MB more. So room alone does not decide it.
+- It is the ground itself. The heights file gives the ground there the same distance below the camera as everywhere else on the drive, 2.5 to 2.6 m, so no second piece lies on top.
+- The material there is number 16, counted from 0 in `eifel.terrainnew`, named `old_tarmac`. The forest beside it is 7, `forest_softwood`, the meadows are 4, `grass_medium`, and under the roads lies 33, `under_roads`, which all fit what the pictures show.
+- `old_tarmac.material` names a colour texture of damaged tarmac, 4,096 by 4,096 texels, and mixes the satellite picture in, near the car too. Cracks and stones of that texture do not show anywhere in the pictures.
+- A light patch with a straight edge lies beside it at 2:00, in all three versions. What it is was not looked at.
+- Not known: whether the texture stays at its coarsest because the streamer never asks for more, or is loaded and hardly shows under the satellite picture.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | See which level of the old tarmac's colour texture is loaded while the car stands on it | | agent | pending |
+| 2 | Where it stays coarse, find how the streamer ranks the textures of the ground's materials | | agent | pending |
+| 3 | A fix spec for the owner's ack, or a note that the material is made this way | | agent | pending |
