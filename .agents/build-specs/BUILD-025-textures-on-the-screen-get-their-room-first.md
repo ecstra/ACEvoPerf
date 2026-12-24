@@ -46,7 +46,7 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 ## Decisions
 
-- **Is this the best method?** The cause was recorded on 2026-12-24 in session `textures-1-20261224`, every texture and every ask once a second over the owner's drive. The old tarmac was asked for at rank 24,751 where the last granted ask had 24,800, while road textures the card did not see held 35,000. The fire truck beside the car was promised a finer level for 16 s and never got it. So the order and the count are wrong, and both are put right where they are made.
+- **Is this the best method?** The cause was recorded on 2026-12-24 in session `textures-1-20261224`, every texture and every ask once a second over the owner's drive. The old tarmac was asked for at rank 24,751 where the last granted ask had 24,800, while road textures the card did not see held 35,000. The fire truck beside the car was promised a finer level for 14 s and never got it. So the order and the count are wrong, and both are put right where they are made.
 - The same recording was played through the new rule on paper. With the game's own promise 5.7 of 100 pixels are short, 14.8 once the room is counted honestly, and 0.2 with what the card sees put first. As loaded in the game it is 17.2.
 - A bigger texture pool was weighed. It hides the fault on this laptop and not on a smaller card, and more of it would go to the road behind the camera.
 - Changing the game's table of ranks was weighed. It is seven numbers in memory and no hook. It cannot tell a road on the screen from one behind it, so either both win or both lose.
