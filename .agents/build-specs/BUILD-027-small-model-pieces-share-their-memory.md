@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [docs/research/where-the-video-memory-goes-2026-12-22.md, docs/systems/directstorage-and-video-memory.md, bugs/BUG-004-the-terrain-shows-through-the-road-in-free-roam.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/small-model-pieces-share-memory
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Goal
