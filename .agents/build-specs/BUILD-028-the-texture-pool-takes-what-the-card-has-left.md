@@ -1,0 +1,91 @@
+---
+name: BUILD-028-the-texture-pool-takes-what-the-card-has-left
+kind: build-spec
+description: textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
+updated: 2026-12-24
+links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/directstorage-and-video-memory.md, docs/research/where-the-video-memory-goes-2026-12-22.md]
+author: ecstra
+editor: ecstra
+status: draft
+branch: feat/a-texture-pool-that-fits-the-card
+born: 2026-12-24
+---
+
+## Goal
+
+The game gives its textures two fifths of a remainder and never more than 1,433 MB on any card. On the 6 GB reference laptop about 1,000 MB of the budget lie free while a quarter of the textures nobody measures stay at 256 texels. A card with 8 or 24 GB is held to 1,433 MB too. After this the textures get what is really left, on every card.
+
+## Behaviour
+
+- The game works out its remainder at startup and at each graphics change, the budget less 800 MB for the world less what is in use beyond textures and models. It then asks for the models' share and for the textures' share. The mod answers the two apart. The rest of the sizing stays the game's own.
+- **Kept free:** 5 percent of the budget, and 15 percent under Proton, where the budget is the whole card.
+- **Models:** 1,100 MB, or the game's own share where that is smaller. They need less since BUILD-027.
+- **Textures:** all that is left after those two, up to 3,072 MB. Where the models keep the game's own two fifths and more than that is still left, the textures get it, up to 6,144 MB, the largest size the game knows itself.
+- Neither ever gets less than the game would give it, but for the models on a card where textures are short.
+- The game's upper limit of 1,433 MB is lifted for that.
+
+| Card, first row measured, the others worked out from guesses of what is in use | The game, textures and models | The mod, textures and models |
+|---|---|---|
+| 6 GB at 1080p | 1,224 and 1,224 MB | 1,699 and 1,100 MB |
+| 6 GB at 1440p | 1,070 and 1,070 MB | 1,344 and 1,070 MB |
+| 6 GB at 4K | 690 and 690 MB | 774 and 690 MB |
+| 8 GB at 1440p | 1,433 and 1,900 MB | 3,072 and 1,313 MB |
+| 12 GB at 1440p | 1,433 and 3,460 MB | 4,630 and 3,460 MB |
+| 24 GB at 4K | 1,433 and 7,800 MB | 6,144 and 12,206 MB |
+
+- One log line at startup and at each graphics change says the budget, both sizes and what the game would have given.
+
+## Edge cases
+
+- A graphics change. The new renderer stands beside the old one for about half a second and takes some 700 MB more. With the larger pool that goes past the budget for that moment, 5,440 of 5,100 MB on the reference laptop. The proof looks at the frame rate before and after it. The game keeps the pool as it is where the new size is within 100 MB of the old.
+- A budget that is already small at startup, since another program holds video memory. The sizes follow the budget the game sees then.
+- A budget that falls while playing. The pool keeps its size, as the game's own does. Up to 97 percent of the budget the frame rate did not change. Past it Windows moves memory out of the card, so one line in the log says it when the game has been over its budget for 10 s.
+- A remainder that is very small. The game's own answer stands, which is at least 512 MB for textures.
+- A budget or a remainder that cannot be read. The game's own answer stands, with one line.
+- The size set by hand in the game's settings file. The mod's own answer holds, which is at least as large as the smallest of those and fits the card.
+- The car selection page, which fills 280 MB of the pool until the game is quit, BUG-022. The larger pool takes it with less harm.
+- NVIDIA, AMD and Intel. The budget comes from Windows in the same way on each.
+- A race track. It runs on the same pools, sized at startup.
+- A game build whose places or bytes differ. The game's own sizing stands, with one line.
+
+## Out of scope
+
+- A pool of several heaps that grows and shrinks while driving.
+- The car pictures of BUG-022, the player's own car and the pieces the card writes to. Each leaves more for this pool by itself.
+
+## Decisions
+
+- **Is this the best method?** The size was measured on 2026-12-24, one round of the same replay for each, with the pool set through the development build.
+
+| Pool | Budget in use, average and most | Frame rate, slowest of 100 | Work of the card a frame | Pixels short | Unreported textures at 1,024 texels or more |
+|---|---|---|---|---|---|
+| 1,224 MB, `pieces-1` | 80 and 83 percent | 72.0 and 47.9 | 23.65 million cycles | 2.6 of 100 | 14 of 100 |
+| 1,792 MB, `pool-1792` | 91 and 92 percent | 72.2 and 46.8 | 23.64 | 1.1 of 100 | 41 of 100 |
+| 2,048 MB, `pool-2048` | 95 and 97 percent | 71.0 and 46.8 | 23.53 | 1.0 of 100 | 42 of 100 |
+
+- So the card is no slower up to 97 percent, and nearly all of the gain is there at 91. The last 1.2 frames went with a hotter card at a lower clock. The 8.5 ms a frame that a pool of 1,280 MB cost on 2026-12-13 did not come back. What caused it then is not known.
+- One larger size for all was weighed. It would be too much for a 6 GB card at 4K and too little for a 12 GB one.
+- Lifting the limit alone was weighed. It helps from 8 GB on and gives a 6 GB card nothing, since two fifths of its remainder are below the limit.
+- Several heaps that come and go were weighed. They would follow a budget that falls. The game hands its tiles out all over the pool, so giving a heap back means moving or dropping the textures in it first. That is a large change for a case the game does not handle today either.
+- The game's own remaking of the pool while it runs was weighed for that case. It drops and loads every texture again, which shows. It stays a way out if players run over their budget.
+- **The weakest point** is what else needs memory at the worst moment, a heavier place than the replay, a graphics change or another program. The 5 percent and the drive in the proof are there for that. The models' 1,100 MB is worked out and not measured yet, so the recorder writes down what they use.
+
+## Proof
+
+- Tests of the rule over budgets from 4 to 24 GB and small and unreadable remainders, one table of inputs and answers, and that no answer is below the game's own but for the models' as said.
+- `brain gates` green.
+- A pass of the replay, a drive in free roam with two graphics changes and the same stretch before and after them, the car selection page and a race with many cars. The frame rate stays as it is, no model waits for room, and the pixels short stay near 1 of 100.
+- What only other machines can show is a card of 4, 8 GB or more, AMD and Intel, and Proton, TODO-018.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | The spec and the owner's ack | | agent | pending |
+| 2 | The two answers and the limit in the game, with their places and bytes | | agent | pending |
+| 3 | The rule, with its tests | | agent | pending |
+| 4 | The log lines, the watch over the budget and the models' use in the recorder | | agent | pending |
+| 5 | The docs and BUG-002 | | agent | pending |
+| 6 | The gates green | | agent | pending |
+| 7 | The owner's pass, drive and race | | agent | pending |
+
