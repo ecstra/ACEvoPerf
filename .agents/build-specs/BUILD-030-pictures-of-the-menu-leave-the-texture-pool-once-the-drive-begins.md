@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md, docs/systems/ui-engine.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/menu-pictures-go-while-driving
 born: 2026-12-24
 ---
@@ -36,7 +36,7 @@ Opening the car selection once costs 278 MB of the texture pool until the game i
 - A deleted texture that a shader still names. Its entry reads black since BUILD-023, so the card does not fault.
 - 6 to 24 GB, NVIDIA, AMD, Intel and any resolution. The pictures have one size everywhere, and every card has at most 1,433 MB of textures, so the share is the same or larger on a smaller card.
 - Proton. No call into Windows is added.
-- A game build whose bytes differ. Nothing is done, with one line that says why.
+- A game build whose bytes differ, or a menu's object of another kind than the known one. Nothing is done, for the first with one line that says why.
 - An update in which the game empties the store itself. The mod finds it empty and does nothing.
 
 ## Out of scope
@@ -55,7 +55,7 @@ Opening the car selection once costs 278 MB of the texture pool until the game i
 - Sending the game's command at the start of free roam alone was weighed. It would mirror the game, and a replay after the car selection would still be short.
 - Having the store load fewer or smaller pictures was weighed. The page would show empty places or worse pictures.
 - The place is the function that starts every load of a world, `0x7DCCF0`. It belongs to the same object as the handler of the command, so the mod needs nothing it would have to look for. The three sessions read for it show its line `Loading started` at each free roam, race, replay and showroom.
-- **The weakest point** is that no recording shows the memory come back at the game's own clearing, since no kept session opened the car selection and then started a race. The launch shows it. The other is the thread. The game handles its commands on the thread of the same object, and which thread starts the load has to be read before the call is made.
+- **The weakest point** is that no recording shows the memory come back at the game's own clearing, since no kept session opened the car selection and then started a race. The launch shows it. The other was the thread, and it was read before any code. The object's main loop, `0x79D200`, runs the commands that came in at `0x79E16C` and starts the load at `0x79E355`, so the mod's call comes where the game's own would, on the same thread.
 
 ## Proof
 
@@ -70,11 +70,11 @@ Opening the car selection once costs 278 MB of the texture pool until the game i
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The places in the game and the engine, with their bytes | | agent | pending |
-| 3 | When it is due, with its tests | | agent | pending |
-| 4 | The hook and the log lines | | agent | pending |
-| 5 | The docs and BUG-022 | | agent | pending |
-| 6 | The gates green | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The places in the game and the engine, with their bytes | | agent | done |
+| 3 | When it is due, with its tests | | agent | done |
+| 4 | The hook and the log lines | | agent | done |
+| 5 | The docs and BUG-022 | | agent | done |
+| 6 | The gates green | | agent | done |
 | 7 | The owner's launch | | agent | pending |
 

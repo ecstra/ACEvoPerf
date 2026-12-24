@@ -12,7 +12,8 @@ use crate::LOG;
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 9] = [
+const FIXES: [&str; 10] = [
+    "car-pictures",
     "pool-sizing",
     "culling",
     "ground",
@@ -129,6 +130,7 @@ mod tests {
     #[test]
     fn every_fix_can_be_left_out_by_the_name_in_its_log_lines() {
         for fix in [
+            "car-pictures",
             "pool-sizing",
             "culling",
             "ground",

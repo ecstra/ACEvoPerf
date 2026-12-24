@@ -12,6 +12,7 @@ publish = false
 acevo-sys = { path = "crates/acevo-sys" }
 acevo-hook = { path = "crates/acevo-hook" }
 acevo-core = { path = "crates/acevo-core" }
+acevo-car-pictures = { path = "crates/acevo-car-pictures" }
 acevo-culling = { path = "crates/acevo-culling" }
 acevo-decompression = { path = "crates/acevo-decompression" }
 acevo-diag = { path = "crates/acevo-diag" }

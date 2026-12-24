@@ -90,6 +90,9 @@ fn setup() -> Option<Core> {
     if !left_out("model-pieces") {
         acevo_model_pieces::install();
     }
+    if !left_out("car-pictures") {
+        acevo_car_pictures::install();
+    }
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
@@ -188,6 +191,7 @@ fn write_summary() {
     acevo_texture_entries::write_summary();
     acevo_texture_order::write_summary();
     acevo_model_pieces::write_summary();
+    acevo_car_pictures::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]

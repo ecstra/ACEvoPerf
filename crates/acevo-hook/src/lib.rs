@@ -7,6 +7,7 @@
     reason = "the safe wrappers over the raw bindings in acevo-sys"
 )]
 
+pub mod car_pictures;
 pub mod clock;
 pub mod dialog;
 pub mod dstorage;

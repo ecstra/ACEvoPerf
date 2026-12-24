@@ -1,0 +1,14 @@
+[package]
+name = "acevo-car-pictures"
+description = "Has the game empty its store of car pictures before every world loads, as it does before a race, so the car selection no longer costs texture memory for the rest of the session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true
