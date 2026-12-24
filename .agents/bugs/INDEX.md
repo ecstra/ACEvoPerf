@@ -29,6 +29,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-017](BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md), in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
 - [BUG-018](BUG-018-cars-stand-under-the-ground-in-free-roam.md), through a hole where the ground had not loaded the owner saw several cars standing below it, on the Eifel map near the start of the replay
 - [BUG-019](BUG-019-the-ground-is-drawn-with-another-object-s-texture-number-for-a-moment.md), right after a jump the ground's shader read a small texture that was never the ground's and had been deleted, which no longer crashes the card and may show as a black or wrong patch
+- [BUG-020](BUG-020-the-road-behind-the-car-shows-a-grainy-trail-in-the-chase-view.md), from behind the car the road it just drove over is grainy and sharp in the shape of a fan, while the road around it is smooth, with and without the mod's fixes
 
 ## Fixed
 
