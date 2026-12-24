@@ -33,6 +33,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-022](BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md), opening the car selection page before free roam put about 4,400 tiles of 64 KB into the texture tile pool, held by textures the streamer does not look after, and they stayed until the game quit
 - [BUG-023](BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md), the game looks once a second at which textures are in view, so at highway speed a sign is passed before it is sharp, and it goes back to blurry within two seconds of leaving the view
 - [BUG-024](BUG-024-things-pop-up-where-one-section-of-the-map-meets-the-next.md), driving through free roam the owner sees things pop up at random at the edges of each section of the map
+- [BUG-025](BUG-025-a-see-through-green-shape-stands-over-a-parked-car-at-a-petrol-station.md), in free roam a bright green see through box with wheels stands around a parked car at the petrol station with the yellow sign, in every run with and without the fixes
 
 ## Fixed
 

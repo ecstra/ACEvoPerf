@@ -82,6 +82,22 @@ Every vertex and index buffer of a model takes whole slots of 64 KB, however sma
 - 2026-12-24, 18:03. Reading every use of these buffers in the exe made the plan smaller. The data comes with DirectStorage requests, which the plan did not know, and those already carry a place in the buffer, always 0 until now. They need no change of state, so the state function is left alone, and so is the copying one.
 - The mod waits for no frames of its own before it uses a place again. The game keeps each deleted buffer for three frames by itself, `0x1EAF5B0`, and its own allocator then gives the memory out at once.
 - The uses were looked for from the four fields of a model's level that hold these buffers, through every function between `0x900000` and `0x2260000`. None takes the card's buffer out by itself, and none asks for it through a small function of its own.
+- 2026-12-24, 18:16 to 18:42, the launch, `logs/pieces-1-20261224/`. A whole pass of the replay, 4.5 minutes of free roam, two graphics changes in it and two laps of the Red Bull Ring against 28 cars. No crash, and the owner reported no wrong model. Before is `logs/order-3-20261224/`, also without the car selection page.
+
+| Measured | Before | Now |
+|---|---|---|
+| Video memory, replay for the speed | 4,252 MB, 4,358 at most | 4,036 MB, 4,127 at most |
+| Video memory, replay for the pictures | 4,288 MB | 4,078 MB |
+| Video memory, free roam | 4,349 MB | 4,111 MB |
+| Seconds the models' budget held loads back, replay | 19 of 595 | 0 of 594 |
+| The same in free roam | 17 of 137 | 0 of 258 |
+| Seconds with a road piece short of its detail, free roam | 18 | 1 |
+| Frame rate, replay | 72.0 | 72.0 |
+| Slowest frame of 100 on average, replay | 48.3 | 47.9 |
+
+- At the best moment 7,202 pieces shared 52 blocks, 336 MB less than a buffer for each.
+- The Red Bull Ring ran at 86.5 fps, its slowest frames of 100 at 48.3, with the budget never full. The two drives in free roam ran at 65 to 68 fps, over different roads.
+- The pictures differ no more than two older passes do, at the same seconds, in 152 of 153. The one at 1:52 is the dust of the crash in the forest, looked at side by side. So were five more, and all models are whole.
 
 ## Steps
 
@@ -93,5 +109,5 @@ Every vertex and index buffer of a model takes whole slots of 64 KB, however sma
 | 4 | The stubs and the feature's crate, its log line and its summary | | agent | done |
 | 5 | The docs | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's passes, drive and race track | | agent | pending |
+| 7 | The owner's passes, drive and race track | | agent | done |
 

@@ -50,6 +50,7 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 A road piece near the car falls to its coarsest version when the memory for models is full, and that version lies below the ground in places.
 
 - The game measures a model that is placed on its own from the camera to the middle of its box as the box lies in its file, `0x1FFFA38`, before the model is put in its place. The placed box is the function's own fifth argument and goes unused for this. All 220 roads in the snapshot of 2026-12-22 count as 5.8 to 6.9 km away, so they are served last.
+- Since BUILD-027 the small pieces of models share their memory, and in the launch of 2026-12-24, 18:16, the budget held nothing back in 852 s of replay and free roam. A road piece lacked detail in 1 s of free roam, 18 s before. So it should show far less, and on a card with less memory it still can.
 - The budget itself was past the nine tenths up to which the game loads anything finer in that snapshot. 213 models went without what they wanted there, 49 roads among them, the nearest 20 m away. With the right distance alone it would have been the same ones.
 
 ## Steps
