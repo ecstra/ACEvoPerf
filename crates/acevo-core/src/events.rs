@@ -54,6 +54,12 @@ pub static TILE_WAIT_COUNTER_UNREAD: Counter = Counter::new();
 /// milliseconds.
 pub static TILE_WAIT_LONGEST_STOP_MS: Peak = Peak::new();
 
+/// Entries of deleted textures and buffers emptied.
+pub static TEXTURE_ENTRIES_EMPTIED: Counter = Counter::new();
+
+/// The longest one frame spent on emptying them, in microseconds.
+pub static TEXTURE_ENTRIES_LONGEST_US: Peak = Peak::new();
+
 #[cfg(test)]
 mod tests {
     use super::*;

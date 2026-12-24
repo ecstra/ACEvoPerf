@@ -85,6 +85,10 @@ A development build also carries a probe that looks for the real mistake.
 - It emptied 844,755 entries, 3,274 at most in one frame, and 1.33 ms at most went into it in one frame. That was a jump. What it costs while driving waits for the drive.
 - The probe found nothing while the replay ran. No number of the ground's materials changed, and nothing was written over their values. The 74 it logged came as the owner left the replay, when the ground goes with its textures. So the wrong number either came and went between two looks, eight frames apart, or it came about on its way to the card. The probe now looks on every frame, counts a deleted texture only where the ground's next frame is still drawn with it, and watches the ground's own values too, which hold the table that leads to the materials.
 - The owner saw holes in the ground, some of which stayed. They are sky and no black texture, and the reason is the full texture pool. The game kept its pool at 1,024 MB in this launch, where it had 1,158 in the ones before, since it found 99 MB less room at its start. From the second round on the pool was full 28 to 50 percent of the time and 5,251 first loads gave up. The ground held as much of it as in the launches before the fix, 6,700 to 7,100 tiles on average against 6,600, so the fix did not bring that on. The second launch, with every fix on, shows whether holes stay when the pool has room.
+- **2026-12-24, the second launch, a development build of 5e2c21c with every fix on, session `entries-2-all-20261224`. No fault in 270 jumps**, nine rounds. Both launches make 561 jumps, which come through by luck at one in 57 less than once in 10,000. The pool had 1,222 MB, was never full, and no load gave up. The ground waited for room 136 times, 2.7 s at the longest. The owner named no hole that stayed.
+- 804,077 entries were emptied, 5,967 at most in one frame and 1.01 ms at most in one frame.
+- The probe looked at 71,629 frames, each one, and again found nothing while the ground was drawn. So the ground's numbers are right in the game's own memory and nothing else is written over them on the way through the game's own call. At the old rate some five of the wrong reads should have come up in those jumps, so the wrong number most likely comes about on the card's side, which the probe cannot see. That part of BUG-015 stays open.
+- A development build now logs the emptying's cost every 10 s, so the drive's cost stands apart from the loading screen's.
 
 ## Steps
 
@@ -97,6 +101,6 @@ A development build also carries a probe that looks for the real mistake.
 | 5 | The probe for the ground's materials | | agent | done |
 | 6 | The docs, BUG-015 and measuring | | agent | done |
 | 7 | The gates green | | agent | done |
-| 8 | The jump test, 300 jumps without the other fixes and 300 with them | | owner | pending |
+| 8 | The jump test, 300 jumps without the other fixes and 300 with them | | owner | done |
 | 9 | The owner's drive | | owner | pending |
 | 10 | What the probe found, and a plan or a bug for it | BUG-015 | agent | pending |

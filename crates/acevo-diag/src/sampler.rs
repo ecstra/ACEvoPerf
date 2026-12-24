@@ -161,7 +161,20 @@ fn run(path: &Path, stopped: &Receiver<()>) {
                     Duration::from_millis(longest_ms).as_secs_f64()
                 ));
             }
+            log_texture_entries();
         }
+    }
+}
+
+/// What emptying the entries of deleted textures cost over the last ten
+/// seconds, so a drive's cost stands apart from a loading screen's.
+fn log_texture_entries() {
+    let emptied = events::TEXTURE_ENTRIES_EMPTIED.take();
+    let longest = events::TEXTURE_ENTRIES_LONGEST_US.take();
+    if emptied > 0 {
+        LOG.info(&format!(
+            "texture entries: {emptied} emptied in the last 10 s, with {longest} microseconds at most spent on it in one frame"
+        ));
     }
 }
 

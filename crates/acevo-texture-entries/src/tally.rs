@@ -43,6 +43,11 @@ impl Tally {
         self.emptied == 1
     }
 
+    /// The time the newest frame has spent on it so far.
+    pub fn frame_took(&self) -> Duration {
+        self.took
+    }
+
     /// The line for the summary.
     pub fn summary(&self) -> String {
         if self.emptied == 0 {
@@ -91,6 +96,17 @@ mod tests {
             tally.summary(),
             "3 entries of deleted textures and buffers emptied, 3 at most in one frame, and 0.12 ms at most spent on it in one frame"
         );
+    }
+
+    #[test]
+    fn a_frame_s_time_grows_with_each_entry_and_starts_over_with_the_next() {
+        let mut tally = Tally::new();
+        assert_eq!(tally.frame_took(), Duration::ZERO);
+        tally.count(7, us(40));
+        tally.count(7, us(30));
+        assert_eq!(tally.frame_took(), us(70));
+        tally.count(8, us(5));
+        assert_eq!(tally.frame_took(), us(5));
     }
 
     #[test]

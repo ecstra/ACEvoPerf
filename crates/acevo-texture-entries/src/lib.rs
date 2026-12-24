@@ -10,6 +10,7 @@ pub mod tally;
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
+use acevo_core::events;
 use acevo_core::log::Feature;
 use acevo_hook::texture_entries::{self, GivenBack, Policy};
 
@@ -56,7 +57,15 @@ fn given_back(entry: &GivenBack) {
     let start = Instant::now();
     entry.empty();
     let took = start.elapsed();
-    let first = tally().is_some_and(|mut tally| tally.count(entry.frame, took));
+    let Some(mut tally) = tally() else {
+        return;
+    };
+    let first = tally.count(entry.frame, took);
+    let frame_took = tally.frame_took();
+    drop(tally);
+    events::TEXTURE_ENTRIES_EMPTIED.add(1);
+    events::TEXTURE_ENTRIES_LONGEST_US
+        .report(u64::try_from(frame_took.as_micros()).unwrap_or(u64::MAX));
     if first {
         LOG.info("the first deleted texture's entry was emptied");
     }
