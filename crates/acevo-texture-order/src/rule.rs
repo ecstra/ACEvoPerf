@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use acevo_hook::texture_order::{Asked, Pass, Sight};
 
+use crate::needs::Needs;
+
 /// The class the game ranks the player's own car in.
 const OWN_CAR: u8 = 0;
 
@@ -106,16 +108,24 @@ fn texels(asked: &Asked) -> u32 {
         .unwrap_or(0)
 }
 
-/// The finest level the card needs for a detail, as the game reads it from
-/// that.
-fn needed(asked: &Asked, detail: u32) -> u32 {
-    /// From here on the detail is the steps down from the finest level.
-    const STEPS: u32 = 64;
-    let down = detail.checked_sub(STEPS).unwrap_or_else(|| {
+/// From here on a detail is the steps down from the finest level.
+pub(crate) const STEPS: u32 = 64;
+
+/// The steps down from the finest level the card needs for a detail, as the
+/// game reads it from that.
+pub(crate) fn steps_needed(asked: &Asked, detail: u32) -> u32 {
+    detail.checked_sub(STEPS).unwrap_or_else(|| {
         let side = asked.width.max(asked.height).max(1);
         (detail + side.ilog2()).saturating_sub(32)
-    });
-    asked.levels.saturating_sub(1).saturating_sub(down)
+    })
+}
+
+/// The finest level the card needs for a detail.
+fn needed(asked: &Asked, detail: u32) -> u32 {
+    asked
+        .levels
+        .saturating_sub(1)
+        .saturating_sub(steps_needed(asked, detail))
 }
 
 /// The rank that has the game serve the ask in its place.
@@ -181,6 +191,7 @@ fn latest_first(sight: Sight) -> u16 {
 /// The session's totals.
 #[derive(Debug, Default)]
 pub struct Totals {
+    needs: Needs,
     passes: u64,
     asks: u64,
     on_screen: u64,
@@ -192,6 +203,7 @@ pub struct Totals {
 impl Totals {
     pub const fn new() -> Totals {
         Totals {
+            needs: Needs::new(),
             passes: 0,
             asks: 0,
             on_screen: 0,
@@ -211,7 +223,7 @@ impl Totals {
         self.asks += count(pass.asks.len());
         self.on_screen += count(on_screen);
         self.held += u64::from(pass.held);
-        pass.asks.iter().map(rank).collect()
+        self.needs.steady(&pass.asks).iter().map(rank).collect()
     }
 
     /// Counts how long a pass took the mod.
@@ -246,6 +258,7 @@ mod tests {
 
     /// A texture of the game's usual kind, five levels from 256 to 4096.
     const ROAD: Asked = Asked {
+        texture: 1,
         width: 4096,
         height: 4096,
         levels: 5,
@@ -487,6 +500,7 @@ mod tests {
                             .map(|level| {
                                 let more = if level <= loaded { 2_000 } else { 0 };
                                 rank(&Asked {
+                                    texture: 1,
                                     width: side,
                                     height: side / 2,
                                     levels,
@@ -553,13 +567,20 @@ mod tests {
         let tarmac = Sight::Now {
             detail: needs(4096),
         };
-        let asks: Vec<Asked> = [
+        let asks = [
             all_levels(0, Sight::Never, 60_000, 500).repeat(10),
             all_levels(6, gone, 35_000, 150).repeat(20),
             all_levels(6, tarmac, 25_100, 100),
             all_levels(7, Sight::Never, 15_000, 300).repeat(4),
         ]
         .concat();
+        let asks: Vec<Asked> = (0..)
+            .zip(asks)
+            .map(|(index, asked)| Asked {
+                texture: index / 5,
+                ..asked
+            })
+            .collect();
         let own: Vec<u16> = asks.iter().map(|asked| asked.rank).collect();
         let room = 6_000;
         let theirs = granted(&asks, &own, room);
@@ -581,6 +602,26 @@ mod tests {
         assert_eq!(ours.get(&30), Some(&4));
         assert!((0..10).all(|car| ours[&car] >= 2));
         assert!((31..35).all(|truck| ours[&truck] >= 1));
+    }
+
+    #[test]
+    fn a_pass_is_ranked_by_what_its_textures_needed_of_late() {
+        let seen = |texels| {
+            let sight = Sight::Now {
+                detail: needs(texels),
+            };
+            all_levels(6, sight, 25_100, 100)
+        };
+        let ranks = |texels| seen(texels).iter().map(rank).collect::<Vec<_>>();
+        let mut totals = Totals::new();
+        let mut order = |texels| {
+            let asks = seen(texels);
+            totals.order(&Pass { asks, held: 0 })
+        };
+        // two levels more than the card says, and as fine for some passes
+        assert_eq!(order(256), ranks(1024));
+        assert_eq!(order(1024), ranks(4096));
+        assert_eq!(order(256), ranks(4096));
     }
 
     #[test]

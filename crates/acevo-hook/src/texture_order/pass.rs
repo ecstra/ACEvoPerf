@@ -48,6 +48,8 @@ pub enum Sight {
 /// An ask for one more level of a texture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asked {
+    /// What tells one texture from another.
+    pub texture: u64,
     pub width: u32,
     pub height: u32,
     /// The levels the texture has, and the one asked for, counted from the
@@ -128,8 +130,10 @@ impl Texture {
         let levels = word(&bytes, layout::TEXTURE_LEVELS + 8)?
             .checked_sub(word(&bytes, layout::TEXTURE_LEVELS)?)?
             .checked_div(layout::LEVEL_BYTES)?;
+        let key = u64::from_le_bytes(field(record, layout::RECORD_KEY)?);
         let texture = Texture {
             asked: Asked {
+                texture: key,
                 width: count(&bytes, layout::TEXTURE_SIZE)?,
                 height: count(&bytes, layout::TEXTURE_SIZE + 4)?,
                 levels: u32::try_from(levels).ok()?,
@@ -142,7 +146,6 @@ impl Texture {
             tiles: count(&bytes, layout::TEXTURE_TILES_PENDING)?
                 .saturating_add(count(&bytes, layout::TEXTURE_TILES)?),
         };
-        let key = u64::from_le_bytes(field(record, layout::RECORD_KEY)?);
         Some((key, texture))
     }
 }
@@ -347,7 +350,13 @@ pub(super) mod tests {
             ask(0xA0, 34_700, 2),
             ask(0xA3, 1, 4),
         ];
+        // each road's own rank above tells the three apart
         let road = |level, rank, sight| Asked {
+            texture: match rank {
+                35_000 => 0xA2,
+                1 => 0xA3,
+                _ => 0xA0,
+            },
             width: 4096,
             height: 2048,
             levels: 5,
@@ -358,6 +367,7 @@ pub(super) mod tests {
             sight,
         };
         let car = Asked {
+            texture: 0xA1,
             width: 1024,
             height: 1024,
             levels: 3,

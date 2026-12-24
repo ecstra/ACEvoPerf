@@ -4,6 +4,7 @@
 //! asks of each pass get a rank of the mod's own, by what the graphics card
 //! reported, and the room already taken is counted out.
 
+mod needs;
 pub mod rule;
 
 use std::sync::atomic::{AtomicBool, Ordering};
