@@ -83,7 +83,7 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 - Evicting is the one taken. It costs the same as freeing first, and the old pool's object stays where a loading thread may look for it, while freeing first leaves nothing there for as long as the new one is made. Under Proton evicting does nothing, as far as is known, so there the game's own way stays, with 15 percent kept free.
 - Loading less after a new pool, so a smaller one does not run over, was weighed and is not needed. The game itself starts nearly every texture over at its coarsest level, the byte at `+0x178`, 6,408 tiles or 400 MB in the snapshot of 2026-12-22. The freeze of that day after a pool of 586 MB fits the ground's whole squares, which wait for room since then.
 - Both cards made a heap of 6,144 MB in one piece, the largest pool there is.
-- **The weakest point** is the moment of a graphics change, when the old renderer and the new one are both there. That goes 7 percent past the budget on the reference laptop for half a second, and more at a larger picture. The card's work on shadows and objects was the same before and after it, so nothing had been moved off the card. Freeing the old renderer earlier hung the card before (BUG-006). TODO-018 has other cards look at it.
+- **The weakest point** is the moment of a graphics change, when the old renderer and the new one are both there. That goes 7 percent past the budget on the reference laptop for half a second, and more at a larger picture. **The second launch showed that it does harm**, see Changes. Freeing the old renderer earlier hung the card before (BUG-006).
 
 ## Proof
 
@@ -109,6 +109,20 @@ The game gives its textures two fifths of a remainder and never more than 1,433 
 - Models used up to 1,053 MB of their 1,100, so 1,100 is too tight.
 - What changes in the plan, built the same evening on the owner's "Build the fixes. We really need to make our fixes bulletproof." A graphics change keeps the pool where the new size is close to it. A new pool has the old one make room first. The mod forgets its blocks of ground at a new pool and brings them in again. Models get 1,200 MB, and 3 percent of the budget stays free, which leaves the textures at about 1,700 MB on the reference laptop. Behaviour, Edge cases and Decisions say it as it is now.
 - The second launch has to show three things. The frame rate and the card's work on the same road stay the same through DLSS to Quality and back, with the pool kept both times. Supersampling at 150 percent makes a new pool, with no more than the renderers' moment past the budget and the ground whole after it. Back at the first settings the pool, the ground and the frame rate are what they were.
+- 2026-12-24, 20:26 to 20:33, the second launch, `logs/pool-fit-2-20261224/`. **Not ready to merge.** The pool stayed at 1,704 MB through both changes, nothing was made anew and the ground was whole. The owner quit after the third drive. "FPS was already too low this time. It never reached 80-90 like it usually does with the previous mod on", "When i switched to quality, it dropped FPS", "it stuttered and stuttered every few seconds and every stutter shifted the textures side to side before settling".
+
+| The same road | Frame rate, slowest of 100 | Work of the card a frame | Frames over 50 ms |
+|---|---|---|---|
+| Ultra Quality | 64.1 and 33.4 fps | 24.2 million cycles | 0 of 6,406 |
+| Quality | 63.0 and 29.4 | 22.9 | 3 of 6,857 |
+| Ultra Quality again | 53.9 and 8.1 | 28.9 | 38 of 3,654 |
+
+- In the third drive the card stood still for 160 to 196 ms about every 4.9 s, each time in another step of the frame. So it is nothing the game draws. It fits Windows moving memory, 1,704 MB at 9 to 10 GB a second, which is not proven.
+- Both changes went past the budget, 5,384 and 5,386 MB of 5,103 and 5,121. In both launches with the larger pool the card did more work after the second change. In the launches with 1,224 MB, `order-3` and `pieces-1`, two graphics changes among them, no second was past the budget.
+- **What going past it does** was played with a small program and the game closed, `logs/tools/over-the-budget-measure.rs`, the same sizes in the same order. With the old renderer still there 6 of the 10 pieces of the new one lay off the card, read at 6 GB a second in place of 118. There they came back once the old one was gone, within 12 s, and the stops of 5 s did not show.
+- With the old renderer's pieces evicted before the new one is made the program never went past 91 percent, and every piece stayed on the card.
+- At the places both drives share the first drive had 63.5 fps, where the 1,699 MB launch had 66.2, `order-3` 66.5 and `pieces-1` 67.9 against 64.2. The card's work was the same, and it waited 1.7 ms a frame in place of 1.0. Why is not known. This launch went into free roam at once, the others played the replay before. No recorded drive on this road reaches 80 fps. What the recorders of the development build cost is not measured.
+- **Two ways from here**, the owner's to choose. Keep the room for a second renderer free, which holds the reference laptop at about the 1,224 MB it has, gives cards from 8 GB on more than the game's 1,433 MB, and passes on each MB the next steps of the memory work win. Or evict the old renderer before the new one is made, which lets the pool be as large as planned. That puts the new renderer into the memory the old one just gave up, as the change behind BUG-006 did, which hung the whole machine, so it takes tries with leaving fullscreen. It also leaves less room for other programs, TODO-021.
 - The menu showed its pictures empty for a while right after the replay. The showroom loaded as fast as in the launch before, the pool was half empty and the pictures had their tiles within a second. No cause was found in this version.
 
 ## Steps

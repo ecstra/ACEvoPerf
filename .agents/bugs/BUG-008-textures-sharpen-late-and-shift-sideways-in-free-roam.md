@@ -24,6 +24,7 @@ Driving in free roam, shading and textures sharpen only when near. As one does, 
 - 2026-12-22, 21:17, the owner after a drive with all the fixes. "A gradual radius based popin. Like grass in the distant is clearerer only near the car and it redraws or something. Shadows and lighting in the distant is the biggest popin that I can see but that existed in base game as well."
 - For the grass the game's files say why, read from the 0.10.1 package. It is drawn in full within 3 m, as flat cards from 35 m on, and thinned out with the distance. The mod's culling shader keeps the same instances at the same detail levels with the same fading as the game's own, held against each other on 300 random worlds, so it changes none of that. Smoother steps are work for the better looks that come as an option.
 - 2026-12-24, 14:23, the owner, after the ground in parts gave other textures 121 MB more: "dont forget about moving textures, blurry cars, buildings and posters". The moving textures are taken for the sideways shift of this bug. The blurry ones are in BUG-002.
+- 2026-12-24, 20:32, the owner in session `pool-fit-2-20261224`, where the card stood still for 180 ms every 5 s: "every stutter shifted the textures side to side before settling and made it very wierd to drive". So a long frame sets it off too, with no texture getting sharper. That speaks for the steps that mix frames over time, DLSS among them, and is a lead to look at.
 
 ## Cause
 

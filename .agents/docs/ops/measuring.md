@@ -44,6 +44,7 @@ The same drive played for two versions of the mod, so what one of them changed s
 - Only what differs by more than the two passes of the old version do counts as a change. The limit is what that very place or picture differed by, or what 19 of 20 did, whichever is more.
 - A place where the cameras lie more than 2 m or 5 degrees apart is left out, and a picture where they lie more than 5 cm or 0.3 degrees apart. The tool says how many were.
 - Pictures are compared by squares of 16 texels, by their colour and their detail, since grain, wind and the smoothing of edges move single texels in any two passes. A texture gone to mush keeps its colour and loses its detail.
+- What the development build's recorders themselves cost in frame rate has not been measured. So its drives are held against each other and never against a player build.
 - Passes are held fairly only at the same clocks and with a texture pool of the same size, which the game picks as it starts. The tool says so where they differ, from the session's `gpu.csv` and `acevo_pools.csv`.
 - The baseline is the two passes of 2026-12-24 with every fix on, `logs/pass-3-every-fix-20261224/replay-1` and `replay-2`, of commit 1530627. So a new version needs one pass, `acevo-tools replay <replay-1> <new> --again <replay-2>`. What they showed is in `docs/research/one-drive-with-and-without-the-mod-2026-12-24.md`.
 - Two passes of one version differ by about 1 ms a frame at 19 of 20 places, so a smaller gain at a place needs more passes, while the whole drive's figures say more.

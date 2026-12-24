@@ -18,7 +18,7 @@ Since BUILD-028 the game uses more of the card, about 92 percent of its budget o
 
 Direct3D lets a program say which memory matters most, `ID3D12Device1::SetResidencyPriority`. Models, shadows and the picture itself would be kept, and the pictures of the menu could go first.
 
-First measure whether it happens, since nobody has seen it yet. In the launch of 2026-12-24 the card's work on shadows rose to 2.9 times after a new texture pool, which may have been this or the ground that was gone.
+A small program with the game's sizes shows that it happens. On 2026-12-24, with 5,377 MB of a budget of 5,128 in use, 6 of 10 new pieces of 70 MB lay off the card and read at 6 GB a second in place of 118, `logs/tools/over-the-budget-measure.rs`. They came back within 12 s after the memory was free again. In the game the frame rate stayed low for the rest of both launches that went past the budget.
 
 ## Done when
 

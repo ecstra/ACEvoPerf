@@ -151,6 +151,10 @@ Read from the 0.10.2 exe on 2026-12-22, RVAs from its base.
   the old renderer waits to be freed. The texture pool stays the same one through it, since the mod
   answers the size that is there where the new one is within a twentieth of the budget of it,
   `sizer.rs` beside the shares. The game itself keeps a pool within 100 MB of the new size.
+- **So the fifth of the remainder the game leaves free has a use**, it holds that second renderer. With
+  less free the change goes past the budget for a moment, and the frame rate can stay low until the
+  game is quit, seen twice on 2026-12-24 with pools of 1,699 and 1,704 MB. Whatever is made past the
+  budget may lie off the card, where it reads at 6 GB a second in place of 118.
 - Where a new pool has to come, `pool_remake` in `acevo-hook` stands at the call `0x1EB0880`. It evicts
   the old heap first, the object at `+0xD3B8` with the heap at its `+0x08`, and the game frees it as
   before once the new one is made. It also counts the new pools, which is how the ground of
