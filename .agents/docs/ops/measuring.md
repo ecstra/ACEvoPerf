@@ -98,7 +98,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 
 - Four rows a second beside the pools, what the game's texture streamer left after its last pass. Its places are those of 0.10.2.
 - `state` is 0 between two passes, 1 where one is due and 2 while one runs. A pass is due every second, so a 2 that stays means the pass hangs.
-- `capacity` is the pool in 64 KB tiles. `kept_out` is what it cannot share out, the tiles of textures it does not look after, its margin of 1,024 and since BUILD-025 the tiles of textures that ask for nothing, and `shared_out` the rest, never below 0.
+- `capacity` is the pool in 64 KB tiles. `kept_out` is what it cannot share out, the tiles of textures it does not look after and its margin of 1,024, and `shared_out` the rest, never below 0. Since BUILD-025 it grants the tiles of textures that ask for nothing to no other, which the counts do not show.
 - `asked`, `granted` and `granted_tiles` are the finer levels its textures wanted, the ones that fit and their tiles, and `textures` how many it looks after.
 - `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. While there are any, a pass only drops textures.
 

@@ -54,6 +54,8 @@ pub struct Asked {
     /// coarsest on.
     pub levels: u32,
     pub level: u8,
+    /// The finest level loaded, -1 for none.
+    pub loaded: i32,
     /// The class the game ranked it in, 0 for the player's own car.
     pub class: u8,
     /// The game's own rank.
@@ -132,6 +134,7 @@ impl Texture {
                 height: count(&bytes, layout::TEXTURE_SIZE + 4)?,
                 levels: u32::try_from(levels).ok()?,
                 level: 0,
+                loaded: count(&bytes, layout::TEXTURE_LEVEL)?.cast_signed(),
                 class: *record.get(layout::RECORD_CLASS)?,
                 rank: 0,
                 sight: sights.of(count(&bytes, layout::TEXTURE_NUMBER)?),
@@ -238,8 +241,9 @@ pub(super) mod tests {
         _kept: Vec<Vec<u8>>,
     }
 
-    /// A texture's sides, levels, tiles waited for, tiles held and class.
-    pub(in crate::texture_order) type Made = ([u32; 2], usize, [u32; 2], u8);
+    /// A texture's sides, levels, tiles waited for, tiles held, class and
+    /// finest level loaded.
+    pub(in crate::texture_order) type Made = ([u32; 2], usize, [u32; 2], u8, i32);
 
     impl Game {
         pub(in crate::texture_order) fn new(
@@ -251,8 +255,9 @@ pub(super) mod tests {
             head[layout::RECORD_IS_HEAD] = 1;
             let mut kept = Vec::new();
             let mut records: Vec<Vec<u8>> = Vec::new();
-            for (number, (size, levels, tiles, class)) in (0..).zip(textures) {
+            for (number, (size, levels, tiles, class, loaded)) in (0..).zip(textures) {
                 let mut texture = vec![0; layout::TEXTURE_BYTES];
+                put(&mut texture, layout::TEXTURE_LEVEL, loaded.to_le_bytes());
                 put(&mut texture, layout::TEXTURE_SIZE, size[0].to_le_bytes());
                 put(
                     &mut texture,
@@ -325,8 +330,8 @@ pub(super) mod tests {
         }
     }
 
-    pub(in crate::texture_order) const ROAD: Made = ([4096, 2048], 5, [0, 4], 6);
-    const CAR: Made = ([1024, 1024], 3, [16, 21], 0);
+    pub(in crate::texture_order) const ROAD: Made = ([4096, 2048], 5, [0, 4], 6, 1);
+    const CAR: Made = ([1024, 1024], 3, [16, 21], 0, -1);
 
     #[test]
     fn each_ask_comes_with_its_texture_and_what_the_card_saw_of_it() {
@@ -347,6 +352,7 @@ pub(super) mod tests {
             height: 2048,
             levels: 5,
             level,
+            loaded: 1,
             class: 6,
             rank,
             sight,
@@ -356,6 +362,7 @@ pub(super) mod tests {
             height: 1024,
             levels: 3,
             level: 2,
+            loaded: -1,
             class: 0,
             rank: 58_000,
             sight: Sight::Never,

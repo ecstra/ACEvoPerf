@@ -22,14 +22,14 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 | Place | What |
 |---|---|
-| 1 | The coarsest level of everything, which the game never gives back anyway |
+| 1 | The coarsest level of everything, which the game never gives back anyway, by the place of the next level the texture lacks |
 | 2 | The player's own car, up to 512 texels |
 | 3 | **What the card saw in the last 60 frames, up to the detail it needs there** |
 | 4 | The player's own car, up to 1,024 texels |
 | 5 | What the card never reports, up to 512 texels |
-| 6 | One level more than the card needs, for what comes nearer |
-| 7 | What the card saw in the last 600 frames, up to the detail it needed |
-| 8 | The rest of the player's own car, by the game's rank |
+| 6 | The rest of the player's own car, by the game's rank |
+| 7 | One level more than the card needs, for what comes nearer |
+| 8 | What the card saw in the last 600 frames, up to the detail it needed |
 | 9 | What the card never reports, up to 1,024 texels, by the game's rank |
 | 10 | The rest of what it never reports, by the game's rank |
 | 11 | What the card saw longer ago, up to the detail it needed, the latest first |
@@ -43,7 +43,7 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 - A menu, the garage or a loading screen, where the card reports nothing. The car's and the unreported places are all there is, and with room for all of it nothing changes.
 - Another track or a race. The same rule holds, since the streamer is the same. The other cars never report, so each comes in at 512 texels before any of them gets more.
-- The camera turns away and back. A texture keeps its place for 60 frames after it was last seen, as the game counts it, holds place 7 for ten seconds at 60 frames a second, and stays loaded after that as long as nothing else needs the room.
+- The camera turns away and back. A texture keeps its place for 60 frames after it was last seen, as the game counts it, holds place 8 for ten seconds at 60 frames a second, and stays loaded after that as long as nothing else needs the room.
 - A finer level of a texture never comes before a coarser one of the same texture, whatever its place, since the game adds their tiles up in that order.
 - A small pool, 512 MB on a 6 GB card after a graphics change. The rule matters most there. What is on the screen comes before the finest of the car, which goes down to 1,024 texels where it has to.
 - A card with 8 to 24 GB, where all of it fits. The ranks no longer decide anything, and nothing changes.
@@ -84,6 +84,8 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 ## Changes
 
 - 2026-12-24, 15:30. The agreed plan had what the card cannot report go by its real distance. The game does not keep one. It holds the finest model step the main view draws of each mesh and takes 0, 50, 200, 500 m and so on for it, `0x21842E0`. So those things go by how fine a level is instead, everything a little before anything in full, and what is known to be off the screen or finer than needed makes the room. That is why finer levels no longer keep the game's rank.
+- 2026-12-24, 15:52, after the first launch, `logs/order-1-20261224/`, where the owner saw his own car blurry at 15:47. All of the car was granted and 12 of 100 of its textures never loaded. Two mistakes of the first version did that. It took the idle tiles off the whole room, which the loads are held against too, so they counted twice. And it gave every coarsest level the same rank, whose order is the order of the loads, so chance decided what was left out. Now the idle tiles come off the granting alone, the coarsest levels go by what their texture lacks, and the rest of the car moves up two places.
+- The check on paper had left the game's loading out. It has it now, with its order, its limit and the 2 s before a drop. For the game as it is it gives 15.7 and 17.9 of 100 pixels short over the replay and the drive, where 14.7 and 20.2 were measured, and for this version 1.9 and 2.7, with all of the car at its finest. The numbers under Decisions are from before that.
 - The test over a recorded pass runs over a made up one, since nothing of the game's content enters the repository.
 
 ## Steps

@@ -3,7 +3,7 @@
 //! its textures want, sorts these asks by a rank and grants them from the
 //! first on until its room is used up. Here a feature ranks them right before
 //! the game sorts them, and the tiles of textures that ask for nothing are
-//! kept out of the room.
+//! no longer granted to others.
 
 mod pass;
 mod stub;
@@ -13,11 +13,10 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use acevo_sys::game;
+use acevo_sys::game::{self, TextureOrder};
 
-use crate::ground_loads;
 use crate::guard::guard;
-use crate::patch::{Cave, Image, PatchError, redirect_call};
+use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 use crate::process::read_pointer;
 
 use pass::Ask;
@@ -53,8 +52,9 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
-/// The tiles of the textures that ask for nothing in the pass under way. The
-/// pass sorts its asks and then counts its room on one thread.
+/// The tiles of the textures that ask for nothing in the pass under way,
+/// which a stub takes off the room the pass grants from. The pass sorts its
+/// asks and then counts its room on one thread.
 static HELD: AtomicU32 = AtomicU32::new(0);
 
 /// Why the order is left as the game has it.
@@ -70,8 +70,6 @@ pub enum InstallError {
     NotOnThisBuild(&'static str),
     #[error("the textures' order is already set")]
     AlreadyInstalled,
-    #[error(transparent)]
-    Room(#[from] ground_loads::InstallError),
     #[error(transparent)]
     Patch(#[from] PatchError),
 }
@@ -93,6 +91,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (order.sort.run, order.sort.bytes),
         (order.rule, &order.rule_bytes),
         (order.before, &order.before_bytes),
+        (order.room, order.room_bytes),
     ])?;
     let sort = image
         .address(order.sort.thunk)
@@ -106,7 +105,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    ground_loads::keep_on_top(|| HELD.load(Ordering::Relaxed))?;
+    take_room(image, order)?;
     let ours: Sort = on_sort;
     let code = stub::stub(ours as usize);
     let cave = Cave::reserve(image, code.len())?;
@@ -118,6 +117,27 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         .ok_or(PatchError::OutOfReach)?;
     redirect_call(image, call, order.sort.thunk, cave.address())?;
     Ok(())
+}
+
+/// Puts a call to the room's stub in the place of the instruction that notes
+/// the room, which is two bytes longer.
+fn take_room(image: Image, order: &TextureOrder) -> Result<(), PatchError> {
+    let note = order
+        .room
+        .checked_add(order.room_note_at)
+        .ok_or(PatchError::OutOfReach)?;
+    let own = order
+        .room_bytes
+        .get(order.room_note_at..)
+        .and_then(|bytes| bytes.first_chunk::<7>())
+        .ok_or(PatchError::BytesDiffer { rva: note })?;
+    let code = stub::room(*own, HELD.as_ptr().addr());
+    let cave = Cave::reserve(image, code.len())?;
+    cave.fill(&code)?;
+    let site = image.address(note).ok_or(PatchError::OutOfReach)?;
+    let call = code::call(site, cave.address()).ok_or(PatchError::OutOfReach)?;
+    let two_byte_nop = [0x66, 0x90];
+    overwrite(image, note, own, &[&call[..], &two_byte_nop].concat())
 }
 
 /// The game is about to sort a pass's asks. The stub puts the streamer in

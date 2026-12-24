@@ -258,6 +258,15 @@ pub struct TextureOrder {
     /// The rule itself, and how it starts.
     pub before: usize,
     pub before_bytes: [u8; 12],
+
+    /// Where the pass has counted its room, in `edi`. It keeps that in its
+    /// frame, which its loads are held against later, and notes it in the
+    /// streamer. Then it takes each ask it grants off `edi`. No register a
+    /// call may change is in use there.
+    pub room: usize,
+    pub room_bytes: &'static [u8],
+    /// The seven bytes among them that note it in the streamer.
+    pub room_note_at: usize,
 }
 
 /// Where the game asks for each tile of the ground whether its detail is
@@ -561,6 +570,19 @@ pub const V0_10_2: Build = Build {
             0x44, 0x0F, 0xB6, 0x41, 0x0A, // movzx r8d,byte ptr [rcx+0Ah]
             0x44, 0x3A, 0xC0, // cmp r8b,al
         ],
+        room: 0x218_98E6,
+        room_bytes: &[
+            0x8B, 0xF9, // mov edi,ecx, none
+            0x85, 0xC0, // test eax,eax
+            0x0F, 0x4F, 0xF8, // cmovg edi,eax, the room
+            0x89, 0x7D, 0x2C, // mov [rbp+2Ch],edi
+            0x8B, 0xF1, // mov esi,ecx
+            0x45, 0x89, 0xB5, 0x54, 0x01, 0x00, 0x00, // mov [r13+154h],r14d
+            0x41, 0x89, 0x95, 0x58, 0x01, 0x00, 0x00, // mov [r13+158h],edx
+            0x41, 0x89, 0xBD, 0x5C, 0x01, 0x00, 0x00, // mov [r13+15Ch],edi
+            0x45, 0x33, 0xF6, // xor r14d,r14d
+        ],
+        room_note_at: 26,
     }),
     ground_detail: Some(GroundDetail {
         ask: CallSpot {
@@ -1114,6 +1136,11 @@ mod tests {
             assert_eq!(order.rule_bytes[0], 0xE9);
             let before = from_there(order.rule + 5, &order.rule_bytes[1..]);
             assert_eq!(before, Some(order.before));
+            // the room goes third into the streamer's six counts
+            let note = &order.room_bytes[order.room_note_at..order.room_note_at + 7];
+            assert_eq!(note[..3], [0x41, 0x89, 0xBD]);
+            let place = u32::from_le_bytes(note[3..].try_into().unwrap());
+            assert_eq!(usize::try_from(place), Ok(layout::STREAMER_BUDGET + 8));
         }
     }
 

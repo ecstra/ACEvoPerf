@@ -54,10 +54,6 @@ static ORIGINAL: OnceLock<Load> = OnceLock::new();
 static POLICY: OnceLock<Policy> = OnceLock::new();
 static FINEST: OnceLock<Finest> = OnceLock::new();
 
-/// The tiles the streamer keeps free on top of its margin, asked as it
-/// counts its room.
-static ON_TOP: OnceLock<fn() -> u32> = OnceLock::new();
-
 /// Whether the loads go through the mod. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);
 
@@ -93,13 +89,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
 pub fn hold_heights(finest: Finest) -> Result<(), InstallError> {
     go_through_the_mod()?;
     FINEST.set(finest).or(Err(InstallError::AlreadyInstalled))
-}
-
-/// Checks the build and every byte, then has the streamer keep these tiles
-/// free on top of its margin.
-pub(crate) fn keep_on_top(tiles: fn() -> u32) -> Result<(), InstallError> {
-    go_through_the_mod()?;
-    ON_TOP.set(tiles).or(Err(InstallError::AlreadyInstalled))
 }
 
 /// Points the loads and the margin at the mod, once for all features.
@@ -225,11 +214,10 @@ unsafe fn not_now(answer: *mut Future) -> *mut Future {
 
 extern "system" fn on_margin(streaming: usize) -> u32 {
     guard(OWN_MARGIN, || {
-        let margin = POLICY
+        POLICY
             .get()
             .zip(frame_of(streaming))
-            .map_or(OWN_MARGIN, |(policy, frame)| (policy.margin)(frame));
-        margin.saturating_add(ON_TOP.get().map_or(0, |tiles| tiles()))
+            .map_or(OWN_MARGIN, |(policy, frame)| (policy.margin)(frame))
     })
 }
 

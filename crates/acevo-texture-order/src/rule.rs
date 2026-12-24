@@ -31,11 +31,11 @@ pub enum Place {
     OwnCarMiddling,
     /// What the card never reports, which may be on the screen or not.
     UnreportedLittle,
+    OwnCar,
     /// One level more than the card needs, for what comes nearer.
     Nearer,
     /// What the card showed a moment ago, up to the detail it needed.
     Lately,
-    OwnCar,
     UnreportedMiddling,
     Unreported,
     /// What it showed longer ago, up to the detail it needed.
@@ -122,7 +122,7 @@ fn needed(asked: &Asked, detail: u32) -> u32 {
 pub fn rank(asked: &Asked) -> u16 {
     let place = place(asked);
     let within = match place {
-        Place::Coarsest => return u16::MAX,
+        Place::Coarsest => turn_to_load(asked),
         Place::OwnCarLittle
         | Place::OnScreen
         | Place::OwnCarMiddling
@@ -135,6 +135,22 @@ pub fn rank(asked: &Asked) -> u16 {
         Place::LongAgo => latest_first(asked.sight),
     };
     (Place::TooFine as u16 - place as u16) * SPAN + within
+}
+
+/// Below `SPAN`, by the next level the texture lacks. The game loads the
+/// textures in the order of their first asks, each up to all it was granted,
+/// until the pool has no more room, so these asks decide who waits.
+fn turn_to_load(asked: &Asked) -> u16 {
+    let Ok(loaded) = u8::try_from(asked.loaded) else {
+        // nothing of it is there yet
+        return SPAN - 1;
+    };
+    let level = loaded.saturating_add(1);
+    if u32::from(level) < asked.levels {
+        share(rank(&Asked { level, ..*asked }), SPAN)
+    } else {
+        0
+    }
 }
 
 /// The game's rank on a scale of `most`, which it never reaches.
@@ -235,6 +251,7 @@ mod tests {
         class: 6,
         sight: Sight::Never,
         level: 1,
+        loaded: 0,
         rank: 34_850,
     };
 
@@ -343,9 +360,9 @@ mod tests {
             of(6, Sight::Now { detail }, 2),
             of(0, Sight::Never, 2),
             of(6, Sight::Never, 1),
+            of(0, Sight::Never, 3),
             of(6, Sight::Now { detail }, 3),
             of(6, Sight::Before { detail, frames: 60 }, 2),
-            of(0, Sight::Never, 3),
             of(6, Sight::Never, 2),
             of(6, Sight::Never, 3),
             of(
@@ -365,6 +382,41 @@ mod tests {
             }
             assert!(rank(&high) >= rank(&low));
         }
+    }
+
+    #[test]
+    fn the_coarsest_level_has_its_texture_load_in_the_turn_of_what_it_lacks() {
+        // the game loads textures in the order of their first asks, each up
+        // to all it was granted, until its room is used up
+        let detail = needs(1024);
+        let turn = |class, sight, loaded| {
+            rank(&Asked {
+                class,
+                sight,
+                level: 0,
+                loaded,
+                ..ROAD
+            })
+        };
+        let seen = Sight::Now { detail };
+        let turns = [
+            // nothing of it is there yet
+            turn(6, Sight::Never, -1),
+            turn(0, Sight::Never, 0),
+            turn(6, seen, 0),
+            turn(0, Sight::Never, 1),
+            turn(6, Sight::Never, 0),
+            turn(0, Sight::Never, 2),
+            turn(6, seen, 2),
+            turn(6, Sight::Before { detail, frames: 60 }, 0),
+            turn(6, Sight::Never, 1),
+            turn(6, Sight::Never, 2),
+            turn(6, seen, 3),
+            // all of it is there
+            turn(6, seen, 4),
+        ];
+        assert!(turns.is_sorted_by(|first, next| first > next), "{turns:?}");
+        assert_eq!(turn(0, Sight::Never, 4), turn(6, seen, 4));
     }
 
     #[test]
@@ -440,6 +492,7 @@ mod tests {
                                     class,
                                     sight,
                                     level: u8::try_from(level).unwrap(),
+                                    loaded: i32::try_from(loaded).unwrap(),
                                     rank: u16::try_from(15_000 + more - 300 * level).unwrap(),
                                 })
                             })
