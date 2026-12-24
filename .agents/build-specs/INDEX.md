@@ -16,10 +16,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 
-## Acked
-
-- [BUILD-031](BUILD-031-people-and-other-models-that-bend-share-their-memory.md), people, birds and drivers take 458 MB in free roam where 300 would do, since each of their 4,100 small buffers takes a slot of 64 KB, a skeleton of five bones too
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -50,3 +46,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-027](BUILD-027-small-model-pieces-share-their-memory.md), the vertex and index buffers of models up to 256 KB share blocks of 4 MB instead of taking 64 KB slots of their own, which gives back about 240 MB on every card
 - [BUILD-029](BUILD-029-detail-of-the-player-s-car-that-nobody-sees-gives-its-room-to-the-world.md), the driver's clothes, the dirt and damage maps and the cloth patterns of the player's car stay at 1,024 texels until everything else has its detail, which frees about 190 MB of the texture pool
 - [BUILD-030](BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins.md), the game empties its store of 278 car pictures before a race and forgets it before free roam, so the mod has it do so before every world loads and gives 278 MB back
+- [BUILD-031](BUILD-031-people-and-other-models-that-bend-share-their-memory.md), people, birds and drivers take 458 MB in free roam where 300 would do, since each of their 4,100 small buffers takes a slot of 64 KB, a skeleton of five bones too

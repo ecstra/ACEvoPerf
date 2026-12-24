@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [build-specs/BUILD-027-small-model-pieces-share-their-memory.md, docs/systems/directstorage-and-video-memory.md, todos/TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/people-share-their-memory
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Goal
@@ -69,6 +70,26 @@ It makes nothing sharper by itself. While driving the card had 845 MB or more to
 - A drive in free roam past spectators, and a race track.
 - What only other machines can show is AMD and Intel, TODO-018.
 
+## Changes
+
+- 2026-12-24, 23:21 to 23:43, the launch, `logs/people-1-20261224/`. A whole pass of the replay, some three minutes of free roam past spectators and a race at the Red Bull Ring. No crash, and the owner's word was "People were fine as much as my eyes could tell". Before is `logs/car-1-20261224/`.
+
+| Measured | Before | Now |
+|---|---|---|
+| Video memory, replay for the speed | 4,091 MB, 4,167 at most | 3,908 MB, 3,968 at most |
+| Video memory, replay for the pictures | 4,103 MB | 3,919 MB |
+| Video memory, free roam, over different roads | 4,172 MB | 3,968 MB |
+| Texture pool the game picked | 1,264 MB | 1,224 MB |
+| Pieces that share, at the best moment | 7,297 in 54 blocks | 10,877 in 81 blocks |
+| Less than a buffer for each | 338 MB | 486 MB |
+| Frame rate, replay | 71.9 | 71.8 |
+| Slowest frame of 100 on average, replay | 47.3 | 47.9 |
+
+- 40 MB of the difference are the smaller texture pool, so about 140 come from this.
+- Of 153 places 5 were 0.3 to 0.5 ms slower and none faster, where one place differs by up to 0.3 ms by itself.
+- The pictures differ in 3 of 153, at 1:50 to 1:54, which show the dust of the crash in the forest and swaying leaves. The people at the Ringwerk and on its bridge were looked at side by side and are whole. The pictures with birds and the tractor differ no more than two passes of one build do.
+- The owner saw people on the bridge near the Ringwerk stand still until he came closer and then jump into place. Three passes from before this change show the same, so it is the game's own, BUG-030.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -79,5 +100,5 @@ It makes nothing sharper by itself. While driving the card had 845 MB or more to
 | 4 | The skeletons, their views and their copy, tests first | | agent | done |
 | 5 | The docs | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's passes and drive | | agent | pending |
+| 7 | The owner's passes and drive | | agent | done |
 
