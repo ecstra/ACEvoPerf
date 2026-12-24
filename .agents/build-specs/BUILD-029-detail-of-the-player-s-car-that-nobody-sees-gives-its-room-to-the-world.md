@@ -92,7 +92,7 @@ The player's own car holds 468 MB of the 950 MB the texture streamer has to shar
 
 - The pool had 1,264 MB in place of 1,224, which helps a little of that. The detail in all 153 pictures is 6.58 in place of 6.54, and around the car 5.25 in place of 5.23. The forest floor at 1:06 is blurry and is so in one pass of the morning too, `pass-3`, `replay-2`. Two seconds before and after it is sharp in all.
 - Free roam ran at 67.1 and 68.9 fps on average, with 28 seconds at 80 or more.
-- The owner from inside, `glove-light.webp`. "light on gloves look wierd... idk if it was happening before as well or not..." The glove is sharp in his picture. Its maps were at 1,024 texels at 21:56 and at 2,048 at 21:58. Whether the light is new has to be seen with the version before.
+- The owner from inside, `glove-light.webp`. "light on gloves look wierd... idk if it was happening before as well or not..." The glove is sharp in his picture. Its maps were at 1,024 texels at 21:56 and at 2,048 at 21:58. At 22:07 he looked at it with the version before. "Just as wierd." So this rule has no part in it, BUG-029.
 - A pass of the streamer took the mod 80 ms at the longest, 8 to 34 in the launches before. It runs on a loading thread, and why this one was longer is not looked at.
 
 ## Steps
@@ -104,5 +104,5 @@ The player's own car holds 468 MB of the 950 MB the texture streamer has to shar
 | 3 | The places, with their tests | | agent | done |
 | 4 | The docs | | agent | done |
 | 5 | The gates green | | agent | done |
-| 6 | The owner's drive | | agent | pending |
+| 6 | The owner's drive | | agent | done |
 

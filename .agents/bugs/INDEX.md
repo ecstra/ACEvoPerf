@@ -36,6 +36,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-025](BUG-025-a-see-through-green-shape-stands-over-a-parked-car-at-a-petrol-station.md), in free roam a bright green see through box with wheels stands around a parked car at the petrol station with the yellow sign, in every run with and without the fixes
 - [BUG-027](BUG-027-textures-and-models-keep-less-memory-after-going-to-a-much-larger-picture-and-back.md), after supersampling at 200 percent and back in free roam both budgets came out a fifth smaller for the rest of the session, since the larger renderer was taken for part of the world
 - [BUG-028](BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md), things in free roam jump to another place for a moment and back, far more often after any graphics change until the game is quit, and more the lower the frame rate
+- [BUG-029](BUG-029-light-falls-on-the-driver-s-glove-in-flat-triangles.md), from the driver's seat the light on the driver's glove and sleeve breaks into flat triangles, with and without the rule for the car's hidden detail
 
 ## Fixed
 
