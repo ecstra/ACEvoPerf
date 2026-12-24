@@ -71,7 +71,7 @@ The owner drives once. After that every version of the mod is played the same dr
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | Where the finished picture is taken from, read from the game | | agent | done |
-| 2 | The tests of the comparison | | agent | pending |
+| 2 | The tests of the comparison | | agent | done |
 | 3 | The pass, with the replay's time and camera for each frame | | agent | pending |
 | 4 | The pictures | | agent | pending |
 | 5 | The comparison in `acevo-tools` | | agent | pending |

@@ -15,7 +15,7 @@ use acevo_tools::cli::{
     SortBy,
 };
 use acevo_tools::schema::Schema;
-use acevo_tools::{frames, game, hang, pe, pkg, settings, steps, texture};
+use acevo_tools::{frames, game, hang, pe, pkg, replay, settings, steps, texture};
 
 type Failure = Box<dyn Error>;
 
@@ -30,6 +30,7 @@ usage: acevo-tools [--game DIR] <group> <command> ...
       | flags [FILTER] | flag NAME | bytes RVA COUNT
   frames SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
   steps SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
+  replay OLD NEW [--again OLD] [--out DIR]
   hang [--pid PID | --dump FILE] [--out DIR] [--cdb FILE]
   bench [--folder DIR] add CAPTURE NAME [--pix FILE] | run --swap SHADER=FILE [NAME...]
 
@@ -123,6 +124,15 @@ fn run(invocation: Invocation, out: &mut dyn Write) -> Result<(), Failure> {
                 .map(|stretch| frames::parse_stretch(stretch))
                 .collect::<Result<Vec<_>, _>>()?;
             steps::run(&session, &stretches, pid, out)?;
+            Ok(())
+        }
+        Command::Replay {
+            old,
+            new,
+            again,
+            out: beside,
+        } => {
+            replay::run(&old, again.as_deref(), &new, &beside, out)?;
             Ok(())
         }
         Command::Hang {

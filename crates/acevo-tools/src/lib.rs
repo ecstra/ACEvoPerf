@@ -11,6 +11,7 @@ pub mod glob;
 pub mod hang;
 pub mod pe;
 pub mod pkg;
+pub mod replay;
 pub mod schema;
 pub mod settings;
 pub mod steps;

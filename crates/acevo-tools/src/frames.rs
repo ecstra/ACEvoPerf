@@ -521,7 +521,62 @@ fn frame_line(name: &str, frames: &[&Frame], rows: &[&DiagRow]) -> String {
     )
 }
 
-fn sorted(values: impl Iterator<Item = f64>) -> Vec<f64> {
+/// The texture memory and the card over a stretch of a session, each none
+/// where the session has no file of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Surroundings {
+    /// The most texture memory in use and all there is, in MB.
+    pub(crate) used_mb: Option<u64>,
+    pub(crate) total_mb: Option<u64>,
+    /// Passes of a load through its wait for a free tile.
+    pub(crate) waits: Option<u64>,
+    /// The card's typical clock in MHz and its highest heat in C.
+    pub(crate) clock: Option<u64>,
+    pub(crate) heat: Option<f64>,
+}
+
+/// Reads the surroundings of a stretch that starts `ahead` seconds before
+/// the counter reads `from` and ends as it reads `to`.
+pub(crate) fn surroundings(
+    session: &Path,
+    from: i64,
+    ahead: f64,
+    to: i64,
+) -> Result<Surroundings, FramesError> {
+    let Some(diag) = read_optional(&session.join(DIAG))? else {
+        return Ok(Surroundings::default());
+    };
+    let clock = Clock::new(&read_diag(&diag)?)?;
+    let (from, to) = (clock.seconds(from) - ahead, clock.seconds(to));
+    let inside = |at: f64| from <= at && at <= to;
+    let mut found = Surroundings::default();
+    if let Some(pools) = read_optional(&session.join(POOLS))? {
+        let rows = read_pools(&pools)?;
+        let rows = rows.iter().filter(|row| inside(row.time.seconds_of_day()));
+        for row in rows {
+            let megabytes = |tiles: Option<u64>| tiles.map(|tiles| tiles / TILES_PER_MB);
+            found.used_mb = found.used_mb.max(megabytes(row.used));
+            found.total_mb = found.total_mb.max(megabytes(row.total));
+            if let Some(waits) = row.waits {
+                found.waits = Some(found.waits.unwrap_or_default().saturating_add(waits));
+            }
+        }
+    }
+    if let Some(gpu) = read_optional(&session.join(GPU))? {
+        let samples = read_gpu(&gpu)?;
+        let samples: Vec<&GpuSample> = samples.iter().filter(|sample| inside(sample.at)).collect();
+        let mut clocks: Vec<u64> = samples.iter().filter_map(|sample| sample.clock).collect();
+        clocks.sort_unstable();
+        found.clock = clocks.get(clocks.len() / 2).copied();
+        found.heat = samples
+            .iter()
+            .filter_map(|sample| sample.temperature)
+            .reduce(f64::max);
+    }
+    Ok(found)
+}
+
+pub(crate) fn sorted(values: impl Iterator<Item = f64>) -> Vec<f64> {
     let mut values: Vec<f64> = values.collect();
     values.sort_by(f64::total_cmp);
     values
