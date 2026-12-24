@@ -2,7 +2,7 @@
 name: rust-rewrite-for-0-10
 kind: plan
 description: rewrite ACEvoPerf in Rust against 0.10, aiming at fixes, smoothness, quality of life, frame rate and 6 GB cards
-updated: 2026-12-22
+updated: 2026-12-24
 links: []
 author: ecstra
 editor: ecstra
@@ -62,7 +62,9 @@ On 2026-12-22 at 21:23, with the first two steps merged, the owner asked to "lay
 
 On 2026-12-23 the owner put the testbench before the second step, and on 2026-12-24 the crash of the graphics card, BUG-015, was fixed on the way with BUILD-023. He confirmed the order from there on 2026-12-24, "no, lets do comparision first?". First the comparison of two passes of one replay, BUILD-024. Then the ground that loads only near the car, BUILD-021, which starts the second step. Then what the replay showed, one at a time, BUG-004, BUG-017, BUG-018, BUG-019 and TODO-015. The first two are done since 2026-12-24, and the blurry car park of BUG-021, which showed in the pass for the second, goes with BUG-004.
 
-BUG-004 is looked at with the terrain work, and BUG-003 is only watched, since it did not come back.
+On 2026-12-24 at 17:37 the owner put the rest of the second step first, "should we not pause "road" fix and do vram fix now and then proceed with the rest?". The cause of BUG-004 is found and its fix is planned in BUILD-026, a draft that waits. The order from here is the small mesh buffers that waste about 460 MB, the texture pool that uses what stays free, the car pictures of BUG-022 and the 468 MB of the player's own car. After them come the roads of BUILD-026 and then the rest as above.
+
+BUG-003 is only watched, since it did not come back.
 
 ## Steps
 
