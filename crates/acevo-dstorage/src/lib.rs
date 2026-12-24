@@ -84,6 +84,9 @@ fn setup() -> Option<Core> {
     if !left_out("texture-entries") {
         acevo_texture_entries::install();
     }
+    if !left_out("texture-order") {
+        acevo_texture_order::install();
+    }
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
@@ -180,6 +183,7 @@ fn write_summary() {
     acevo_ground::in_parts::write_summary();
     acevo_ground_room::write_summary();
     acevo_texture_entries::write_summary();
+    acevo_texture_order::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]

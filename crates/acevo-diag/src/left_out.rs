@@ -12,13 +12,14 @@ use crate::LOG;
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 7] = [
+const FIXES: [&str; 8] = [
     "pool-sizing",
     "culling",
     "ground",
     "ground-detail",
     "ground-room",
     "texture-entries",
+    "texture-order",
     "decompression",
 ];
 
@@ -133,6 +134,7 @@ mod tests {
             "ground-detail",
             "ground-room",
             "texture-entries",
+            "texture-order",
             "decompression",
         ] {
             assert!(LeftOut::parse(fix).has(fix), "{fix}");
