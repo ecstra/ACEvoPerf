@@ -28,6 +28,14 @@ whose patch notes claim UI responsiveness and HUD hover stutter fixes.
 - `View::AddInitialScript` (slot 61) runs a script before every new document's own scripts, which is
   how page fixes went in without replacing a file.
 
+## Pictures
+
+Read on 2026-12-24 from the 0.10.2 exe, the game's pages and the engine's documentation.
+
+- The game answers the engine's asking for a file at `0xE5CB00`. A picture that ends in `.texture` becomes a texture of the game's in the texture pool, handed to the engine as a user image. `/thumbnail/<car>/<view>` stands for a file under `content\cars\<car>\generated\thumbnails`, 1 MB each.
+- The engine keeps a picture no page uses any more until `System::ClearCachedUnusedImages`, the seventh function of its table. The game never calls it, so each picture of the menu holds its tiles until the game is quit, BUG-022. When the engine lets one go it tells the game, `0xE5F2F0`.
+- The interface object has the library at `+0xF0` and the `System` at `+0xF8`, set at `0xE7A48E` and `0xE7A5DA`. `System::Advance` runs once a frame at `0xE6FEB3`, the seventeenth function of the table. The engine's functions may be called from any thread but never from two at once.
+
 ## The view rotation
 
 - `GameUi::PostFrame` advances and paints every view every frame only in the main menu showroom and
