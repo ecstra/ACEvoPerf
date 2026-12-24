@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/directstorage-and-video-memory.md, docs/research/where-the-video-memory-goes-2026-12-22.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: draft
 branch: feat/a-texture-pool-that-fits-the-card
 born: 2026-12-24
 ---
