@@ -32,6 +32,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-016](BUG-016-the-game-ends-with-ran-out-of-jobs-when-a-replay-is-jumped-about-in-too-fast.md), each jump in a free roam replay queues thousands of loads, and jumps quicker than they are done fill the game's fixed list of jobs, which ends the game, with and without the mod's fixes
 - [BUG-017](BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md), in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
 - [BUG-018](BUG-018-cars-stand-under-the-ground-in-free-roam.md), through a hole where the ground had not loaded the owner saw several cars standing below it, on the Eifel map near the start of the replay
+- [BUG-019](BUG-019-the-ground-is-drawn-with-another-object-s-texture-number-for-a-moment.md), right after a jump the ground's shader read a small texture that was never the ground's and had been deleted, which no longer crashes the card and may show as a black or wrong patch
 
 ## Fixed
 

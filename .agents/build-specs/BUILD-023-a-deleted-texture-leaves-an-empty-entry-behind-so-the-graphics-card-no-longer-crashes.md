@@ -89,6 +89,8 @@ A development build also carries a probe that looks for the real mistake.
 - 804,077 entries were emptied, 5,967 at most in one frame and 1.01 ms at most in one frame.
 - The probe looked at 71,629 frames, each one, and again found nothing while the ground was drawn. So the ground's numbers are right in the game's own memory and nothing else is written over them on the way through the game's own call. At the old rate some five of the wrong reads should have come up in those jumps, so the wrong number most likely comes about on the card's side, which the probe cannot see. That part of BUG-015 stays open.
 - A development build now logs the emptying's cost every 10 s, so the drive's cost stands apart from the loading screen's.
+- **2026-12-24, the owner's drive, a development build of bbb63a9 with every fix on, session `entries-3-drive-20261224`.** Five minutes of free roam, the way out and a second visit, with no fault. While driving, the costliest frame of each 10 s spent 17 to 63 microseconds on it, with peaks of 96, 98 and 150. So the tenth of a millisecond the plan asked for was passed once, by half. Leaving free roam cost 1.02 ms in one frame, on a loading screen.
+- The game gave back some 22,000 numbers every 10 s while driving, about 30 a frame, which TODO-017 follows up.
 
 ## Steps
 
@@ -102,5 +104,5 @@ A development build also carries a probe that looks for the real mistake.
 | 6 | The docs, BUG-015 and measuring | | agent | done |
 | 7 | The gates green | | agent | done |
 | 8 | The jump test, 300 jumps without the other fixes and 300 with them | | owner | done |
-| 9 | The owner's drive | | owner | pending |
+| 9 | The owner's drive | | owner | done |
 | 10 | What the probe found, and a plan or a bug for it | BUG-015 | agent | pending |

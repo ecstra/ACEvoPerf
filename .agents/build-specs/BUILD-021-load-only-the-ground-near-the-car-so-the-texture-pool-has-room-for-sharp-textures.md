@@ -71,6 +71,8 @@ The game loads the finest detail of the ground for whole squares of 2 km, though
 
 ## Changes
 
+- 2026-12-24, one more reason, from the owner's drive in session `entries-3-drive-20261224`. A square of the ground asked for its finest level, 72 MB, while the pool had 69 MB free, and it stayed at the coarser one for 34 s. The square's wait is what BUILD-020 has it do, and the streamer keeps the pool about that full. With only the blocks near the car to load there is nothing to wait for.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
