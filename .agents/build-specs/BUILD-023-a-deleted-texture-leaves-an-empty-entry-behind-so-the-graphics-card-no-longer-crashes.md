@@ -2,7 +2,7 @@
 name: BUILD-023-a-deleted-texture-leaves-an-empty-entry-behind-so-the-graphics-card-no-longer-crashes
 kind: build-spec
 description: the mod empties a texture's entry in the card's list as the game takes its number back, so a stale number reads black in place of a crash, and a development build finds who holds the stale number
-updated: 2026-12-23
+updated: 2026-12-24
 links: [bugs/BUG-015-the-graphics-card-faults-while-the-game-drops-a-lot-at-once-and-the-game-ends.md, bugs/BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
@@ -76,11 +76,15 @@ A development build also carries a probe that looks for the real mistake.
 
 ## Changes
 
-- 2026-12-23, while building. The game keeps its own copy of each material's values in normal memory, so the probe reads the texture numbers there and needs no copy of its own. It does so on one frame in eight, since the read takes some 50 microseconds and a measured run should not feel it.
+- 2026-12-23, while building. The game keeps its own copy of each material's values in normal memory, so the probe reads the texture numbers there and needs no copy of its own. It did so on one frame in eight at first, since the read takes some 50 microseconds.
 - 2026-12-23, while building. A changed number is logged with the old and the new one and how long ago the new one was given back, and no longer with the place in the game's code, which a read of the values cannot tell.
 - 2026-12-23, while building. The probe also looks at every write to the memory on the card that all materials share, and logs one that lies over a ground material's values and comes from another. That is the way the ground could follow another object's numbers while its own are right.
 - The log also has a line for the first entry emptied, so a launch that ends in a crash shows that the fix was at work.
 - `docs/systems/texture-numbers.md` is new and holds what was read of the game for this.
+- **2026-12-24, the first launch, a development build of 3187929 with the five other fixes left out, session `entries-1-alone-20261224`. No fault in 291 jumps**, nine rounds of 30 and one stopped after 21. At one in 57 that comes about by luck less than once in 100. The monitor wrote no dump and Windows logged no fault.
+- It emptied 844,755 entries, 3,274 at most in one frame, and 1.33 ms at most went into it in one frame. That was a jump. What it costs while driving waits for the drive.
+- The probe found nothing while the replay ran. No number of the ground's materials changed, and nothing was written over their values. The 74 it logged came as the owner left the replay, when the ground goes with its textures. So the wrong number either came and went between two looks, eight frames apart, or it came about on its way to the card. The probe now looks on every frame, counts a deleted texture only where the ground's next frame is still drawn with it, and watches the ground's own values too, which hold the table that leads to the materials.
+- The owner saw holes in the ground, some of which stayed. They are sky and no black texture, and the reason is the full texture pool. The game kept its pool at 1,024 MB in this launch, where it had 1,158 in the ones before, since it found 99 MB less room at its start. From the second round on the pool was full 28 to 50 percent of the time and 5,251 first loads gave up. The ground held as much of it as in the launches before the fix, 6,700 to 7,100 tiles on average against 6,600, so the fix did not bring that on. The second launch, with every fix on, shows whether holes stay when the pool has room.
 
 ## Steps
 

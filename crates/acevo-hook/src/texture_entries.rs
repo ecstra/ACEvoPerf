@@ -138,6 +138,10 @@ impl GivenBack {
 /// Checks the build and every byte, then tells `policy` of each number
 /// before the game gives it back.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
+    // the first install changed the bytes checked below
+    if INSTALLED.get().is_some() {
+        return Err(InstallError::AlreadyInstalled);
+    }
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
     let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
@@ -283,6 +287,10 @@ mod tests {
         assert!(INSTALLED.set(installed).is_ok());
         assert!(watch(|number| tell(Told::Watcher(number))));
         assert!(!watch(|_| {}));
+        assert!(matches!(
+            install(Policy { given_back }),
+            Err(InstallError::AlreadyInstalled)
+        ));
         let cave = Cave::reserve(Image::main().unwrap(), code::JUMP_LEN).unwrap();
         let ours: GiveBack = on_give_back;
         cave.fill(&code::jump(ours as usize)).unwrap();

@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-23
+updated: 2026-12-24
 links: []
 author: ecstra
 editor: ecstra
@@ -39,9 +39,9 @@ How to record a run with the development build and PresentMon, so frame times an
 
 ## The watch over the ground's textures
 
-- A development build holds the textures the ground's materials name against the ones the game deletes, on one frame in eight, and says so in the log as it starts. It changes nothing in the game, and it stays on where `texture-entries` is left out.
-- Three findings get a line, the first 60 of them. The game deletes a texture a ground material still names. A ground material names another texture than before, with how long ago that one's number was given back. Another material's values are written over a ground material's on the card.
-- The summary at exit counts them all. With none, the ground's numbers were right in the game's own memory for the whole session, so a wrong one came about on its way to the card.
+- A development build holds the textures the ground's materials name against the ones the game deletes, on every frame, and says so in the log as it starts. It changes nothing in the game, and it stays on where `texture-entries` is left out. The read costs some 50 microseconds a frame, which both builds of a comparison carry alike.
+- Three findings get a line, the first 60 of them. The game deleted a texture and the ground's next frame is still drawn with it. A ground material names another texture than before, with how long ago that one's number was given back. Another material's values are written over a ground material's on the card, or over the ground's own.
+- The summary at exit counts them all. Leaving free roam deletes the ground's textures with the ground, so it counts some as deleted while named, and the line after it says how many the ground was drawn on with. With none of any kind, the ground's numbers were right in the game's own memory for the whole session, so a wrong one came about on its way to the card.
 - `docs/systems/texture-numbers.md` says what these numbers are.
 
 ## A crash dump of the graphics card

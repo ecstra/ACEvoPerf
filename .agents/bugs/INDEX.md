@@ -2,7 +2,7 @@
 name: bugs-index
 kind: doc
 description: the defect tracker's index, open bugs first
-updated: 2026-12-23
+updated: 2026-12-24
 links: [INDEX.md]
 ---
 
@@ -31,6 +31,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-014](BUG-014-a-replay-slows-down-as-the-crowd-comes-into-view.md), at the Red Bull Ring a replay fell from about 90 fps to 34 while the people at the start were in view, all of it graphics card time in the depth and the main pass
 - [BUG-016](BUG-016-the-game-ends-with-ran-out-of-jobs-when-a-replay-is-jumped-about-in-too-fast.md), each jump in a free roam replay queues thousands of loads, and jumps quicker than they are done fill the game's fixed list of jobs, which ends the game, with and without the mod's fixes
 - [BUG-017](BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md), in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
+- [BUG-018](BUG-018-cars-stand-under-the-ground-in-free-roam.md), through a hole where the ground had not loaded the owner saw several cars standing below it, on the Eifel map near the start of the replay
 
 ## Fixed
 

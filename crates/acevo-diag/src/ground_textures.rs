@@ -63,6 +63,10 @@ pub enum News {
 pub struct GroundTextures {
     materials: Vec<Material>,
     given_back: HashMap<u32, Instant>,
+    /// Textures deleted while named, until the next frame shows whether the
+    /// ground is still drawn with them.
+    unconfirmed: Vec<News>,
+    confirmed: u64,
     frames: u64,
     still_named: u64,
     changed: u64,
@@ -137,7 +141,42 @@ impl GroundTextures {
                 })
             })?;
         self.still_named = self.still_named.saturating_add(1);
+        self.unconfirmed.push(news);
         Some(news)
+    }
+
+    /// The textures deleted since the last call that the ground, as of its
+    /// newest frame, is still drawn with. A world that is taken down deletes
+    /// its ground's textures too, and there no frame follows.
+    pub fn confirm(&mut self) -> Vec<News> {
+        let unconfirmed = std::mem::take(&mut self.unconfirmed);
+        let confirmed: Vec<_> = unconfirmed
+            .into_iter()
+            .filter(|&news| self.is_still_so(news))
+            .collect();
+        self.confirmed = self.confirmed.saturating_add(count(confirmed.len()));
+        confirmed
+    }
+
+    fn is_still_so(&self, news: News) -> bool {
+        match news {
+            News::StillNamed {
+                material,
+                kind,
+                number,
+            } => self.materials.get(material).is_some_and(|held| {
+                KINDS
+                    .into_iter()
+                    .zip(held.textures)
+                    .any(|(name, texture)| name == kind && u32::try_from(texture) == Ok(number))
+            }),
+            News::Changed { .. } | News::WrittenOver { .. } => false,
+        }
+    }
+
+    /// How many textures were deleted while the ground was drawn with them.
+    pub fn confirmed(&self) -> u64 {
+        self.confirmed
     }
 
     /// The game writes `bytes` at `at` of the card's material memory, for the
@@ -231,6 +270,38 @@ mod tests {
             textures.summary(),
             "of the ground's materials over 1 frames, 1 textures were deleted while still named, 0 numbers changed and 0 were written over by something else"
         );
+    }
+
+    #[test]
+    fn a_deleted_texture_is_confirmed_by_the_next_frame_that_names_it() {
+        let mut textures = GroundTextures::default();
+        let now = Instant::now();
+        textures.frame(now, ground());
+        let named = textures.given_back(now, 202);
+        textures.given_back(now, 101);
+        // the next frame names the first still and the second no more
+        let mut next = ground();
+        next[0].textures[1] = 300;
+        textures.frame(now, next);
+        assert_eq!(textures.confirm(), Vec::from_iter(named));
+        assert_eq!(textures.confirmed(), 1);
+        // and it is confirmed once
+        textures.frame(now, ground());
+        assert_eq!(textures.confirm(), []);
+        assert_eq!(textures.confirmed(), 1);
+    }
+
+    #[test]
+    fn a_ground_that_is_taken_down_confirms_nothing() {
+        let mut textures = GroundTextures::default();
+        let now = Instant::now();
+        textures.frame(now, ground());
+        assert!(textures.given_back(now, 202).is_some());
+        // no frame draws it again, and the next world has a ground of its own
+        assert_eq!(textures.confirmed(), 0);
+        textures.frame(now, vec![material(500, 0xC0, 4096)]);
+        assert_eq!(textures.confirm(), []);
+        assert_eq!(textures.confirmed(), 0);
     }
 
     #[test]

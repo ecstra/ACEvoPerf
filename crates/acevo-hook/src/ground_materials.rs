@@ -1,13 +1,13 @@
 //! The materials of the free roam ground, at each known build's own spots.
 //! Once a frame the game sets the ground's own values, and there a listener
 //! gets every material as the game holds it, with the numbers of its
-//! textures, on one frame in eight. The writes of all materials to the card pass one call, and there
-//! it hears what is written where. Nothing here changes what the game does.
+//! textures. The writes of all materials to the card pass one call, and
+//! there it hears what is written where. Nothing here changes what the game
+//! does.
 
 mod read;
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use acevo_sys::game::{self, layout};
 
@@ -41,10 +41,18 @@ pub struct Written {
     pub bytes: u64,
 }
 
+/// The ground as the game draws it in a frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ground {
+    pub materials: Vec<GroundMaterial>,
+    /// Its own values, which hold the table that leads to the materials'.
+    pub own: GroundMaterial,
+}
+
 /// Who hears of it, on the game's own threads, so it answers at once.
 #[derive(Clone, Copy, Debug)]
 pub struct Listener {
-    pub frame: fn(Vec<GroundMaterial>),
+    pub frame: fn(Ground),
     pub written: fn(&Written),
 }
 
@@ -56,12 +64,6 @@ struct Installed {
 
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
-
-/// The materials are read on one frame in so many, since reading them takes
-/// some 50 microseconds and a measured run should not feel it.
-const EVERY: u32 = 8;
-
-static FRAMES: AtomicU32 = AtomicU32::new(0);
 
 /// Why nothing is heard of the ground's materials.
 #[derive(Debug, thiserror::Error)]
@@ -134,15 +136,12 @@ unsafe extern "system-unwind" fn on_set(values: usize, from: usize, at: usize, b
     };
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.set)(values, from, at, bytes) };
-    if !FRAMES.fetch_add(1, Ordering::Relaxed).is_multiple_of(EVERY) {
-        return;
-    }
     guard((), || {
         let materials = from
             .checked_sub(layout::GROUND_VALUES)
             .and_then(read::materials);
-        if let Some(materials) = materials {
-            (installed.listener.frame)(materials);
+        if let Some((materials, own)) = materials.zip(read::own(values)) {
+            (installed.listener.frame)(Ground { materials, own });
         }
     });
 }

@@ -2,7 +2,7 @@
 name: BUG-004-the-terrain-shows-through-the-road-in-free-roam
 kind: bug
 description: patches of blurry ground show over the road surface in free roam, with stepped edges, at the 21:14 roundabout
-updated: 2026-12-22
+updated: 2026-12-24
 links: []
 author: ecstra
 editor: ecstra
@@ -25,6 +25,7 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 - The owner did not see it in the drive of the same day with the four fixes on. One drive is too little to say they help.
 - 2026-12-23, a free roam replay, session `replay-2-20261223`, with a screenshot of the owner's. After a jump the road was missing altogether, and the car drove on the ground below it, which carries a blurry picture of the road and no grass. "There is a layer of the ground below the road thats just grassland without the grass." Up to 4,890 loads were open after the jumps, and it took 39 s until all were done. At the start of the replay the same showed for about 7 s, while 2,023 loads were open. So the road is an object of its own that comes in late, and the ground below it is always there. That speaks for the late road and against a ground that rises above it.
 - 2026-12-23, the same replay with every fix left out, session `crash-a-no-fixes-20261223`. "for the first few seconds it loads the dummy ground, then nothing, then grass, then road?" His screenshot shows no ground at all near the car, black below and the sky's colour further off, with trees, people and parked cars in their places. So the order is the game's own and none of the fixes' doing. The ground goes away for a while in it, which nothing explains yet.
+- 2026-12-24, the jump test in the same replay with five of the six fixes left out, session `entries-1-alone-20261224`, with two screenshots of the owner's. Holes in the ground and in the road's verge, blue above the horizon and black below, so the sky shows through. "those holes are loading in (except the starting, it sometimes doesnt lod the thing and keepts it black". The texture pool was full 28 to 50 percent of the time and 5,251 first loads gave up, so a square of the ground or a piece of road may never have had its first detail. That is the same missing ground as on 2026-12-23, and it explains why it stays, but not why it goes away for a while where the pool has room.
 - Not yet seen: whether it follows the view distance or ground quality settings, the texture streaming, or the camera's distance.
 
 ## Steps

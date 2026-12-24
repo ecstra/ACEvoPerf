@@ -36,6 +36,19 @@ pub(super) fn materials(ground: usize) -> Option<Vec<GroundMaterial>> {
     list.into_iter().map(material).collect()
 }
 
+/// The ground's own values at `values`, which hold the table that leads to
+/// its materials' and name no texture themselves.
+pub(super) fn own(values: usize) -> Option<GroundMaterial> {
+    let Values { bytes, owner, .. } = Values::read(values)?;
+    let [at] = read_words(owner.checked_add(layout::ON_CARD_AT)?)?;
+    Some(GroundMaterial {
+        textures: EMPTY.textures,
+        owner,
+        at,
+        bytes: u64::from(bytes),
+    })
+}
+
 /// The first pointer of each pair in the list whose start and end lie at
 /// `at`.
 fn pairs(at: usize) -> Option<Vec<usize>> {
@@ -204,6 +217,22 @@ mod tests {
         }
         let ground = laid.listed(layout::GROUND_MATERIALS, &firsts);
         assert_eq!(materials(ground), Some(expected));
+    }
+
+    #[test]
+    fn the_ground_s_own_values_come_with_their_place_and_no_texture() {
+        let mut laid = Laid::default();
+        let (values, owner) = laid.values(5, 832, 1000, 0x18_6000);
+        assert_eq!(
+            own(values),
+            Some(GroundMaterial {
+                textures: [-1; 8],
+                owner,
+                at: 0x18_6000,
+                bytes: 832
+            })
+        );
+        assert_eq!(own(0), None);
     }
 
     #[test]

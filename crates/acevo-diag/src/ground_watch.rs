@@ -2,11 +2,11 @@
 //! `ground_textures` finds. It only hands the game's calls on to it, so the
 //! owner's launch proves it, not a unit test.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
-use acevo_hook::ground_materials::{self, GroundMaterial, Listener, Written};
+use acevo_hook::ground_materials::{self, Ground, GroundMaterial, Listener, Written};
 use acevo_hook::texture_entries::{self, InstallError, Policy};
 
 use crate::LOG;
@@ -23,6 +23,9 @@ static MISSED: AtomicU32 = AtomicU32::new(0);
 const LINES: u32 = 60;
 
 static LOGGED: AtomicU32 = AtomicU32::new(0);
+
+/// The place of the ground's own values in the list, after its materials.
+static OWN: AtomicUsize = AtomicUsize::new(usize::MAX);
 
 /// Starts the watch. Where the feature that empties the entries is left out,
 /// the numbers given back are heard all the same.
@@ -48,6 +51,10 @@ pub fn install() {
 pub fn write_summary() {
     if let Some(textures) = textures() {
         LOG.info(&textures.summary());
+        LOG.info(&format!(
+            "the ground was drawn on with {} of the textures deleted while named, and the others went with their world",
+            textures.confirmed()
+        ));
     }
     let missed = MISSED.load(Ordering::Relaxed);
     if missed > 0 {
@@ -68,26 +75,36 @@ fn textures() -> Option<MutexGuard<'static, GroundTextures>> {
     }
 }
 
-fn frame(materials: Vec<GroundMaterial>) {
-    let materials = materials
-        .into_iter()
-        .map(|material| Material {
-            textures: material.textures,
-            owner: material.owner,
-            at: material.at,
-            bytes: material.bytes,
-        })
-        .collect();
-    let news = textures().map(|mut textures| textures.frame(Instant::now(), materials));
+/// The ground's own values go last in the list, so what is written over them
+/// is found as well.
+fn frame(ground: Ground) {
+    let Ground { mut materials, own } = ground;
+    OWN.store(materials.len(), Ordering::Relaxed);
+    materials.push(own);
+    let materials = materials.into_iter().map(material).collect();
+    let news = textures().map(|mut textures| {
+        let mut news = textures.frame(Instant::now(), materials);
+        news.append(&mut textures.confirm());
+        news
+    });
     for news in news.into_iter().flatten() {
         tell(news);
     }
 }
 
+fn material(held: GroundMaterial) -> Material {
+    Material {
+        textures: held.textures,
+        owner: held.owner,
+        at: held.at,
+        bytes: held.bytes,
+    }
+}
+
+/// The next frame of the ground tells whether it is news.
 fn given_back(number: u32) {
-    let news = textures().and_then(|mut textures| textures.given_back(Instant::now(), number));
-    if let Some(news) = news {
-        tell(news);
+    if let Some(mut textures) = textures() {
+        textures.given_back(Instant::now(), number);
     }
 }
 
@@ -114,7 +131,7 @@ fn tell(news: News) {
             kind,
             number,
         } => LOG.warning(&format!(
-            "the game deletes texture {number} while the ground's material {material} still names it for its {kind}"
+            "the game deleted texture {number} and the ground is drawn on with it, as the {kind} of its material {material}"
         )),
         News::Changed {
             material,
@@ -135,8 +152,15 @@ fn tell(news: News) {
             material,
             at,
             bytes,
-        } => LOG.warning(&format!(
-            "another material's {bytes} bytes are written at {at} on the card, over the values of the ground's material {material}"
-        )),
+        } => {
+            let whose = if material == OWN.load(Ordering::Relaxed) {
+                "the ground's own values".to_owned()
+            } else {
+                format!("the values of the ground's material {material}")
+            };
+            LOG.warning(&format!(
+                "another material's {bytes} bytes are written at {at} on the card, over {whose}"
+            ));
+        }
     }
 }
