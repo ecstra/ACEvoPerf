@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/texture-numbers.md]
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: bug
 area: streaming
 reported: 2026-12-24
@@ -31,6 +31,11 @@ In free roam the car park the car drives over after the crash in the forest, jus
 - The same recording at the owner's stops, 15:10 beside the hotel's sign and the Ringwerk, and 15:12 beside a fire truck. The truck's textures stayed at their coarsest from 15:12:28 to 15:12:42 though a finer level was granted all the time. The card never reports them, and they had the same rank as everything else within about 50 m.
 - 2026-12-24, session `order-2-20261224`, the second launch of BUILD-025, with the owner's pictures. The hotel sign, the wall and the buildings were blurry for some seconds and then sharp. **The strip of grass beside the hotel's drive never got sharp**, `sign-side-grass.webp`. At 16:16:40 and 16:16:46 the card reported about 20 pixels of `grass_2_general_albedo` and said 256 texels of 4,096 are enough, so the rule asked for no more. Either that is another material, or the card's word is too low for this ground.
 - The dark edge under the trees in his picture `highway-dark-grass.webp` was held against the replay's pictures at 2:40, 3:00 and 3:20. The forest's edge is as dark there with every fix left out as with this version. His very spot is not in the replay.
+- **Fixed by BUILD-025.** At 1:56 to 2:02 of the replay `tarmac_damaged_2_Albedo` was at its coarsest, 256 texels, all through session `textures-1-20261224`, and at its finest, 4,096, in session `order-3-20261224`. The strip of grass by the hotel's drive was not looked at again and goes on in BUG-002.
+
+## Fix
+
+The cause is the order the game serves its textures in. The tarmac under the car ranked behind roads the card did not see, and the game promised room that other textures held, so what was granted last never loaded. BUILD-025 puts what the screen needs first and grants only the room there is, commits 620e76d, 11e53df and cb01c83.
 
 ## Steps
 

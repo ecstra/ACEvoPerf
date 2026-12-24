@@ -6,9 +6,10 @@ updated: 2026-12-24
 links: [bugs/BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/textures-that-never-sharpen
 born: 2026-12-24
+done: 2026-12-24
 ---
 
 ## Goal
@@ -132,5 +133,5 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 | 4 | The hook, the feature and its log lines | | agent | done |
 | 5 | The docs, BUG-021 and BUG-002 | | agent | done |
 | 6 | The gates green | | agent | done |
-| 7 | The owner's pass and drive | | agent | pending |
+| 7 | The owner's pass and drive | | agent | done |
 
