@@ -2,11 +2,11 @@
 name: BUILD-021-load-only-the-ground-near-the-car-so-the-texture-pool-has-room-for-sharp-textures
 kind: build-spec
 description: the two finest levels of the free roam ground come in by blocks of 64 KB around the car, about 8 MB in place of 127, and the pool gets the rest back for other textures
-updated: 2026-12-23
+updated: 2026-12-24
 links: [bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/the-free-roam-ground.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/load-the-ground-in-parts
 born: 2026-12-23
 ---
