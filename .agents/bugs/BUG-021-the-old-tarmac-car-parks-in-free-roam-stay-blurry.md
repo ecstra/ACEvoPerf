@@ -36,4 +36,4 @@ In free roam the car park the car drives over after the crash in the forest, jus
 |---|---|---|---|---|
 | 1 | See which level of the old tarmac's colour texture is loaded while the car stands on it | | agent | done |
 | 2 | Where it stays coarse, find how the streamer ranks the textures of the ground's materials | | agent | done |
-| 3 | A fix spec for the owner's ack, or a note that the material is made this way | | agent | pending |
+| 3 | A fix spec for the owner's ack, or a note that the material is made this way | | agent | done |

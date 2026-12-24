@@ -64,7 +64,7 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 - **Is this the best method?** The cause was recorded on 2026-12-24 in session `textures-1-20261224`, every texture and every ask once a second over the owner's drive. The old tarmac was asked for at rank 24,751 where the last granted ask had 24,800, while road textures the card did not see held 35,000. The fire truck beside the car was promised a finer level for 14 s and never got it. So the order and the count are wrong, and both are put right where they are made.
 - The same recording was played through the new rule on paper. With the game's own promise 5.7 of 100 pixels are short, 14.8 once the room is counted honestly, and 0.2 with what the card sees put first. As loaded in the game it is 17.2.
-- The places above were found by playing the 480 seconds of the recording through nine orders. What the card needs in one second and has not got from the second before falls from 17 to 23 of 100 pixels to 5. Unreported textures at their coarsest fall from 51 to 60 of 100 to 13, the fire truck goes from 256 texels to 640 on average, the car keeps all of its 468 MB, and as much is loaded a second as today. With 710 MB less room the same order takes the pixels short from 58 to 62 of 100 to 21 to 46.
+- The places above were found by playing 487 seconds of the recording through seventeen orders. What the card needs in one second and has not got from the second before falls from 17 to 23 of 100 pixels to 5. Unreported textures at their coarsest fall from 51 to 60 of 100 to 13, the fire truck goes from 256 texels to 640 on average, the car keeps all of its 468 MB, and as much is loaded a second as today. With 710 MB less room the same order takes the pixels short from 58 to 62 of 100 to 21 to 46.
 - Serving only the first two places, the car and the screen, was weighed. It gives the screen as much and leaves the truck and the sign as they are.
 - A bigger texture pool was weighed. It hides the fault on this laptop and not on a smaller card, and more of it would go to the road behind the camera.
 - Changing the game's table of ranks was weighed. It is seven numbers in memory and no hook. It cannot tell a road on the screen from one behind it, so either both win or both lose.
@@ -94,7 +94,7 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 | 2 | The tests of the rule and of a recorded pass | | agent | done |
 | 3 | The rule | | agent | done |
 | 4 | The hook, the feature and its log lines | | agent | done |
-| 5 | The docs, BUG-021 and BUG-002 | | agent | pending |
+| 5 | The docs, BUG-021 and BUG-002 | | agent | done |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's pass and drive | | agent | pending |
 

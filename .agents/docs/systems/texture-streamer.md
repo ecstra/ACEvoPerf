@@ -45,7 +45,7 @@ How a pass ranks, read on 2026-12-24 from the same exe and from the memory snaps
 - **What the card did not report still asks for everything.** Such a texture goes by its distance alone and asks up to its finest level. A road surface behind the camera so ranks at 35,000, above the same road in front of it, which goes by what the card saw at about 25,000.
 - A level that is loaded gets 2,000 on top, so it does not come and go.
 - The ground's materials are entered each frame with a distance of 65,000 m, `0xC9E3F9`, and are ranked by what the card saw.
-- **The distance comes in steps.** Most materials carry a ring's number instead, for 0, 50, 200, 500 m and so on, so everything in the first ring has the same rank, and equal ranks fall as they come.
+- **The distance comes in steps.** Most materials carry the number of a model step instead, which stands for 0, 50, 200, 500 m and so on, so everything drawn at its finest step has the same rank, near or far.
 - **The room is promised twice.** The share leaves out what textures hold that ask for nothing, their coarsest levels, which are never given back. So the loads reach the margin before all that was granted is there, and which one is left out has nothing to do with its rank.
 
 Recorded on 2026-12-24 over the owner's replay and a drive, session `textures-1-20261224`, a pool of 1,222 MB and about 950 MB to share out.
@@ -63,7 +63,15 @@ Recorded on 2026-12-24 over the owner's replay and a drive, session `textures-1-
 - 70 to 170 MB of what was granted was not loaded at any moment, also after 28 s of standing still. Textures that asked for nothing held 65 to 130 MB, which accounts for it.
 - 17 of 100 reported pixels showed a texture coarser than they needed.
 
-What the mod does about it, from BUILD-020. Since BUILD-021 the two finest levels of the heights no longer come through the pool at all, as `docs/systems/the-free-roam-ground.md` says, so the ground asks it for 120 tiles a square at most.
+What the mod does about it since BUILD-025. `acevo-texture-order` stands at the sorting of the asks, the call at `0x218972B`, through `texture_order` in `acevo-hook`.
+
+- It reads every texture the streamer looks after and what the card saw of it, and writes a rank of its own into each ask. The game then sorts, grants and loads as before. The rule has the higher rank first and of equal ranks the coarser level, `0x218AFC0`.
+- The ranks make twelve places of 5,461 each. From the first on they are the coarsest level of everything, the player's car up to 512 texels, what the card saw in the last 60 frames up to the detail it needs, the car up to 1,024, what never reports up to 512, one level more than the card needs, what it saw in the last 600 frames, the rest of the car, what never reports up to 1,024, the rest of that, what the card saw longer ago, and all that is finer than it needs. `rule.rs` of that crate has them.
+- A texture the card never saw has 65,535 for the frames since. The count stops there, so after about 18 minutes at 60 frames a second a texture counts as never seen again.
+- The tiles of textures that ask for nothing go on top of the margin at `0x21898D2`, right after the sorting on the same thread, so the pass grants only what fits.
+- The game keeps no distance to go by. `0x21842E0` takes the finest model step the main view draws of each mesh, from the list `0x2139020` fills, and 0, 50, 200, 500 m and so on stand for it at `0x37D6978`. A mesh the main view does not draw asks for nothing.
+
+What it does since BUILD-020. Since BUILD-021 the two finest levels of the heights no longer come through the pool at all, as `docs/systems/the-free-roam-ground.md` says, so the ground asks it for 120 tiles a square at most.
 
 - `acevo-ground-room` stands at the ground's two loads through `ground_loads` in `acevo-hook`. A level that does not fit with 256 tiles to spare is held back, which the game reads as no load under way, so it asks again on the next frame. The mod's answer also takes the place of the 1,024 at `0x21898D2`, so a pass keeps the tiles of every waiting square free on top, for 10 s at most.
 - `acevo-tile-wait` cancels a wait once the pool has been full for 5 s in a row, 20 s for a texture's first load. The loop at `0x1EA02D0` holds the texture's count of tiles in `r12`, 8 bytes past its level, which is -1 before the first load.

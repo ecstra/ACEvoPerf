@@ -78,7 +78,8 @@ What follows was verified on 0.10.1 from the game's own logs, except lines that 
   the game calls its exit, `TerminateProcess` on itself or the C runtime's `exit` or `_exit`, which
   hooks on the exe's import slots catch, since the game ends itself with no window closing first. The
   tile wait gives its stops on the full tile pool, the stuck loads it cancelled and the longest the
-  frames stood still while a load waited. The ground gives the tiles it measured. A crash or a killed game leaves no summary, and so does a
+  frames stood still while a load waited. The ground gives the tiles it measured. The textures' order gives its
+  passes, the share of the asks the screen needed, the room it counted out and its longest pass. A crash or a killed game leaves no summary, and so does a
   game build the mod does not know, since the exit hooks stand down on it like every patch.
 - Every line is scrubbed before it is written. The profile folder becomes `%USERPROFILE%`, the user
   name `%USERNAME%` and the computer name `%COMPUTERNAME%`. Under Proton the Linux home folder becomes
