@@ -5,7 +5,7 @@
 //! tile pool and the mesh budget can be read from then on.
 
 mod stub;
-mod textures;
+pub(crate) mod textures;
 
 pub use textures::{Ask, Asks, Seen, StreamedTexture};
 

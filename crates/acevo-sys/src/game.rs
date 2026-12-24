@@ -48,6 +48,9 @@ pub struct Build {
     /// Where the free roam ground loads its textures' finer levels.
     pub ground_loads: Option<GroundLoads>,
 
+    /// Where the texture streamer sorts what its textures ask for.
+    pub texture_order: Option<TextureOrder>,
+
     /// The asking for each tile's detail.
     pub ground_detail: Option<GroundDetail>,
 
@@ -241,6 +244,22 @@ pub struct GroundLoads {
     pub margin_load_at: usize,
 }
 
+/// Where a pass of the texture streamer sorts what its textures ask for,
+/// before it counts its room and grants them from the first on.
+pub struct TextureOrder {
+    /// The call that sorts the asks. It takes their start, their end, their
+    /// count and the rule to sort by, with the streamer in `r13`. The asks of
+    /// one texture and level are down to one by then.
+    pub sort: CallSpot,
+    /// The thunk of that rule, which has the higher rank first and of equal
+    /// ranks the coarser level.
+    pub rule: usize,
+    pub rule_bytes: [u8; 5],
+    /// The rule itself, and how it starts.
+    pub before: usize,
+    pub before_bytes: [u8; 12],
+}
+
 /// Where the game asks for each tile of the ground whether its detail is
 /// loaded, and how it gets from a texture to the card's own.
 pub struct GroundDetail {
@@ -363,6 +382,7 @@ pub const V0_10_1: Build = Build {
     culling_shader: None,
     ground: None,
     ground_loads: None,
+    texture_order: None,
     ground_detail: None,
     replays: None,
     texture_entries: None,
@@ -516,6 +536,31 @@ pub const V0_10_2: Build = Build {
             0x03, 0xD1, // add edx,ecx
         ],
         margin_load_at: 25,
+    }),
+    texture_order: Some(TextureOrder {
+        sort: CallSpot {
+            run: 0x218_9712,
+            bytes: &[
+                0x49, 0x8B, 0x55, 0x58, // mov rdx,[r13+58h], the asks' end
+                0x49, 0x8B, 0x4D, 0x50, // mov rcx,[r13+50h], their start
+                0x4C, 0x8B, 0xC2, // mov r8,rdx
+                0x4C, 0x2B, 0xC1, // sub r8,rcx
+                0x49, 0xC1, 0xF8, 0x04, // sar r8,4, their count
+                0x4C, 0x8D, 0x0D, 0xE2, 0x55, 0x02, 0xFE, // lea r9, the rule's thunk
+                0xE8, 0xA2, 0x22, 0xF8, 0xFD, // call
+                0x45, 0x33, 0xF6, // xor r14d,r14d
+            ],
+            call_at: 25,
+            thunk: 0x10_B9D2,
+        },
+        rule: 0x1A_ED0D,
+        rule_bytes: [0xE9, 0xAE, 0xC2, 0xFD, 0x01],
+        before: 0x218_AFC0,
+        before_bytes: [
+            0x0F, 0xB6, 0x42, 0x0A, // movzx eax,byte ptr [rdx+0Ah]
+            0x44, 0x0F, 0xB6, 0x41, 0x0A, // movzx r8d,byte ptr [rcx+0Ah]
+            0x44, 0x3A, 0xC0, // cmp r8b,al
+        ],
     }),
     ground_detail: Some(GroundDetail {
         ask: CallSpot {
@@ -851,8 +896,10 @@ pub mod layout {
     pub const LEVEL_TILES_SO_FAR: usize = 0x0C;
 
     /// In a streamed texture, the finest level loaded, -1 before the first,
-    /// and the tiles it holds.
+    /// the tiles its load under way still waits for, read on 0.10.2, and the
+    /// tiles it holds.
     pub const TEXTURE_LEVEL: usize = 0x180;
+    pub const TEXTURE_TILES_PENDING: usize = 0x184;
     pub const TEXTURE_TILES: usize = 0x188;
 
     /// In the platform object, whether it was asked to save a replay, a byte,
@@ -1036,6 +1083,34 @@ mod tests {
             let load = &ground.margin_bytes[ground.margin_load_at..ground.margin_load_at + 5];
             assert_eq!(load[0], 0xB9);
             assert_eq!(load[1..], 1024_i32.to_le_bytes());
+        }
+    }
+
+    #[test]
+    fn the_asks_are_sorted_by_the_rule_the_mod_hands_on() {
+        let orders: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.texture_order.as_ref())
+            .collect();
+        assert_eq!(orders.len(), 1);
+        for order in orders {
+            let sort = &order.sort;
+            assert_eq!(call_goes_to(sort), sort.thunk);
+            // the start and the end of the asks
+            assert_eq!(usize::from(sort.bytes[7]), layout::STREAMER_ASKS);
+            assert_eq!(usize::from(sort.bytes[3]), layout::STREAMER_ASKS + 8);
+            // the rule's address is loaded right before the call
+            let from_there = |at: usize, displacement: &[u8]| {
+                let displacement = i32::from_le_bytes(displacement.try_into().unwrap());
+                at.checked_add_signed(isize::try_from(displacement).unwrap())
+            };
+            let load = sort.call_at - 7;
+            assert_eq!(sort.bytes[load..load + 3], [0x4C, 0x8D, 0x0D]);
+            let rule = from_there(sort.run + sort.call_at, &sort.bytes[load + 3..load + 7]);
+            assert_eq!(rule, Some(order.rule));
+            assert_eq!(order.rule_bytes[0], 0xE9);
+            let before = from_there(order.rule + 5, &order.rule_bytes[1..]);
+            assert_eq!(before, Some(order.before));
         }
     }
 

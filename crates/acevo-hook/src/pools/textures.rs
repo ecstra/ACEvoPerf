@@ -92,27 +92,37 @@ impl Pools {
     /// it is read is left out.
     pub fn streamed_textures(&self) -> Option<Vec<StreamedTexture>> {
         let streamer = self.streamer()?;
-        let streaming = read_pointer(streamer)?;
-        let head = read_pointer(streamer.checked_add(layout::STREAMER_RECORDS)?)?;
-        let first = read_pointer(head.checked_add(8)?)?;
-        let feedback = Feedback::read(streamer, streaming);
-        let mut textures = Vec::new();
-        let mut left = vec![first];
-        let mut steps = 0;
-        while let Some(at) = left.pop().filter(|_| steps < MOST) {
-            steps += 1;
-            let mut record = [0; layout::RECORD_BYTES];
-            if at == head || !read_memory(at, &mut record) {
-                continue;
-            }
-            if record.get(layout::RECORD_IS_HEAD) != Some(&0) {
-                continue;
-            }
-            left.extend([word(&record, 0), word(&record, 16)].into_iter().flatten());
-            textures.extend(texture(&record, feedback.as_ref()));
-        }
-        Some(textures)
+        let feedback = Feedback::read(streamer, read_pointer(streamer)?);
+        let records = records(streamer)?;
+        Some(
+            records
+                .iter()
+                .filter_map(|record| texture(record, feedback.as_ref()))
+                .collect(),
+        )
     }
+}
+
+/// The records of all textures the streamer at `streamer` looks after.
+pub(crate) fn records(streamer: usize) -> Option<Vec<[u8; layout::RECORD_BYTES]>> {
+    let head = read_pointer(streamer.checked_add(layout::STREAMER_RECORDS)?)?;
+    let first = read_pointer(head.checked_add(8)?)?;
+    let mut records = Vec::new();
+    let mut left = vec![first];
+    let mut steps = 0;
+    while let Some(at) = left.pop().filter(|_| steps < MOST) {
+        steps += 1;
+        let mut record = [0; layout::RECORD_BYTES];
+        if at == head || !read_memory(at, &mut record) {
+            continue;
+        }
+        if record.get(layout::RECORD_IS_HEAD) != Some(&0) {
+            continue;
+        }
+        left.extend([word(&record, 0), word(&record, 16)].into_iter().flatten());
+        records.push(record);
+    }
+    Some(records)
 }
 
 /// The texture of one of the streamer's records.
@@ -211,15 +221,15 @@ impl Feedback {
 }
 
 /// The `N` bytes of `bytes` from `at`.
-fn field<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
+pub(crate) fn field<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
     bytes.get(at..)?.first_chunk().copied()
 }
 
-fn word(bytes: &[u8], at: usize) -> Option<usize> {
+pub(crate) fn word(bytes: &[u8], at: usize) -> Option<usize> {
     field(bytes, at).map(usize::from_le_bytes)
 }
 
-fn count(bytes: &[u8], at: usize) -> Option<u32> {
+pub(crate) fn count(bytes: &[u8], at: usize) -> Option<u32> {
     field(bytes, at).map(u32::from_le_bytes)
 }
 

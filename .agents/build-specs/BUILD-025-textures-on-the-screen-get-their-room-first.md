@@ -6,7 +6,7 @@ updated: 2026-12-24
 links: [bugs/BUG-021-the-old-tarmac-car-parks-in-free-roam-stay-blurry.md, bugs/BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/textures-that-never-sharpen
 born: 2026-12-24
 ---
@@ -18,20 +18,36 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 ## Behaviour
 
 - The game's texture streamer asks once a second for every level of every texture near the camera, sorts the asks by a rank and grants them until its room is used up. The mod changes the ranks before the game sorts them. Everything else stays the game's own.
-- **What the card reports comes first.** A texture the card saw in the last 60 frames gets the levels it needs there, right behind the coarser levels of the player's own car. Today it ranks below road textures 300 m behind the camera.
-- Levels finer than the card needs keep the rank the game gives them.
-- **What the card cannot report goes by its real distance, the nearest first.** The fire truck and the hotel sign are such things. Today everything within about 50 m has one and the same rank, and chance decides.
+- The asks fall into twelve places, served from the first to the last. Where nothing else is said the coarser levels of a place go before the finer ones, and equal levels go by the game's own rank.
+
+| Place | What |
+|---|---|
+| 1 | The coarsest level of everything, which the game never gives back anyway |
+| 2 | The player's own car, up to 512 texels |
+| 3 | **What the card saw in the last 60 frames, up to the detail it needs there** |
+| 4 | The player's own car, up to 1,024 texels |
+| 5 | What the card never reports, up to 512 texels |
+| 6 | One level more than the card needs, for what comes nearer |
+| 7 | What the card saw in the last 600 frames, up to the detail it needed |
+| 8 | The rest of the player's own car, by the game's rank |
+| 9 | What the card never reports, up to 1,024 texels, by the game's rank |
+| 10 | The rest of what it never reports, by the game's rank |
+| 11 | What the card saw longer ago, up to the detail it needed, the latest first |
+| 12 | What is finer than the card needs or needed, by the game's rank |
+
+- The fire truck and the hotel sign are things the card never reports. Today they come behind road textures of any distance and behind levels nobody can see, and stay at their coarsest.
 - **The game promises only the room there is.** It counts out what textures that ask for nothing still hold, 65 to 130 MB in the recording. Today it promises that room too, the loads stop short, and 70 to 170 MB of what was promised never comes.
-- One log line says the textures on the screen come first, or why not. The summary at exit says how many asks were moved up and how much room was already taken.
+- One log line says the textures on the screen come first, or why not. The summary at exit says how many of the asks were for what the screen needs, how much room was already taken and how long a pass took the mod at most.
 
 ## Edge cases
 
-- A menu, the garage or a loading screen, where the card reports nothing. Every rank stays as it is.
-- Another track or a race. The same rule holds, since the streamer is the same.
-- The camera turns away and back. A texture keeps its place for 60 frames after it was last seen, as the game counts it, and stays loaded after that as long as nothing else needs the room.
-- A texture whose shader never reports, such as the player's car. It keeps the game's rank, or goes by distance where the game has it so.
-- A small pool, 512 MB on a 6 GB card after a graphics change. The rule matters most there, and what is on the screen still comes before the road behind.
+- A menu, the garage or a loading screen, where the card reports nothing. The car's and the unreported places are all there is, and with room for all of it nothing changes.
+- Another track or a race. The same rule holds, since the streamer is the same. The other cars never report, so each comes in at 512 texels before any of them gets more.
+- The camera turns away and back. A texture keeps its place for 60 frames after it was last seen, as the game counts it, holds place 7 for ten seconds at 60 frames a second, and stays loaded after that as long as nothing else needs the room.
+- A finer level of a texture never comes before a coarser one of the same texture, whatever its place, since the game adds their tiles up in that order.
+- A small pool, 512 MB on a 6 GB card after a graphics change. The rule matters most there. What is on the screen comes before the finest of the car, which goes down to 1,024 texels where it has to.
 - A card with 8 to 24 GB, where all of it fits. The ranks no longer decide anything, and nothing changes.
+- A pass whose textures cannot all be read. Its ranks and its room stay the game's own, with one line in the log.
 - Another resolution or another DLSS mode. The card reports the detail its own pixels need, so 4K asks for more by itself.
 - NVIDIA, AMD and Intel. The work is on the processor alone, inside the game's own list.
 - A game build whose places or bytes differ. Nothing is changed, with one line.
@@ -48,16 +64,18 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 - **Is this the best method?** The cause was recorded on 2026-12-24 in session `textures-1-20261224`, every texture and every ask once a second over the owner's drive. The old tarmac was asked for at rank 24,751 where the last granted ask had 24,800, while road textures the card did not see held 35,000. The fire truck beside the car was promised a finer level for 14 s and never got it. So the order and the count are wrong, and both are put right where they are made.
 - The same recording was played through the new rule on paper. With the game's own promise 5.7 of 100 pixels are short, 14.8 once the room is counted honestly, and 0.2 with what the card sees put first. As loaded in the game it is 17.2.
+- The places above were found by playing the 480 seconds of the recording through nine orders. What the card needs in one second and has not got from the second before falls from 17 to 23 of 100 pixels to 5. Unreported textures at their coarsest fall from 51 to 60 of 100 to 13, the fire truck goes from 256 texels to 640 on average, the car keeps all of its 468 MB, and as much is loaded a second as today. With 710 MB less room the same order takes the pixels short from 58 to 62 of 100 to 21 to 46.
+- Serving only the first two places, the car and the screen, was weighed. It gives the screen as much and leaves the truck and the sign as they are.
 - A bigger texture pool was weighed. It hides the fault on this laptop and not on a smaller card, and more of it would go to the road behind the camera.
 - Changing the game's table of ranks was weighed. It is seven numbers in memory and no hook. It cannot tell a road on the screen from one behind it, so either both win or both lose.
 - Dropping the asks for what is off the screen was weighed. A turn of the camera would then show everything coarse for a second. Ranking them lower keeps them where there is room.
 - A streamer of the mod's own was weighed. It would have to load, map and free every texture for a gain the order alone gives.
-- **The weakest point** is that the card reports one pixel in 256. A small thing on the screen may go unreported for a while, a thin pole or a far sign. The game keeps a report for 60 frames, which covers most of it, and what is not reported still goes by distance as today.
+- **The weakest point** is that the card reports one pixel in 256. A small thing on the screen may go unreported for a while, a thin pole or a far sign. The game keeps a report for 60 frames, which covers most of it, and what was seen before keeps a place of its own.
 
 ## Proof
 
-- Tests of the rule, for a texture on the screen, one finer than needed, one off the screen, one that never reports, two at different distances, and the room that is already taken.
-- A test over a recorded pass, that the new order grants every ask the card needs.
+- Tests of the rule, one for each place, one that a finer level never comes before a coarser one, and one of the room that is already taken.
+- A test over a pass made up in the shape of the recorded ones, that the new order grants every ask the card needs, the truck its first levels and the car all of its own.
 - `brain gates` green.
 - A pass of the replay with the recorder. Pixels short of their detail fall from 17 of 100 to below 2, no promise stays open for more than 3 s, and the frame rate is the same.
 - By eye, the ground after the forest crash, the hotel sign and a truck beside the car.
@@ -65,14 +83,17 @@ In free roam 17 of 100 pixels the graphics card reports show a texture coarser t
 
 ## Changes
 
+- 2026-12-24, 15:30. The agreed plan had what the card cannot report go by its real distance. The game does not keep one. It holds the finest model step the main view draws of each mesh and takes 0, 50, 200, 500 m and so on for it, `0x21842E0`. So those things go by how fine a level is instead, everything a little before anything in full, and what is known to be off the screen or finer than needed makes the room. That is why finer levels no longer keep the game's rank.
+- The test over a recorded pass runs over a made up one, since nothing of the game's content enters the repository.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The place in the game where the asks are sorted, the real distance of each and the count of the room | | agent | pending |
-| 2 | The tests of the rule and of a recorded pass | | agent | pending |
-| 3 | The rule | | agent | pending |
-| 4 | The hook, the feature and its log lines | | agent | pending |
+| 1 | The place in the game where the asks are sorted, the real distance of each and the count of the room | | agent | done |
+| 2 | The tests of the rule and of a recorded pass | | agent | done |
+| 3 | The rule | | agent | done |
+| 4 | The hook, the feature and its log lines | | agent | done |
 | 5 | The docs, BUG-021 and BUG-002 | | agent | pending |
 | 6 | The gates green | | agent | pending |
 | 7 | The owner's pass and drive | | agent | pending |
