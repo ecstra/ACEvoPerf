@@ -33,4 +33,6 @@ The owner's words on 2026-12-22, "the vehicles (npc) tires are not moving and ar
 
 ## Fix
 
-None yet for any of it. For the touched ones the solid shape could reach down to the wheels' foot, by stretching its lower part as the game loads it. Where the game takes the shape is not read yet, and what the player's car does against a deeper one has to be looked at. Lifting the picture instead, through `mesh_up_offset`, would leave the solid part of the car too low for whatever drives into it. The list itself lies in the package, whose files are checked online.
+None yet for any of it. For the touched ones the solid shape could reach down to the wheels' foot, by stretching its lower part as the game loads it. Where the game takes the shape is not read yet, and what the player's car does against a deeper one has to be looked at. Lifting the picture instead, through `mesh_up_offset`, would leave the solid part of the car too low for whatever drives into it. The list itself lies in the package, and a changed file of that is met by the hash check online.
+
+**Set aside** on the owner's word of 2026-12-25 at 12:24, "Or perhaps we skip it cuz it doesnt add any value and its just QoL and move on to World fix?" To take it up again, the solid body of a traffic car is a `TrafficBodyHandle`, whose shared pointer has its table at `0x34C7BC8`, and the code that makes one names that table, at `0x91323A`, `0x95327F`, `0x96D743` or `0x9B7950`. None of the four is read.
