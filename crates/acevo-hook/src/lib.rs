@@ -36,6 +36,7 @@ pub mod shader_handover;
 pub mod software_gpu;
 pub mod system;
 pub mod texture_entries;
+pub mod texture_loads;
 pub mod texture_order;
 pub mod tile_wait;
 pub mod window;
