@@ -95,7 +95,8 @@ mod tests {
         fn drop(&mut self) {
             if let Some((there, may)) = &self.gate {
                 there.send(()).unwrap();
-                may.recv().unwrap();
+                // one dropped by the test's own thread would wait for good
+                may.recv_timeout(Duration::from_secs(2)).unwrap();
             }
             let row = (self.number, thread::current().id());
             self.tell.send(row).unwrap();
