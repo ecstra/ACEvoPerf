@@ -118,6 +118,9 @@ exclude_globs = [
   # calls, whose test runs them against stand ins for the game's functions,
   # beside drawn_things/read.rs, which its tests run
   "crates/acevo-hook/src/drawn_things.rs",
+  # the install at the draws of a pass and the four callbacks the game calls,
+  # whose test runs them against stand ins for the game's functions
+  "crates/acevo-hook/src/pass_draws.rs",
   # the thread that follows what is drawn and its files inside the game,
   # beside places.rs, which its tests run
   "crates/acevo-diag/src/places_recorder.rs",

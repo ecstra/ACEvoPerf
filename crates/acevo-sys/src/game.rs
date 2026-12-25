@@ -107,6 +107,43 @@ pub struct Build {
 
     /// How a loading thread places a texture's tiles.
     pub tile_placing: Option<TilePlacing>,
+
+    /// How the draws of a pass are recorded.
+    pub pass_draws: Option<PassDraws>,
+}
+
+/// One function records a stretch of a pass's draws into a command list, on
+/// several threads at once, and three small ones of the renderer's hand the
+/// models and the draws whose number the card worked out to the driver. All
+/// four are reached through a thunk.
+pub struct PassDraws {
+    /// The recording of a stretch, with the renderer into `rcx`, the pass into
+    /// `rdx`, its view into `r8`, the list into `r9` and eight values behind
+    /// them.
+    pub record: Thunk,
+    /// In there, the taking of the pass's kind, `mov ecx,[rsi]`, and of the
+    /// part of the picture it draws into, `vmovups xmm0,[rsi+..]`.
+    pub kind: usize,
+    pub kind_bytes: [u8; 2],
+    pub picture: usize,
+    pub picture_bytes: [u8; 8],
+    /// The list into `rcx`, the holder of the command's signature into `rdx`,
+    /// the buffer of commands into `r8`, how far into it into `r9`, and how
+    /// many commands behind them.
+    pub draw: Thunk,
+    /// The list into `rcx` and the view of the indices into `rdx`.
+    pub indices: Thunk,
+    /// The list into `rcx` and into `rdx` the start and the end of pointers
+    /// to the views of the vertices.
+    pub vertices: Thunk,
+}
+
+/// A jump on the way to a function, and the function's first bytes.
+pub struct Thunk {
+    pub at: usize,
+    pub jump: [u8; 5],
+    pub function: usize,
+    pub bytes: &'static [u8],
 }
 
 /// A texture that loads is given its places in the pool before its data
@@ -878,6 +915,7 @@ pub const V0_10_1: Build = Build {
     old_memory: None,
     old_shapes: None,
     tile_placing: None,
+    pass_draws: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1878,6 +1916,71 @@ pub const V0_10_2: Build = Build {
         next_region: 0x208_3AC8,
         next_region_bytes: [0x48, 0x83, 0xC0, 0x20],
     }),
+    pass_draws: Some(PassDraws {
+        record: Thunk {
+            at: 0xE_4ACB,
+            jump: [0xE9, 0x30, 0xA0, 0xF0, 0x01],
+            function: 0x1FE_EB00,
+            bytes: &[
+                0x40, 0x55, 0x53, 0x56, 0x57, // push rbp, rbx, rsi, rdi
+                0x41, 0x54, 0x41, 0x55, 0x41, 0x56, // push r12, r13, r14
+                0x48, 0x8D, 0xAC, 0x24, 0xB0, 0xFD, 0xFF, 0xFF, // lea rbp,[rsp-250h]
+            ],
+        },
+        kind: 0x1FE_EF07,
+        kind_bytes: [0x8B, 0x0E],
+        picture: 0x1FE_EED5,
+        picture_bytes: [0xC5, 0xF8, 0x10, 0x86, 0x6C, 0x0A, 0x00, 0x00],
+        draw: Thunk {
+            at: 0x12_1110,
+            jump: [0xE9, 0xCB, 0xC3, 0xF5, 0x01],
+            function: 0x207_D4E0,
+            bytes: &[
+                0x48, 0x83, 0xEC, 0x48, // sub rsp,48h
+                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
+                0x45, 0x33, 0xD2, // xor r10d,r10d
+                0x48, 0x8B, 0x12, // mov rdx,[rdx]
+                0x4C, 0x89, 0x54, 0x24, 0x30, // mov [rsp+30h],r10
+                0x4C, 0x89, 0x54, 0x24, 0x28, // mov [rsp+28h],r10
+                0x48, 0x8B, 0x01, // mov rax,[rcx]
+                0x4C, 0x89, 0x4C, 0x24, 0x20, // mov [rsp+20h],r9
+                0x4D, 0x8B, 0x48, 0x10, // mov r9,[r8+10h]
+                0x44, 0x8B, 0x44, 0x24, 0x70, // mov r8d,[rsp+70h]
+                0xFF, 0x90, 0xD8, 0x01, 0x00, 0x00, // call [rax+1D8h]
+            ],
+        },
+        indices: Thunk {
+            at: 0xD_3087,
+            jump: [0xE9, 0x34, 0x55, 0xFB, 0x01],
+            function: 0x208_85C0,
+            bytes: &[
+                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
+                0x48, 0x8B, 0x01, // mov rax,[rcx]
+                0x48, 0xFF, 0xA0, 0x58, 0x01, 0x00, 0x00, // jmp [rax+158h]
+            ],
+        },
+        vertices: Thunk {
+            at: 0x9_9A99,
+            jump: [0xE9, 0xC2, 0xEF, 0xFE, 0x01],
+            function: 0x208_8A60,
+            bytes: &[
+                0x48, 0x81, 0xEC, 0x38, 0x02, 0x00, 0x00, // sub rsp,238h
+                0x48, 0x8B, 0x05, 0x52, 0x98, 0x6F, 0x04, // mov rax,[..]
+                0x48, 0x33, 0xC4, // xor rax,rsp
+                0x48, 0x89, 0x84, 0x24, 0x20, 0x02, 0x00, 0x00, // mov [rsp+220h],rax
+                0x4C, 0x8B, 0x12, // mov r10,[rdx]
+                0x4C, 0x8B, 0x42, 0x08, // mov r8,[rdx+8]
+                0x49, 0x8B, 0xD2, // mov rdx,r10
+                0x4D, 0x3B, 0xD0, // cmp r10,r8
+                0x74, 0x22, // je
+                0x4C, 0x8D, 0x4C, 0x24, 0x20, // lea r9,[rsp+20h]
+                0x0F, 0x1F, 0x00, // nop
+                0x48, 0x8B, 0x02, // mov rax,[rdx]
+                0x4D, 0x8D, 0x49, 0x10, // lea r9,[r9+10h]
+                0x48, 0x83, 0xC2, 0x08, // add rdx,8
+            ],
+        },
+    }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
             run: 0x20E_CC04,
@@ -2218,6 +2321,16 @@ pub mod layout {
     pub const UPLOAD_BUFFERS: usize = 0x148;
     pub const UPLOAD_COUNT: usize = 0x158;
     pub const UPLOAD_TAKEN: usize = 0x20;
+
+    /// In a pass, its kind, a `u32`, and the part of the picture it draws
+    /// into, left, top, right and bottom, an `i32` each.
+    pub const PASS_KIND: usize = 0x00;
+    pub const PASS_PICTURE: usize = 0xA6C;
+
+    /// In the renderer's own command list, the pointer to Direct3D's, and in
+    /// its own buffer the pointer to Direct3D's.
+    pub const LIST_DIRECT: usize = 0x08;
+    pub const BUFFER_DIRECT: usize = 0x10;
 
     /// In a list of things drawn one by one, the start and the end of the
     /// things and of their places.
@@ -3101,6 +3214,30 @@ mod tests {
                 assert_eq!(usize::from(byte), own);
             }
             assert_eq!(u32::from(placing.skipped_bytes[2]), layout::STRETCH_SKIPPED);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_pass_s_draws_name_the_places_the_mod_reads() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.pass_draws.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for draws in places {
+            for thunk in [&draws.record, &draws.draw, &draws.indices, &draws.vertices] {
+                assert_eq!(thunk.jump[0], 0xE9, "at {:#X}", thunk.at);
+                let function = thunk.at + 5 + displacement(&thunk.jump, 1);
+                assert_eq!(function, thunk.function, "at {:#X}", thunk.at);
+            }
+            assert_eq!(draws.kind_bytes, [0x8B, 0x0E]);
+            assert_eq!(layout::PASS_KIND, 0);
+            assert_eq!(displacement(&draws.picture_bytes, 4), layout::PASS_PICTURE);
+            for list in [draws.draw.bytes[7], draws.indices.bytes[3]] {
+                assert_eq!(usize::from(list), layout::LIST_DIRECT);
+            }
+            let buffer = usize::from(draws.draw.bytes[35]);
+            assert_eq!(buffer, layout::BUFFER_DIRECT);
         }
     }
 

@@ -16,6 +16,7 @@ pub mod ground_watch;
 pub mod left_out;
 pub mod memory;
 pub mod menu_pictures;
+pub mod passes;
 pub mod places;
 pub mod places_recorder;
 pub mod placings;
