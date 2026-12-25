@@ -2,6 +2,8 @@
 //! depends on this one, behind its `diag` feature, so a player build never
 //! carries it.
 
+pub mod car_steps;
+pub mod car_steps_recorder;
 pub mod exception_log;
 pub mod exceptions;
 pub mod experiment;
@@ -14,6 +16,8 @@ pub mod ground_watch;
 pub mod left_out;
 pub mod memory;
 pub mod menu_pictures;
+pub mod places;
+pub mod places_recorder;
 pub mod pools;
 pub mod sampler;
 pub mod session;

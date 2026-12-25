@@ -19,6 +19,7 @@ acevo-diag = { path = "crates/acevo-diag" }
 acevo-ground = { path = "crates/acevo-ground" }
 acevo-ground-room = { path = "crates/acevo-ground-room" }
 acevo-model-pieces = { path = "crates/acevo-model-pieces" }
+acevo-own-moment = { path = "crates/acevo-own-moment" }
 acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
 acevo-testbench = { path = "crates/acevo-testbench" }
 acevo-texture-entries = { path = "crates/acevo-texture-entries" }
