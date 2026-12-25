@@ -120,7 +120,7 @@ fn setup() -> Option<Core> {
     if let Some(session) = &diag.session {
         acevo_diag::places_recorder::install(session);
         acevo_diag::car_steps_recorder::install(session);
-        acevo_diag::stalls_recorder::install(session);
+        acevo_diag::stalls_recorder::install(diag.home.as_deref(), session);
         acevo_diag::placings_recorder::install(session);
     }
     #[cfg(feature = "diag")]

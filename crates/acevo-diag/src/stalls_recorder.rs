@@ -88,8 +88,18 @@ pub fn step_ended(counter: i64) {
     PHYSICS.beat(counter);
 }
 
-/// Starts looking, writing into the session folder `folder`.
-pub fn install(folder: &Path) {
+/// The file in the development build's home folder without which nobody looks
+/// at the threads. Following a thread's calls ended the game once, as it was
+/// paused, since Windows' own way to do it reads wherever a frame points
+/// (TODO-026). So a launch only does it where it is asked for.
+const ASKED: &str = "acevo_look_at_threads.txt";
+
+/// Starts looking where the file for it lies in `home`, writing into the
+/// session folder `folder`.
+pub fn install(home: Option<&Path>, folder: &Path) {
+    if !home.is_some_and(|home| home.join(ASKED).is_file()) {
+        return;
+    }
     let (name, header) = FILE;
     let file = File::create(folder.join(name)).and_then(|file| {
         let mut file = BufWriter::new(file);
