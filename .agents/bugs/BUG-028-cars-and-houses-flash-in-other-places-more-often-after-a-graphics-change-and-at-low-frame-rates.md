@@ -87,4 +87,5 @@ BUILD-034 is that build.
 | 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | done |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 | 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | done |
+| 9 | A screen recording of a car that jumps, since no measured jump is left that fits what the owner sees | | agent | pending |
 

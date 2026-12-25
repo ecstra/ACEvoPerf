@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -53,6 +54,7 @@ In free roam traffic cars jump up or down by up to a metre for one frame, some 5
 ## Changes
 
 - 2026-12-25, 12:13 to 12:19, the first launch with it, `logs/ground-snap-1-20261225/`. Of 75 cars that crossed 50 m none jumped by over 2 cm, where 21 of 173 had in the three drives before, 12 of 100. **It proves little all the same.** The log counts one car that came near again, whose old ground was held back. The owner drove 13.9 km out and never over the same stretch twice, `logs/tools/roam1.py`, so there were hardly any cars to come back. In the drives with the jumps he had turned around. So a drive with turns in it is still owed, and it goes with the next launch.
+- 2026-12-25, 12:44 to 13:17, the second launch, `logs/turns-1-20261225/`, with three rounds of the same road out and back. **25 cars came near again, and the old ground of all 25 was held back**, as the log says. None of the 71 crossings of 50 m jumped by over 2 cm. The jumps left are 10 cm, up, within 11 m of the camera and of slow cars, which is the kick a touched car gets, BUG-013. The owner still sees cars jump, so what he sees is something else, and the search goes on in BUG-028.
 
 ## Steps
 
@@ -61,4 +63,4 @@ In free roam traffic cars jump up or down by up to a metre for one frame, some 5
 | 1 | The spec, acked by the owner | | agent | done |
 | 2 | The two places in the game with their bytes, and the rule, tests first | | agent | done |
 | 3 | The docs and the gates green | | agent | done |
-| 4 | The owner's drive | | agent | pending |
+| 4 | The owner's drive | | agent | done |

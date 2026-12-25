@@ -41,7 +41,7 @@ None yet. The ways, as far as weighed.
 
 - **Swap those 23 farther out.** Three times farther, at 109 to 191 m, a house is a ninth of the size. In the usual replay it adds 51,000 triangles in view at most and none in most frames. Beside one of these houses, looking the way that shows the most of them, it adds 50,000 in the middle and 191,000 at worst, with nothing hidden counted off, `house_passby2.py` and `house_worst.py`. All buildings of the captured frame took 0.11 ms for 84,000 triangles in the main pass. The old mod moved all distances out and pop in stayed, `docs/research/tried-and-dropped.md`, so this alone may not be enough.
 - **Fade them.** Both materials would need the depth pass that drops pixels, and both models are drawn over the width. Where the game picks that pass is not found in the exe.
-- **The game's own option.** `experimentalStableLod` in the detail settings says it keeps "the look of trees and trackside objects more stable while driving, so they change shape less often as you get closer. More demanding". It was off in the drives of 2026-12-25. By the model file's own words it keeps step 1 up to a distance the player sets, 1,000 m as it stands. Step 1 is the painted picture for these houses, so it may not help them at all. A menu option is no fix by the project's rules, but a drive with it shows what it cures and what it costs.
+- **The game's own option.** `experimentalStableLod` in the detail settings says it keeps "the look of trees and trackside objects more stable while driving, so they change shape less often as you get closer. More demanding". It was off in the drives of 2026-12-25. By the model file's own words it keeps step 1 up to a distance the player sets, 1,000 m as it stands. Step 1 is the painted picture for these houses, so it may not help them at all. A menu option is no fix by the project's rules. The owner drove with it and `experimentalStableShadows` on, 2026-12-25 from 13:15:44, `logs/turns-1-20261225/`, and saw no difference, "Those settings did nothing". The game took them up, as its log says, and the card did 6 of 100 less work at the 27 places both rounds share. So it is no way out.
 
 ## Steps
 
@@ -49,5 +49,5 @@ None yet. The ways, as far as weighed.
 |---|---|---|---|---|
 | 1 | Whether the shaders that draw houses can blend, read from the captured frame | | agent | done |
 | 2 | A fix spec for the owner's ack | | agent | pending |
-| 3 | A drive with the game's own stable options off and on, what each cures and costs | | agent | pending |
+| 3 | A drive with the game's own stable options off and on, what each cures and costs | | agent | done |
 

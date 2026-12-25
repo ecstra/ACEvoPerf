@@ -44,6 +44,7 @@ In free roam the terrain's ground shows through the road in irregular patches, w
 - 2026-12-24, 17:28, the owner's picture `ground-came-up.webp` against the game's own files. The road under the car is one piece of 30 m with three steps of detail, 330, 66 and 22 triangles. Put in its place over the ground's heights, only the coarsest lies below the ground, from the car to a straight line across the road and with a jagged edge behind, as in the picture. No level of the ground reaches the finest road there. So the road went down, and the ground did not come up.
 - Of 161 road pieces around that village none has ground over it at its finest step, 2 at the middle one and 56 at the coarsest, up to 42 cm in the worst tenth.
 - In the launch with the recorder a road beside the car lacked detail for 5 s and one within 50 m for 10 s, all in the drive, and none fell to its coarsest. The ground did not come up in it.
+- 2026-12-25, **far roads are covered in patches all the time**, `logs/tools/groundroad.py`, over 275 road pieces around the village and the heights in the game's file. The ground's third shape, drawn from about 290 to 800 m, covers 1.5 of 100 of the road, by 5 cm in the middle. The fourth, from about 480 to 1,630 m, covers 8, by 8 cm, and the fifth, beyond that, 22, by 13 cm. The two finest cover 0.1 at most. So a far road is broken up and comes together as one drives closer, on every card and with any amount of memory.
 
 ## Cause
 
