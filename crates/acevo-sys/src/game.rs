@@ -104,6 +104,36 @@ pub struct Build {
 
     /// How the physics deletes solid shapes it is done with.
     pub old_shapes: Option<OldShapes>,
+
+    /// How a loading thread places a texture's tiles.
+    pub tile_placing: Option<TilePlacing>,
+}
+
+/// A texture that loads is given its places in the pool before its data
+/// comes. One function of the game's hands them to the graphics driver, all
+/// of one call at once.
+pub struct TilePlacing {
+    /// A loading thread's call, with the queue into `rcx`, the texture into
+    /// `rdx`, the list of the pool's stretches into `r8`, the pool into `r9`
+    /// and the list of the texture's regions behind them.
+    pub load: CallSpot,
+    /// The jump that stands at that call's thunk, and where it goes.
+    pub thunk_bytes: [u8; 5],
+    pub place: usize,
+    pub place_bytes: [u8; 20],
+    /// In there, how many tiles a stretch has, `mov eax,[rdi+..]`, and the
+    /// way to the next, `add rdi,..`.
+    pub stretch: usize,
+    pub stretch_bytes: [u8; 3],
+    pub next_stretch: usize,
+    pub next_stretch_bytes: [u8; 4],
+    /// Where in a region its size starts, `lea rcx,[rax+..]`, whose first
+    /// number is how many tiles it has, and the way to the next,
+    /// `add rax,..`.
+    pub region: usize,
+    pub region_bytes: [u8; 4],
+    pub next_region: usize,
+    pub next_region_bytes: [u8; 4],
 }
 
 /// What the game lets go of stands in one of three lists. As a frame starts,
@@ -840,6 +870,7 @@ pub const V0_10_1: Build = Build {
     traffic_ground: None,
     old_memory: None,
     old_shapes: None,
+    tile_placing: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1805,6 +1836,37 @@ pub const V0_10_2: Build = Build {
         in_world: 0x280_8486,
         in_world_bytes: [0x80, 0x79, 0x40, 0x00],
     }),
+    tile_placing: Some(TilePlacing {
+        load: CallSpot {
+            run: 0x21A_ECBC,
+            bytes: &[
+                0x48, 0x8D, 0x83, 0x00, 0x01, 0x00, 0x00, // lea rax,[rbx+100h]
+                0x4D, 0x8B, 0x8D, 0xB8, 0x00, 0x00, 0x00, // mov r9,[r13+0B8h]
+                0x4C, 0x8D, 0x83, 0xE8, 0x00, 0x00, 0x00, // lea r8,[rbx+0E8h]
+                0x49, 0x8D, 0x8D, 0xC0, 0x00, 0x00, 0x00, // lea rcx,[r13+0C0h]
+                0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+                0x4D, 0x8B, 0x89, 0xB8, 0xD3, 0x00, 0x00, // mov r9,[r9+0D3B8h]
+                0x48, 0x8B, 0x93, 0xE0, 0x00, 0x00, 0x00, // mov rdx,[rbx+0E0h]
+                0xE8, 0x1F, 0xA7, 0xF2, 0xFD, // call
+            ],
+            call_at: 47,
+            thunk: 0xD_940F,
+        },
+        thunk_bytes: [0xE9, 0x5C, 0xA5, 0xFA, 0x01],
+        place: 0x208_3970,
+        place_bytes: [
+            0x4C, 0x89, 0x4C, 0x24, 0x20, 0x4C, 0x89, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24,
+            0x10, 0x48, 0x89, 0x4C, 0x24, 0x08,
+        ],
+        stretch: 0x208_3BCF,
+        stretch_bytes: [0x8B, 0x47, 0x10],
+        next_stretch: 0x208_3BF4,
+        next_stretch_bytes: [0x48, 0x83, 0xC7, 0x18],
+        region: 0x208_3AE4,
+        region_bytes: [0x48, 0x8D, 0x48, 0x10],
+        next_region: 0x208_3AC8,
+        next_region_bytes: [0x48, 0x83, 0xC0, 0x20],
+    }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
             run: 0x20E_CC04,
@@ -2231,6 +2293,14 @@ pub mod layout {
     /// In a group of solid shapes, whether it is in the physics' world, a
     /// byte.
     pub const SHAPE_IN_WORLD: usize = 0x40;
+
+    /// The bytes of a stretch of the texture pool as tiles are placed, and
+    /// where in it how many tiles it has, a `u32`. The same of a region of
+    /// the texture they go to.
+    pub const STRETCH_BYTES: usize = 0x18;
+    pub const STRETCH_TILES: usize = 0x10;
+    pub const REGION_BYTES: usize = 0x20;
+    pub const REGION_TILES: usize = 0x10;
 
     /// In the streaming object, the pointer to the card, the game's copy of
     /// the list of entries, and the numbers of textures and buffers. Those
@@ -2992,6 +3062,30 @@ mod tests {
             let end = old.group_bytes.len();
             assert_eq!(end - usize::from(256 - u16::from(old.group_bytes[39])), 13);
             assert_eq!(usize::from(old.in_world_bytes[2]), layout::SHAPE_IN_WORLD);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_tiles_placing_name_the_lists_the_mod_cuts() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.tile_placing.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for placing in places {
+            let load = &placing.load;
+            assert_eq!(call_goes_to(load), load.thunk, "at {:#X}", load.run);
+            assert_eq!(placing.thunk_bytes[0], 0xE9);
+            let place = load.thunk + 5 + displacement(&placing.thunk_bytes, 1);
+            assert_eq!(place, placing.place);
+            for (byte, own) in [
+                (placing.stretch_bytes[2], layout::STRETCH_TILES),
+                (placing.next_stretch_bytes[3], layout::STRETCH_BYTES),
+                (placing.region_bytes[3], layout::REGION_TILES),
+                (placing.next_region_bytes[3], layout::REGION_BYTES),
+            ] {
+                assert_eq!(usize::from(byte), own);
+            }
         }
     }
 

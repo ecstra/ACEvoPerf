@@ -111,6 +111,9 @@ fn setup() -> Option<Core> {
     if !left_out("old-shapes") {
         acevo_old_shapes::install();
     }
+    if !left_out("tile-parts") {
+        acevo_tile_parts::install();
+    }
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
@@ -118,6 +121,7 @@ fn setup() -> Option<Core> {
         acevo_diag::places_recorder::install(session);
         acevo_diag::car_steps_recorder::install(session);
         acevo_diag::stalls_recorder::install(session);
+        acevo_diag::placings_recorder::install(session);
     }
     #[cfg(feature = "diag")]
     acevo_testbench::install(diag.session);
@@ -221,6 +225,7 @@ fn write_summary() {
     acevo_traffic_ground::write_summary();
     acevo_old_memory::write_summary();
     acevo_old_shapes::write_summary();
+    acevo_tile_parts::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]
@@ -229,6 +234,8 @@ fn write_summary() {
     acevo_diag::car_steps_recorder::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::stalls_recorder::write_summary();
+    #[cfg(feature = "diag")]
+    acevo_diag::placings_recorder::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::gpu_timing::write_summary();
 }

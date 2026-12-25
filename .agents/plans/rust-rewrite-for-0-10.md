@@ -64,6 +64,18 @@ On 2026-12-23 the owner put the testbench before the second step, and on 2026-12
 
 On 2026-12-24 at 17:37 the owner put the rest of the second step first, "should we not pause "road" fix and do vram fix now and then proceed with the rest?". The cause of BUG-004 is found and its fix is planned in BUILD-026, a draft that waits. The order from here is the small mesh buffers that waste about 460 MB, first the ones the card only reads in BUILD-027 and then the ones it writes to, the texture pool that uses what stays free, the car pictures of BUG-022 and the 468 MB of the player's own car. After them come the roads of BUILD-026 and then the rest as above.
 
+On 2026-12-25 at 13:18 the owner put what jumps before all else, "arent we doing the road and world fix first?", and at 15:55 he asked "whats the new order now? I feel we are drifting a bit...". At 15:56 he agreed to this one, "Yeah this is fine. We can proceed with this."
+
+1. The world and the cars that jump, BUG-028, and the stutters that turned out to be a part of it, BUG-034. The driver's lock is the last piece of it. Smaller stutters wait for step 4. Then he is asked for the merge of `fix/things-that-jump-out-of-place`.
+2. Houses that swap to a painted picture up close, BUG-031.
+3. Trees and shadows that pop in, BUG-032.
+4. A stable 80 fps, the forests first, with the ground that shows through far roads right before it, BUG-004 and BUILD-026.
+5. Load times.
+6. The other visual faults, BUG-002's blurry fire truck among them, then the small extras of TODO-025.
+7. Better looks, then the frame generation.
+8. The texture memory in blocks, TODO-023, then online and races, TODO-024.
+9. The release.
+
 BUG-003 is only watched, since it did not come back.
 
 ## Steps
