@@ -82,9 +82,10 @@ BUILD-034 is that build.
 |---|---|---|---|---|
 | 1 | Pictures of the replay before a graphics change and after it in one launch, held against each other, to see whether it shows there and what moves | | agent | skipped |
 | 2 | The buffers of the last frame's places, read from the game's code around the making of a renderer | | agent | done |
-| 3 | A fix spec for the owner's ack | | agent | pending |
+| 3 | A fix spec for the owner's ack | | agent | done |
 | 4 | A development build that writes down what is written after a frame's end and every moving object's place, and one launch with a graphics change in it | | agent | done |
 | 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | done |
 | 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | pending |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
+| 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | pending |
 

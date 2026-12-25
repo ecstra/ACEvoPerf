@@ -6,7 +6,7 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-034-test-builds-write-down-where-things-are-drawn-to-find-what-jumps.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
 ---
@@ -66,8 +66,8 @@ While driving, the road and the whole world shake a little against the car, and 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec, acked by the owner | | agent | pending |
-| 2 | A test build that writes down the clocks of each frame and the data of a few cars step by step, tests first | | agent | pending |
+| 1 | The spec, acked by the owner | | agent | done |
+| 2 | A test build that writes down the clocks of each frame and the data of a few cars step by step, tests first | | agent | done |
 | 3 | The owner's short drive with it | | agent | pending |
 | 4 | What moves with a car, what the traffic's clock needs, and the change to this spec | | agent | pending |
 | 5 | The fix, tests first | | agent | pending |

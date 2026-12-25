@@ -26,6 +26,7 @@ pub mod imports;
 pub mod menu_pictures;
 pub mod model_pieces;
 pub mod patch;
+pub mod physics_steps;
 pub mod pictures;
 pub mod pool_remake;
 pub mod pools;

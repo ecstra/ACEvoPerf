@@ -133,6 +133,13 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - A stop of the game moves everything farther in one frame, so a jerk counts where others beside it did not jerk.
 - **The places are held from the camera**, which the recorder does not know yet. So nearly every moving thing counts as `strange`, and neither word says that something jumped. Until that is put right the file is read as a list of all moving things, 64 a frame at most. A thing's place a frame ago less its last place now is the camera's own step, `logs/tools/jumps3.py`.
 
+## The files of the physics' steps
+
+- For BUILD-035, where a frame is to show its own moment. The physics makes a step of 3 ms on a thread of its own, and a frame takes the cars as the last step left them.
+- `acevo_clocks.csv` has a line for each frame that takes cars. `frame_counter` is the performance counter at the top of the frame, `frame_ms` the game's own clock then and `took_s` how long the frame before took, as the game goes by it. `taken_counter` is the performance counter as the frame takes the cars, and `step_end_ms` the end of the step they are from, on the clock of `frame_ms`.
+- `acevo_cars.bin` has every step, one behind the other. Each starts with 32 bytes, the performance counter (`i64`), the step's end and the physics' own time in milliseconds (`f64` each), the number of cars and the bytes of cars that follow (`u32` each). Then come the first two cars, `0xB28` bytes each as the game has them. The file stops at 1 GB, after some nine minutes, and the summary says how many steps found no room.
+- What is known of a car's bytes is in BUG-028.
+
 ## exceptions.log
 
 - The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.
