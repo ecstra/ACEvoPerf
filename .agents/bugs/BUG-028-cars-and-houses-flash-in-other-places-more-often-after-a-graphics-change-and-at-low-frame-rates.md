@@ -29,6 +29,7 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 
 - 2026-12-25, 09:50 to 09:57, the launch of BUILD-034, `logs/jumps-1-20261225/`, two drives on one road with DLSS to Quality and back between them. The owner on it. "First time it was subtle but happened near ringwerks when coming back (car) The second drive was noticeable worse. The road and the entir world kept shiting sublty every now and then, the cars jumped up and down at the start (the place where i changed my graphics)."
 - 2026-12-25, 11:33, the owner after the drive with BUILD-035, whose recording shows the camera and the road at each frame's own moment. "cuz the cars still jumping up and down" and "that did not fix the issue. It is not physics or step related at all I believe. I think its more road/environhment or something else." The jumps at 50 m were still in it, as they had to be, and they do come from the ground.
+- 2026-12-25, 13:51, the owner. "when driving, the only issue I have is sometimes it feels like its snapping the world in half." That is what a torn picture looks like, an old frame above a line and a new one below it. **The game's pictures may tear on his machine.** Vertical sync is off in his settings, and in three launches of the day PresentMon has all but two pictures of each with a sync interval of 0, tearing allowed and shown straight from the game, `logs/tools/tear1.py`. Whether the screen's variable refresh hides it is not known. Tearing would fit the rest too, the textures that shift side to side, everything snapping at once and more of it the lower the frame rate, since a torn picture stands longer then. A recording of the frames cannot show it. **Not proven**, a drive with vertical sync on decides it.
 
 ## Cause
 
@@ -88,4 +89,5 @@ BUILD-034 is that build.
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 | 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | done |
 | 9 | A screen recording of a car that jumps, since no measured jump is left that fits what the owner sees | | agent | pending |
+| 10 | The same road with vertical sync off and on, to see whether the snapping is a torn picture | | agent | pending |
 
