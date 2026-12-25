@@ -25,7 +25,9 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 
 ## Edge cases
 
-- A plant that sways. The check gives 15 cm of room up to where the game's wind ends, 250 m, and none beyond.
+- A plant that sways. The check gives it room by the wind the game itself draws the frame with, 30 cm on a calm day and over 2 m in a storm, up to where the game's wind ends, 250 m, and none beyond.
+- A model of fewer than 64 triangles. It is drawn whole, since it costs little and may stand there a thousand times.
+- A model with its indices in 32 bits. It is checked as the others are.
 - A thing that turns to the camera by itself, some grass. It is drawn whole.
 - More triangles than the list has room for. The draw is done as the game asked for it, whole.
 - A first frame, a teleport, a camera change. The depth is this frame's own, so nothing can be a frame late.
@@ -59,6 +61,13 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 - The owner's short replay with and without it, the frame rate by place and the same pictures.
 - A drive of his with traffic.
 - What only other machines can show is AMD, Intel and cards of 8 GB and up, TODO-018.
+
+## Changes
+
+- 2026-12-25, 23:05. **It wins far more in a forest than in a village**, 3.4 ms where the owner had 50 fps and 2.0 with traffic at speed, on the bench at 1,387 MHz. So the weakest point above is less weak, and what is left of it is the game itself.
+- **The room for the wind follows the wind.** 15 cm lost leaves in the rain, and 2 m cost the forest half a millisecond.
+- **The check takes its numbers from the pass**, the matrices, the wind, the depth and the places of the things, all by the addresses the game draws with. So the mod reads no camera of its own, and nothing can be out of step with the corners.
+- Where a draw needs more commands than its share, it is drawn as the game asked, by a second draw whose number the check sets to nought or one.
 
 ## Steps
 

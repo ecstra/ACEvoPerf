@@ -31,6 +31,9 @@ Read on 2026-12-25 from three captured frames of free roam, a village in the cha
 
 - The trees' vertex program moves a corner by the wind, and the wind fades out between 200 and 250 m from the camera, `windFadeEnd` and `windFadeInvRange` in `frameData`.
 - A check that does not know the wind has to allow for it. With 15 cm up to 250 m and nothing beyond, 32 of 100 triangles are left in the village where 19 are with none.
+- **How far a corner goes**, read from the program. At most the wind's strength times the material's `Wind_Intensity`, times 1 plus twice the gusts' strength, times 1.48 of the corner's sway and 0.25 of its flutter. Strength and gusts were 0.2 and 0.1 in the village and both forests and 1.0 and 1.0 in the rain, so there it goes 12 times as far.
+- In the rain 15 cm lost 2,260 texels, 40 cm 1,056 and 1 m none.
+- **Much room costs little**, since what is wasted stands where no wind blows. The 50 fps forest wins 3.6 ms with 5 cm, 3.2 with 40 cm, 3.0 with 1 m and 2.9 with 2 m. The rain wins 0.7 with 1 m and with 2 m.
 
 ## The check of single triangles, tried
 
@@ -42,6 +45,12 @@ Read on 2026-12-25 from three captured frames of free roam, a village in the cha
 | Rain | 17.0 to 16.1 | 0.9 less | 0.9 ms |
 | Cockpit | 11.5 to 11.2 | 0.3 less | 0.3 ms |
 
+| Forest where the owner had 50 fps, standing | 19.6 to 16.2 | 3.4 less | 3.4 ms, 8 pairs of 8 |
+| Forest with traffic at 215 km/h | 16.7 to 14.7 | not split | 2.0 ms, 8 pairs of 8 |
+
+- The two forests are captures of 2026-12-25 with every fix of the mod in them, the real heights of the ground too. In the first the main pass runs 14.0 million corners for 1.18 million pixels and the depth pass before it 14.8 million. 13 of 100 triangles may show, and of the 3.0 million beyond 250 m 1 of 100.
+- **The picture is the same** in the village, the traffic, the cockpit and the 50 fps forest, by an eye's measure, a tenth of a texel's brightest channel. The forest differs in 9 of 1.17 million texels, 7 of them in the picture's last column, which is not explained yet.
+- **What went wrong on the way.** A model of 30 triangles that stood 965 times had more commands than the 512 the draft had room for, so some of its flowers were gone, and models of under 64 triangles are left as they are since. A few models have their indices in 32 bits. And in the rain 2,260 texels were lost to the wind, below.
 - All at 1,387 MHz. The card runs at 1,650 to 1,700 in the game, so some 0.8 ms are left of the village's 1.0.
 - The main pass shades 1,029,122 pixels in the village with and without it. Depth and colour differ no more than two runs without it do. The mirror differs in 284 of 589,824 texels, which two runs without it do as well now and then.
 - The check itself takes 1.0 ms of work in the village, most of it beside the drawing of the mirrors, so the frame does not wait for it. It is a first draft, with a call for each of 1,200 draws where most are empty.
@@ -50,4 +59,6 @@ Read on 2026-12-25 from three captured frames of free roam, a village in the cha
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
+- The recording of a pass, `0x1FEEB00`, is told the pass's kind at the pass's start. The main pass is kind 10, the depth passes 0 and 1, the mirrors 2 and 3, the probe 4, the sun's shadows 6 and 7, the picture for textures 17. The draws of kind 10 are the ones of 0 and 1 together, 11.05 million in the counted walk against 5.04 and 6.02. A draw holds one command, in 1 of 5,000 two.
+- **The pass brings all the check needs along.** Its seventh value points to the card's addresses of `frameData`, with the wind, and of `renderPassData`, with the matrices the corners are placed by, and to the table of the things' places. `depthBindlessIndex` at 1,440 in `frameData` counts into the table of the game's textures and gives `depthResolveTarget`, this frame's depth, copied before the mirrors are drawn. Read in the 50 fps capture.
 - All 65 command lists of a frame go to the card in one call, with the four of the main pass behind those of the depth and the mirrors, so a list of the mod's own fits between.
