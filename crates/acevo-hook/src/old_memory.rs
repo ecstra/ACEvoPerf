@@ -165,7 +165,6 @@ fn check(image: Image, old: &OldMemory) -> Result<(), PatchError> {
         (old.give_back.run, old.give_back.bytes),
         (old.free.run, old.free.bytes),
         (old.give_back.thunk, &old.give_back_thunk_bytes),
-        (old.given_back, &old.given_back_bytes),
         (old.size, &old.size_bytes),
     ])
 }

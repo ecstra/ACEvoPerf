@@ -1,7 +1,9 @@
 //! Looks at the game's own thread and at the physics' once a frame or a step
 //! has gone on for a while, and writes down what both were busy with where
-//! one takes far too long, for `stalls` to say which. It only runs inside
-//! the game, so the owner's launch proves it, beside the tests of `stalls`.
+//! one takes far too long, for `stalls` to say which. Who holds a lock they
+//! wait for is looked at too, and all workers of the game once a frame is
+//! late. It only runs inside the game, so the owner's launch proves it,
+//! beside the tests of `stalls`.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -9,16 +11,16 @@ use std::io::{self, BufWriter, Write};
 use std::ops::Range;
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acevo_hook::clock;
-use acevo_hook::process::module_at;
-use acevo_hook::thread_stacks::{Room, Watched, this_thread};
+use acevo_hook::process::{module_at, thread_name, threads_named};
+use acevo_hook::thread_stacks::{Room, Watched, this_thread, thread as thread_by};
 
 use crate::LOG;
-use crate::stalls::{Beats, Event, FILE, Look, Looks, Totals, named};
+use crate::stalls::{Beats, Event, FILE, Look, Looks, Others, Totals, called, named};
 
 /// How often the threads are looked at.
 const EVERY: Duration = Duration::from_millis(2);
@@ -35,6 +37,12 @@ const PHYSICS_LOOKS: Range<f64> = 4.0..1_000.0;
 /// step is over before anybody looks.
 const FRAME: (f64, u64) = (8.0, 500);
 const STEP: (f64, u64) = (5.0, u64::MAX);
+
+/// What the names of the threads that do the game's jobs have in common, as
+/// in `Resource Manager Worker 2`, and how often the threads are gone
+/// through for them.
+const WORKER: &str = " Worker ";
+const WORKERS_EVERY: Duration = Duration::from_secs(10);
 
 /// One of the game's threads, told of by itself.
 struct Told {
@@ -68,7 +76,7 @@ static PHYSICS: Told = Told::new("physics");
 static RUNNING: OnceLock<JoinHandle<()>> = OnceLock::new();
 
 /// The session's totals, which the exit summary reads.
-static TOTALS: Mutex<Option<Totals>> = Mutex::new(None);
+static TOTALS: Mutex<Option<(Totals, Others)>> = Mutex::new(None);
 
 /// A frame starts, on the thread that draws.
 pub fn frame_started(counter: i64) {
@@ -114,8 +122,9 @@ pub fn install(folder: &Path) {
 /// Writes the session's totals, for the summary at the end of the log.
 pub fn write_summary() {
     let totals = *TOTALS.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(totals) = totals {
+    if let Some((totals, others)) = totals {
         LOG.info(&totals.summary());
+        LOG.info(&others.summary());
     }
 }
 
@@ -155,11 +164,11 @@ impl Followed {
         (last != 0 && beat > last).then_some((last, beat))
     }
 
-    /// Looks at the thread now, where its beat has gone on for long enough,
-    /// and says how long it stood still for it.
-    fn look(&mut self, ms: impl Fn(i64, i64) -> f64, looks: &mut Looks) -> Option<Duration> {
+    /// Looks at the thread now, where its beat has gone on for long enough.
+    fn look(&mut self, ms: impl Fn(i64, i64) -> f64, looks: &mut Looks) -> Option<Seen> {
         let counter = clock::performance_counter()?;
-        if !self.looked_at.contains(&ms(self.last, counter)) {
+        let gone = ms(self.last, counter);
+        if !self.looked_at.contains(&gone) {
             return None;
         }
         let watched = self.told.thread.get()?.as_ref()?;
@@ -168,11 +177,85 @@ impl Followed {
         let held = watched.calls(room, &mut calls)?;
         looks.add(Look {
             counter,
-            thread: self.told.name,
+            thread: self.told.name.into(),
+            calls,
+        });
+        Some(Seen {
+            held,
+            holder: room.holder(),
+            late: self.told.name == GAME.name && self.beats.overdue(gone),
+        })
+    }
+}
+
+/// What a look at one of the two threads found beside its calls.
+struct Seen {
+    /// How long the thread stood still for it.
+    held: Duration,
+    /// Who holds the lock it waits for.
+    holder: Option<u32>,
+    /// Whether it is a frame that is late.
+    late: bool,
+}
+
+/// The other threads that are looked at now and then.
+#[derive(Default)]
+struct Beside {
+    /// Each by its number, with its name, where it could be opened.
+    known: HashMap<u32, Option<(Arc<str>, Watched)>>,
+    workers: Vec<u32>,
+    gone_through: Option<Instant>,
+    room: Option<Room>,
+}
+
+impl Beside {
+    /// Goes through the game's threads for its workers, now and then.
+    fn go_through(&mut self) {
+        if self
+            .gone_through
+            .is_some_and(|last| last.elapsed() < WORKERS_EVERY)
+        {
+            return;
+        }
+        // a number may be another thread's by now
+        self.known.clear();
+        self.workers = threads_named(WORKER).into_iter().map(|own| own.0).collect();
+        self.gone_through = Some(Instant::now());
+    }
+
+    /// Looks at the thread `id` now and says how long it stood still.
+    fn look(&mut self, id: u32, holds: bool, looks: &mut Looks) -> Option<Duration> {
+        let (name, watched) = self
+            .known
+            .entry(id)
+            .or_insert_with(|| {
+                let name = called(thread_name(id).as_deref(), id);
+                Some((name.into(), thread_by(id)?))
+            })
+            .as_ref()?;
+        let counter = clock::performance_counter()?;
+        let room = self.room.get_or_insert_with(|| watched.room());
+        let mut calls = Vec::new();
+        let held = watched.calls(room, &mut calls)?;
+        let thread = if holds {
+            format!("holds the lock: {name}").into()
+        } else {
+            Arc::clone(name)
+        };
+        looks.add(Look {
+            counter,
+            thread,
             calls,
         });
         Some(held)
     }
+}
+
+/// One look more, for which a thread stood still so long.
+fn count(totals: &mut Totals, held: Duration) {
+    totals.looks = totals.looks.saturating_add(1);
+    totals.held = totals.held.saturating_add(held.as_micros());
+    totals.most_held = totals.most_held.max(held.as_micros());
 }
 
 fn follow(file: &mut BufWriter<File>) -> io::Result<()> {
@@ -190,6 +273,7 @@ fn follow(file: &mut BufWriter<File>) -> io::Result<()> {
     ];
     let (mut looks, mut names) = (Looks::default(), HashMap::new());
     let (mut totals, mut number) = (Totals::default(), 0_u64);
+    let (mut beside, mut others) = (Beside::default(), Others::default());
     loop {
         #[expect(
             clippy::disallowed_methods,
@@ -220,7 +304,7 @@ fn follow(file: &mut BufWriter<File>) -> io::Result<()> {
                     .collect();
                 file.write_all(
                     event
-                        .line(ms(start, look.counter), look.thread, &calls)
+                        .line(ms(start, look.counter), &look.thread, &calls)
                         .as_bytes(),
                 )?;
             }
@@ -233,14 +317,34 @@ fn follow(file: &mut BufWriter<File>) -> io::Result<()> {
                 *long = long.saturating_add(1);
             }
             file.flush()?;
-            *TOTALS.lock().unwrap_or_else(PoisonError::into_inner) = Some(totals);
+            *TOTALS.lock().unwrap_or_else(PoisonError::into_inner) = Some((totals, others));
         }
+        let mut looked = false;
         for followed in &mut threads {
-            if let Some(held) = followed.look(ms, &mut looks) {
-                totals.looks = totals.looks.saturating_add(1);
-                totals.held = totals.held.saturating_add(held.as_micros());
-                totals.most_held = totals.most_held.max(held.as_micros());
+            let Some(seen) = followed.look(ms, &mut looks) else {
+                continue;
+            };
+            looked = true;
+            count(&mut totals, seen.held);
+            let holder = seen.holder.map(|id| (id, true));
+            let workers = beside.workers.clone();
+            let workers = workers.into_iter().filter(|_| seen.late);
+            for (id, holds) in holder.into_iter().chain(workers.map(|id| (id, false))) {
+                let Some(held) = beside.look(id, holds, &mut looks) else {
+                    continue;
+                };
+                count(&mut totals, held);
+                let counted = if holds {
+                    &mut others.holders
+                } else {
+                    &mut others.workers
+                };
+                *counted = counted.saturating_add(1);
             }
+        }
+        // it takes a few milliseconds, so never while something may be late
+        if !looked {
+            beside.go_through();
         }
     }
 }

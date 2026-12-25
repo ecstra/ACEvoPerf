@@ -3,6 +3,7 @@
 //! (BUG-028).
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 /// The file's name and its header.
 pub const FILE: (&str, &str) = (
@@ -17,6 +18,10 @@ const FEWEST: usize = 5;
 /// A beat longer than this is a pause or a world that loads, in
 /// milliseconds.
 const LONGEST: f64 = 1_000.0;
+
+/// How much longer than usual a beat has gone on before others are looked at
+/// for it too, in milliseconds.
+const OVERDUE: f64 = 4.0;
 
 /// The most looks that are kept, over a second of both threads.
 const MOST_LOOKS: usize = 2_600;
@@ -78,6 +83,11 @@ impl Beats {
         middle.filter(|_| lengths.len() >= FEWEST)
     }
 
+    /// Whether one that has gone on for so many milliseconds is late.
+    pub fn overdue(&self, gone: f64) -> bool {
+        self.usual().is_some_and(|usual| gone > usual + OVERDUE)
+    }
+
     /// What the file calls one of them.
     pub fn kind(&self, kept: Kept) -> String {
         let length = if kept.long { "long" } else { "usual" };
@@ -89,7 +99,7 @@ impl Beats {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Look {
     pub counter: i64,
-    pub thread: &'static str,
+    pub thread: Arc<str>,
     /// Where it was, the innermost call first.
     pub calls: Vec<usize>,
 }
@@ -148,6 +158,35 @@ pub fn named(address: usize, module: Option<(&str, usize)>) -> String {
     match module {
         Some((name, base)) => format!("{name}+{:X}", address.saturating_sub(base)),
         None => format!("{address:X}"),
+    }
+}
+
+/// A thread as the file names it, by the name the game or Windows gave it
+/// and else by its number.
+pub fn called(name: Option<&str>, id: u32) -> String {
+    match name.filter(|name| !name.is_empty()) {
+        // the characters that part a row and its calls stay out of it
+        Some(name) => name.replace(|own: char| own.is_control() || ",<".contains(own), " "),
+        None => format!("thread {id}"),
+    }
+}
+
+/// How often others were looked at beside the two threads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Others {
+    /// Those who held a lock one of the two waited for.
+    pub holders: u64,
+    /// The game's workers while a frame was late.
+    pub workers: u64,
+}
+
+impl Others {
+    /// The line for the end of the log.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} more looks at who held a lock one of them waited for, and {} at the game's workers while a frame was late",
+            self.holders, self.workers
+        )
     }
 }
 
@@ -263,10 +302,47 @@ mod tests {
         assert_eq!(beats.kind(long), "long step");
     }
 
+    #[test]
+    fn one_that_goes_on_for_4_ms_longer_than_usual_is_late() {
+        for (gone, late) in [(15.0, false), (19.0, false), (19.1, true), (90.0, true)] {
+            assert_eq!(steady(31).overdue(gone), late, "{gone}");
+        }
+        // nothing is usual yet
+        assert!(!steady(4).overdue(90.0));
+    }
+
+    #[test]
+    fn a_thread_goes_by_its_name_and_else_by_its_number() {
+        for (name, called_so) in [
+            (
+                Some("Resource Manager Worker 2"),
+                "Resource Manager Worker 2",
+            ),
+            // a name that would break the row
+            (Some("a, b < c\r\n"), "a  b   c  "),
+            (Some(""), "thread 4120"),
+            (None, "thread 4120"),
+        ] {
+            assert_eq!(called(name, 4_120), called_so);
+        }
+    }
+
+    #[test]
+    fn the_others_have_a_line_of_their_own() {
+        let others = Others {
+            holders: 12,
+            workers: 340,
+        };
+        assert_eq!(
+            others.summary(),
+            "12 more looks at who held a lock one of them waited for, and 340 at the game's workers while a frame was late"
+        );
+    }
+
     fn look(counter: i64, thread: &'static str) -> Look {
         Look {
             counter,
-            thread,
+            thread: thread.into(),
             calls: vec![7],
         }
     }
@@ -280,7 +356,7 @@ mod tests {
         looks.add(look(150, "physics"));
         let of_it: Vec<_> = looks
             .between(100, 200)
-            .map(|look| (look.counter, look.thread))
+            .map(|look| (look.counter, &*look.thread))
             .collect();
         assert_eq!(
             of_it,

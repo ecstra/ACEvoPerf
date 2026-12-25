@@ -119,11 +119,12 @@ pub struct OldMemory {
     /// it, with its size into `edx`.
     pub give_back: CallSpot,
     pub free: CallSpot,
-    /// The jump that stands at the first one's thunk, where it goes, and in
-    /// there how many bytes of the card's it took, `mov rdi,[rbx+..]`.
+    /// The jump that stands at the first one's thunk, and where it goes. The
+    /// first bytes there are not looked at, since the pieces of models change
+    /// them. Further in, how many bytes of the card's it took,
+    /// `mov rdi,[rbx+..]`.
     pub give_back_thunk_bytes: [u8; 5],
     pub given_back: usize,
-    pub given_back_bytes: [u8; 16],
     pub size: usize,
     pub size_bytes: [u8; 4],
 }
@@ -1780,10 +1781,6 @@ pub const V0_10_2: Build = Build {
         },
         give_back_thunk_bytes: [0xE9, 0x16, 0x70, 0xFF, 0x01],
         given_back: 0x206_D000,
-        given_back_bytes: [
-            0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xEC,
-            0x20, 0x48,
-        ],
         size: 0x206_D025,
         size_bytes: [0x48, 0x8B, 0x7B, 0x28],
     }),
@@ -2950,6 +2947,32 @@ mod tests {
             let given = old.give_back.thunk + 5 + displacement(&old.give_back_thunk_bytes, 1);
             assert_eq!(given, old.given_back);
             assert_eq!(usize::from(old.size_bytes[3]), layout::CARD_MEMORY_SIZE);
+        }
+    }
+
+    #[test]
+    fn the_old_memory_is_known_by_no_byte_that_the_pieces_of_models_change() {
+        for build in BUILDS {
+            let (Some(old), Some(pieces)) = (&build.old_memory, &build.model_pieces) else {
+                continue;
+            };
+            // both stand at the same function, one at its start and one at its calls
+            assert_eq!(old.given_back, pieces.free);
+            let changed = pieces.free..pieces.free + pieces.free_first;
+            for (at, bytes) in [
+                (old.frame.run, old.frame.bytes),
+                (old.all.run, old.all.bytes),
+                (old.give_back.run, old.give_back.bytes),
+                (old.free.run, old.free.bytes),
+                (old.give_back.thunk, &old.give_back_thunk_bytes),
+                (old.size, &old.size_bytes),
+            ] {
+                let looked_at = at..at + bytes.len();
+                assert!(
+                    looked_at.end <= changed.start || changed.end <= looked_at.start,
+                    "at {at:#X}"
+                );
+            }
         }
     }
 

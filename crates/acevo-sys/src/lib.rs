@@ -12,14 +12,17 @@ pub mod ntdll;
 /// The parts of Microsoft's Win32 bindings the mod uses.
 pub mod win32 {
     pub use windows_sys::Win32::Foundation::{
-        CloseHandle, E_FAIL, FARPROC, GetLastError, HANDLE, HMODULE, HWND, LPARAM, LocalFree,
-        STATUS_STACK_OVERFLOW, SYSTEMTIME,
+        CloseHandle, E_FAIL, FARPROC, GetLastError, HANDLE, HMODULE, HWND, INVALID_HANDLE_VALUE,
+        LPARAM, LocalFree, STATUS_STACK_OVERFLOW, SYSTEMTIME,
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
         AddVectoredExceptionHandler, CONTEXT, CONTEXT_FULL_AMD64, EXCEPTION_CONTINUE_SEARCH,
         EXCEPTION_POINTERS, FlushInstructionCache, GetThreadContext, IMAGE_RUNTIME_FUNCTION_ENTRY,
         MessageBeep, ReadProcessMemory, RtlAddFunctionTable, RtlCaptureStackBackTrace,
         RtlLookupFunctionEntry, RtlVirtualUnwind, WriteProcessMemory,
+    };
+    pub use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
     };
     pub use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -38,9 +41,11 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetCurrentThreadStackLimits,
-        GetProcessId, GetThreadDescription, OpenThread, ResumeThread, SuspendThread,
-        THREAD_GET_CONTEXT, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME,
+        CRITICAL_SECTION, EnterCriticalSection, GetCurrentProcess, GetCurrentProcessId,
+        GetCurrentThreadId, GetProcessId, GetProcessIdOfThread, GetThreadDescription,
+        InitializeCriticalSection, LeaveCriticalSection, OpenThread, ResumeThread, SuspendThread,
+        THREAD_GET_CONTEXT, THREAD_QUERY_INFORMATION, THREAD_QUERY_LIMITED_INFORMATION,
+        THREAD_SUSPEND_RESUME,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F7, VK_F8, VK_F9, VK_SHIFT,

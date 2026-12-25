@@ -4,11 +4,13 @@
 use std::ptr;
 
 use acevo_sys::win32::{
-    CloseHandle, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetModuleFileNameW,
-    GetModuleHandleExW, GetThreadDescription, HMODULE, K32GetProcessMemoryInfo, LocalFree,
-    OpenThread, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory,
-    THREAD_QUERY_LIMITED_INFORMATION, WriteProcessMemory,
+    CloseHandle, CreateToolhelp32Snapshot, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetCurrentProcessId,
+    GetModuleFileNameW, GetModuleHandleExW, GetThreadDescription, HMODULE, INVALID_HANDLE_VALUE,
+    K32GetProcessMemoryInfo, LocalFree, OpenThread, PROCESS_MEMORY_COUNTERS,
+    PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory, TH32CS_SNAPTHREAD,
+    THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First, Thread32Next,
+    WriteProcessMemory,
 };
 
 /// The longest module path or thread name read, in UTF-16 units.
@@ -154,6 +156,39 @@ pub fn thread_name(id: u32) -> Option<String> {
     name.filter(|name| !name.is_empty())
 }
 
+/// The threads of this process whose name holds `part`, each with its name.
+/// It asks Windows for the threads of the whole machine, which takes a few
+/// milliseconds.
+pub fn threads_named(part: &str) -> Vec<(u32, String)> {
+    // SAFETY: the call takes plain values and answers a handle, or -1.
+    let threads = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
+    if threads == INVALID_HANDLE_VALUE {
+        return Vec::new();
+    }
+    // SAFETY: the call takes nothing and answers a number.
+    let this_process = unsafe { GetCurrentProcessId() };
+    let mut entry = THREADENTRY32 {
+        dwSize: u32::try_from(size_of::<THREADENTRY32>()).unwrap_or(0),
+        ..THREADENTRY32::default()
+    };
+    let mut own = Vec::new();
+    // SAFETY: the handle is the one made above, and the entry says its own size and outlives the call.
+    let mut more = unsafe { Thread32First(threads, &raw mut entry) };
+    while more != 0 {
+        if entry.th32OwnerProcessID == this_process {
+            own.push(entry.th32ThreadID);
+        }
+        // SAFETY: as for the first one.
+        more = unsafe { Thread32Next(threads, &raw mut entry) };
+    }
+    // SAFETY: the handle was made above and is closed once, here.
+    unsafe { CloseHandle(threads) };
+    own.into_iter()
+        .filter_map(|id| Some((id, thread_name(id)?)))
+        .filter(|(_, name)| name.contains(part))
+        .collect()
+}
+
 /// The text up to its NUL, read no further than `LONGEST_TEXT` units.
 fn wide_text(text: PWSTR) -> Option<String> {
     let mut units = Vec::new();
@@ -168,4 +203,37 @@ fn wide_text(text: PWSTR) -> Option<String> {
         units.push(unit);
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::thread;
+
+    use super::*;
+
+    #[test]
+    fn the_threads_of_a_name_are_found_and_no_other() {
+        let (say, heard) = mpsc::channel();
+        let (go, may) = mpsc::channel::<()>();
+        let worker = thread::Builder::new()
+            .name("Some Worker 7".to_owned())
+            .spawn(move || {
+                // SAFETY: the call takes nothing and answers a number.
+                say.send(unsafe { acevo_sys::win32::GetCurrentThreadId() })
+                    .unwrap();
+                may.recv().unwrap();
+            })
+            .unwrap();
+        let id = heard.recv().unwrap();
+        let found = threads_named(" Worker ");
+        assert!(
+            found.contains(&(id, "Some Worker 7".to_owned())),
+            "{found:?}"
+        );
+        assert!(found.iter().all(|(_, name)| name.contains(" Worker ")));
+        assert_eq!(threads_named("nobody is called so"), []);
+        go.send(()).unwrap();
+        worker.join().unwrap();
+    }
 }

@@ -1,20 +1,30 @@
 //! What one of the game's threads is in the middle of, and the calls that
 //! led there. A development build looks now and then to name what a long
-//! frame is spent on (BUG-028).
+//! frame is spent on (BUG-028), and which thread holds a lock that another
+//! one waits for (BUG-034).
 //!
 //! The thread stands still only while its registers and its stack are
-//! copied. It may hold any lock then, so nothing else is called meanwhile.
+//! copied. It may hold any lock then, so nothing else is called meanwhile
+//! but the reading of its block, which goes straight to Windows' kernel.
 //! The calls are worked out from the copy once it runs again.
 
 use std::fmt;
 use std::ptr;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use acevo_sys::win32::{
-    CONTEXT, CONTEXT_FULL_AMD64, CloseHandle, GetCurrentThreadId, GetCurrentThreadStackLimits,
-    GetThreadContext, HANDLE, OpenThread, ResumeThread, RtlLookupFunctionEntry, RtlVirtualUnwind,
-    SuspendThread, THREAD_GET_CONTEXT, THREAD_SUSPEND_RESUME,
+use acevo_sys::ntdll::{
+    BLOCK_STACK_HIGH, BLOCK_STACK_LOW, NtQueryInformationThread, ThreadBasicInformation,
+    ThreadBasics,
 };
+use acevo_sys::win32::{
+    CONTEXT, CONTEXT_FULL_AMD64, CloseHandle, GetCurrentProcessId, GetCurrentThreadId,
+    GetModuleHandleW, GetProcAddress, GetProcessIdOfThread, GetThreadContext, HANDLE, OpenThread,
+    ResumeThread, RtlLookupFunctionEntry, RtlVirtualUnwind, SuspendThread, THREAD_GET_CONTEXT,
+    THREAD_QUERY_INFORMATION, THREAD_SUSPEND_RESUME,
+};
+
+use crate::process::{read_pointer, read_words};
 
 /// The most of a stack that is copied, in bytes. What lies deeper is left
 /// out, and the calls end there.
@@ -26,15 +36,26 @@ const DEEPEST: usize = 64;
 /// The words of a stack, which Windows wants at every sixteenth byte.
 const WORD: usize = size_of::<u128>();
 
+/// The registers a function gives back as it found them, in which one keeps
+/// what it goes on needing over a call.
+const KEPT: usize = 8;
+
 /// One thread of the game.
 pub struct Watched {
     handle: HANDLE,
-    /// The lowest and the highest address of its stack.
+    id: u32,
+    /// Where Windows keeps its block, which names the stack it runs on.
+    block: usize,
+}
+
+/// The lowest and the highest address of a stack.
+#[derive(Clone, Copy)]
+struct Bounds {
     low: usize,
     high: usize,
 }
 
-// SAFETY: a handle is a number that any thread may use, and the two addresses are only compared.
+// SAFETY: a handle is a number that any thread may use, and the block's address is only handed to Windows to read.
 unsafe impl Send for Watched {}
 
 // SAFETY: as above, and Windows takes calls on one handle from any thread.
@@ -44,8 +65,7 @@ impl fmt::Debug for Watched {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Watched")
-            .field("low", &self.low)
-            .field("high", &self.high)
+            .field("block", &self.block)
             .finish_non_exhaustive()
     }
 }
@@ -67,6 +87,40 @@ pub struct Room {
     /// As large as the whole stack, so that nothing read from it by a
     /// frame's size lies outside.
     stack: Vec<u128>,
+    /// What the last thread looked at kept in its registers as it asked for
+    /// a lock and did not get it.
+    asked: Option<[u64; KEPT]>,
+}
+
+impl Room {
+    /// Room for a stack of so many bytes.
+    fn new(bytes: usize) -> Room {
+        Room {
+            // SAFETY: a context is numbers alone, for which zeros are values.
+            registers: Box::new(Registers(unsafe { std::mem::zeroed() })),
+            stack: vec![0; bytes.div_ceil(WORD)],
+            asked: None,
+        }
+    }
+
+    /// The thread that holds the lock which the last thread looked at was
+    /// waiting for, where it was waiting for one of Windows' critical
+    /// sections and somebody still holds it.
+    pub fn holder(&self) -> Option<u32> {
+        self.asked?.into_iter().find_map(holder)
+    }
+}
+
+/// The thread that holds the critical section at `section`, where one lies
+/// there and is held.
+fn holder(section: u64) -> Option<u32> {
+    let section = usize::try_from(section).ok().filter(|own| *own != 0)?;
+    // what it is watched by, two counts, its owner, what it waits on and how long it spins
+    let [_, counts, owner, _, _] = read_words(section)?;
+    // the second count is how often its owner took it
+    let taken = i32::try_from(counts >> 32).ok()?;
+    let owner = u32::try_from(owner).ok()?;
+    (taken > 0 && owner != 0 && owner.is_multiple_of(4)).then_some(owner)
 }
 
 impl fmt::Debug for Room {
@@ -109,34 +163,78 @@ impl Copied {
 
 /// The thread that asks, for another one to look at.
 pub fn this_thread() -> Option<Watched> {
-    let (mut low, mut high) = (0, 0);
-    // SAFETY: both places outlive the call, which writes one address into each.
-    unsafe { GetCurrentThreadStackLimits(&raw mut low, &raw mut high) };
     // SAFETY: the call takes nothing and answers a number.
-    let id = unsafe { GetCurrentThreadId() };
+    thread(unsafe { GetCurrentThreadId() })
+}
+
+/// The thread of this process with the number `id`, where it still runs.
+pub fn thread(id: u32) -> Option<Watched> {
+    let access = THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION;
     // SAFETY: OpenThread takes plain values and answers a handle or null.
-    let handle = unsafe { OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, 0, id) };
-    (!handle.is_null() && low < high).then_some(Watched { handle, low, high })
+    let handle = unsafe { OpenThread(access, 0, id) };
+    if handle.is_null() {
+        return None;
+    }
+    let mut watched = Watched {
+        handle,
+        id,
+        block: 0,
+    };
+    // SAFETY: the handle was opened above with the right to ask this.
+    let process = unsafe { GetProcessIdOfThread(handle) };
+    // SAFETY: the call takes nothing and answers a number.
+    if process != unsafe { GetCurrentProcessId() } {
+        return None;
+    }
+    let mut basics = ThreadBasics::default();
+    let size = u32::try_from(size_of::<ThreadBasics>()).ok()?;
+    // SAFETY: the handle was opened above with the right to ask this, and Windows writes no more than the size into a struct of that size on this stack.
+    let status = unsafe {
+        NtQueryInformationThread(
+            handle,
+            ThreadBasicInformation,
+            (&raw mut basics).cast(),
+            size,
+            ptr::null_mut(),
+        )
+    };
+    watched.block = basics.block;
+    (status >= 0 && watched.stack().is_some()).then_some(watched)
 }
 
 impl Watched {
     /// Room for this thread.
     pub fn room(&self) -> Room {
-        // SAFETY: a context is numbers alone, for which zeros are values.
-        let registers = Box::new(Registers(unsafe { std::mem::zeroed() }));
-        let bytes = self.high.saturating_sub(self.low);
-        Room {
-            registers,
-            stack: vec![0; bytes.div_ceil(WORD)],
-        }
+        let bytes = self
+            .stack()
+            .map_or(0, |stack| stack.high.saturating_sub(stack.low));
+        Room::new(bytes)
+    }
+
+    /// The stack it runs on right now, which for one that runs fibers is the
+    /// fiber's.
+    fn stack(&self) -> Option<Bounds> {
+        let at = |place| self.block.checked_add(place).and_then(read_pointer);
+        let (low, high) = (at(BLOCK_STACK_LOW)?, at(BLOCK_STACK_HIGH)?);
+        (low < high).then_some(Bounds { low, high })
     }
 
     /// Puts the address the thread is at into `calls`, and behind it those
     /// that each call goes back to, the innermost first. Gives how long the
-    /// thread stood still for it, or none where it could not be looked at.
-    /// Never call it on the thread itself.
+    /// thread stood still for it, or none where it could not be looked at,
+    /// as by itself.
     pub fn calls(&self, room: &mut Room, calls: &mut Vec<usize>) -> Option<Duration> {
         calls.clear();
+        room.asked = None;
+        // SAFETY: the call takes nothing and answers a number.
+        if self.id == unsafe { GetCurrentThreadId() } {
+            return None;
+        }
+        // its stack may be another one than last time, and room is made before it stands still
+        let words = self.room_for()?.div_ceil(WORD);
+        if room.stack.len() < words {
+            room.stack.resize(words, 0);
+        }
         room.registers.0.ContextFlags = CONTEXT_FULL_AMD64;
         let since = Instant::now();
         // SAFETY: the handle was opened with the right to do this and is open as long as this value.
@@ -150,20 +248,27 @@ impl Watched {
         // SAFETY: as for the first call, and it undoes that one.
         unsafe { ResumeThread(self.handle) };
         let held = since.elapsed();
-        walk(&mut room.registers.0, copied?, calls);
+        room.asked = walk(&mut room.registers.0, copied?, calls);
         Some(held)
+    }
+
+    /// How many bytes its stack may take.
+    fn room_for(&self) -> Option<usize> {
+        let stack = self.stack()?;
+        stack.high.checked_sub(stack.low)
     }
 
     /// Copies the stack from where the thread is, each byte to the place it
     /// has in the stack.
     fn copy(&self, room: &mut Room) -> Option<Copied> {
+        let stack = self.stack()?;
         let from = usize::try_from(room.registers.0.Rsp).ok()?;
         // a thread that runs on a stack of another kind is left alone
-        if from < self.low || from >= self.high {
+        if from < stack.low || from >= stack.high {
             return None;
         }
-        let to = self.high.min(from.checked_add(MOST)?);
-        let into = from.checked_sub(self.low)?;
+        let to = stack.high.min(from.checked_add(MOST)?);
+        let into = from.checked_sub(stack.low)?;
         let bytes = to.checked_sub(from)?;
         if into.checked_add(bytes)? > room.stack.len().checked_mul(WORD)? {
             return None;
@@ -180,9 +285,27 @@ impl Watched {
     }
 }
 
+/// Where Windows' own taking of a critical section starts.
+fn taking_a_lock() -> Option<usize> {
+    static START: OnceLock<Option<usize>> = OnceLock::new();
+    *START.get_or_init(|| {
+        let name: Vec<u16> = "ntdll.dll\0".encode_utf16().collect();
+        // SAFETY: the name ends in a NUL and outlives the call, which keeps no pointer to it.
+        let ntdll = unsafe { GetModuleHandleW(name.as_ptr()) };
+        if ntdll.is_null() {
+            return None;
+        }
+        // SAFETY: ntdll stays loaded as long as the process, and the name ends in a NUL.
+        let start = unsafe { GetProcAddress(ntdll, c"RtlEnterCriticalSection".as_ptr().cast()) }?;
+        Some(start as usize)
+    })
+}
+
 /// Follows the calls in the copy, frame by frame, as Windows itself does it
-/// for an exception.
-fn walk(registers: &mut CONTEXT, stack: Copied, calls: &mut Vec<usize>) {
+/// for an exception. Gives what the thread kept in its registers as it asked
+/// for a lock, where it is in the middle of that.
+fn walk(registers: &mut CONTEXT, stack: Copied, calls: &mut Vec<usize>) -> Option<[u64; KEPT]> {
+    let mut asked = None;
     registers.Rsp = stack.moved(registers.Rsp);
     while calls.len() < DEEPEST {
         // each frame gives back what it kept of these, addresses in the stack among them
@@ -199,34 +322,50 @@ fn walk(registers: &mut CONTEXT, stack: Copied, calls: &mut Vec<usize>) {
             *own = stack.moved(*own);
         }
         let Ok(at) = usize::try_from(registers.Rip) else {
-            return;
+            break;
         };
         let known = usize::try_from(registers.Rsp).is_ok_and(|top| stack.holds(top));
         if at == 0 || !known {
-            return;
+            break;
         }
         calls.push(at);
-        if !step_out(registers) {
-            return;
+        let kept = [
+            registers.Rdi,
+            registers.Rbx,
+            registers.Rsi,
+            registers.Rbp,
+            registers.R12,
+            registers.R13,
+            registers.R14,
+            registers.R15,
+        ];
+        let Some(function) = step_out(registers) else {
+            break;
+        };
+        if asked.is_none() && function != 0 && taking_a_lock() == Some(function) {
+            asked = Some(kept);
         }
     }
+    asked
 }
 
-/// Takes the registers back to what they are after the frame's return.
-fn step_out(registers: &mut CONTEXT) -> bool {
+/// Takes the registers back to what they are after the frame's return. Gives
+/// where the frame's function starts, or 0 where Windows does not know it.
+fn step_out(registers: &mut CONTEXT) -> Option<usize> {
     let mut base = 0;
     // SAFETY: the call takes any address, writes the base it finds and takes no table of past answers.
     let entry = unsafe { RtlLookupFunctionEntry(registers.Rip, &raw mut base, ptr::null_mut()) };
     if entry.is_null() {
         // a function that keeps nothing on the stack has its way back on top
-        let Ok(top) = usize::try_from(registers.Rsp) else {
-            return false;
-        };
+        let top = usize::try_from(registers.Rsp).ok()?;
         // SAFETY: the caller checked that a whole address can be read there, in the copy.
         registers.Rip = unsafe { ptr::with_exposed_provenance::<u64>(top).read() };
         registers.Rsp = registers.Rsp.saturating_add(8);
-        return true;
+        return Some(0);
     }
+    // SAFETY: Windows gave the entry just now, and it stays as long as its module.
+    let start = unsafe { entry.read() }.BeginAddress;
+    let start = usize::try_from(base.saturating_add(u64::from(start))).ok()?;
     let (mut data, mut frame) = (ptr::null_mut(), 0);
     // SAFETY: the entry and its base are the ones Windows just gave for this address, the registers name a copy as large as the whole stack, and no handler is asked for.
     unsafe {
@@ -241,17 +380,84 @@ fn step_out(registers: &mut CONTEXT) -> bool {
             ptr::null_mut(),
         )
     };
-    true
+    Some(start)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::UnsafeCell;
     use std::hint::black_box;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::mpsc;
     use std::thread;
 
+    use acevo_sys::win32::{
+        CRITICAL_SECTION, EnterCriticalSection, InitializeCriticalSection, LeaveCriticalSection,
+    };
+
     use super::*;
+
+    /// One of Windows' own locks.
+    struct Lock(UnsafeCell<CRITICAL_SECTION>);
+
+    // SAFETY: a critical section is made to be used from any thread, and only Windows' own calls touch it.
+    unsafe impl Sync for Lock {}
+
+    #[test]
+    fn the_thread_that_holds_the_lock_another_waits_for_is_named() {
+        // SAFETY: a critical section is numbers alone, which the call below sets.
+        let lock = Lock(UnsafeCell::new(unsafe { std::mem::zeroed() }));
+        // SAFETY: the lock stays where it is until both threads are done with it.
+        unsafe { InitializeCriticalSection(lock.0.get()) };
+        let (say, heard) = mpsc::channel();
+        // SAFETY: the call takes nothing and answers a number.
+        let own = unsafe { GetCurrentThreadId() };
+        // SAFETY: the lock was made above.
+        unsafe { EnterCriticalSection(lock.0.get()) };
+        thread::scope(|scope| {
+            let lock = &lock;
+            scope.spawn(move || {
+                say.send(this_thread().unwrap()).unwrap();
+                // SAFETY: as above, and it is given back right after.
+                unsafe { EnterCriticalSection(lock.0.get()) };
+                // SAFETY: this thread took it one line before.
+                unsafe { LeaveCriticalSection(lock.0.get()) };
+            });
+            let waiting = heard.recv().unwrap();
+            let (mut room, mut calls) = (waiting.room(), Vec::new());
+            let since = Instant::now();
+            let mut found = None;
+            while found.is_none() && since.elapsed() < Duration::from_secs(5) {
+                waiting.calls(&mut room, &mut calls);
+                found = room.holder();
+            }
+            // SAFETY: this thread took it above.
+            unsafe { LeaveCriticalSection(lock.0.get()) };
+            assert_eq!(found, Some(own));
+        });
+        // nobody holds it any more
+        assert_eq!(holder(u64::try_from(lock.0.get().addr()).unwrap()), None);
+        assert_eq!(holder(0), None);
+    }
+
+    #[test]
+    fn only_a_running_thread_of_this_process_is_looked_at() {
+        let ended = thread::spawn(|| {
+            // SAFETY: the call takes nothing and answers a number.
+            unsafe { GetCurrentThreadId() }
+        });
+        let ended = ended.join().unwrap();
+        // its number may serve another one of this process by now, which then runs
+        if let Some(watched) = super::thread(ended) {
+            assert!(watched.stack().is_some());
+        }
+        // one that looked at itself would stand still for good
+        let own = this_thread().unwrap();
+        assert_eq!(own.calls(&mut own.room(), &mut Vec::new()), None);
+        assert!(super::thread(0).is_none());
+        // the kernel's own process has threads that nobody may open
+        assert!(super::thread(4).is_none());
+    }
 
     static STOP: AtomicBool = AtomicBool::new(false);
     static ROUNDS: AtomicU64 = AtomicU64::new(0);
