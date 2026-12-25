@@ -2,7 +2,7 @@
 name: bugs-index
 kind: doc
 description: the defect tracker's index, open bugs first
-updated: 2026-12-24
+updated: 2026-12-25
 links: [INDEX.md]
 ---
 
@@ -36,6 +36,8 @@ Built by the brain tool from the folder it lists.
 - [BUG-028](BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md), things in free roam jump to another place for a moment and back, far more often after any graphics change until the game is quit, and more the lower the frame rate
 - [BUG-029](BUG-029-light-falls-on-the-driver-s-glove-in-flat-triangles.md), from the driver's seat the light on the driver's glove and sleeve breaks into flat triangles, with and without the rule for the car's hidden detail
 - [BUG-030](BUG-030-people-far-away-stand-still-and-jump-into-place-as-one-comes-closer.md), spectators on the bridge at the Ringwerk stand frozen from afar, then stand elsewhere and move once the car is near, in versions before and after the shared memory alike
+- [BUG-031](BUG-031-houses-jump-to-a-finer-detail-with-no-blending-as-one-comes-closer.md), each part of a house swaps its whole model at fixed distances of its own, from 9 to 273 m, for one with about twice the triangles and at times another surface, and the game blends none of it
+- [BUG-032](BUG-032-light-and-shadow-on-trees-and-houses-change-in-steps-as-one-comes-closer.md), far trees are flat pictures with a material of their own that turn into real trees at 317 to 636 m, and the sun's shadows come in three zones that end at 65, 179 and 650 m, so the shading changes several times on the way in
 
 ## Fixed
 
