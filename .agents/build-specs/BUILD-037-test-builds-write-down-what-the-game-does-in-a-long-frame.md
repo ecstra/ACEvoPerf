@@ -6,7 +6,7 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
 ---
@@ -19,19 +19,18 @@ While driving, the world snaps at the same places on the road in every drive. Th
 
 All of it is in development builds alone and changes nothing the game does.
 
-- A thread of the mod's looks at the game's thread once a millisecond while a frame runs, and keeps where it is and the calls that led there.
-- Frames of the usual length are thrown away. One that takes over 8 ms longer than the middle of the last 31 is written to `acevo_long_frames.bin`, with its start, its length and its samples.
-- `acevo-tools stalls <session>` names the functions by their places in the exe, adds up the time by function and by call path, and lists the long frames with the time of day. Each is held against a usual frame, since a few of those are kept too, one in every 500.
-- The summary counts the frames, the long ones and the samples, and says how long the game's thread was held for a sample at most.
+- A thread of the mod's looks at the game's thread every 2 ms once a frame has gone on for 10 ms, and at the physics' once a step is 4 ms after the last. It keeps where the thread is and the calls that led there.
+- Frames of the usual length are thrown away. One that takes over 8 ms longer than the middle of the last 31, and a step that comes over 5 ms late, is written to `acevo_stalls.csv` with its start, its length and the looks at both threads, each call by its file and its place in it. One frame in 500 is kept whatever its length, to hold the long ones against.
+- The summary counts the long frames, the long steps and the looks, and says how long a thread was held for one on average and at most.
 
 ## Edge cases
 
-- The game's thread waits for another one, for the card or for a lock. The samples show the wait and the calls that led to it, and the tool says so. Which thread it waits for is a second step.
-- The thread is held while it owns a lock of Windows' own. So while it stands still the mod only copies its registers and the top 32 KB of its stack into memory taken beforehand, and calls nothing else. The calls are worked out later by the tool.
-- A stack deeper than that. The path ends early and is marked.
+- The game's thread waits for another one, for the card or for a lock. The looks show the wait and the calls that led to it. Which thread it waits for is a second step.
+- The thread is held while it owns a lock of Windows' own. So while it stands still the mod only copies its registers and its stack into memory taken beforehand, and calls nothing else. The calls are worked out from the copy once it runs again.
+- A stack deeper than 256 KB, or more than 64 calls. The path ends early.
 - Code outside the exe, as in the driver or in DirectStorage. It gets the file's name and the place in it.
-- A loading screen or a menu with frames of a second. At most 200 samples a frame are kept.
-- A disk that is behind. Frames are dropped and counted, and no thread of the game waits.
+- A loading screen, a pause or a frame of over a second. It counts for nothing.
+- A disk that is behind. The mod's own thread waits and misses looks, and no thread of the game waits.
 - A game build whose bytes differ. The top of the frame is not found, nothing is recorded, with one line.
 
 ## Out of scope
@@ -42,21 +41,28 @@ All of it is in development builds alone and changes nothing the game does.
 ## Decisions
 
 - **Is this the best method?** The other ways to a name were weighed. Windows' own profiler sees every thread and needs an administrator's rights and a trace of the whole machine. PIX needs the game started from it and changes the timing. Timing single functions by hooks needs to know which ones. Sampling the one thread needs none of that and costs little.
-- **The weakest point** is the time a sample holds the thread. It is measured on the bench's player first and has to stay under 2 percent of a frame, and a drive with it is compared with one without.
+- **The weakest point** is the time a look holds the thread. It is measured against a thread of a program of its own first and has to stay under 2 percent of a frame.
 
 ## Proof
 
-- Tests of the rule that picks a long frame, over made up frame times, and of the tool's walk over a stack, against stacks of a program of its own with known calls.
+- Tests of the rule that picks a long frame, over made up frame times, and of the walk over a stack, against a thread with known calls.
 - `brain gates` green.
 - One launch by the owner, the usual road by the Ringwerk there and back. The long frames at 3471, 4864 and at 2773, 6155 are in the file, and one function or call path holds most of their extra time.
+
+## Changes
+
+- 2026-12-25, 14:15 to 14:18, the owner wants both causes looked at, "fixing both clip 3 and 4 right?" and "we might need to see and fix that issue at the root cause if possible?" That is taken for the ack, and the physics' thread is looked at beside the game's.
+- The recorder names the calls itself, since it can work them out once the thread runs again. So there is no command of `acevo-tools` for it and no file of raw stacks, and a script adds the looks up.
+- A look every millisecond cost a busy thread 3.8 to 4.8 of 100 in a program of its own, and one every other millisecond no less. So the game's thread is looked at only once a frame has gone on for 10 ms, two or three times in a usual frame, which by the same measure is about 1 of 100. What it costs in the game the drive shows.
+- A dry run against a made up game with a frame 40 ms too long and a step 15 ms too long found both and named the right functions.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The recorder and its rule, tests first | | agent | pending |
-| 3 | The tool that names the functions | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The recorder and its rule, tests first | | agent | done |
+| 3 | The tool that names the functions | | agent | done |
 | 4 | The docs and the gates green | | agent | pending |
 | 5 | The owner's drive | | agent | pending |
 

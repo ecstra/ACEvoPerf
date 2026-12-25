@@ -6,7 +6,7 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md, docs/systems/physics-and-the-frame.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
 ---
@@ -49,13 +49,21 @@ Two to three times a minute the physics stands still for some 15 ms, often twice
 - `brain gates` green.
 - One launch by the owner with the development build, on the usual road by the Ringwerk, with clips where he still sees a snap. `logs/tools/stale1.py` finds the stalls and the camera's way in the same frames shows no halt.
 
+## Changes
+
+- 2026-12-25, 14:15, the owner's ack, "Build it". At 14:18 he adds "we might need to see and fix that issue at the root cause if possible?" So BUILD-037 looks at the physics' thread too, in the same launch.
+- The pause is found. The game asks `0x1582CD0`, which looks at two bytes of the controller, and the mod reads the same two. So no car goes back over 20 frames, and one that stands in a pause is a step on at most, as before.
+- After a pause a frame can still take the cars of the step the physics stood at. They stay a step on until the next step comes. In a replay nothing need say pause, and there the physics is behind by minutes. So beyond 200 ms it counts as standing too.
+- A test of BUILD-035 said that a car is a step on at most where the physics is 20 ms behind. The owner gave his word to change that one number at 14:16. The test of the summary keeps its lines, and its third frame is a paused one now.
+- **The fix's own code over the three recorded drives.** In 52 frames of cars that drive the physics was behind by over 3.5 ms. The fix puts each car within 2.6 mm of where the physics had it at that moment, 0.3 to 0.6 mm in the middle, where the game has it 38 to 69 cm off in the middle and 91 at most. The world goes on by the frame's own time in every one.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The game's mark for a pause | | agent | pending |
-| 3 | The rule, tests first | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The game's mark for a pause | | agent | done |
+| 3 | The rule, tests first | | agent | done |
 | 4 | The docs and the gates green | | agent | pending |
 | 5 | The owner's drive | | agent | pending |
 

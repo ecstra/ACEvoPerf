@@ -13,7 +13,8 @@ Read on 2026-12-25 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 ## The physics' thread
 
 - The physics has a thread of its own, `0x158F4C0`. As long as the clock is past the end of its last step, it makes the next one, 3 ms long, and gives it the time at which it ends. So a step is made as its 3 ms begin, and what it leaves lies ahead of the clock.
-- A step takes some 0.8 ms to work out, 1.7 ms in 1 of 100, and up to 19 ms in a stutter. While driving every step came 3 ms after the last, with none left out.
+- A step takes some 0.8 ms to work out, 1.7 ms in 1 of 100, and up to 19 ms in a stutter. While driving every step came 3 ms after the last, with none left out. Two to three times a minute one takes 9 to 18 ms, and a frame that comes meanwhile finds the car as old as that, BUG-028. What holds it up is not known.
+- The physics makes no step while both the byte at `+0xF4`, whether it may be paused, and the one at `+0x2E34`, whether it is, are set. `0x1582CD0` answers that, and `0x158D580` and `0x1594D70` set the second one on and off. In a replay it stands still all the time, and in a pause its first frame comes some 70 to 80 ms after the last step.
 - In the controller, the length of a step in milliseconds is an `f32` at `+0xF0`, the physics' own time at `+0x170`, the end of the step under way at `+0x190` and how much of the physics' time goes by in as much of the clock's at `+0x198`, all three `f64`.
 - After each step, under the lock at `+0x2BE8`, `0x2529A00` writes all cars into the list at `+0x108`, `0xB28` bytes each, and the time of the step goes to `+0x120`. In free roam there is one car, the player's. The traffic is no part of it.
 
@@ -54,5 +55,5 @@ The speed and the turning are the ones the step moved the body by, so the way be
 Since BUILD-035 `acevo-own-moment`, through `frame_moment` in `acevo-hook`, does two things.
 
 - It stands at the reading of the clock right after the wait, `0x79E032`, and writes the time between two such readings over the three on the loop's stack.
-- It stands at the copying of the cars, `0x157EE7E`, and moves the frame's own copy of each car by its speed and turning to that same moment, by a step at most either way. The body, the wheels, what they hang on and the tyres' places on the ground move as one. The physics' own list is not touched.
+- It stands at the copying of the cars, `0x157EE7E`, and moves the frame's own copy of each car by its speed and turning to that same moment. That is a step at most back, and since BUILD-038 up to 45 ms ahead, which carries the car and the camera over a stall of the physics. Where the physics is paused or stands for over 200 ms, and until its next step, it is a step at most ahead too. The body, the wheels, what they hang on and the tyres' places on the ground move as one. The physics' own list is not touched.
 - The wheels' own turning stays on the whole step, as the game has it.

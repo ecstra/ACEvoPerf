@@ -140,6 +140,13 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `acevo_cars.bin` has every step, one behind the other. Each starts with 32 bytes, the performance counter (`i64`), the step's end and the physics' own time in milliseconds (`f64` each), the number of cars and the bytes of cars that follow (`u32` each). Then come the first two cars, `0xB28` bytes each as the game has them. The file stops at 1 GB, after some nine minutes, and the summary says how many steps found no room.
 - What is known of a car's bytes is in `docs/systems/physics-and-the-frame.md`. The file has the cars as the physics left them, with the fix or without, and `acevo_clocks.csv` the clock before the fix reads it again.
 
+## The file of the long frames
+
+- For BUILD-037, where the game's threads are looked at to name what holds them up. `acevo_stalls.csv` has a line for each look at a thread in a frame that took over 8 ms longer than the middle of the last 31, and in a step of the physics that came over 5 ms late. One frame in 500 is kept whatever its length, to hold the long ones against.
+- `event` numbers the frame or step, `kind` says which it was, `start_counter` is the performance counter as it started, `length_ms` how long it took and `usual_ms` how long those before it did. `at_ms` is how far into it the look came. `thread` is `game` or `physics`, and `calls` where that thread was, the innermost call first, each as a file and a place in it.
+- The game's thread is looked at every 2 ms once a frame has gone on for 10, and the physics' once a step is 4 ms after the last. A look holds a thread for some 15 microseconds. It cost a busy one some 60 in a test of its own, with what it has to fetch anew, so a usual frame of 15 ms pays for two or three. The summary says how long they held a thread in the launch.
+- `logs/tools/stall_names.py <session>` adds the looks up by the functions of the exe, those in long frames against those in usual ones.
+
 ## exceptions.log
 
 - The development build writes every exception raised in the game's process to `exceptions.log` in the session folder, so the mod's log stays readable. It writes one line each, within a quarter second of the raise, stamped with the time it was written and scrubbed as the log's lines are.
