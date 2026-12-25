@@ -236,6 +236,15 @@ mod tests {
     }
 
     #[test]
+    fn beats_of_no_length_do_not_change_what_is_usual() {
+        let mut beats = steady(31);
+        for _ in 0..40 {
+            assert_eq!(beats.ended(0.0), None);
+        }
+        assert_eq!(beats.ended(30.0).map(|kept| kept.usual), Some(15.0));
+    }
+
+    #[test]
     fn one_in_so_many_is_kept_to_hold_a_long_one_against() {
         let mut beats = Beats::new("step", 5.0, 10);
         let kept: Vec<_> = (1..=30)
