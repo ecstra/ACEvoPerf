@@ -33,6 +33,26 @@ What is open.
 - **Proton.** Evicting does nothing there, as far as is known. The pool would have to stay at its size of today.
 - **Other programs.** With less room free a browser or a recorder pushes the game over its budget sooner, TODO-021. With many blocks the pool can follow a budget that falls, by dropping the textures in one block at a time. How the game's own dropping can be told which has to be read.
 
+What was read and measured on 2026-12-25.
+
+- **The owner's order for it**, at 08:22. "Now we rehaul the box or if that doesnt work, come back to this point and upgrade the box properly unlike last time. And if even that doesnt work, we come back and continue the rest and keep box for last." The point to come back to is `0.5` at 16750c4, with its player build in `logs/player-16750c4`.
+- **The mod can choose where a tile lies.** The game takes its numbers one at a time, `0x1EA042D`, and gives them back at two places, `0x1EA04FD` for a load that is called off and `0x1EA3E2A` for the tiles of dropped levels once the card is done with them. A number means nothing until it is mapped, which `0x21AECEB` does for a load. So behind each number the mod can keep a place of its own in one of the blocks and leave the game's numbers and counts alone.
+- **What it costs**, 500 loads of each size in a small program, `logs/tools/box_measure.rs`, in microseconds of the processor for each load.
+
+| Tiles of a load | One heap, scattered as the game does | 27 blocks, scattered | 27 blocks, side by side in one |
+|---|---|---|---|
+| 4, RTX 3060 Laptop | 101 | 343 | 72 |
+| 14 | 154 | 1,091 | 72 |
+| 256 | 1,115 | 4,324 | 198 |
+| 4, Radeon of the same laptop | 122 | 102 | 55 |
+| 14 | 170 | 328 | 33 |
+| 256 | 3,766 | 4,133 | 234 |
+
+- A drive has 34 to 45 loads a second, 295 in the most, with 4 tiles in the middle one and 256 at most, `logs/tools/box_loads.py`. So blocks need the mod's own choice of places, and with it a load costs less than it does today.
+- **The old renderer can go sooner than three frames.** Where the game makes a new pool it waits for the card and empties its queue of memory to free right after the new renderer is built, `0x1EF376A`, before the first frame. The mod could have it do the same at every graphics change. BUG-006 came from doing so before the new renderer was built.
+- **Memory that is moved away keeps what it holds.** `Evict` and `MakeResident` work on whole blocks. So for the build of the new renderer a few blocks could make room and come back after it with every texture in them, with nothing loaded again.
+- Loads can start while the new renderer is built, since the sizing waits for loads a second time, `0x1EF375A`. They must get places in blocks that stayed.
+
 It comes after the room that is wasted inside the pool, BUILD-029 with about 190 MB and BUG-022 with 280 MB. Both make textures sharper with no more memory in use and no risk of this kind. What is still blurry then says how much a larger pool is worth.
 
 ## Done when
