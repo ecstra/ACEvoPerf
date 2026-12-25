@@ -510,6 +510,31 @@ mod tests {
     }
 
     #[test]
+    fn a_list_is_cut_up_to_65_536_entries() {
+        let bytes = list_of_ones(65_537);
+        let whole = of(&bytes);
+        let most = List {
+            end: whole.end - layout::REGION_BYTES,
+            ..whole
+        };
+        let count = |list: List| {
+            let list = entries(&raw const list, layout::REGION_BYTES, layout::REGION_TILES);
+            list.map(|(entries, _)| entries.count)
+        };
+        assert_eq!(count(most), Some(65_536));
+        assert_eq!(count(whole), None);
+    }
+
+    /// So many regions of one tile each.
+    fn list_of_ones(count: usize) -> Vec<u8> {
+        let mut all = vec![0; count * layout::REGION_BYTES];
+        for entry in all.chunks_mut(layout::REGION_BYTES) {
+            entry[layout::REGION_TILES] = 1;
+        }
+        all
+    }
+
+    #[test]
     fn a_program_whose_bytes_differ_is_left_alone() {
         // the test's own program has none of the game's code
         let placing = game::V0_10_2.tile_placing.as_ref().unwrap();
