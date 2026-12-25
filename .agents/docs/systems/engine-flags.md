@@ -2,7 +2,7 @@
 name: engine-flags
 kind: doc
 description: the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
-updated: 2026-12-13
+updated: 2026-12-25
 links: []
 author: ecstra
 editor: ecstra
@@ -10,7 +10,8 @@ editor: ecstra
 
 # Engine flags
 
-Everything here was learned on 0.9.0 and 0.9.1, so each fact needs rechecking on 0.10.
+Everything here was learned on 0.9.0 and 0.9.1, so each fact needs rechecking on 0.10, all but the
+section on 0.10.2.
 
 The engine declares gflags, 216 on 0.9.0 (126 bool, 32 double, 31 string, 27 int32) and 217 found
 on 0.9.1. Names, defaults and help text were recovered from the 0.9.0 exe.
@@ -39,6 +40,14 @@ on 0.9.1. Names, defaults and help text were recovered from the 0.9.0 exe.
 - It wrote the values at attach and again after the first DirectStorage factory, in case a static
   initialiser reset one. The scan took 78 to 200 ms and survived the 0.9.0 to 0.9.1 update unchanged,
   since names stay while addresses move. On 0.10 the old 0.4 mod's scan still found its flags.
+
+## Read on 0.10.2
+
+`acevo-tools exe flags [FILTER]` lists the flags of the installed exe and `exe flag NAME` says where one is kept and used.
+
+- `physics_late_latching`: false, meant to move the camera ahead of the last physics step. Its result is written over right after, so it does nothing, BUG-028.
+- `traffic_ground_snap`: true, sets traffic cars near the camera onto the ground by a ray.
+- `traffic_ground_snap_distance`: 50.0, how near in metres. Cars jump for a frame as they cross it, BUG-028.
 
 ## Harmful or dead flags
 

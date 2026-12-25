@@ -34,6 +34,7 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 Two are found, both in what the game itself works out, and one part is open.
 
 - **The world moves in whole steps of 3 ms.** The camera and with it the whole world stand where one of the physics' steps left them, and nothing is worked out for the time between two. The way from one frame to the next is a whole number of steps, to within 0.006 of one in the middle, over 17,364 frames. At 13 to 15 ms a frame most show 4 or 5 steps, 12 or 15 ms, and some 6 or 7. So the world is off by 2 ms on average (rms) and by more than 5 ms in 34 and 55 frames a minute, which at 150 km/h is 8 and more than 20 cm. `logs/tools/jumps9.py`.
+- **The traffic and the camera go by two clocks.** Traffic cars move with the time the game measures at the top of a frame. All of one frame agree within 0.03 ms, with no steps in it. The camera goes by the moment the physics is asked, later in the same frame. The two are 2.1 and 2.6 ms apart (rms), of which the steps alone make about 1.2. At 100 km/h 2.1 ms is 6 cm, so a car in front shakes against the road. `logs/tools/jumps11.py` and `jumps12.py`.
 - **A traffic car stands at a wrong height for one frame as it comes nearer than 50 m.** Of 81 times one crossed 50 m, 7 were off by over 2 cm in the very frame that crossed it, and right again in the next, by 1.08 m at most. The two largest, 1.08 and 0.38 m, came 5 and 7 s into the second drive, where the owner saw cars jump. Off the 50 m no car was out by more than 6 cm. None changed its detail step in that frame. `logs/tools/jumps10.py`.
 - **Open is what a graphics change does.** Both were there before it. The second drive had more frames off by over 5 ms, most of them in three stretches of ten seconds, and one drive each way proves nothing. The game's log names Reflex's mode twice at startup and never after a graphics change, in seven sessions, which may only mean that it did not change. The matrices of the last frame's camera that DLSS goes by are not recorded. On 0.9.1 one frame claimed a camera movement it did not have and DLSS slid the picture along, `docs/history/what-the-c-mod-learned-on-0-9-1.md`.
 
@@ -41,6 +42,17 @@ Ruled out in the same launch.
 
 - **Memory used again too early.** Nothing was written after any of 25,256 frames.
 - **A change of detail as the reason a car jumps.** Houses are not looked at yet.
+
+## Where the cars' places come from
+
+Read on 2026-12-25 from the 0.10.2 exe. Nothing of it was watched in a running game.
+
+- The physics has a thread of its own, `0x158F4C0`. As long as the clock is past the time of its last step, it makes the next one, 3 ms long, and gives it the time at which it ends. So a step is made as its 3 ms begin, and what it leaves lies 0 to 3 ms ahead of the clock.
+- After each step, under the lock at `+0x2BE8` of the physics' controller, `0x2529A00` writes all cars into the list at `+0x108`, `0xB28` bytes each, and the time of the step goes to `+0x120`.
+- The frame loop `0x79D200` reads the clock at its top, `0x126C750`, for the time the last frame took. Further down, at `0x79E4E1`, it asks for the cars. `0x157ED70` takes the lock and `0x12B0150` copies the list and its time out. That is the only place where the picture gets them, and `0x157EE7E` is its only caller. Between the two moments the loop can wait for something, at `0x79E01D`, which is not read.
+- A car's `0xB28` bytes hold its body's matrix at `+0x14`, four matrices of wheels at `+0x54` and four more at `+0x154`, and a speed at `+0x520`. The other numbers are not all known.
+- Nothing works out a place for the frame's own moment. The game has a switch for it, `physics_late_latching`, off and in no menu, and **it does nothing**. It moves the camera's matrix ahead at `0x9E4D5E`, and both ways out of `0x9E5001` write over that matrix right after. It would also leave the cars where they are.
+- Traffic is set onto the ground only within 50 m of the camera, the flags `traffic_ground_snap` and `traffic_ground_snap_distance`, at `0x9BAEA0`. A car's first frame inside that ring is where it stands wrong. Why the first frame is wrong is not read.
 
 ## How a place gets to the card
 
@@ -72,7 +84,7 @@ BUILD-034 is that build.
 | 2 | The buffers of the last frame's places, read from the game's code around the making of a renderer | | agent | done |
 | 3 | A fix spec for the owner's ack | | agent | pending |
 | 4 | A development build that writes down what is written after a frame's end and every moving object's place, and one launch with a graphics change in it | | agent | done |
-| 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | pending |
+| 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | done |
 | 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | pending |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 

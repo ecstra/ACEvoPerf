@@ -2,7 +2,7 @@
 name: visual-upgrades-for-later
 kind: doc
 description: which upgrades to the game's look a mod could add from outside, what they cost and what Custom Shaders Patch and others teach, kept for after 80 fps
-updated: 2026-12-22
+updated: 2026-12-25
 links: [docs/research/ranked-methods-for-free-roam.md, decisions/DEC-008-speed-comes-first-and-better-looks-come-later-as-an-option.md]
 author: ecstra
 editor: ecstra
@@ -24,6 +24,7 @@ From one web search and a read of the game's files on 2026-12-22, kept for after
 | Bounce light in place of today's ambient occlusion | About 0.6 ms more | Ghosting, light lost at the screen's edges | 1.07 ms at 1080p in half resolution on an RTX 2080, in the paper |
 
 - The steady shadows are the one that is prettier and faster at once.
+- The owner on 2026-12-25 at 10:24. "Perhaps we can make the game look better using some shaders that are more advanced while getting more performance at the end then who knows." So each shader of ours is weighed for both, a better look and less work for the card. The first to look at are far trees lit like near ones, which would also hide the moment a flat tree turns into a real one, BUG-032, and houses that blend from one detail step to the next, BUG-031.
 - Changing materials or models meets the hash check online, so a shader is the safer way in.
 
 ## Left alone
