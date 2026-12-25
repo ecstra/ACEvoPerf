@@ -120,6 +120,12 @@ mod tests {
     }
 
     #[test]
+    fn a_car_is_read_up_to_its_last_tyre_s_place_and_no_further() {
+        // what lies behind it need not be there to be read
+        assert_eq!(END, 0x600);
+    }
+
+    #[test]
     fn only_what_stands_in_the_world_is_written_back() {
         let car = laid();
         let at = car.as_ptr().addr();
