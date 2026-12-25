@@ -16,10 +16,7 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
-
-## Acked
-
-- [BUILD-035](BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md), the camera and all cars are shown between two physics steps instead of on one, at the frame's own moment, so the world stops shaking by up to 3 ms of movement
+- [BUILD-036](BUILD-036-a-traffic-car-that-comes-near-again-stands-on-the-ground-it-is-on.md), the game sets a traffic car that comes within 50 m again on the ground of its last visit for one frame, and the mod has it wait for the new answer
 
 ## Closed
 
@@ -54,3 +51,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-031](BUILD-031-people-and-other-models-that-bend-share-their-memory.md), people, birds and drivers take 458 MB in free roam where 300 would do, since each of their 4,100 small buffers takes a slot of 64 KB, a skeleton of five bones too
 - [BUILD-033](BUILD-033-textures-load-while-a-few-other-loads-are-open.md), the game loads no texture for a whole second where any other loading job is open, which holds up more than half of the blurry pixels that have their room, and a few open jobs no longer do that
 - [BUILD-034](BUILD-034-test-builds-write-down-where-things-are-drawn-to-find-what-jumps.md), a recorder in development builds alone that follows the place of every car, person and house as the game hands it to the card, to tell whether the game writes a wrong place or the card reads one too late
+- [BUILD-035](BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md), the camera and all cars are shown between two physics steps instead of on one, at the frame's own moment, so the world stops shaking by up to 3 ms of movement

@@ -38,6 +38,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-030](BUG-030-people-far-away-stand-still-and-jump-into-place-as-one-comes-closer.md), spectators on the bridge at the Ringwerk stand frozen from afar, then stand elsewhere and move once the car is near, in versions before and after the shared memory alike
 - [BUG-031](BUG-031-houses-jump-to-a-finer-detail-with-no-blending-as-one-comes-closer.md), each part of a house swaps its whole model at fixed distances of its own, from 9 to 273 m, for one with about twice the triangles and at times another surface, and the game blends none of it
 - [BUG-032](BUG-032-light-and-shadow-on-trees-and-houses-change-in-steps-as-one-comes-closer.md), far trees are flat pictures with a material of their own that turn into real trees at 317 to 636 m, and the sun's shadows come in three zones that end at 65, 179 and 650 m, so the shading changes several times on the way in
+- [BUG-033](BUG-033-knocked-over-things-fall-through-the-ground.md), in free roam banners and tufts of grass that the car knocks loose fall through the ground instead of lying on it
 
 ## Fixed
 

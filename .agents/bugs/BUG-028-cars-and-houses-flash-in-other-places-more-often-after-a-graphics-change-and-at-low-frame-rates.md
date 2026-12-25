@@ -28,6 +28,7 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 - The frame rate came back to within 2 fps of what it was both times, so a low frame rate is not what is left after the change.
 
 - 2026-12-25, 09:50 to 09:57, the launch of BUILD-034, `logs/jumps-1-20261225/`, two drives on one road with DLSS to Quality and back between them. The owner on it. "First time it was subtle but happened near ringwerks when coming back (car) The second drive was noticeable worse. The road and the entir world kept shiting sublty every now and then, the cars jumped up and down at the start (the place where i changed my graphics)."
+- 2026-12-25, 11:33, the owner after the drive with BUILD-035, whose recording shows the camera and the road at each frame's own moment. "cuz the cars still jumping up and down" and "that did not fix the issue. It is not physics or step related at all I believe. I think its more road/environhment or something else." The jumps at 50 m were still in it, as they had to be, and they do come from the ground.
 
 ## Cause
 
@@ -36,6 +37,8 @@ Two are found, both in what the game itself works out, and one part is open.
 - **The world moves in whole steps of 3 ms.** The camera and with it the whole world stand where one of the physics' steps left them, and nothing is worked out for the time between two. The way from one frame to the next is a whole number of steps, to within 0.006 of one in the middle, over 17,364 frames. At 13 to 15 ms a frame most show 4 or 5 steps, 12 or 15 ms, and some 6 or 7. So the world is off by 2 ms on average (rms) and by more than 5 ms in 34 and 55 frames a minute, which at 150 km/h is 8 and more than 20 cm. `logs/tools/jumps9.py`.
 - **The traffic and the camera go by two clocks.** Traffic cars move with the time the game measures at the top of a frame. All of one frame agree within 0.03 ms, with no steps in it. The camera goes by the moment the physics is asked, later in the same frame. The two are 2.1 and 2.6 ms apart (rms), of which the steps alone make about 1.2. At 100 km/h 2.1 ms is 6 cm, so a car in front shakes against the road. `logs/tools/jumps11.py` and `jumps12.py`.
 - **A traffic car stands at a wrong height for one frame as it comes nearer than 50 m.** Of 81 times one crossed 50 m, 7 were off by over 2 cm in the very frame that crossed it, and right again in the next, by 1.08 m at most. The two largest, 1.08 and 0.38 m, came 5 and 7 s into the second drive, where the owner saw cars jump. Off the 50 m no car was out by more than 6 cm. None changed its detail step in that frame. `logs/tools/jumps10.py`.
+- **Why it stands wrong there.** Within 50 m the game drops a ray on the ground below each traffic car and sets the car on what it hits, blended in over the first 10 m, `0x9BAEA0` in `0x9B9EF0`. The ray runs on the physics' thread, so its answer comes for the next frame. The answers are kept by car at `+0x1FA0` of the world, and nothing takes one away before the car itself goes. No ray is asked for beyond 50 m, `0x9BBB34`. So a car that was near once and comes near again is set on the ground of the last time for one frame. On the Eifel's hills that is metres off.
+- **Held against the recordings.** In the launch of 11:21 on 2026-12-25, `logs/steps-2-20261225/`, 8 of 44 cars that crossed 50 m jumped by over 2 cm, 0.91 m at most. In its first three minutes no car jumped by more than 7 cm at any other distance, but for the one the owner hit. For each of the seven clear ones a car of the same size had left the 50 m between 17 and 48 s before, 200 to 710 m away and 4 to 22 m higher or lower, and that height gives the jump with the distance right to 0.25 m. `logs/tools/jumps13.py` and `jumps15.py`.
 - **Open is what a graphics change does.** Both were there before it. The second drive had more frames off by over 5 ms, most of them in three stretches of ten seconds, and one drive each way proves nothing. The game's log names Reflex's mode twice at startup and never after a graphics change, in seven sessions, which may only mean that it did not change. The matrices of the last frame's camera that DLSS goes by are not recorded. On 0.9.1 one frame claimed a camera movement it did not have and DLSS slid the picture along, `docs/history/what-the-c-mod-learned-on-0-9-1.md`. In the launch of BUILD-035, with a change to Quality and back, both clocks were as before after it, and the time from frame to frame was more uneven, 2.67 against 1.68 ms (rms), again on one drive each way.
 
 Ruled out in the same launch.
@@ -48,7 +51,7 @@ Ruled out in the same launch.
 How the physics' steps reach a frame, and why the traffic goes by another clock, is in `docs/systems/physics-and-the-frame.md`. The game reads that clock before it waits for the card and takes the player's car after.
 
 - Nothing works out a place for the frame's own moment. The game has a switch for it, `physics_late_latching`, off and in no menu, and **it does nothing**. It moves the camera's matrix ahead at `0x9E4D5E`, and both ways out of `0x9E5001` write over that matrix right after. It would also leave the cars where they are.
-- Traffic is set onto the ground only within 50 m of the camera, the flags `traffic_ground_snap` and `traffic_ground_snap_distance`, at `0x9BAEA0`. A car's first frame inside that ring is where it stands wrong. Why the first frame is wrong is not read.
+- The flags `traffic_ground_snap` and `traffic_ground_snap_distance` hold the setting of traffic onto the ground. The game has a test view of its own for it, `traffic_ground_scan_debug`, "mark where the traffic snap ray misses the topmost ground surface (red = sinks, blue = floats)".
 
 ## How a place gets to the card
 
@@ -83,5 +86,5 @@ BUILD-034 is that build.
 | 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | done |
 | 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | pending |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
-| 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | pending |
+| 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | done |
 

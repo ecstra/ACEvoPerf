@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-034-test-builds-write-down-where-things-are-drawn-to-find-what-jumps.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -77,6 +78,8 @@ From the first launch, 2026-12-25, 10:50 to 10:56, `logs/steps-1-20261225/`, 24,
 - **The fix's own code, run over the recorded launch.** Taken back by 3 ms, the car stands where the step before had it to 0.06 mm in the middle and 0.55 mm at most, over 100,323 steps. In each frame it stands within 1.0 mm of the line between the two steps around the frame's moment, where the game had it 24 mm off in the middle and 173 mm at most. The times said anew add up to the time that went by.
 - **The wheels' own turning** stays on the whole step, 0.35 of a radian a step at speed, as the game has it. Nobody can see that on a wheel at speed.
 - **Other players' cars** carry their speed and turning at the same places, written at `0x26751EE` as a blend of what came over the network. So they are moved like the player's. That is read and was not tried, and neither was a race against the game's own drivers, whose cars `0x2490B00` writes like the player's.
+- **The second launch, with the fix,** 2026-12-25, 11:21 to 11:33, `logs/steps-2-20261225/`, two drives in free roam and a race with 28 cars at the Red Bull Ring. The camera stood 0.04 ms from the frame's moment in the middle, 0.93 without the fix, over 16,962 frames, and the whole steps are gone from its way, `logs/tools/steps7.py`. Against the moments the frames reached the screen 5.9 of 100 were off by over 3 ms, where whole steps would have made 13.1. In the race another car's speed gave its way to 0.06 mm in 99 of 100 steps, so the game's own drivers are moved rightly too. The owner named nothing out of place in either.
+- **The owner sees no difference**, "that did not fix the issue". What he sees jump are traffic cars at 50 m and cars he touched, BUG-028 and BUG-013, which this never was to change.
 - **The graphics change** left both clocks as they were. The time from frame to frame was more uneven after it, 2.67 against 1.68 ms, on one drive each way.
 
 ## Steps
@@ -89,4 +92,4 @@ From the first launch, 2026-12-25, 10:50 to 10:56, `logs/steps-1-20261225/`, 24,
 | 4 | What moves with a car, what the traffic's clock needs, and the change to this spec | | agent | done |
 | 5 | The fix, tests first | | agent | done |
 | 6 | The docs and the gates green | | agent | done |
-| 7 | The owner's two drives, without the fix and with it | | agent | pending |
+| 7 | The owner's two drives, without the fix and with it | | agent | done |

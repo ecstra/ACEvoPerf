@@ -2,7 +2,7 @@
 name: BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash
 kind: bug
 description: in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
-updated: 2026-12-24
+updated: 2026-12-25
 links: [bugs/BUG-004-the-terrain-shows-through-the-road-in-free-roam.md, bugs/BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam.md]
 author: ecstra
 editor: ecstra
@@ -22,11 +22,14 @@ The owner's words on 2026-12-22, "the vehicles (npc) tires are not moving and ar
 - Only some of the cars do it. Not yet seen is whether it follows the distance, how full the texture pool is, or PIX, and whether it happens in normal play.
 - 2026-12-24, session `order-2-20261224`, picture `truck.webp`, a fire truck driving beside him. The owner says it "is wobbling up and down".
 - 2026-12-24, 17:18, the owner in chat, "traffic jumping up and down randomly through the road and in the air".
+- 2026-12-25, 11:33, the owner. "I touch a car in freeroam and it goes underground (not part of this fix, it happened before as well, just telling now). Perhaps thats a clue". One of his two pictures shows a white off road car he had hit, in session `steps-2-20261225` at 11:24:19. In the recording its middle drops by 0.25 m within a third of a second of the touch and stays there, `logs/tools/touch4.py`.
 
 ## Cause
 
-Not known. The sinking goes with the road's surface that comes in late, BUG-004. The still wheels may be a coarse model that stays up since the finer one waits to load, a guess. The cars that vanish after a crash are probably the game clearing its traffic away, which would be no fault.
+- **A touched car drops onto its belly.** Until it is touched a traffic car is moved along its way and set on the ground. Then the physics lets it go, as a body with the car's solid shape, and that shape has no wheels. Of the 23 shapes of road cars, vans and trucks in the game's files, all but one end 12 to 29 cm above the foot of the wheels, `logs/tools/belly.py`. The white car's ends at 0.29 m and the fire truck's at 0.25. So the car falls by that much and its wheels go under the road. That the shape in the file is the one the physics uses is taken from its name, `collider`, and from how well the drop fits.
+- **A car that crashed is gone after a while** since the game clears it away. It has a reason of its own for it in the exe, "wreck settled".
+- Open are the cars that drive sunk to the rims and with wheels that stand still, without having been touched. The road's surface that comes in late, BUG-004, and a coarse model that waits for the finer one are guesses.
 
 ## Fix
 
-None yet. Looked at again with the memory step, once a development build shows what waits to load.
+None yet for any of it. For the touched ones the solid shape could reach down to the wheels' foot, by stretching its lower part as the game loads it. What the player's car does against such a shape has to be looked at first.

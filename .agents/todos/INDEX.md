@@ -2,7 +2,7 @@
 name: todos-index
 kind: doc
 description: the work tracker's index, open items first
-updated: 2026-12-24
+updated: 2026-12-25
 links: [INDEX.md]
 ---
 
@@ -38,6 +38,10 @@ Built by the brain tool from the folder it lists.
 
 - [TODO-015](TODO-015-see-whether-buildings-in-free-roam-are-drawn-as-doubled-shells.md), the owner saw the shell of a building behind the building while it loaded, and a hidden second shell drawn every frame would be work saved for the stable 80 fps
 - [TODO-017](TODO-017-what-the-game-makes-and-deletes-about-30-times-a-frame-while-driving.md), while driving in free roam the game gives back some 2,200 texture and buffer numbers a second, about 30 a frame, and whatever it makes and deletes each time costs the processor time that the stable 80 fps needs
+
+### stability
+
+- [TODO-024](TODO-024-test-online-free-roam-and-races.md), players report low fps, stutters and other faults in multiplayer free roam, and none of the mod's fixes has been tried online or in a race
 
 ### tooling
 
