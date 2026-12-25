@@ -26,6 +26,8 @@ pub mod guard;
 pub mod imports;
 pub mod menu_pictures;
 pub mod model_pieces;
+pub mod old_memory;
+pub mod old_shapes;
 pub mod patch;
 pub mod physics_steps;
 pub mod pictures;

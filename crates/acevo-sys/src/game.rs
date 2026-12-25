@@ -98,6 +98,54 @@ pub struct Build {
 
     /// How the game sets its traffic on the ground.
     pub traffic_ground: Option<TrafficGround>,
+
+    /// How the game gives back textures and buffers the card is done with.
+    pub old_memory: Option<OldMemory>,
+
+    /// How the physics deletes solid shapes it is done with.
+    pub old_shapes: Option<OldShapes>,
+}
+
+/// What the game lets go of stands in one of three lists. As a frame starts,
+/// the list of three frames ago is emptied, all of it at once.
+pub struct OldMemory {
+    /// The two calls that empty a list, with the streaming object into `rcx`
+    /// and the list into `rdx`, one as a frame starts and one that goes over
+    /// all three lists before a graphics change.
+    pub frame: CallSpot,
+    pub all: CallSpot,
+    /// In the emptying, the giving back of one texture or buffer, which goes
+    /// into `rcx`, and right behind it the freeing of the game's own note of
+    /// it, with its size into `edx`.
+    pub give_back: CallSpot,
+    pub free: CallSpot,
+    /// The jump that stands at the first one's thunk, where it goes, and in
+    /// there how many bytes of the card's it took, `mov rdi,[rbx+..]`.
+    pub give_back_thunk_bytes: [u8; 5],
+    pub given_back: usize,
+    pub given_back_bytes: [u8; 16],
+    pub size: usize,
+    pub size_bytes: [u8; 4],
+}
+
+/// The physics takes a group of solid shapes out of its world and then
+/// deletes them one by one, outside of its own lock.
+pub struct OldShapes {
+    /// The going over the group for the second time.
+    pub group: usize,
+    pub group_bytes: [u8; 40],
+    /// Where in it the shape at `rcx` is deleted by its own first function,
+    /// `mov rax,[rcx]`, `mov edx,1`, `call [rax]`.
+    pub delete_at: usize,
+    /// In the taking out, whether a shape is in the world at all,
+    /// `cmp byte ptr [rcx+..],0`.
+    pub in_world: usize,
+    pub in_world_bytes: [u8; 4],
+}
+
+impl OldShapes {
+    /// How many bytes the deleting takes.
+    pub const DELETE_LEN: usize = 10;
 }
 
 /// Once a frame the game goes over its traffic. It sets each car within 50 m
@@ -789,6 +837,8 @@ pub const V0_10_1: Build = Build {
     physics_steps: None,
     frame_moment: None,
     traffic_ground: None,
+    old_memory: None,
+    old_shapes: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1683,6 +1733,81 @@ pub const V0_10_2: Build = Build {
             thunk: 0xF_2BA8,
         },
     }),
+    old_memory: Some(OldMemory {
+        frame: CallSpot {
+            run: 0x1EA_1290,
+            bytes: &[
+                0x49, 0x8B, 0xD6, // mov rdx,r14
+                0x48, 0x8B, 0xCF, // mov rcx,rdi
+                0xE8, 0xC0, 0xB3, 0x2C, 0xFE, // call
+            ],
+            call_at: 6,
+            thunk: 0x16_C65B,
+        },
+        all: CallSpot {
+            run: 0x1EA_403F,
+            bytes: &[
+                0x48, 0x8B, 0xCB, // mov rcx,rbx
+                0x48, 0x81, 0xC2, 0x68, 0xD4, 0x00, 0x00, // add rdx,0D468h
+                0x48, 0x03, 0xD3, // add rdx,rbx
+                0xE8, 0x0A, 0x86, 0x2C, 0xFE, // call
+            ],
+            call_at: 13,
+            thunk: 0x16_C65B,
+        },
+        give_back: CallSpot {
+            run: 0x1EA_3D80,
+            bytes: &[
+                0x48, 0x8B, 0x33, // mov rsi,[rbx]
+                0x4C, 0x89, 0x23, // mov [rbx],r12
+                0x48, 0x85, 0xF6, // test rsi,rsi
+                0x74, 0x15, // je
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0xE8, 0x52, 0x22, 0x1D, 0xFE, // call
+            ],
+            call_at: 14,
+            thunk: 0x7_5FE5,
+        },
+        free: CallSpot {
+            run: 0x1EA_3D93,
+            bytes: &[
+                0xBA, 0x38, 0x00, 0x00, 0x00, // mov edx,38h
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0xE8, 0xC1, 0x0B, 0x2B, 0xFE, // call
+            ],
+            call_at: 8,
+            thunk: 0x15_4961,
+        },
+        give_back_thunk_bytes: [0xE9, 0x16, 0x70, 0xFF, 0x01],
+        given_back: 0x206_D000,
+        given_back_bytes: [
+            0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xEC,
+            0x20, 0x48,
+        ],
+        size: 0x206_D025,
+        size_bytes: [0x48, 0x8B, 0x7B, 0x28],
+    }),
+    old_shapes: Some(OldShapes {
+        group: 0x12A_E26B,
+        group_bytes: [
+            0x48, 0x8B, 0x7E, 0x18, // mov rdi,[rsi+18h]
+            0x48, 0x8B, 0x5E, 0x10, // mov rbx,[rsi+10h]
+            0x48, 0x3B, 0xDF, // cmp rbx,rdi
+            0x74, 0x1B, // je
+            0x48, 0x8B, 0x0B, // mov rcx,[rbx]
+            0x48, 0x85, 0xC9, // test rcx,rcx
+            0x74, 0x0A, // je
+            0x48, 0x8B, 0x01, // mov rax,[rcx]
+            0xBA, 0x01, 0x00, 0x00, 0x00, // mov edx,1
+            0xFF, 0x10, // call [rax]
+            0x48, 0x83, 0xC3, 0x08, // add rbx,8
+            0x48, 0x3B, 0xDF, // cmp rbx,rdi
+            0x75, 0xE5, // jne
+        ],
+        delete_at: 21,
+        in_world: 0x280_8486,
+        in_world_bytes: [0x80, 0x79, 0x40, 0x00],
+    }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
             run: 0x20E_CC04,
@@ -2101,6 +2226,14 @@ pub mod layout {
     /// In the world the traffic drives in, the answers about the ground below
     /// its cars, found by a car's number, a `u64`.
     pub const TRAFFIC_ANSWERS: usize = 0x1FA0;
+
+    /// In the game's note of a texture or a buffer, how many bytes of the
+    /// card's it takes, a `u64`.
+    pub const CARD_MEMORY_SIZE: usize = 0x28;
+
+    /// In a group of solid shapes, whether it is in the physics' world, a
+    /// byte.
+    pub const SHAPE_IN_WORLD: usize = 0x40;
 
     /// In the streaming object, the pointer to the card, the game's copy of
     /// the list of entries, and the numbers of textures and buffers. Those
@@ -2796,6 +2929,46 @@ mod tests {
             let list = displacement(ground.answer.bytes, 10);
             assert_eq!(list, layout::TRAFFIC_ANSWERS);
             assert_eq!(displacement(ground.look.bytes, 12), list + 0x30);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_old_memory_s_giving_back_belong_together() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.old_memory.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for old in places {
+            for spot in [&old.frame, &old.all, &old.give_back, &old.free] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            assert_eq!(old.frame.thunk, old.all.thunk);
+            // the freeing comes right behind the giving back, of the same note
+            assert_eq!(old.free.run, old.give_back.run + old.give_back.bytes.len());
+            assert_eq!(old.give_back_thunk_bytes[0], 0xE9);
+            let given = old.give_back.thunk + 5 + displacement(&old.give_back_thunk_bytes, 1);
+            assert_eq!(given, old.given_back);
+            assert_eq!(usize::from(old.size_bytes[3]), layout::CARD_MEMORY_SIZE);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_old_shapes_deleting_name_what_is_replaced() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.old_shapes.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for old in places {
+            let own = &old.group_bytes[old.delete_at..old.delete_at + OldShapes::DELETE_LEN];
+            assert_eq!(own, [0x48, 0x8B, 0x01, 0xBA, 1, 0, 0, 0, 0xFF, 0x10]);
+            // both ways past it land right behind it, and the way back at the next shape
+            let behind = old.delete_at + OldShapes::DELETE_LEN;
+            assert_eq!(old.delete_at + usize::from(old.group_bytes[20]), behind);
+            let end = old.group_bytes.len();
+            assert_eq!(end - usize::from(256 - u16::from(old.group_bytes[39])), 13);
+            assert_eq!(usize::from(old.in_world_bytes[2]), layout::SHAPE_IN_WORLD);
         }
     }
 
