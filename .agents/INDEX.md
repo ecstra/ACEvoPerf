@@ -33,7 +33,7 @@ rather than this one.
 ## The trackers
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 2 open
-- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 33 closed, 4 draft
+- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 33 closed, 5 draft
 - [todos/INDEX.md](todos/INDEX.md), the work tracker: 8 done, 17 open
 - [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 24 open (23 bug, 1 nit), 9 fixed
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 9 standing

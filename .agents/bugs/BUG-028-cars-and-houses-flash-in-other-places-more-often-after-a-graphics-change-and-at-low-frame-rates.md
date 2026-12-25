@@ -35,7 +35,11 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 - **It comes from long frames of the game's own thread.** In the recorded drives a frame that takes 30 to 55 ms of the processor's time, where 15 is usual, still shows the moment it began with, and the next one leaps ahead by all of it, up to 57 ms shown in a picture that stood 25, `logs/tools/snaps1.py`. Steps of over 8 ms off the screen's time come 15 times a minute as the game does it and 12 with BUILD-035, `snaps3.py`. So BUILD-035 halves the small ones and hardly touches these, which is why he saw no difference.
 - **They fall at the same places in every drive.** 221 long frames in three sessions lie in 39 places of 45 m, and at least 16 of those were met again and again, `snaps2.py`. At 3471, 4864 it was 13 times in all three sessions, by up to 45 ms, and at 3598, 4845, where clip 4 has its shift, 8 times. Some also come a second apart. Neither the writes of houses, roads and plants nor the game's log goes with them. What the thread does then is not known.
 - **Catching up gently is no way out.** Tried on two recorded drives, a clock that closes the gap over some frames takes the leaps ahead over 8 ms from 6.1 to 2.0 a minute, and the pictures that stand back go from 5.7 to 11.2. So the long frames themselves have to go.
-- **Clips 2 and 3 show no car that jumps**, as far as seen by eye in the close ones and the far one at the end of clip 3. Clip 1 was only measured at its end and not looked at.
+- 2026-12-25, 14:08, the owner on clips 2 and 3. "it is 100% there. Not my car, npc cars", and "in clip 3, it was the ambulance", which is the fire truck at the side street.
+- **The truck of clip 3 jumps with everything beside the road.** Points on it, on the kerb behind it and on the plants were followed from picture to picture, `logs/tools/npc3.py`. At 4.20 s all three go 4 to 5 pixels to the right in one picture where they had gone 2 to 3 to the left, and 6 to 11 back to the left in the next. The scenery far ahead and the player's own car stay as they were. So for one picture the camera and the player's car stand about 1 m behind where they should, by the way still things pass, and the car one looks at seems to jump back and forth. The truck itself drives evenly.
+- **The physics stands still for some 15 ms, two to three times a minute, often twice within two seconds.** The car a frame takes is as old as usual to within 2 ms in 98 of 100 frames. In three drives of 4.9, 7.8 and 5.9 minutes it is 6 to 18 ms older in 2.2, 2.8 and 2.5 frames a minute, `logs/tools/stale1.py`. The world then goes on by 3 ms in a picture that stands 15, and by 27 to 33 in the next. That is what clip 3 shows. BUILD-035 moves a car by one step of 3 ms at most, so it hardly touched them, and its log line counts such frames as those where the physics was behind.
+- **A car moved on by its own speed stands right.** Over 13,335 recorded steps at 155 km/h in the middle, 15 ms on it is 0.1 cm off where the physics had it then, and 0.3 in 99 of 100. Left where it was it is 65 cm off, `logs/tools/stale2.py`.
+- Clip 2 has a red car in front and one that comes towards the player, and nothing was found in it so far. Clip 1 was only measured at its end.
 
 ## Cause
 
@@ -97,4 +101,5 @@ BUILD-034 is that build.
 | 9 | A screen recording of a car that jumps, since no measured jump is left that fits what the owner sees | | agent | pending |
 | 10 | The same road with vertical sync off and on, to see whether the snapping is a torn picture | | agent | pending |
 | 11 | What the game's thread does in the long frames at the same places | | agent | pending |
+| 12 | The world keeps moving while the physics stalls, BUILD-038 | | agent | pending |
 
