@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `tile-parts`, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 
@@ -148,6 +148,13 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - Since BUILD-039 two more kinds of threads are in `thread`. `holds the lock: <name>` is the one that holds the lock the game's or the physics' thread waits for, where that is one of Windows' critical sections, as the graphics driver uses them. It is found from the registers the waiting thread kept, and looked at right after it. Other locks, such as a mutex of the C++ library, are not followed.
 - And once a frame has gone on for 4 ms longer than usual, every thread with ` Worker ` in its name is looked at too, under that name. Those do the game's jobs. The game's threads are gone through for them every 10 s, never while one of the two is looked at. A second line of the summary counts both kinds. The build of `logs/diag-9c2b813` took up to 17 GB of memory for this, so the frame rate of `logs/cleaned-1-20261225` is not to be trusted from 15:33 on where the game's working set falls in `acevo_diag.csv`.
 - `logs/tools/stall_names.py <session>` adds the looks up by the functions of the exe, those in long frames against those in usual ones. `stall_who.py` says who held a lock and what the workers were at, `stall_one.py` prints the looks of one moment, `stall_waits.py` who waited for jobs, `stall_tiles.py` the frames held in the driver, and `stall_kinds.py` sorts the frames by what held them. `dllname.py` names a place in one of Windows' own DLLs.
+
+## The file of the placed textures
+
+- For BUILD-040, where a loading thread holds the graphics driver up as it places the tiles of a texture. `acevo_placings.csv` has a row for each texture, written as its last tile is placed.
+- `end_counter` is the performance counter then. `tiles`, `stretches` and `regions` say how large the call was, the last two being the entries of its two lists. `took_ms` is all of its parts together and `longest_ms` the longest one. `parts` has each part as its tiles and its time in milliseconds, in their order. The time holds any wait for the driver's lock too.
+- A launch that goes without `tile-parts` has no rows, since the mod then does not stand at that call.
+- `logs/tools/placings.py <session> [from to]` sums them up by their size and lists the slowest.
 
 ## exceptions.log
 

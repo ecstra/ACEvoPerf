@@ -63,8 +63,8 @@ While driving in free roam a frame waits for up to 50 ms, two or three times a m
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The spec and the owner's ack | | agent | done |
-| 2 | The parts and their rule, tests first | | agent | pending |
-| 3 | The rows of the development build | | agent | pending |
+| 2 | The parts and their rule, tests first | | agent | done |
+| 3 | The rows of the development build | | agent | done |
 | 4 | The docs and the gates green | | agent | pending |
 | 5 | The owner's drive | | agent | pending |
 
