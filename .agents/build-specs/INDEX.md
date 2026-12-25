@@ -16,6 +16,7 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
+- [BUILD-033](BUILD-033-textures-load-while-a-few-other-loads-are-open.md), the game loads no texture for a whole second where any other loading job is open, which holds up more than half of the blurry pixels that have their room, and a few open jobs no longer do that
 
 ## Closed
 

@@ -67,6 +67,7 @@ The textures' pool is one piece of 1,224 MB on the reference laptop while 845 MB
 ## Changes
 
 - 2026-12-25, 08:47. The owner asked whether this is the best way, and the answer from the measurements is no, not now. It works in the small program. It makes no frame faster, and on the reference laptop it would sharpen about 0.7 of 100 pixels for the risk named under Decisions. The numbers are in TODO-023. The advice to him is to set this aside, let the single pool grow on cards from 8 GB on with room left for a second renderer, and go on with his list. The spec stays a draft until he decides.
+- **Set aside on the owner's word at 08:50.** "Yeah sure, Lets keep it asside for now and continue with the others then. Keep the box for last. perhaps we find something on the way". No mod code was written for it.
 
 ## Steps
 
