@@ -63,6 +63,6 @@ All of it is in development builds alone and changes nothing the game does.
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | The recorder and its rule, tests first | | agent | done |
 | 3 | The tool that names the functions | | agent | done |
-| 4 | The docs and the gates green | | agent | pending |
+| 4 | The docs and the gates green | | agent | done |
 | 5 | The owner's drive | | agent | pending |
 

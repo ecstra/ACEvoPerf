@@ -64,6 +64,6 @@ Two to three times a minute the physics stands still for some 15 ms, often twice
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | The game's mark for a pause | | agent | done |
 | 3 | The rule, tests first | | agent | done |
-| 4 | The docs and the gates green | | agent | pending |
+| 4 | The docs and the gates green | | agent | done |
 | 5 | The owner's drive | | agent | pending |
 
