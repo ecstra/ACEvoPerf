@@ -1,7 +1,8 @@
 //! One pass of a replay, twice from its start to its end without a jump. The
-//! first time the speed is noted. The second time a picture is kept every
-//! two seconds, which costs time and so stays out of the first. Two versions
-//! of the mod that play the same replay this way go through the same.
+//! first time the speed is noted. The second time pictures are kept, ten a
+//! second but for the start, to see what pops up in one frame. That costs
+//! time and so stays out of the first. Two versions of the mod that play the
+//! same replay this way go through the same.
 
 use std::time::{Duration, Instant};
 
@@ -9,8 +10,11 @@ use acevo_hook::replays::{Playing, Wish};
 
 use crate::loads::Quiet;
 
-/// Milliseconds of the replay between two pictures.
-const BETWEEN_PICTURES: u32 = 2_000;
+/// Milliseconds of the replay between two pictures at its start, where the
+/// drive sets off, and from this moment on, a whole number of the first.
+const AT_THE_START: u32 = 2_000;
+const BETWEEN_PICTURES: u32 = 100;
+const START: u32 = 20_000;
 
 /// The replay goes in steps of this many seconds a frame for this many
 /// frames before each picture, so the picture shows the same moment in every
@@ -213,7 +217,7 @@ fn load(
     let stage = Stage::Playing {
         run,
         set_to,
-        next: BETWEEN_PICTURES,
+        next: AT_THE_START,
     };
     (Some(stage), answer)
 }
@@ -254,12 +258,17 @@ fn play(
         picture: shows_it.then_some(next),
         news: None,
     };
-    let next = if shows_it {
-        next.saturating_add(BETWEEN_PICTURES)
-    } else {
-        next
-    };
+    let next = if shows_it { after(next) } else { next };
     (Some(Stage::Playing { run, set_to, next }), answer)
+}
+
+/// The millisecond of the picture that comes after this one.
+fn after(picture: u32) -> u32 {
+    picture.saturating_add(if picture < START {
+        AT_THE_START
+    } else {
+        BETWEEN_PICTURES
+    })
 }
 
 /// What a frame of so many seconds asks for as it goes on from `at`, the
@@ -622,6 +631,23 @@ mod tests {
             game.whole_pass();
             let numbers: Vec<u32> = game.pictures.iter().map(|&(number, _)| number).collect();
             assert_eq!(numbers, [2_000, 4_000, 6_000, 8_000], "at {fps} a second");
+            for &(number, at) in &game.pictures {
+                let wanted = f64::from(number) / 1000.0;
+                assert!((at - wanted).abs() < 1e-5, "{at} at {fps} a second");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_replay_has_ten_pictures_a_second_after_its_first_twenty() {
+        for fps in [38.0, 60.0, 143.0] {
+            let mut game = at_fps(fps);
+            game.length = 46.0;
+            game.whole_pass();
+            let numbers: Vec<u32> = game.pictures.iter().map(|&(number, _)| number).collect();
+            let mut expected: Vec<u32> = (1..10).map(|each| each * 2_000).collect();
+            expected.extend((200..=455).map(|each| each * 100));
+            assert_eq!(numbers, expected, "at {fps} a second");
             for &(number, at) in &game.pictures {
                 let wanted = f64::from(number) / 1000.0;
                 assert!((at - wanted).abs() < 1e-5, "{at} at {fps} a second");
