@@ -18,6 +18,8 @@ pub mod memory;
 pub mod menu_pictures;
 pub mod places;
 pub mod places_recorder;
+pub mod placings;
+pub mod placings_recorder;
 pub mod pools;
 pub mod sampler;
 pub mod session;

@@ -27,6 +27,7 @@ acevo-testbench = { path = "crates/acevo-testbench" }
 acevo-texture-entries = { path = "crates/acevo-texture-entries" }
 acevo-texture-loads = { path = "crates/acevo-texture-loads" }
 acevo-texture-order = { path = "crates/acevo-texture-order" }
+acevo-tile-parts = { path = "crates/acevo-tile-parts" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 acevo-traffic-ground = { path = "crates/acevo-traffic-ground" }
 thiserror = "2.0.21"

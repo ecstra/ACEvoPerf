@@ -1,0 +1,14 @@
+[package]
+name = "acevo-tile-parts"
+description = "Has the game's loading threads hand a texture's tiles to the driver in small parts, so a frame gets its turn in between"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true
