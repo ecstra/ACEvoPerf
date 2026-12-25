@@ -48,11 +48,24 @@ pub struct Watched {
     block: usize,
 }
 
+/// The largest stack that is looked at, in bytes. The game's are 1 MB. A
+/// thread that changes from one fiber to another has the one's lowest address
+/// beside the other's highest for a moment, which can lie gigabytes apart.
+const LARGEST: usize = 64 * 1_024 * 1_024;
+
 /// The lowest and the highest address of a stack.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Bounds {
     low: usize,
     high: usize,
+}
+
+impl Bounds {
+    /// The two, where they can be those of one stack.
+    fn new(low: usize, high: usize) -> Option<Bounds> {
+        let size = high.checked_sub(low)?;
+        (size > 0 && size <= LARGEST).then_some(Bounds { low, high })
+    }
 }
 
 // SAFETY: a handle is a number that any thread may use, and the block's address is only handed to Windows to read.
@@ -199,7 +212,8 @@ pub fn thread(id: u32) -> Option<Watched> {
         )
     };
     watched.block = basics.block;
-    (status >= 0 && watched.stack().is_some()).then_some(watched)
+    // its stack is read at each look, since it may be changing it right now
+    (status >= 0 && watched.block != 0).then_some(watched)
 }
 
 impl Watched {
@@ -215,8 +229,7 @@ impl Watched {
     /// fiber's.
     fn stack(&self) -> Option<Bounds> {
         let at = |place| self.block.checked_add(place).and_then(read_pointer);
-        let (low, high) = (at(BLOCK_STACK_LOW)?, at(BLOCK_STACK_HIGH)?);
-        (low < high).then_some(Bounds { low, high })
+        Bounds::new(at(BLOCK_STACK_LOW)?, at(BLOCK_STACK_HIGH)?)
     }
 
     /// Puts the address the thread is at into `calls`, and behind it those
@@ -438,6 +451,24 @@ mod tests {
         // nobody holds it any more
         assert_eq!(holder(u64::try_from(lock.0.get().addr()).unwrap()), None);
         assert_eq!(holder(0), None);
+    }
+
+    #[test]
+    fn two_addresses_of_different_stacks_are_not_taken_for_one() {
+        let low = 0x1D0_0000_0000;
+        let mb = 1_024 * 1_024;
+        for (high, one) in [
+            (low + mb, true),
+            (low + 64 * mb, true),
+            // what the drive of 2026-12-25 had, for which 11 GB were taken
+            (low + 64 * mb + 1, false),
+            (low + 5_694 * mb, false),
+            (low, false),
+            (low - mb, false),
+        ] {
+            let bounds = one.then_some(Bounds { low, high });
+            assert_eq!(Bounds::new(low, high), bounds, "{high:#X}");
+        }
     }
 
     #[test]

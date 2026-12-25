@@ -209,18 +209,20 @@ struct Beside {
 }
 
 impl Beside {
-    /// Goes through the game's threads for its workers, now and then.
-    fn go_through(&mut self) {
+    /// Goes through the game's threads for its workers, now and then, and
+    /// says whether it did.
+    fn go_through(&mut self) -> bool {
         if self
             .gone_through
             .is_some_and(|last| last.elapsed() < WORKERS_EVERY)
         {
-            return;
+            return false;
         }
         // a number may be another thread's by now
         self.known.clear();
         self.workers = threads_named(WORKER).into_iter().map(|own| own.0).collect();
         self.gone_through = Some(Instant::now());
+        true
     }
 
     /// Looks at the thread `id` now and says how long it stood still.
@@ -342,9 +344,11 @@ fn follow(file: &mut BufWriter<File>) -> io::Result<()> {
                 *counted = counted.saturating_add(1);
             }
         }
-        // it takes a few milliseconds, so never while something may be late
-        if !looked {
-            beside.go_through();
+        // it takes up to a tenth of a second, so never while something may be late, and the beats that went by meanwhile are no single long one
+        if !looked && beside.go_through() {
+            for followed in &mut threads {
+                followed.last = 0;
+            }
         }
     }
 }
