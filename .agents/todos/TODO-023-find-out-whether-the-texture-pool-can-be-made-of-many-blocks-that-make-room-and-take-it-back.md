@@ -52,6 +52,18 @@ What was read and measured on 2026-12-25.
 - **The old renderer can go sooner than three frames.** Where the game makes a new pool it waits for the card and empties its queue of memory to free right after the new renderer is built, `0x1EF376A`, before the first frame. The mod could have it do the same at every graphics change. BUG-006 came from doing so before the new renderer was built.
 - **Memory that is moved away keeps what it holds.** `Evict` and `MakeResident` work on whole blocks. So for the build of the new renderer a few blocks could make room and come back after it with every texture in them, with nothing loaded again.
 - Loads can start while the new renderer is built, since the sizing waits for loads a second time, `0x1EF375A`. They must get places in blocks that stayed.
+- **Three graphics changes in the small program**, once for each way, with 2,000 MB for models and the rest, a renderer of 700 MB and a pool of 2,048 MB, on a budget of 5,050 to 5,160 MB. A round reads 16 MB from each part, about as a frame touches them all.
+
+| Way | Most in use at the change | A round before | A round after 1, 2 and 3 changes | The change takes longer by |
+|---|---|---|---|---|
+| One heap, as the game does it | 5,475 MB | 5.3 ms | 5.4, 7.9 and 7.2 ms, a part of the new renderer off the card | nothing |
+| One heap, moved away and brought back | 3,427 MB | 5.4 ms | 5.3, 5.4 and 5.5 ms | 190 to 330 ms |
+| Blocks of 64 MB, 15 or 16 moved away | 4,515 MB | 5.4 ms | 5.3, 5.4 and 5.4 ms | about 40 ms |
+
+- Every block held what it held before. With a pool of 1,728 MB no way slowed down, since the 5,155 MB of the change still fit the card, and moving away cost nothing there. Windows moves only what it needs the room for.
+- **Another program that takes 1,900 MB** slowed all ways alike while it ran, with the pool off the card in part. After it the one heap came back at once and everything stood still for 110 and 124 ms. The blocks came back bit by bit, over more than 5 s, with no stop over 25 ms. Each was run once.
+- **How well the places work**, played on paper with the loads of two drives in a box 81 to 100 percent full, `logs/tools/box_places.py`. A load of up to 16 tiles needs 1.0 to 1.4 runs in 1.0 blocks, one of 65 to 256 tiles 19 to 25 runs in 1.9 blocks.
+- So the box of blocks is worth building, BUILD-032.
 
 It comes after the room that is wasted inside the pool, BUILD-029 with about 190 MB and BUG-022 with 280 MB. Both make textures sharper with no more memory in use and no risk of this kind. What is still blurry then says how much a larger pool is worth.
 
