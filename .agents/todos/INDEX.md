@@ -51,6 +51,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-011](TODO-011-check-what-nvidia-s-game-filters-and-reflex-boost-cost.md), the filter DLL runs in nearly every logged session and the owner plays on Reflex On with Boost, and either may slow the game or heat the laptop
 - [TODO-013](TODO-013-a-bench-that-plays-the-same-run-with-and-without-the-mod.md), one recorded run played with the old and the new build, so speed and picture are compared at the same places and a flash or a wrong material is caught before a player sees it
 - [TODO-022](TODO-022-measure-what-the-test-version-s-recorders-cost-in-frame-rate.md), every drive so far was recorded with the development build, and nobody knows how many frames its recorders take from it
+- [TODO-026](TODO-026-the-recorder-of-the-game-s-threads-follows-calls-without-trusting-what-it-reads.md), the development build's look at the game's threads ended the game once and is off unless asked for, until it walks a stack by reads that cannot fault
 
 ## Closed
 

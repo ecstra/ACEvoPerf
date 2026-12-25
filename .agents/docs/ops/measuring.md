@@ -142,6 +142,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 
 ## The file of the long frames
 
+- **Off unless asked for.** The look at the threads ended the game once as it was paused, TODO-026. A launch only does it where a file `acevo_look_at_threads.txt` lies in the development build's home folder, whatever is in it, and there is no `acevo_stalls.csv` otherwise.
 - For BUILD-037, where the game's threads are looked at to name what holds them up. `acevo_stalls.csv` has a line for each look at a thread in a frame that took over 8 ms longer than the middle of the last 31, and in a step of the physics that came over 5 ms late. One frame in 500 is kept whatever its length, to hold the long ones against.
 - `event` numbers the frame or step, `kind` says which it was, `start_counter` is the performance counter as it started, `length_ms` how long it took and `usual_ms` how long those before it did. `at_ms` is how far into it the look came. `thread` is `game` or `physics`, and `calls` where that thread was, the innermost call first, each as a file and a place in it.
 - The game's thread is looked at every 2 ms once a frame has gone on for 10, and the physics' once a step is 4 ms after the last. A look holds a thread for some 15 microseconds. It cost a busy one some 60 in a test of its own, with what it has to fetch anew, so a usual frame of 15 ms pays for two or three. The summary says how long they held a thread in the launch.
