@@ -27,13 +27,20 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 - 2026-12-25, 09:35, the owner. "Perhaps this snapping (all objects, npcs and cars included) might share a cause with clarity pop-in (houses pop in random detail when closer, easily seen in the replays screenshots). who knows." An object's data holds the number of its detail step beside its place, at `+132`, so one recording can show whether the two come in the same frame.
 - The frame rate came back to within 2 fps of what it was both times, so a low frame rate is not what is left after the change.
 
+- 2026-12-25, 09:50 to 09:57, the launch of BUILD-034, `logs/jumps-1-20261225/`, two drives on one road with DLSS to Quality and back between them. The owner on it. "First time it was subtle but happened near ringwerks when coming back (car) The second drive was noticeable worse. The road and the entir world kept shiting sublty every now and then, the cars jumped up and down at the start (the place where i changed my graphics)."
+
 ## Cause
 
-Not known. It gets worse with longer frames and stays after the renderer was built again. Three places fit that and none is proven.
+Two are found, both in what the game itself works out, and one part is open.
 
-- **The memory the places are handed over in is used again too early**, the first to look at.
-- Where the game keeps each moving thing's place of the frame before, which DLSS goes by. On 0.9.1 one frame claimed a camera movement it did not have and DLSS slid the picture along, `docs/history/what-the-c-mod-learned-on-0-9-1.md`. That fits textures that slide and no car that jumps.
-- How it works out a car's place between two steps of its physics.
+- **The world moves in whole steps of 3 ms.** The camera and with it the whole world stand where one of the physics' steps left them, and nothing is worked out for the time between two. The way from one frame to the next is a whole number of steps, to within 0.006 of one in the middle, over 17,364 frames. At 13 to 15 ms a frame most show 4 or 5 steps, 12 or 15 ms, and some 6 or 7. So the world is off by 2 ms on average (rms) and by more than 5 ms in 34 and 55 frames a minute, which at 150 km/h is 8 and more than 20 cm. `logs/tools/jumps9.py`.
+- **A traffic car stands at a wrong height for one frame as it comes nearer than 50 m.** Of 81 times one crossed 50 m, 7 were off by over 2 cm in the very frame that crossed it, and right again in the next, by 1.08 m at most. The two largest, 1.08 and 0.38 m, came 5 and 7 s into the second drive, where the owner saw cars jump. Off the 50 m no car was out by more than 6 cm. None changed its detail step in that frame. `logs/tools/jumps10.py`.
+- **Open is what a graphics change does.** Both were there before it. The second drive had more frames off by over 5 ms, most of them in three stretches of ten seconds, and one drive each way proves nothing. The game's log names Reflex's mode twice at startup and never after a graphics change, in seven sessions, which may only mean that it did not change. The matrices of the last frame's camera that DLSS goes by are not recorded. On 0.9.1 one frame claimed a camera movement it did not have and DLSS slid the picture along, `docs/history/what-the-c-mod-learned-on-0-9-1.md`.
+
+Ruled out in the same launch.
+
+- **Memory used again too early.** Nothing was written after any of 25,256 frames.
+- **A change of detail as the reason a car jumps.** Houses are not looked at yet.
 
 ## How a place gets to the card
 
@@ -43,7 +50,8 @@ Read on 2026-12-25 from the 0.10.2 exe and a captured frame. Nothing of it was w
 - A shader takes such a thing's data from a constant buffer of 192 bytes, its place now, its place in the last frame at `+64`, some marks at `+128`, its detail step at `+132` and its bounds at `+160`. In the captured frame of the Nürburgring 2,640 draws took it from one buffer, `immediateUploadChunk0`, 256 bytes apart.
 - There are two such buffers, at `+0x148` of the streaming object, with a count of frames behind the pointer at `+0x158` that picks one of the two. Whoever needs room takes it with `0x1E9FA30`, which adds to the buffer's own mark at `+0x10`, and writes straight into it. The card reads it from there.
 - The start of a frame, `0x1F1C0D0`, waits until the card is done with the frame before the last. Then `0x1EA0F10` moves the count on and sets the mark of that buffer back to none. The end of the frame notes what to wait for at `0x1F1CE0F`. Two buffers and a wait for two frames fit each other, so **what is written between a frame's start and its end is safe**.
-- **What is written after a frame's end is not.** It goes into that frame's buffer and is drawn by the next frame. The buffer is emptied one frame later, after a wait for the frame before, while the card may still draw the one that uses it. The next frame then writes other objects' places over it. That would show things in other places for one frame, and more the longer the card is behind. Whether anything is written then is not known.
+- **What is written after a frame's end is not.** It goes into that frame's buffer and is drawn by the next frame. The buffer is emptied one frame later, after a wait for the frame before, while the card may still draw the one that uses it. The next frame then writes other objects' places over it. That would show things in other places for one frame, and more the longer the card is behind. The launch of 2026-12-25 found nothing written then.
+- The places are held from the camera of the same frame, and so is a thing's last place. A thing's place a frame ago less its last place now is the camera's own step, the same for all of them.
 - The first start of a frame after the streaming object was made skips the move, `0x1EA1025`. A graphics change moves the count on twice, `0x1EA3F20`, which leaves it as it was. So nothing read so far says why a graphics change makes it worse.
 
 ## How to find it
@@ -63,5 +71,8 @@ BUILD-034 is that build.
 | 1 | Pictures of the replay before a graphics change and after it in one launch, held against each other, to see whether it shows there and what moves | | agent | skipped |
 | 2 | The buffers of the last frame's places, read from the game's code around the making of a renderer | | agent | done |
 | 3 | A fix spec for the owner's ack | | agent | pending |
-| 4 | A development build that writes down what is written after a frame's end and every moving object's place, and one launch with a graphics change in it | | agent | pending |
+| 4 | A development build that writes down what is written after a frame's end and every moving object's place, and one launch with a graphics change in it | | agent | done |
+| 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | pending |
+| 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | pending |
+| 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 

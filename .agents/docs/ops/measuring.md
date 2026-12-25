@@ -131,6 +131,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `acevo_places.csv` has the odd things, 64 a frame at most. `strange` is one whose last place, as the game gives it, was within 2 cm of nothing in the last frame. `jerked` is one that moved by 0.1 m more or less up or down than in the frame before, or 1 m to the side. `mesh` tells one mesh and detail step from another, `wide`, `high` and `long` are its box. Then come its place, its last place and how far it had moved in the frame before, in metres with the height second.
 - `acevo_instances.csv` has a line for each write of instances, for houses, roads and plants, with where the first of them lies on the card and stands in the world.
 - A stop of the game moves everything farther in one frame, so a jerk counts where others beside it did not jerk.
+- **The places are held from the camera**, which the recorder does not know yet. So nearly every moving thing counts as `strange`, and neither word says that something jumped. Until that is put right the file is read as a list of all moving things, 64 a frame at most. A thing's place a frame ago less its last place now is the camera's own step, `logs/tools/jumps3.py`.
 
 ## exceptions.log
 

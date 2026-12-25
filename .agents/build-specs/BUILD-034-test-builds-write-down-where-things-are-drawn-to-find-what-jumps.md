@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -53,6 +54,11 @@ All of it is in development builds alone and changes nothing the game does.
 - `brain gates` green.
 - One launch by the owner, the same road before a graphics change and after it.
 
+## Changes
+
+- 2026-12-25, 09:50 to 09:57, the launch, `logs/jumps-1-20261225/`. It answered the question, with two causes in BUG-028. Every list read, and 25,256 frames were followed with none missed.
+- **What counts as odd is wrong as built.** The lists hold places from the camera, which was taken for the world. So nearly every moving thing is `strange` and `jerked` finds next to nothing. It served all the same, since every moving thing got its line that way, and `logs/tools/jumps3.py` works out the camera's step of each frame from them. The rule has to take the camera's step off before the recorder is used again.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -61,5 +67,5 @@ All of it is in development builds alone and changes nothing the game does.
 | 2 | The places in the game with their bytes, and the hooks, tests first | | agent | done |
 | 3 | What counts as odd and the files, tests first | | agent | done |
 | 4 | The docs and the gates green | | agent | done |
-| 5 | The owner's launch | | agent | pending |
+| 5 | The owner's launch | | agent | done |
 
