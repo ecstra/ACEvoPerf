@@ -1,6 +1,8 @@
 //! Which draws the check takes, how much room it has, and what it says about
 //! a frame, as `check.hlsl` reads and writes them.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use acevo_sys::d3d12::DXGI_FORMAT_R16_UINT;
 
 use crate::pass_draws::Draw;
@@ -19,11 +21,12 @@ const FEWEST_TRIANGLES: u32 = 64;
 /// The ground, whose corners the game's shader lifts to their height itself.
 const GROUND_TRIANGLES: u32 = 8_192;
 
-/// The bytes of one command, of the totals, and of each draw's counts behind
-/// them.
+/// The bytes of one command, of the totals, of each draw's counts behind
+/// them, and of what each draw asked for behind those.
 pub(super) const COMMAND_BYTES: u32 = 32;
 pub(super) const TOTALS_BYTES: u32 = 32;
 pub(super) const COUNT_BYTES: u32 = 8;
+const ASKED_BYTES: u32 = 4;
 
 /// The threads of a group that makes levels, on each side.
 const LEVEL_GROUP: u32 = 8;
@@ -32,24 +35,24 @@ const LEVEL_GROUP: u32 = 8;
 #[derive(Clone, Copy, Debug)]
 pub struct Room {
     pub draws: u32,
-    /// The commands of each draw.
+    /// The commands of all draws.
     pub commands: u32,
     /// The words of the list of corners, with two corners each.
     pub words: u32,
 }
 
 impl Room {
-    /// What the mod ships with, 25 MB. The most measured in five frames is
-    /// 745 draws, 563 commands and 1.2 million words.
+    /// What the mod ships with, 16 MB. The most measured in four frames is
+    /// 1,228 draws, 5,522 commands, which take 75,000 with what is set aside
+    /// for each draw, and 1.2 million words.
     pub const SHIPPED: Room = Room {
-        draws: 800,
-        commands: 640,
+        draws: 2_048,
+        commands: 256 << 10,
         words: 2 << 20,
     };
 
-    /// The bytes of the commands of all draws.
     pub(super) fn command_bytes(self) -> u64 {
-        u64::from(self.draws) * u64::from(self.commands) * u64::from(COMMAND_BYTES)
+        u64::from(self.commands) * u64::from(COMMAND_BYTES)
     }
 
     pub(super) fn corner_bytes(self) -> u64 {
@@ -57,8 +60,20 @@ impl Room {
     }
 
     pub(super) fn count_bytes(self) -> u64 {
-        u64::from(TOTALS_BYTES) + u64::from(self.draws) * u64::from(COUNT_BYTES)
+        count_bytes(self.draws)
     }
+}
+
+/// The bytes of the totals and of all that is counted of so many draws.
+pub(super) fn count_bytes(draws: u32) -> u64 {
+    u64::from(TOTALS_BYTES) + u64::from(draws) * u64::from(COUNT_BYTES + ASKED_BYTES)
+}
+
+/// The commands each of these draws asked for, out of what was counted.
+pub(super) fn asked(counted: &[u32], draws: u32) -> &[u32] {
+    let first = (TOTALS_BYTES + draws * COUNT_BYTES) / 4;
+    let own = first as usize..(first + draws) as usize;
+    counted.get(own).unwrap_or_default()
 }
 
 /// Whether the check looks at a draw's triangles.
@@ -90,21 +105,60 @@ pub(super) struct Entry {
 
 const _: () = assert!(size_of::<Entry>() == 48);
 
-/// The entry of the draw with this number, or none where there is no room.
-pub(super) fn entry(draw: &Draw, number: u32, room: Room) -> Option<Entry> {
-    if number >= room.draws {
-        return None;
-    }
+/// Where a draw has its counts and its commands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Place {
+    pub(crate) number: u32,
+    pub(crate) first: u32,
+    pub(crate) commands: u32,
+}
+
+/// The entry of a draw the check takes, or none where its command lies too
+/// far for it.
+pub(super) fn entry(draw: &Draw, place: Place) -> Option<Entry> {
     Some(Entry {
         vertices: draw.model.at,
         indices: draw.indices.at,
         list: draw.things.at,
         command: u32::try_from(draw.at).ok()?,
         stride: draw.model.stride,
-        first_command: number.checked_mul(room.commands)?,
-        most_commands: room.commands,
+        first_command: place.first,
+        most_commands: place.commands,
         unused: [0; 2],
     })
+}
+
+/// Gives out the room of one frame, on several threads at once.
+#[derive(Debug, Default)]
+pub(super) struct Shares {
+    /// How many draws and commands were asked for, which goes on past the
+    /// room there is.
+    draws: AtomicU32,
+    commands: AtomicU32,
+}
+
+impl Shares {
+    /// A place with so many commands, or none where the room is out.
+    pub(super) fn take(&self, commands: u32, room: Room) -> Option<Place> {
+        let first = self.commands.fetch_add(commands, Ordering::Relaxed);
+        let fits = first
+            .checked_add(commands)
+            .is_some_and(|end| end <= room.commands);
+        if !fits {
+            return None;
+        }
+        let number = self.draws.fetch_add(1, Ordering::Relaxed);
+        (number < room.draws).then_some(Place {
+            number,
+            first,
+            commands,
+        })
+    }
+
+    /// How many draws have a place.
+    pub(super) fn draws(&self, room: Room) -> u32 {
+        self.draws.load(Ordering::Acquire).min(room.draws)
+    }
 }
 
 /// The levels made of a picture's depth, each half as wide and high as the
@@ -266,8 +320,16 @@ mod tests {
         words: 50,
     };
 
+    fn place(number: u32, first: u32, commands: u32) -> Place {
+        Place {
+            number,
+            first,
+            commands,
+        }
+    }
+
     #[test]
-    fn each_draw_has_its_own_share_of_the_commands_until_the_room_is_out() {
+    fn an_entry_says_where_the_draw_s_parts_lie() {
         let third = Entry {
             vertices: 0x2000,
             indices: 0x1000,
@@ -275,26 +337,54 @@ mod tests {
             command: 640,
             stride: 44,
             first_command: 200,
-            most_commands: 100,
+            most_commands: 70,
             unused: [0; 2],
         };
-        assert_eq!(entry(&TREE, 2, SMALL), Some(third));
-        assert_eq!(entry(&TREE, 3, SMALL), None);
+        assert_eq!(entry(&TREE, place(2, 200, 70)), Some(third));
         let far = Draw {
             at: 1 << 32,
             ..TREE
         };
-        assert_eq!(entry(&far, 0, SMALL), None);
+        assert_eq!(entry(&far, place(2, 200, 70)), None);
+    }
+
+    #[test]
+    fn each_draw_has_commands_of_its_own_until_the_room_is_out() {
+        let shares = Shares::default();
+        assert_eq!(shares.draws(SMALL), 0);
+        assert_eq!(shares.take(48, SMALL), Some(place(0, 0, 48)));
+        assert_eq!(shares.take(52, SMALL), Some(place(1, 48, 52)));
+        // the hundred are gone, for a small one too
+        assert_eq!(shares.take(1, SMALL), None);
+        assert_eq!(shares.draws(SMALL), 2);
+
+        let shares = Shares::default();
+        for number in 0..3 {
+            assert_eq!(shares.take(1, SMALL), Some(place(number, number, 1)));
+        }
+        // and three draws are all it has room for
+        assert_eq!(shares.take(1, SMALL), None);
+        assert_eq!(shares.draws(SMALL), 3);
     }
 
     #[test]
     fn the_room_in_bytes() {
-        assert_eq!(SMALL.command_bytes(), 9_600);
+        assert_eq!(SMALL.command_bytes(), 3_200);
         assert_eq!(SMALL.corner_bytes(), 200);
-        assert_eq!(SMALL.count_bytes(), 56);
+        assert_eq!(SMALL.count_bytes(), 68);
         let own = Room::SHIPPED;
         let all = own.command_bytes() + own.corner_bytes() + own.count_bytes();
-        assert!(all < 26_000_000, "{all} bytes");
+        assert!(all < 17_000_000, "{all} bytes");
+    }
+
+    #[test]
+    fn what_each_draw_asked_for_stands_behind_the_counts() {
+        // the totals, two counts for each of three draws, then the three
+        let counted: Vec<u32> = (0..17).collect();
+        assert_eq!(asked(&counted, 3), [14, 15, 16]);
+        assert_eq!(asked(&counted, 2), [12, 13]);
+        assert_eq!(asked(&counted, 0), []);
+        assert_eq!(asked(&counted, 4), []);
     }
 
     #[test]

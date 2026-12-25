@@ -266,21 +266,49 @@ fn models_of_many_pieces_keep_the_triangles_in_view_of_every_thing() {
 }
 
 #[test]
-fn a_draw_with_too_few_commands_goes_back_to_the_game_s_own_alone() {
-    // 1,000 triangles are 4 pieces, and three things make 12
+fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
+    // 1,000 triangles are 4 pieces, and 13 things make 52, where a model
+    // nothing is known of gets 48 commands
     let small = Shape::of(&many());
-    let large = small.clone().standing(&[HERE, HERE, HERE]);
-    let world = World::new(Depth::sky(), vec![small, large]);
-    let room = Room {
-        commands: 11,
-        ..PLENTY
+    let large = Shape {
+        stride: 60,
+        ..small.clone()
     };
-    let mut checker = checker(room);
+    let large = large.standing(&[HERE; 13]);
+    let world = World::new(Depth::sky(), vec![small, large]);
+    let mut checker = checker(PLENTY);
     let all: Vec<usize> = (0..1_000).collect();
     let (drawn, _) = world.run(&mut checker);
     assert_eq!(drawn, [Drawn::only(&all), Drawn::whole()]);
-    let totals = totals(&world, &mut checker);
-    assert_eq!((totals.sent_back, totals.rest), (1, None));
+
+    let mut told = Vec::new();
+    let last = (0..8).map(|_| {
+        let (drawn, totals) = world.run(&mut checker);
+        told.extend(totals.map(|totals| totals.sent_back));
+        drawn
+    });
+    let last = last.last().unwrap();
+    assert_eq!(last[0], Drawn::only(&all));
+    assert_eq!((last[1].kept.len(), last[1].whole), (13_000, 0));
+    // the frames that were on their way had to do without it
+    assert_eq!(told[..4], [1; 4]);
+    assert_eq!(told.last(), Some(&0));
+}
+
+#[test]
+fn a_draw_the_room_is_out_for_is_never_taken_from_the_game() {
+    let one = Shape::of(&[plate([0.0, 0.0, -10.0])]);
+    let world = World::new(Depth::sky(), vec![one.clone(), one.clone(), one]);
+    let drawn = |room| world.run(&mut checker(room)).0;
+    let expected = [Drawn::only(&[0]), Drawn::only(&[0]), Drawn::whole()];
+    assert_eq!(drawn(Room { draws: 2, ..PLENTY }), expected);
+    assert_eq!(
+        drawn(Room {
+            commands: 100,
+            ..PLENTY
+        }),
+        expected
+    );
 }
 
 /// What the check says of a frame that was run before, a few frames on.

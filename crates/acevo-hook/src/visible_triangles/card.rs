@@ -5,7 +5,7 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
 
 use acevo_sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT,
@@ -17,9 +17,10 @@ use acevo_sys::d3d12::{
     ID3d12GraphicsCommandListVtbl,
 };
 
+use super::needs::Needs;
 use super::plan::{
-    COMMAND_BYTES, COUNT_BYTES, Entry, Levels, Room, TOTALS_BYTES, Totals, entry, is_checked,
-    packed,
+    COMMAND_BYTES, COUNT_BYTES, Entry, Levels, Place, Room, Shares, TOTALS_BYTES, Totals, asked,
+    count_bytes, entry, is_checked, packed,
 };
 use crate::gpu_timer::com::{self, Owned, vtbl};
 use crate::pass_draws::{Call, Draw};
@@ -122,8 +123,11 @@ pub(crate) struct Frame {
     corners: D3d12IndexBufferView,
     drawn: Owned,
     counts: Owned,
-    /// How many draws asked for a place, which goes on past the last one.
-    asked: AtomicU32,
+    /// How much of the room is given out.
+    shares: Shares,
+    /// What each model needed lately, and the model of each draw.
+    needs: Arc<Needs>,
+    models: Box<[AtomicU64]>,
     /// The game's buffer of commands, which all draws of a pass share.
     commands: AtomicPtr<c_void>,
     picture: [u32; 2],
@@ -141,22 +145,34 @@ impl Frame {
     /// Has the check look at the triangles of this draw, and records what
     /// draws the ones it keeps in the draw's place. Answers whether it did.
     pub(super) fn draw(&self, draw: &Draw, call: &Call) -> bool {
-        let number = self.take(draw, call.commands);
-        if let Some(number) = number {
-            self.record(draw, call, number);
+        let place = self.take(draw, call.commands);
+        if let Some(place) = place {
+            self.record(draw, call, place);
         }
-        number.is_some()
+        place.is_some()
     }
 
     /// Has the check look at the triangles of this draw, whose commands lie
-    /// in this buffer. Answers its number, or none where it does not.
-    pub(crate) fn take(&self, draw: &Draw, commands: *mut c_void) -> Option<u32> {
+    /// in this buffer. Answers its place in the lists, or none where it does
+    /// not.
+    pub(crate) fn take(&self, draw: &Draw, commands: *mut c_void) -> Option<Place> {
         if !is_checked(draw) || !self.is_from(commands) {
             return None;
         }
-        let number = self.asked.fetch_add(1, Ordering::Relaxed);
-        self.table.write(number, entry(draw, number, self.room)?);
-        Some(number)
+        let model = draw.indices.at;
+        let place = self.shares.take(self.needs.share(model), self.room)?;
+        self.table.write(place.number, entry(draw, place)?);
+        let own = self.models.get(place.number as usize)?;
+        own.store(model, Ordering::Release);
+        Some(place)
+    }
+
+    /// Keeps in mind what each draw's model asked for, out of what the card
+    /// counted.
+    fn learn(&self, counted: &[u32]) {
+        for (model, &asked) in self.models.iter().zip(asked(counted, self.draws())) {
+            self.needs.learn(model.load(Ordering::Acquire), asked);
+        }
     }
 
     /// Whether the draw's commands lie where those of the first one do.
@@ -170,19 +186,19 @@ impl Frame {
 
     /// Draws the triangles the check keeps, then the whole model, which the
     /// check turns off where it had room.
-    fn record(&self, draw: &Draw, call: &Call, number: u32) {
+    fn record(&self, draw: &Draw, call: &Call, place: Place) {
         let game_s = D3d12IndexBufferView {
             at: draw.indices.at,
             bytes: draw.indices.bytes,
             format: draw.indices.format,
         };
-        let count = u64::from(TOTALS_BYTES) + u64::from(number) * u64::from(COUNT_BYTES);
-        let own = u64::from(number) * u64::from(self.room.commands) * u64::from(COMMAND_BYTES);
+        let count = u64::from(TOTALS_BYTES) + u64::from(place.number) * u64::from(COUNT_BYTES);
+        let own = u64::from(place.first) * u64::from(COMMAND_BYTES);
         let list = Recorder::of(call.list);
         list.set_indices(&self.corners);
         list.execute(
             call.signature,
-            self.room.commands,
+            place.commands,
             (self.drawn.as_ptr(), own),
             (self.counts.as_ptr(), count),
         );
@@ -197,7 +213,7 @@ impl Frame {
 
     /// How many draws have an entry.
     fn draws(&self) -> u32 {
-        self.asked.load(Ordering::Acquire).min(self.room.draws)
+        self.shares.draws(self.room)
     }
 }
 
@@ -205,26 +221,31 @@ impl Frame {
 struct Slot {
     frame: Arc<Frame>,
     allocator: Owned,
-    /// The totals the card leaves, and where the processor reads them.
-    totals: Owned,
-    read: NonNull<[u32; TOTALS_BYTES as usize / 4]>,
-    /// What the fence reads once the card is done, and whether its totals
-    /// are still to be read.
+    /// What the card leaves counted, and where the processor reads that.
+    counted: Owned,
+    words: NonNull<u32>,
+    count: usize,
+    /// What the fence reads once the card is done, and whether what it
+    /// counted is still to be read.
     done_at: u64,
     unread: bool,
 }
 
-// SAFETY: the mapped totals belong to the object beside them, which is free threaded, and only the one who holds the card reads them.
+// SAFETY: the mapped words belong to the object beside them, which is free threaded, and only the one who holds the card reads them.
 unsafe impl Send for Slot {}
 
 impl Slot {
-    /// The totals of the frame before, once.
+    /// The totals of the frame before, once. What its draws asked for is kept
+    /// in mind for the next ones. It is only called once the card is done
+    /// with that frame.
     fn take_totals(&mut self) -> Option<Totals> {
         if !std::mem::take(&mut self.unread) {
             return None;
         }
         // SAFETY: the memory is mapped for as long as the object lives and holds this many words, and the card is done with it.
-        Some(Totals::read(unsafe { self.read.read_volatile() }))
+        let counted = unsafe { std::slice::from_raw_parts(self.words.as_ptr(), self.count) };
+        self.frame.learn(counted);
+        counted.first_chunk().copied().map(Totals::read)
     }
 }
 
@@ -279,8 +300,9 @@ impl Card {
         )?;
         let found = buffer(4, "the count of the work")?;
         let lists = (&corners, &drawn, &counts);
+        let needs = Arc::new(Needs::new());
         let slots = (0..SLOTS)
-            .map(|_| slot(at, room, lists))
+            .map(|_| slot(at, room, lists, &needs))
             .collect::<Option<Vec<Slot>>>()
             .ok_or(CardError("the memory for the draws"))?;
         let list = slots
@@ -327,7 +349,7 @@ impl Card {
         let mut slot = self.slots.remove(number);
         let totals = slot.take_totals();
         let started = Arc::get_mut(&mut slot.frame).map(|frame| {
-            frame.asked = AtomicU32::new(0);
+            frame.shares = Shares::default();
             frame.commands = AtomicPtr::new(ptr::null_mut());
             frame.picture = picture;
             frame.levels = Some(levels);
@@ -386,7 +408,7 @@ impl Card {
                 commands: frame.commands.load(Ordering::Acquire),
                 levels: *levels,
                 levels_buffer: buffer.as_ptr(),
-                totals: slot.totals.as_ptr(),
+                counted: slot.counted.as_ptr(),
             },
         );
         if com::close(list) {
@@ -446,7 +468,7 @@ impl Card {
         list.set_constants(&constants);
         list.set_pipeline(&self.settle);
         list.dispatch(draws.div_ceil(DRAW_GROUP), 1);
-        self.record_end(list, work.totals);
+        self.record_end(list, work.counted, draws);
     }
 
     /// The work of all draws, whose number is copied aside first, since the
@@ -471,9 +493,9 @@ impl Card {
         list.wait_for_writes();
     }
 
-    /// Hands the lists on to the game's draws and the totals to the
+    /// Hands the lists on to the game's draws and what was counted to the
     /// processor.
-    fn record_end(&self, list: Recorder, totals: *mut c_void) {
+    fn record_end(&self, list: Recorder, counted: *mut c_void, draws: u32) {
         let counts = self.counts.as_ptr();
         let written = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         let copied = D3D12_RESOURCE_STATE_COPY_SOURCE;
@@ -486,7 +508,7 @@ impl Card {
             (self.drawn.as_ptr(), (written, asked)),
             (counts, (written, copied)),
         ]);
-        list.copy((totals, 0), (counts, 0), u64::from(TOTALS_BYTES));
+        list.copy((counted, 0), (counts, 0), count_bytes(draws));
         list.change(&[(counts, (copied, asked))]);
     }
 
@@ -524,13 +546,14 @@ struct Work<'a> {
     commands: *mut c_void,
     levels: Levels,
     levels_buffer: *mut c_void,
-    totals: *mut c_void,
+    counted: *mut c_void,
 }
 
 fn slot(
     device: *mut c_void,
     room: Room,
     (corners, drawn, counts): (&Owned, &Owned, &Owned),
+    needs: &Arc<Needs>,
 ) -> Option<Slot> {
     let frame = Frame {
         room,
@@ -542,18 +565,22 @@ fn slot(
         },
         drawn: drawn.clone(),
         counts: counts.clone(),
-        asked: AtomicU32::new(0),
+        shares: Shares::default(),
+        needs: Arc::clone(needs),
+        models: (0..room.draws).map(|_| AtomicU64::new(0)).collect(),
         commands: AtomicPtr::new(ptr::null_mut()),
         picture: [0; 2],
         levels: None,
     };
-    let totals = com::create_readback(device, u64::from(TOTALS_BYTES))?;
-    let read = com::map(totals.as_ptr(), TOTALS_BYTES as usize)?.cast();
+    let counted = com::create_readback(device, room.count_bytes())?;
+    let bytes = usize::try_from(room.count_bytes()).ok()?;
+    let words = com::map(counted.as_ptr(), bytes)?.cast();
     Some(Slot {
         frame: Arc::new(frame),
         allocator: com::create_allocator(device, D3D12_COMMAND_LIST_TYPE_DIRECT)?,
-        totals,
-        read,
+        counted,
+        words,
+        count: bytes / 4,
         done_at: 0,
         unread: false,
     })

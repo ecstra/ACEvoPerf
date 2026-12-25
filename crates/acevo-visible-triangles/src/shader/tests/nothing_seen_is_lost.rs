@@ -117,7 +117,7 @@ fn every_triangle_in_view_is_drawn() {
     let mut dice = Dice(20_251_225);
     let mut checker = checker(Room {
         draws: 1,
-        commands: 8,
+        commands: 64,
         words: 2_000,
     });
     let (mut seen, mut left_out) = (0, 0);

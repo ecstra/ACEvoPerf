@@ -21,7 +21,7 @@ use super::{
 };
 use crate::gpu_timer::com::{self, Owned, vtbl};
 use crate::pass_draws::{Draw, Indices, Pass, Vertices};
-use crate::visible_triangles::{Card, Room, Shaders, Totals, Values};
+use crate::visible_triangles::{Card, Place, Room, Shaders, Totals, Values};
 
 /// The number of the depth's entry in the table of textures.
 pub const DEPTH_TEXTURE: u32 = 1;
@@ -43,7 +43,7 @@ pub struct Scene<'a> {
 }
 
 /// A model, the command that draws it, and the list its things stand in.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {
     pub vertices: Vec<u8>,
     pub stride: u32,
@@ -66,7 +66,9 @@ pub struct Checker {
     device: Owned,
     queue: Owned,
     card: Card,
-    room: Room,
+    /// The models of the frame before. One that comes again lies where it
+    /// did, as in the game.
+    models: Vec<(Model, [Buffer; 3])>,
 }
 
 impl Checker {
@@ -81,7 +83,7 @@ impl Checker {
             device,
             queue,
             card,
-            room,
+            models: Vec::new(),
         })
     }
 
@@ -106,22 +108,23 @@ impl Checker {
             .open(scene.picture)
             .ok_or(failed("opening a frame"))?;
 
-        let mut kept = Vec::new();
-        for (number, model) in scene.models.iter().enumerate() {
-            let indices: Vec<u8> = model
-                .indices
-                .iter()
-                .flat_map(|index| index.to_le_bytes())
-                .collect();
-            let own = [
-                buffer(&model.vertices)?,
-                buffer(&indices)?,
-                buffer(&model.list)?,
-            ];
-            let draw = draw(&own, model.stride, number);
-            frame.take(&draw, commands.object.as_ptr());
-            kept.push(own);
+        let mut models = Vec::new();
+        let mut before = std::mem::take(&mut self.models).into_iter();
+        for model in scene.models {
+            let held = before.next().filter(|(held, _)| held == model);
+            models.push(match held {
+                Some(held) => held,
+                None => (model.clone(), self.hold(model)?),
+            });
         }
+        let places: Vec<Option<Place>> = models
+            .iter()
+            .enumerate()
+            .map(|(number, (model, own))| {
+                let draw = draw(own, model.stride, number);
+                frame.take(&draw, commands.object.as_ptr())
+            })
+            .collect();
         let values = Values {
             frame: frame_values.address,
             pass: pass_values.address,
@@ -139,11 +142,27 @@ impl Checker {
                 .sent(&frame, self.queue.as_ptr())
                 .map_err(|error| SoftwareGpuError::Wrong(error.to_string()))?;
         }
-        let left = self.read(scene.models.len())?;
+        let left = self.read(&places)?;
+        self.models = models;
         match self.complaint() {
             Some(complaint) => Err(SoftwareGpuError::Wrong(complaint)),
             None => Ok((left, totals)),
         }
+    }
+
+    /// The corners, the indices and the list of a model on the card.
+    fn hold(&self, model: &Model) -> Result<[Buffer; 3], SoftwareGpuError> {
+        let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
+        let indices: Vec<u8> = model
+            .indices
+            .iter()
+            .flat_map(|index| index.to_le_bytes())
+            .collect();
+        Ok([
+            buffer(&model.vertices)?,
+            buffer(&indices)?,
+            buffer(&model.list)?,
+        ])
     }
 
     fn depth(&self, (size, texels): ([u32; 2], &[f32])) -> Result<Owned, SoftwareGpuError> {
@@ -213,7 +232,7 @@ impl Checker {
     }
 
     /// Copies the check's lists to where the processor reads them.
-    fn read(&self, models: usize) -> Result<Vec<Left>, SoftwareGpuError> {
+    fn read(&self, places: &[Option<Place>]) -> Result<Vec<Left>, SoftwareGpuError> {
         let failed = SoftwareGpuError::Failed;
         let allocator = com::create_allocator(self.device.as_ptr(), D3D12_COMMAND_LIST_TYPE_DIRECT)
             .ok_or(failed("CreateCommandAllocator"))?;
@@ -252,13 +271,20 @@ impl Checker {
             .iter()
             .map(|&bytes| u16::from_le_bytes(bytes))
             .collect();
-        let own = self.room.commands as usize;
-        // the totals stand before the counts of the draws
-        let counts = words(counts);
-        let left = (0..models).map(|number| {
+        let (drawn, counts) = (words(drawn), words(counts));
+        let left = places.iter().map(|place| {
+            let Some(place) = place else {
+                // the game's own draw was never replaced
+                return Some(Left {
+                    commands: Vec::new(),
+                    whole: 1,
+                });
+            };
+            // the totals stand before the counts of the draws
+            let number = place.number as usize;
             let [count, whole] = [8, 9].map(|at| counts.get(at + number * 2).copied());
-            let commands = words(drawn)
-                .get(number * own * COMMAND / 4..)?
+            let commands = drawn
+                .get(place.first as usize * COMMAND / 4..)?
                 .as_chunks::<8>()
                 .0
                 .iter()

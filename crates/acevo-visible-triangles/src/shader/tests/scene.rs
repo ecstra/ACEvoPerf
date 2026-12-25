@@ -338,8 +338,8 @@ fn kept(left: &Left, shape: &Shape) -> Vec<(usize, usize)> {
 
 pub(super) const PLENTY: Room = Room {
     draws: 8,
-    commands: 64,
-    words: 20_000,
+    commands: 1_024,
+    words: 40_000,
 };
 
 pub(super) fn checker(room: Room) -> Checker {

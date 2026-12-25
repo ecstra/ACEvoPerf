@@ -391,8 +391,11 @@ void settleMain(uint3 id : SV_DispatchThreadID)
     if (id.x >= draws)
         return;
     uint count = TOTALS_BYTES + id.x * COUNT_BYTES;
+    // what it asked for is kept, so a later frame sets that much aside
+    uint asked = counts.Load(count);
+    counts.Store(TOTALS_BYTES + draws * COUNT_BYTES + id.x * 4, asked);
     bool undone = counts.Load(WORK_FOUND) != 0 && counts.Load(TRIANGLES_SEEN) == 0;
-    if (undone || counts.Load(WORDS_TAKEN) > mostWords || counts.Load(count) > table[id.x].mostCommands)
+    if (undone || counts.Load(WORDS_TAKEN) > mostWords || asked > table[id.x].mostCommands)
         counts.Store2(count, uint2(0, 1));
     // a draw of nothing is no draw that went back
     if (counts.Load(count + 4) != 0 && commands.Load(table[id.x].command + 12) != 0)

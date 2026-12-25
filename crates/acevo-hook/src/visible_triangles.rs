@@ -8,6 +8,7 @@
 
 mod card;
 mod flow;
+mod needs;
 mod plan;
 
 use std::cell::RefCell;
@@ -23,14 +24,17 @@ pub use card::{CardError, Shaders};
 pub use plan::{Rest, Room, Totals};
 
 #[cfg(feature = "software-gpu")]
-pub(crate) use card::{Card, Frame, Values};
+pub(crate) use card::{Card, Values};
 #[cfg(not(feature = "software-gpu"))]
-use card::{Card, Frame, Values};
+use card::{Card, Values};
+#[cfg(feature = "software-gpu")]
+pub(crate) use plan::Place;
 
 use crate::frame_end;
 use crate::gpu_timer::com;
 use crate::pass_draws::{self, Call, Draw, StandIn, Stretch};
 use crate::process::{read_counts, read_pointer, read_words};
+use card::Frame;
 use flow::Flow;
 
 /// The game's number for its main pass.

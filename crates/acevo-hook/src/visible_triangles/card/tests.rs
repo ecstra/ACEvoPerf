@@ -125,8 +125,9 @@ const ROOM: Room = Room {
 fn a_taken_draw_is_drawn_from_the_check_s_lists_and_then_whole() {
     let device = software_gpu::device().unwrap();
     let [corners, drawn, counts] =
-        [200, 6_400, 48].map(|bytes| com::create_card_buffer(device.as_ptr(), bytes).unwrap());
-    let slot = slot(device.as_ptr(), ROOM, (&corners, &drawn, &counts)).unwrap();
+        [200, 3_200, 56].map(|bytes| com::create_card_buffer(device.as_ptr(), bytes).unwrap());
+    let needs = Arc::new(Needs::new());
+    let slot = slot(device.as_ptr(), ROOM, (&corners, &drawn, &counts), &needs).unwrap();
     let frame = &slot.frame;
     let own = D3d12IndexBufferView {
         at: com::gpu_address(corners.as_ptr()),
@@ -143,7 +144,7 @@ fn a_taken_draw_is_drawn_from_the_check_s_lists_and_then_whole() {
         let count = 32 + number * 8;
         [
             Told::Indices(own),
-            Told::Execute(SIGNATURE, 100, drawn, number * 3_200, counts, count),
+            Told::Execute(SIGNATURE, 48, drawn, number * 48 * 32, counts, count),
             Told::Indices(game_s),
             Told::Execute(SIGNATURE, 1, COMMANDS, 640, counts, count + 4),
         ]
