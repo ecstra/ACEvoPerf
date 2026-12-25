@@ -1,0 +1,51 @@
+---
+name: physics-and-the-frame
+kind: doc
+description: how the physics' steps of 3 ms reach a frame on 0.10.2, what a car's data holds, and where the mod moves cars and traffic to the frame's own moment
+updated: 2026-12-25
+links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md]
+author: ecstra
+editor: ecstra
+---
+
+Read on 2026-12-25 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the launch `logs/steps-1-20261225/`. RVAs from the exe's base.
+
+## The physics' thread
+
+- The physics has a thread of its own, `0x158F4C0`. As long as the clock is past the end of its last step, it makes the next one, 3 ms long, and gives it the time at which it ends. So a step is made as its 3 ms begin, and what it leaves lies ahead of the clock.
+- A step takes some 0.8 ms to work out, 1.7 ms in 1 of 100, and up to 19 ms in a stutter. While driving every step came 3 ms after the last, with none left out.
+- In the controller, the length of a step in milliseconds is an `f32` at `+0xF0`, the physics' own time at `+0x170`, the end of the step under way at `+0x190` and how much of the physics' time goes by in as much of the clock's at `+0x198`, all three `f64`.
+- After each step, under the lock at `+0x2BE8`, `0x2529A00` writes all cars into the list at `+0x108`, `0xB28` bytes each, and the time of the step goes to `+0x120`. In free roam there is one car, the player's. The traffic is no part of it.
+
+## A car's data
+
+`0x2490B00` writes it. This is what is known of its `0xB28` bytes.
+
+| At | What |
+|---|---|
+| `+0x14` | The body's matrix, three axes and the place as rows of four `f32` |
+| `+0x54` | Four matrices of what the wheels hang on |
+| `+0x154` | Four matrices of the wheels, which turn |
+| `+0x2C8` | The speed in the world, metres a second |
+| `+0x2D4` | The body's place once more |
+| `+0x2EC` | The turning along the body's own axes, radians a second |
+| `+0x2F8` | The turning in the world |
+| `+0x5D0` | Where the four tyres touch the ground |
+| `+0x600` | The direction of the ground under each |
+
+The speed and the turning are the ones the step moved the body by, so the way between two steps is exactly the speed at the later one times 3 ms, to 0.19 mm in the middle over 99,477 steps.
+
+## The frame loop
+
+- The loop is `0x79D200`. At its top `0x126C750` reads the clock and works out how long the last frame took, at most 0.2 s, and evens it out where the byte at `+0x34` of the clock's object is set, which it was not. The time lands on the loop's stack at `+0x58`, in the world's time at `+0x5C` and in a replay's at `+0x60`. The traffic and all else that is animated goes by it.
+- Then the start of the frame, `0x1F1C0D0`, sleeps for Reflex, `0x1F01290`, and waits for the card. That took 0.4 to 0.7 ms in the middle, over 3 ms in 8 to 13 of 100 frames and up to 8 ms in 1 of 100.
+- After that, at `0x79E4E1`, the loop asks for the cars. `0x157ED70` takes the lock and `0x12B0150` copies the list and its time out. That is the only place where the picture gets them.
+- So the game shows the cars and with them the camera on a whole step, and the traffic by a clock read before the wait.
+
+## What the mod does
+
+Since BUILD-035 `acevo-own-moment`, through `frame_moment` in `acevo-hook`, does two things.
+
+- It stands at the reading of the clock right after the wait, `0x79E032`, and writes the time between two such readings over the three on the loop's stack.
+- It stands at the copying of the cars, `0x157EE7E`, and moves the frame's own copy of each car by its speed and turning to that same moment, by a step at most either way. The body, the wheels, what they hang on and the tyres' places on the ground move as one. The physics' own list is not touched.
+- The wheels' own turning stays on the whole step, as the game has it.

@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 
@@ -138,7 +138,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - For BUILD-035, where a frame is to show its own moment. The physics makes a step of 3 ms on a thread of its own, and a frame takes the cars as the last step left them.
 - `acevo_clocks.csv` has a line for each frame that takes cars. `frame_counter` is the performance counter at the top of the frame, `frame_ms` the game's own clock then and `took_s` how long the frame before took, as the game goes by it. `taken_counter` is the performance counter as the frame takes the cars, and `step_end_ms` the end of the step they are from, on the clock of `frame_ms`.
 - `acevo_cars.bin` has every step, one behind the other. Each starts with 32 bytes, the performance counter (`i64`), the step's end and the physics' own time in milliseconds (`f64` each), the number of cars and the bytes of cars that follow (`u32` each). Then come the first two cars, `0xB28` bytes each as the game has them. The file stops at 1 GB, after some nine minutes, and the summary says how many steps found no room.
-- What is known of a car's bytes is in BUG-028.
+- What is known of a car's bytes is in `docs/systems/physics-and-the-frame.md`. The file has the cars as the physics left them, with the fix or without, and `acevo_clocks.csv` the clock before the fix reads it again.
 
 ## exceptions.log
 

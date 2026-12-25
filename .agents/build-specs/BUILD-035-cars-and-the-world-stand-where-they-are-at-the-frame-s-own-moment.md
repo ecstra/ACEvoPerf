@@ -74,6 +74,9 @@ From the first launch, 2026-12-25, 10:50 to 10:56, `logs/steps-1-20261225/`, 24,
 - **So the fix reads the clock again after the wait**, at `0x79E032`, and hands on the time between two such readings as the time the frame took. The car is shown for that same moment, so both go by one clock. Doing the wait before the first reading was weighed, and it would move the start of a frame of the renderer past the changes of the settings. Showing the car at the first reading was weighed too. It fits the traffic as well and is worse against the screen. Where the game evens out its frame time, the flag at `+0x34` of its clock, the time is left alone.
 - **The time handed out with the cars stays the step's own**, since who reads it is not known and nothing drawn was found to need it.
 - **What it gives, worked out from the launch.** Held against the moments the frames reached the screen, what a frame shows of the world is off by 2.31 ms today and by 1.93 with the fix (rms), by over 3 ms in 14.8 and 7.7 of 100 frames and by over 5 ms in 2.0 and 1.0. The car and the traffic no longer differ. What is left comes from frames that take longer or shorter to draw than the one before, which nobody knows ahead. A clock that follows the pace of the last eight frames gives 1.84, too little to add.
+- **The fix's own code, run over the recorded launch.** Taken back by 3 ms, the car stands where the step before had it to 0.06 mm in the middle and 0.55 mm at most, over 100,323 steps. In each frame it stands within 1.0 mm of the line between the two steps around the frame's moment, where the game had it 24 mm off in the middle and 173 mm at most. The times said anew add up to the time that went by.
+- **The wheels' own turning** stays on the whole step, 0.35 of a radian a step at speed, as the game has it. Nobody can see that on a wheel at speed.
+- **Other players' cars** carry their speed and turning at the same places, written at `0x26751EE` as a blend of what came over the network. So they are moved like the player's. That is read and was not tried, and neither was a race against the game's own drivers, whose cars `0x2490B00` writes like the player's.
 - **The graphics change** left both clocks as they were. The time from frame to frame was more uneven after it, 2.67 against 1.68 ms, on one drive each way.
 
 ## Steps
@@ -84,6 +87,6 @@ From the first launch, 2026-12-25, 10:50 to 10:56, `logs/steps-1-20261225/`, 24,
 | 2 | A test build that writes down the clocks of each frame and the data of a few cars step by step, tests first | | agent | done |
 | 3 | The owner's short drive with it | | agent | done |
 | 4 | What moves with a car, what the traffic's clock needs, and the change to this spec | | agent | done |
-| 5 | The fix, tests first | | agent | pending |
-| 6 | The docs and the gates green | | agent | pending |
+| 5 | The fix, tests first | | agent | done |
+| 6 | The docs and the gates green | | agent | done |
 | 7 | The owner's two drives, without the fix and with it | | agent | pending |

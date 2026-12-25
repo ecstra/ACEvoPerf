@@ -99,6 +99,9 @@ fn setup() -> Option<Core> {
     if !left_out("car-pictures") {
         acevo_car_pictures::install();
     }
+    if !left_out("own-moment") {
+        acevo_own_moment::install();
+    }
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
@@ -204,6 +207,7 @@ fn write_summary() {
     acevo_texture_loads::write_summary();
     acevo_model_pieces::write_summary();
     acevo_car_pictures::write_summary();
+    acevo_own_moment::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]
