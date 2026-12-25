@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/textures-wait-for-their-load
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -60,6 +61,25 @@ Textures the game has already given room to wait for seconds, since one open loa
 - By eye, signs and buildings that come into view at speed.
 - What only other machines can show is a slow disk, TODO-018.
 
+## Changes
+
+- 2026-12-25, 09:05 to 09:22, the launch, `logs/loads-1-20261225/`, a whole pass of the usual replay and 3.5 minutes of free roam. 397 of 1,003 passes came with other loads open and 312 of those loaded their textures.
+
+| The same replay | `car-1` | `people-1` | Now |
+|---|---|---|---|
+| Pixels short of their detail | 2.4 of 100 | 1.7 of 100 | 0.5 of 100 |
+| The same of signs alone | 9.6 | 11.6 | 6.9 |
+| Textures that left the view before they were sharp, a minute | 27 | 33 | 12 |
+| Textures that waited over 3 s, over 10 s | 2,217 and 425 | 2,325 and 685 | 1,200 and 56 |
+| Frame rate, slowest of 100 | 71.9 and 47.3 | 71.8 and 47.9 | 72.3 and 47.7 |
+| Clock of the card | 1,687 MHz | 1,687 MHz | 1,717 MHz |
+| Pool | 1,264 MB | 1,224 MB | 1,247 MB |
+
+- The gain is larger than on paper. The larger pool of 1,699 MB had 1.0 of 100 on 2026-12-24. The pool is not behind it, since `car-1` had the most room and the most blur.
+- The frame rate is the same, the small rise goes with the clock. No place of the replay got slower. Three pictures of 153 changed, by leaves and people that move.
+- Free roam had 0.8 of 100 pixels short where `people-1` had 1.8, 63.0 fps for 64.2, and 7 frames over 40 ms for 13, on other roads. The owner reported nothing odd.
+- **Signs at speed are not cured.** On the highway 16.8 of 100 of their pixels were short, 9.1 in the drive before, which was another road at another speed. 8 a minute left the view before they were sharp. That is the second between two passes and stays with BUG-023.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -67,5 +87,5 @@ Textures the game has already given room to wait for seconds, since one open loa
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | The rule and the place in the game with its bytes, tests first | | agent | done |
 | 3 | The docs and the gates green | | agent | done |
-| 4 | The owner's launch | | agent | pending |
+| 4 | The owner's launch | | agent | done |
 

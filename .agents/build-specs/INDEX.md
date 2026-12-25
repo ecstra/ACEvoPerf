@@ -17,10 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-033](BUILD-033-textures-load-while-a-few-other-loads-are-open.md), the game loads no texture for a whole second where any other loading job is open, which holds up more than half of the blurry pixels that have their room, and a few open jobs no longer do that
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -52,3 +48,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-029](BUILD-029-detail-of-the-player-s-car-that-nobody-sees-gives-its-room-to-the-world.md), the driver's clothes, the dirt and damage maps and the cloth patterns of the player's car stay at 1,024 texels until everything else has its detail, which frees about 190 MB of the texture pool
 - [BUILD-030](BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins.md), the game empties its store of 278 car pictures before a race and forgets it before free roam, so the mod has it do so before every world loads and gives 278 MB back
 - [BUILD-031](BUILD-031-people-and-other-models-that-bend-share-their-memory.md), people, birds and drivers take 458 MB in free roam where 300 would do, since each of their 4,100 small buffers takes a slot of 64 KB, a skeleton of five bones too
+- [BUILD-033](BUILD-033-textures-load-while-a-few-other-loads-are-open.md), the game loads no texture for a whole second where any other loading job is open, which holds up more than half of the blurry pixels that have their room, and a few open jobs no longer do that

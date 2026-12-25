@@ -24,6 +24,7 @@ The owner on 2026-12-24 at 17:13, with a picture of the sign over the highway to
 
 - 2026-12-25, from the recordings `people-1-20261224` and `car-1-20261224`, two passes of the replay and a drive. 1.7 to 2.4 of 100 pixels are short of their detail. Of those whose finer level was granted, 52 to 71 of 100 stand in a pass that started with a loading job open, 26 to 41 are on their way as they should be, and 1 to 7 wait for room in the pool, `logs/tools/late_split.py`.
 - A third of all passes start with a job open, 34 to 41 of 100. In the middle it is 2 or 3 jobs, in 81 to 83 of 100 of them five at most, and hardly any of them wait for tiles, `logs/tools/late_jobs.py`.
+- 2026-12-25, 09:05, with BUILD-033, which cures the first cause below. In the replay 0.5 of 100 pixels are short in place of 1.7, and of the signs' 6.9 in place of 11.6. On the highway 16.8 of 100 of the signs' pixels were still short, and 8 signs a minute left the view before they were sharp, `logs/tools/late_time.py`. So the second cause is what is left.
 
 ## Cause
 
@@ -37,5 +38,6 @@ Two rules of the game, read on 2026-12-25 from the 0.10.2 exe.
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | Find what sets the time between two passes, and what a pass costs | | agent | done |
-| 2 | A fix spec for the owner's ack, more passes, or keeping what just left the view while there is room | | agent | pending |
+| 2 | A fix spec for the owner's ack, more passes, or keeping what just left the view while there is room | | agent | done |
+| 3 | Measure what a pass costs the game's own thread, then look more often than once a second | | agent | pending |
 
