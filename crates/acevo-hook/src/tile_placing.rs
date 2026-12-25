@@ -182,7 +182,8 @@ unsafe extern "system-unwind" fn on_place(
     while from < call.stretches.len() {
         // a rule that fails has the rest go at once
         let tiles = guard(usize::MAX, || (installed.policy.next)(&placed.parts));
-        let to = call.reach(from, tiles);
+        // whatever it says, each round is one stretch further at least
+        let to = call.reach(from, tiles).max(from.saturating_add(1));
         let all = from == 0 && to == call.stretches.len();
         let part = if all {
             None
