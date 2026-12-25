@@ -38,6 +38,7 @@ Built by the brain tool from the folder it lists.
 
 - [TODO-015](TODO-015-see-whether-buildings-in-free-roam-are-drawn-as-doubled-shells.md), the owner saw the shell of a building behind the building while it loaded, and a hidden second shell drawn every frame would be work saved for the stable 80 fps
 - [TODO-017](TODO-017-what-the-game-makes-and-deletes-about-30-times-a-frame-while-driving.md), while driving in free roam the game gives back some 2,200 texture and buffer numbers a second, about 30 a frame, and whatever it makes and deletes each time costs the processor time that the stable 80 fps needs
+- [TODO-025](TODO-025-quality-of-life-fixes-kept-for-later.md), small faults of the game itself that cost no frames and that the owner wants fixed once the frame rate and the world are done
 
 ### stability
 

@@ -23,7 +23,6 @@ Built by the brain tool from the folder it lists.
 - [BUG-009](BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md), the small map on the driving screen in free roam stutters and flashes black or grey two or three times as the car moves off from a stop, with and without the mod's changes
 - [BUG-010](BUG-010-the-game-does-not-answer-windows-for-half-a-minute-at-every-start.md), the window stays white for 25 to 33 s at launch while the game prepares 575 pipelines on the thread that answers Windows, so a click brings up the not responding box, with and without the mod's changes
 - [BUG-012](BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam.md), after some driving the full map shows only the part loaded before and the small map shows its marks with no map under them, however long the player waits
-- [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 - [BUG-014](BUG-014-a-replay-slows-down-as-the-crowd-comes-into-view.md), at the Red Bull Ring a replay fell from about 90 fps to 34 while the people at the start were in view, all of it graphics card time in the depth and the main pass
 - [BUG-016](BUG-016-the-game-ends-with-ran-out-of-jobs-when-a-replay-is-jumped-about-in-too-fast.md), each jump in a free roam replay queues thousands of loads, and jumps quicker than they are done fill the game's fixed list of jobs, which ends the game, with and without the mod's fixes
 - [BUG-017](BUG-017-things-show-in-the-wrong-place-and-shape-after-a-jump-then-pop-right.md), in a free roam replay the ground, the road and the buildings first show in the wrong place or shape, though sharp, and then pop to where they belong
@@ -39,6 +38,10 @@ Built by the brain tool from the folder it lists.
 - [BUG-031](BUG-031-houses-jump-to-a-finer-detail-with-no-blending-as-one-comes-closer.md), each part of a house swaps its whole model at fixed distances of its own, from 9 to 273 m, for one with about twice the triangles and at times another surface, and the game blends none of it
 - [BUG-032](BUG-032-light-and-shadow-on-trees-and-houses-change-in-steps-as-one-comes-closer.md), far trees are flat pictures with a material of their own that turn into real trees at 317 to 636 m, and the sun's shadows come in three zones that end at 65, 179 and 650 m, so the shading changes several times on the way in
 - [BUG-033](BUG-033-knocked-over-things-fall-through-the-ground.md), in free roam banners and tufts of grass that the car knocks loose fall through the ground instead of lying on it
+
+### nit
+
+- [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 
 ## Fixed
 
