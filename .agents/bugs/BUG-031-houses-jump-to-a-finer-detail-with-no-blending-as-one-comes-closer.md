@@ -56,5 +56,6 @@ BUILD-041, a fade by the game's own switch, answered model by model, at twice th
 | 3 | A drive with the game's own stable options off and on, what each cures and costs | | agent | done |
 | 4 | The fade built and driven, BUILD-041 | | agent | done |
 | 5 | Everything solid fades, at each swap and where it appears, if the owner wants it so | | agent | done |
-| 6 | One fade by time for everything, BUILD-042 | | agent | pending |
+| 6 | One fade by time for everything, BUILD-042 | | agent | done |
+| 7 | Houses drawn by a renderer of our own, once there is one, since the game's cannot blend a thing that stands once | | agent | pending |
 

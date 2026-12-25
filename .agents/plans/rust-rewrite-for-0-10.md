@@ -76,6 +76,8 @@ On 2026-12-25 at 13:18 the owner put what jumps before all else, "arent we doing
 8. The texture memory in blocks, TODO-023, then online and races, TODO-024.
 9. The release.
 
+On 2026-12-25 at 21:18, after two ways to fade what pops in had failed, the owner set the second and the third aside. "lets drop it then. only a custom renderer can fix it properly and our tools arent setup properly for this yet. Lets move on to something else instead of popin. Something that the mod needs to do now." So BUG-031 and BUG-032 wait for a renderer of our own, and the fourth is next. The road near the car has mostly kept its detail since BUILD-027, and only far roads still show patches of ground, so the forests are proposed before BUILD-026.
+
 BUG-003 is only watched, since it did not come back.
 
 ## Steps

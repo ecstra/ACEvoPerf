@@ -28,12 +28,23 @@ The first three are lossless and took the owner's own frame from 18.6 to 13.8 ms
 
 Since 2026-12-24 each step is also held against the owner's drive played back in the game, `docs/research/one-drive-with-and-without-the-mod-2026-12-24.md`. With what was built by then the drive runs at 69 to 71 frames a second, its 1 percent low at 42 to 48, and 22 of its 154 places reach 80. The forests, the highway through them and the country road are the slowest, at 65 to 67, and the built up part the fastest, at 81.
 
+On 2026-12-25 the short replay by the Ringwerk, `logs/solid-2-without-20261225`, ran at 76 frames a second, with every fix of `0.5`. 66 of 100 frames took longer than one at 80, and the card was the limit in 80 of 100. Its forest from second 140 on ran at 69 and the quickest stretches at 83. By step of the card, in ms a frame, with `acevo-tools steps`.
+
+| Step | Forest, 2:20 to 2:44 | Quick, 1:20 to 1:39 |
+|---|---|---|
+| Main pass | 4.67 | 3.57 |
+| Depth pass, moving and still | 2.55 | 1.57 |
+| After the picture, DLSS among it | 2.29 | 2.20 |
+| Fog and clouds | 0.94 | 0.93 |
+
+So the two passes that draw things make 2.1 ms of the difference, and they are nearly half of the forest's frame. The forest needs about 2.3 ms less to hold 80, and more for room.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | our own culling shader in place of the game's, so hidden cars, houses and trees are not drawn, with a count of wrong culls in the development build | | owner | pending |
-| 2 | the terrain's real heights written into its tiles, so the game stops drawing ground nobody sees | | owner | pending |
+| 1 | our own culling shader in place of the game's, so hidden cars, houses and trees are not drawn, with a count of wrong culls in the development build | | owner | done |
+| 2 | the terrain's real heights written into its tiles, so the game stops drawing ground nobody sees | | owner | done |
 | 3 | shared corners in the depth pass through index buffers of our own | | owner | pending |
 | 4 | a new capture on an open road and one on a full grid, then the list ranked again from them | | owner | pending |
 | 5 | a second check for hidden things against this frame's own depth, so nothing pops in and the safety margin can shrink | | owner | pending |
