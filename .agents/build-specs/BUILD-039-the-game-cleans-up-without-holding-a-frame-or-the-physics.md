@@ -66,6 +66,8 @@ While driving, about once a second the game gives back all the textures and buff
 - The recorder looks at a thread of the game by its number, reads the stack it is on from the thread's own block each time, since the game's workers change stacks as they change jobs, and never looks at itself.
 - **A dry run** against a made up game with 13 workers, where one holds a lock for 50 ms that the frame waits for. All 17 looks after the first 10 ms named the right worker and the function it was in.
 - The places of both fixes were held against the game's exe byte for byte outside of the game.
+- **The owner's drive, 2026-12-25, 15:33 to 15:38**, `logs/cleaned-1-20261225`, a DLSS change in it. Both fixes went in and worked. No long step has the physics at `0x12AE28A`, and 973 groups were deleted aside, 2.4 ms for the longest. No frame spent over 2 ms on the giving back itself, and in 3 it waited for the driver's lock, which the rows name the holder of. All of it is in BUG-034.
+- **The recorder took 17 GB of memory** in that drive. A worker that changes from one fiber to another has the lowest address of one stack beside the highest of the other for a moment. The recorder made room for all that lay between, 5.7 GB and then 11.4 and 6.4. Read a million times over, the two were mixed in 3 of 10,000. A stack of over 64 MB is no stack now, the game's are 1 MB, and a test holds that. Going through the threads for the workers takes up to 130 ms, in which steps of the physics went by that then looked like one long one. Those are left out now.
 
 ## Steps
 
@@ -76,5 +78,5 @@ While driving, about once a second the game gives back all the textures and buff
 | 3 | Shapes deleted aside, tests first | | agent | done |
 | 4 | Who holds a lock and what the workers do, tests first | | agent | done |
 | 5 | The docs and the gates green | | agent | pending |
-| 6 | The owner's drive | | agent | pending |
+| 6 | The owner's drive | | agent | done |
 
