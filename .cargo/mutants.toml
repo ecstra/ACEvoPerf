@@ -134,6 +134,12 @@ exclude_globs = [
   # the thread that writes down the physics' steps and its files inside the
   # game, beside car_steps.rs, which its tests run
   "crates/acevo-diag/src/car_steps_recorder.rs",
+  # the thread that looks at the game's threads in long frames and its file
+  # inside the game, beside stalls.rs, which its tests run
+  "crates/acevo-diag/src/stalls_recorder.rs",
+  # SuspendThread, GetThreadContext and RtlVirtualUnwind, whose test follows
+  # the calls of a thread of its own
+  "crates/acevo-hook/src/thread_stacks.rs",
   # the replays' install and the callback the game calls on each step, beside
   # replays/recording.rs, which its tests run
   "crates/acevo-hook/src/replays.rs",
