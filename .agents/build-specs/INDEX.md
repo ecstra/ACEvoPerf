@@ -17,10 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-040](BUILD-040-a-loading-texture-no-longer-holds-the-driver-up-for-a-frame.md), the game's loading threads hand a texture's tiles to the graphics driver a small part at a time, so the frame gets its turn in between, and test builds write down how long each takes
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -59,3 +55,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-037](BUILD-037-test-builds-write-down-what-the-game-does-in-a-long-frame.md), a recorder in development builds alone that keeps what the game's own thread was busy with whenever a frame takes far longer than its neighbours, to name what makes the world snap at the same places
 - [BUILD-038](BUILD-038-the-world-keeps-moving-while-the-physics-stalls.md), where the physics stands still for a moment, the player's car and the camera go on by their own speed to the frame's moment, so the world no longer halts for one picture and leaps in the next
 - [BUILD-039](BUILD-039-the-game-cleans-up-without-holding-a-frame-or-the-physics.md), old textures and buffers go back to the card a few at a time, solid shapes the physics is done with are deleted on a thread of the mod's own, and test builds name who holds the driver's lock and which jobs come late
+- [BUILD-040](BUILD-040-a-loading-texture-no-longer-holds-the-driver-up-for-a-frame.md), the game's loading threads hand a texture's tiles to the graphics driver a small part at a time, so the frame gets its turn in between, and test builds write down how long each takes

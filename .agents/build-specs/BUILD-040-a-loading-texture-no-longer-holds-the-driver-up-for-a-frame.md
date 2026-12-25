@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-034-the-picture-halts-for-a-moment-while-driving.md, docs/systems/texture-streamer.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -75,6 +76,6 @@ While driving in free roam a frame waits for up to 50 ms, two or three times a m
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | The parts and their rule, tests first | | agent | done |
 | 3 | The rows of the development build | | agent | done |
-| 4 | The docs and the gates green | | agent | pending |
+| 4 | The docs and the gates green | | agent | done |
 | 5 | The owner's drive | | agent | done |
 
