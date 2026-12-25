@@ -6,7 +6,7 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
 ---
@@ -54,7 +54,7 @@ In free roam traffic cars jump up or down by up to a metre for one frame, some 5
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec, acked by the owner | | agent | pending |
-| 2 | The two places in the game with their bytes, and the rule, tests first | | agent | pending |
-| 3 | The docs and the gates green | | agent | pending |
+| 1 | The spec, acked by the owner | | agent | done |
+| 2 | The two places in the game with their bytes, and the rule, tests first | | agent | done |
+| 3 | The docs and the gates green | | agent | done |
 | 4 | The owner's drive | | agent | pending |

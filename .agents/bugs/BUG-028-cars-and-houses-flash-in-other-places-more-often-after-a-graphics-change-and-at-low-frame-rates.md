@@ -84,7 +84,7 @@ BUILD-034 is that build.
 | 3 | A fix spec for the owner's ack | | agent | done |
 | 4 | A development build that writes down what is written after a frame's end and every moving object's place, and one launch with a graphics change in it | | agent | done |
 | 5 | Where the game takes the camera's and the cars' places from the physics, and a plan for places between two steps | | agent | done |
-| 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | pending |
+| 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | done |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 | 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | done |
 

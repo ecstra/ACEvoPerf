@@ -35,6 +35,7 @@ acevo-texture-entries.workspace = true
 acevo-texture-loads.workspace = true
 acevo-texture-order.workspace = true
 acevo-tile-wait.workspace = true
+acevo-traffic-ground.workspace = true
 
 [lints]
 workspace = true

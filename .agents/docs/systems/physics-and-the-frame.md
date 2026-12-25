@@ -1,7 +1,7 @@
 ---
 name: physics-and-the-frame
 kind: doc
-description: how the physics' steps of 3 ms reach a frame on 0.10.2, what a car's data holds, and where the mod moves cars and traffic to the frame's own moment
+description: how the physics' steps of 3 ms and the traffic reach a frame on 0.10.2, what a car's data holds, how traffic is set on the ground, and what the mod changes in each
 updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md]
 author: ecstra
@@ -42,7 +42,14 @@ The speed and the turning are the ones the step moved the body by, so the way be
 - After that, at `0x79E4E1`, the loop asks for the cars. `0x157ED70` takes the lock and `0x12B0150` copies the list and its time out. That is the only place where the picture gets them.
 - So the game shows the cars and with them the camera on a whole step, and the traffic by a clock read before the wait.
 
-## What the mod does
+## The traffic on the ground
+
+- The traffic drives along ways of its own, worked out by the frame loop and not by the physics. Once a frame `0x9B9EF0` goes over all of it, called at `0x9E6E35` for a server's traffic and at `0x9E74D6` for the game's own.
+- A car within 50 m of the camera is set on the ground by a ray from above, blended in over the first 10 m. The ray is asked for at `0x9BBB45` and answered on the physics' thread by `0x989090`, so its answer serves the next frame.
+- The answers stand in a list at `+0x1FA0` of the world, found by the car's number, under the lock at `+0x1F50`. An answer goes only when its car does, `0x9BA1C7`, and no ray is asked for beyond 50 m. So a car that comes near again finds the ground of its last visit, BUG-028.
+- Since BUILD-036 `acevo-traffic-ground`, through `traffic_ground` in `acevo-hook`, stands at the look up, `0x9BAF8D`, and at the answer, `0x989200`. The look up finds nothing until an answer has come on the car's present visit, and the car keeps to its own way for that frame. One that misses two frames or fewer at the edge is still on the same visit.
+
+## What the mod does for the frame's moment
 
 Since BUILD-035 `acevo-own-moment`, through `frame_moment` in `acevo-hook`, does two things.
 
