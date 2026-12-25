@@ -56,6 +56,23 @@ Read on 2026-12-25 from three captured frames of free roam, a village in the cha
 - The check itself takes 1.0 ms of work in the village, most of it beside the drawing of the mirrors, so the frame does not wait for it. It is a first draft, with a call for each of 1,200 draws where most are empty.
 - It leaves out the ground, the things that stand once and the cars that drive, 3.6 of the 5.3 million corners that remain.
 
+## The check as it ships, tried
+
+`crates/acevo-visible-triangles/src/check.hlsl` in the lab, fed by the addresses the game draws with, `logs/lab/ship.inl`, `shipsame.sh` for the pictures and `shiptoggle.sh` for the time. 2026-12-25, 23:10 to 23:26.
+
+| Frame | Saved, in turns, at 1,387 MHz | Triangles looked at and kept | Most commands of a draw |
+|---|---|---|---|
+| Forest of 50 fps | 3.5 ms, 5 pairs of 5 | 3.2 million, 0.69 | 452 |
+| Forest with traffic at speed | 1.9 ms, 5 of 5 | 2.1 million, 0.69 | 563 |
+| Rain, with 2.25 m of room for its wind | 0.3 ms, 5 of 5 | 1.4 million, 0.69 | 360 |
+| Village | not timed again | 1.3 million, 0.42 | 242 |
+
+- **The pictures are the same.** 2, 3 and 115 texels an eye could tell apart in the forest, the traffic and the village, where two runs without it gave 0, 28 and 130. The two of the forest change place from run to run. Where two leaves lie at one depth the last one drawn wins, and the order changes. The rain has two states of its own, and a run with the check fell into the same as three without it, 52 texels apart. The lost column of the draft came from the shift of the picture the game makes for its smoothing, which the culling's matrix leaves out.
+- **Where there is no room the game's own draw comes back.** With the list too short on purpose all 745 draws went whole, and not one texel differed.
+- Pieces of 256 triangles are the best of 128, 256, 512 and 1,024, with 3.45, 3.54, 3.07 and 2.63 ms.
+- 640 commands a draw, 2 million words of corners and the depth's levels take 26 MB at 1,443 by 812.
+- **Traps.** The arguments of an indirect dispatch have to stand in the order of the root signature. After it the addresses it set are gone, and a read of one takes the device down. The game's matrices take a place as a row vector. The places of the things are table 20 of the pass, 4 behind the start of the textures' table, and table 3 has the lights.
+
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
