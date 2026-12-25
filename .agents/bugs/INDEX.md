@@ -38,6 +38,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-031](BUG-031-houses-jump-to-a-finer-detail-with-no-blending-as-one-comes-closer.md), 23 house models swap all their walls and roof for one painted picture at 36 to 64 m, which changes nearly the whole house in one frame, and other parts of houses swap their model at 9 to 273 m with smaller changes, and the game blends none of it
 - [BUG-032](BUG-032-light-and-shadow-on-trees-and-houses-change-in-steps-as-one-comes-closer.md), far trees are flat pictures with a material of their own that turn into real trees at 317 to 636 m, and the sun's shadows come in three zones that end at 65, 179 and 650 m, so the shading changes several times on the way in
 - [BUG-033](BUG-033-knocked-over-things-fall-through-the-ground.md), in free roam banners and tufts of grass that the car knocks loose fall through the ground instead of lying on it
+- [BUG-034](BUG-034-the-picture-halts-for-a-moment-while-driving.md), while driving in free roam a frame takes 25 to 67 ms where 15 is usual, some 20 times a minute, since the game's own thread gives back card memory, waits for the driver or waits for its other threads
 
 ### nit
 

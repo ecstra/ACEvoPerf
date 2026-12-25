@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, docs/ops/measuring.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -55,6 +56,8 @@ All of it is in development builds alone and changes nothing the game does.
 - The recorder names the calls itself, since it can work them out once the thread runs again. So there is no command of `acevo-tools` for it and no file of raw stacks, and a script adds the looks up.
 - A look every millisecond cost a busy thread 3.8 to 4.8 of 100 in a program of its own, and one every other millisecond no less. So the game's thread is looked at only once a frame has gone on for 10 ms, two or three times in a usual frame, which by the same measure is about 1 of 100. What it costs in the game the drive shows.
 - A dry run against a made up game with a frame 40 ms too long and a step 15 ms too long found both and named the right functions.
+- **The owner's drive, 2026-12-25, 14:44 to 14:55**, `logs/carried-1-20261225`. 466 long frames and 26 long steps are written down, menus and loading among them. 94,105 looks held a thread for 31 microseconds on average, 0.4 of 100 of the time, and for 1.04 ms at most.
+- No one function holds most of the frames' extra time, as Proof expected. Three things share it, and they are named in BUG-034, the giving back of card memory, a lock in the driver as texture tiles are mapped, and waits for the game's other threads. 38 of 97 frames show none of them for long. 12 of 15 long steps have one cause, the deleting of solid shapes, in `docs/systems/physics-and-the-frame.md`. Who holds the driver's lock is BUG-034's second step.
 
 ## Steps
 
@@ -64,5 +67,5 @@ All of it is in development builds alone and changes nothing the game does.
 | 2 | The recorder and its rule, tests first | | agent | done |
 | 3 | The tool that names the functions | | agent | done |
 | 4 | The docs and the gates green | | agent | done |
-| 5 | The owner's drive | | agent | pending |
+| 5 | The owner's drive | | agent | done |
 

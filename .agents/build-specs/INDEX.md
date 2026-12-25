@@ -17,11 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-037](BUILD-037-test-builds-write-down-what-the-game-does-in-a-long-frame.md), a recorder in development builds alone that keeps what the game's own thread was busy with whenever a frame takes far longer than its neighbours, to name what makes the world snap at the same places
-- [BUILD-038](BUILD-038-the-world-keeps-moving-while-the-physics-stalls.md), where the physics stands still for a moment, the player's car and the camera go on by their own speed to the frame's moment, so the world no longer halts for one picture and leaps in the next
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -57,3 +52,5 @@ Built by the brain tool from the folder it lists.
 - [BUILD-034](BUILD-034-test-builds-write-down-where-things-are-drawn-to-find-what-jumps.md), a recorder in development builds alone that follows the place of every car, person and house as the game hands it to the card, to tell whether the game writes a wrong place or the card reads one too late
 - [BUILD-035](BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md), the camera and all cars are shown between two physics steps instead of on one, at the frame's own moment, so the world stops shaking by up to 3 ms of movement
 - [BUILD-036](BUILD-036-a-traffic-car-that-comes-near-again-stands-on-the-ground-it-is-on.md), the game sets a traffic car that comes within 50 m again on the ground of its last visit for one frame, and the mod has it wait for the new answer
+- [BUILD-037](BUILD-037-test-builds-write-down-what-the-game-does-in-a-long-frame.md), a recorder in development builds alone that keeps what the game's own thread was busy with whenever a frame takes far longer than its neighbours, to name what makes the world snap at the same places
+- [BUILD-038](BUILD-038-the-world-keeps-moving-while-the-physics-stalls.md), where the physics stands still for a moment, the player's car and the camera go on by their own speed to the frame's moment, so the world no longer halts for one picture and leaps in the next

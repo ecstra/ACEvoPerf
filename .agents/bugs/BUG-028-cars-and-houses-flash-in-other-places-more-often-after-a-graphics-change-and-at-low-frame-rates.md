@@ -41,6 +41,7 @@ At 21:20, after 200 percent and back in the next launch. "at low fps, the textur
 - **A car moved on by its own speed stands right.** Over 13,335 recorded steps at 155 km/h in the middle, 15 ms on it is 0.1 cm off where the physics had it then, and 0.3 in 99 of 100. Left where it was it is 65 cm off, `logs/tools/stale2.py`.
 - **The red car ahead in clip 2 drops for one picture.** Three points on it go down by 3.1 pixels in the picture at 16.60 s and up by 1.0 in the next, where it goes down by 1.1 in those around them, and the house behind it does neither, `logs/tools/npc6.py`. That is some 8 cm at 40 to 50 m, and it fits the ground of an earlier visit at 50 m, which BUILD-036 takes away and this build did not have. The player's own car goes evenly in the last 4.7 s of the clip.
 - **Clip 1 has the leap of clip 4 at a lower speed.** The car goes 0.33, 0.49 and 0.21 m in three pictures some 3.4 s before he saved, at 2964, 5834, where 15 long frames lie in the three recorded drives.
+- **The drive with all the fixes, 2026-12-25, 14:44 to 14:55**, `logs/carried-1-20261225`, development build 4941545. The owner took one clip in doubt and wrote "it might have been a stutter than world shifting". It was a stutter, now BUG-034, and he names no car that jumped. 13 traffic cars came near again and all 13 old grounds were held back. The physics had stalled in 28 frames. In the 8 of them at speed the fix's own code puts the car within 1.4 mm of its place, where the game has it 56 cm off in the middle and 95 at most.
 
 ## Cause
 
@@ -99,8 +100,8 @@ BUILD-034 is that build.
 | 6 | What the game does to a traffic car at 50 m, and a plan for its height | | agent | done |
 | 7 | What a graphics change adds, with the last frame's camera recorded | | agent | pending |
 | 8 | The camera and the cars at the frame's own moment, BUILD-035 | | agent | done |
-| 9 | A screen recording of a car that jumps, since no measured jump is left that fits what the owner sees | | agent | pending |
-| 10 | The same road with vertical sync off and on, to see whether the snapping is a torn picture | | agent | pending |
-| 11 | What the game's thread does in the long frames at the same places | | agent | pending |
-| 12 | The world keeps moving while the physics stalls, BUILD-038 | | agent | pending |
+| 9 | A screen recording of a car that jumps, since no measured jump is left that fits what the owner sees | | agent | done |
+| 10 | The same road with vertical sync off and on, to see whether the snapping is a torn picture | | agent | done |
+| 11 | What the game's thread does in the long frames at the same places | | agent | done |
+| 12 | The world keeps moving while the physics stalls, BUILD-038 | | agent | done |
 

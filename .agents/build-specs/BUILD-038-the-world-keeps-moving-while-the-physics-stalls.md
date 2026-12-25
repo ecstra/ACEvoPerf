@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md, docs/systems/physics-and-the-frame.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -56,6 +57,7 @@ Two to three times a minute the physics stands still for some 15 ms, often twice
 - After a pause a frame can still take the cars of the step the physics stood at. They stay a step on until the next step comes. In a replay nothing need say pause, and there the physics is behind by minutes. So beyond 200 ms it counts as standing too.
 - A test of BUILD-035 said that a car is a step on at most where the physics is 20 ms behind. The owner gave his word to change that one number at 14:16. The test of the summary keeps its lines, and its third frame is a paused one now.
 - **The fix's own code over the three recorded drives.** In 52 frames of cars that drive the physics was behind by over 3.5 ms. The fix puts each car within 2.6 mm of where the physics had it at that moment, 0.3 to 0.6 mm in the middle, where the game has it 38 to 69 cm off in the middle and 91 at most. The world goes on by the frame's own time in every one.
+- **The owner's drive, 2026-12-25, 14:44 to 14:55**, `logs/carried-1-20261225`. The physics had stalled in 28 frames and the cars were carried over all of them. In the 8 at speed the fix's own code puts the car within 1.4 mm, where the game has it 56 cm off in the middle and 95 at most. He paused three times. His one clip shows a stutter, BUG-034, and no snap.
 
 ## Steps
 
@@ -65,5 +67,5 @@ Two to three times a minute the physics stands still for some 15 ms, often twice
 | 2 | The game's mark for a pause | | agent | done |
 | 3 | The rule, tests first | | agent | done |
 | 4 | The docs and the gates green | | agent | done |
-| 5 | The owner's drive | | agent | pending |
+| 5 | The owner's drive | | agent | done |
 
