@@ -64,6 +64,10 @@ The textures' pool is one piece of 1,224 MB on the reference laptop while 845 MB
 - **The second launch**, the larger size. The same, with the card's work a frame no higher after the changes than before, and pixels short of detail near 1 of 100.
 - What only other machines can show is AMD, Intel, Proton and cards of 8 GB or more, TODO-018.
 
+## Changes
+
+- 2026-12-25, 08:47. The owner asked whether this is the best way, and the answer from the measurements is no, not now. It works in the small program. It makes no frame faster, and on the reference laptop it would sharpen about 0.7 of 100 pixels for the risk named under Decisions. The numbers are in TODO-023. The advice to him is to set this aside, let the single pool grow on cards from 8 GB on with room left for a second renderer, and go on with his list. The spec stays a draft until he decides.
+
 ## Steps
 
 | # | Step | Points at | By | Status |

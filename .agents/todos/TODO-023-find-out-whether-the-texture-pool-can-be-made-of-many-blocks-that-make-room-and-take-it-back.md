@@ -63,7 +63,17 @@ What was read and measured on 2026-12-25.
 - Every block held what it held before. With a pool of 1,728 MB no way slowed down, since the 5,155 MB of the change still fit the card, and moving away cost nothing there. Windows moves only what it needs the room for.
 - **Another program that takes 1,900 MB** slowed all ways alike while it ran, with the pool off the card in part. After it the one heap came back at once and everything stood still for 110 and 124 ms. The blocks came back bit by bit, over more than 5 s, with no stop over 25 ms. Each was run once.
 - **How well the places work**, played on paper with the loads of two drives in a box 81 to 100 percent full, `logs/tools/box_places.py`. A load of up to 16 tiles needs 1.0 to 1.4 runs in 1.0 blocks, one of 65 to 256 tiles 19 to 25 runs in 1.9 blocks.
-- So the box of blocks is worth building, BUILD-032.
+- So the box of blocks can be built, BUILD-032. Whether it is worth it was asked right after.
+
+**Is it worth it?** The owner at 08:37, "hmm... are you sure this is the best way? You said there might be a speedup here? Feel free to dig deeper, research if needed and experiment more." Measured until 08:47.
+
+- **It makes no frame faster.** Drawing was played with a small shader that reads 1,024 MB as textures are read, `logs/tools/box_draw.rs`. Tiles scattered, side by side, in blocks and a buffer with no tiles at all lie within 1.2 percent of each other on the RTX 3060 and, bar one of 3.2, within 1.3 on the Radeon.
+- **Loads hardly touch the frame.** The game maps them on a queue of its own, made as a direct queue at `0x21A8885`. NVIDIA advises a copy queue. A picture of 8.2 ms took 8.2 to 8.3 ms with one load beside it and 8.3 to 8.4 with four, on either kind of queue, which is within what the runs differ by.
+- In three passes of the replay the seconds with the most loads, 105 to 124, had no slower frames than those with none, `logs/tools/box_frames.py`. The mod's places would save about 3 ms of the processor in a whole second.
+- **There is little left to sharpen on the reference laptop.** With `people-1` 1.7 of 100 pixels are short of their detail in the replay and 1.8 in free roam. Of those 1.4 and 1.5 have their room and wait for the load, 0.3 and 0.35 have no room, `logs/tools/box_short.py`. The pool of 1,699 MB had 1.0 short on 2026-12-24, so a larger one would win about 0.7 of 100. Textures the card never reports are not in these numbers.
+- **What waits is the loading.** In that replay 2,325 textures waited over 3 s for a load whose room they had. Why is not known. It is a better place to look for sharpness than the size.
+- **Cards from 8 GB on** are held at the game's 1,433 MB, whatever is free. A larger single pool that still leaves room for a second renderer needs neither blocks nor memory moved aside. That is on paper only.
+- **Where the frame goes** in that replay, 24.1 million cycles, is 11.8 for objects and 3.6 for the picture's last steps, `logs/tools/steps_group.py`. The way to 80 fps is there.
 
 It comes after the room that is wasted inside the pool, BUILD-029 with about 190 MB and BUG-022 with 280 MB. Both make textures sharper with no more memory in use and no risk of this kind. What is still blurry then says how much a larger pool is worth.
 
