@@ -56,7 +56,7 @@ The same drive played for two versions of the mod, so what one of them changed s
 ## Turns within one drive
 
 - Ctrl+Shift+F6 has a development build turn the check of single triangles off and on again every 4 s, in a drive as in a replay, and the same keys stop it with the check on. Windows' information sound marks the start and the end, and nothing the turns between, so the driver looks for a change in the picture without being told when.
-- Each turn has a line in the mod's log, `the check of single triangles is on` or `is off`. The frames of PresentMon in a turn are held against those of the turns before and after it, which show nearly the same place.
+- Each turn has a line in the mod's log, `the check of single triangles is on at` or `is off at`, with the performance counter that PresentMon's frames carry too. `logs/tools/turns.py <session>` holds the frames of each turn against those of the turns before and after it, which show nearly the same place.
 - The half second after each turn is left out, since frames on their way still show the turn before.
 
 ## The jump test

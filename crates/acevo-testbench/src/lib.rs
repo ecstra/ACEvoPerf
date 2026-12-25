@@ -142,11 +142,12 @@ fn take_turn(news: turns::News) -> Option<Sound> {
         turns::News::Stopped => true,
     };
     visible_triangles::rest(!on);
-    LOG.info(if on {
-        "the check of single triangles is on"
-    } else {
-        "the check of single triangles is off"
-    });
+    // PresentMon's frames carry the same counter
+    let counter = clock::performance_counter().unwrap_or_default();
+    LOG.info(&format!(
+        "the check of single triangles is {} at {counter}",
+        if on { "on" } else { "off" }
+    ));
     match news {
         turns::News::Started | turns::News::Stopped => Some(Sound::Done),
         turns::News::Turn { .. } => None,
