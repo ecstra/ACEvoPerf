@@ -16,9 +16,10 @@ pub mod win32 {
         STATUS_STACK_OVERFLOW, SYSTEMTIME,
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
-        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
-        FlushInstructionCache, IMAGE_RUNTIME_FUNCTION_ENTRY, MessageBeep, ReadProcessMemory,
-        RtlAddFunctionTable, RtlCaptureStackBackTrace, WriteProcessMemory,
+        AddVectoredExceptionHandler, CONTEXT, CONTEXT_FULL_AMD64, EXCEPTION_CONTINUE_SEARCH,
+        EXCEPTION_POINTERS, FlushInstructionCache, GetThreadContext, IMAGE_RUNTIME_FUNCTION_ENTRY,
+        MessageBeep, ReadProcessMemory, RtlAddFunctionTable, RtlCaptureStackBackTrace,
+        RtlLookupFunctionEntry, RtlVirtualUnwind, WriteProcessMemory,
     };
     pub use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -37,8 +38,9 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetProcessId,
-        GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
+        GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetCurrentThreadStackLimits,
+        GetProcessId, GetThreadDescription, OpenThread, ResumeThread, SuspendThread,
+        THREAD_GET_CONTEXT, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F7, VK_F8, VK_F9, VK_SHIFT,

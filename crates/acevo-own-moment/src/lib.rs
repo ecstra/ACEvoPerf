@@ -43,6 +43,9 @@ pub fn install() {
 pub fn write_summary() {
     if let Some(moments) = moments() {
         LOG.info(&moments.summary());
+        if let Some(stalls) = moments.stalls() {
+            LOG.info(&stalls);
+        }
     }
 }
 

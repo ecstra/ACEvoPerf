@@ -17,6 +17,7 @@ use acevo_hook::physics_steps::{self, Frame, Listener, Step};
 
 use crate::LOG;
 use crate::car_steps::{CARS, CLOCKS, Clocks, Totals, fits, step_bytes};
+use crate::stalls_recorder;
 
 /// How often the files are written out to disk.
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
@@ -83,9 +84,17 @@ pub fn install(folder: &Path) {
     }
     let listener = Listener {
         cars: KEPT,
-        frame: |frame| hand_over(Heard::Frame(now(), frame)),
+        frame: |frame| {
+            let now = now();
+            stalls_recorder::frame_started(now);
+            hand_over(Heard::Frame(now, frame));
+        },
         taken: |end| hand_over(Heard::Taken(now(), end)),
-        step: |step| hand_over(Heard::Step(now(), step)),
+        step: |step| {
+            let now = now();
+            stalls_recorder::step_ended(now);
+            hand_over(Heard::Step(now, step));
+        },
     };
     match physics_steps::install(listener) {
         Ok(()) => LOG.info("every step of the physics and the frame that shows it is written down"),
