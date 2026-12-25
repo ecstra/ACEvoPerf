@@ -72,7 +72,7 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 - Where a draw needs more commands than its share, it is drawn as the game asked, by a second draw whose number the check sets to nought or one.
 - 2026-12-26, 00:02. **The share follows what the model asked for a few frames ago.** Equal shares left a fifth of the forest's draws unchecked and took twice the memory.
 - **The check draws nothing before one frame was seen going to the card the whole way**, so a game that sends its lists past the mod keeps its own drawing.
-- What stands once, the cars that drive and the ground, step 7, wait for the owner's drive with what is built, since that says first whether the way pays in the game.
+- What stands once, the cars that drive and the ground, step 7, wait for the owner's drive with what is built, since that says first whether the way pays in the game. Counted in the 50 fps forest they are small there, 0.15 million corners for what stands once and 0.76 for the cars, of 14.05 in the main pass. The depth pass has 12.66 million, 9.97 of them trees, and shades their pixels eight times over, so it comes before step 7 if the drive looks like the capture.
 
 ## Steps
 
