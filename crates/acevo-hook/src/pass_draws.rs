@@ -300,6 +300,8 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.queue, &draws.queue_bytes),
         (draws.textures, &draws.textures_bytes),
         (draws.table, &draws.table_bytes),
+        (draws.things, &draws.things_bytes),
+        (draws.things_table, &draws.things_table_bytes),
         (draws.heap, &draws.heap_bytes),
     ])
 }

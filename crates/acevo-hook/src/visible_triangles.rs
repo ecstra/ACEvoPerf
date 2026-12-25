@@ -10,6 +10,7 @@ mod card;
 mod flow;
 mod needs;
 mod plan;
+mod read;
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -18,8 +19,6 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
-
-use acevo_sys::game::layout;
 
 pub use card::{CardError, Shaders};
 pub use plan::{Rest, Room, Totals};
@@ -34,7 +33,6 @@ pub(crate) use plan::Place;
 use crate::frame_end;
 use crate::gpu_timer::com;
 use crate::pass_draws::{self, Call, Draw, StandIn, Stretch};
-use crate::process::{read_counts, read_pointer, read_words};
 use card::Frame;
 use flow::Flow;
 
@@ -196,8 +194,8 @@ impl Check {
         if stretch.pass.kind != MAIN {
             return None;
         }
-        let picture = picture(stretch)?;
-        let values = values(stretch)?;
+        let picture = read::picture(stretch)?;
+        let values = read::values(stretch)?;
         let mut news = Vec::new();
         let kept = {
             // a panic while it was held leaves the drawing to the game
@@ -327,39 +325,4 @@ fn stop(making: &mut Making, why: Stopped, news: &mut Vec<News>) {
     };
     *making = Making::Stopped(card);
     news.push(News::Stopped(why));
-}
-
-/// The size of the picture the pass draws into, where it draws into all of it.
-fn picture(stretch: &Stretch) -> Option<[u32; 2]> {
-    let [left, top, right, bottom] = stretch.pass.picture;
-    if left != 0 || top != 0 {
-        return None;
-    }
-    Some([u32::try_from(right).ok()?, u32::try_from(bottom).ok()?])
-}
-
-/// What the game is about to hand the card for the pass.
-fn values(stretch: &Stretch) -> Option<Values> {
-    let own = |at: usize| Some(read_words::<1>(stretch.values.checked_add(at)?)?[0]);
-    let shared = read_pointer(stretch.renderer.checked_add(layout::RENDERER_SHARED)?)?;
-    let heap = shared.checked_add(layout::SHARED_HEAP)?;
-    let of_heap = |at: usize| Some(read_words::<1>(heap.checked_add(at)?)?[0]);
-    let [first] = read_counts::<1>(shared.checked_add(layout::SHARED_TEXTURES)?)?;
-    let direct = read_pointer(heap.checked_add(layout::HEAP_DIRECT)?)?;
-    let textures = u64::from(first)
-        .checked_mul(of_heap(layout::HEAP_STEP)?)?
-        .checked_add(of_heap(layout::HEAP_START)?)?;
-    let values = Values {
-        frame: own(layout::VALUES_FRAME)?,
-        pass: own(layout::VALUES_PASS)?,
-        things: own(layout::VALUES_THINGS)?,
-        textures,
-        heap: ptr::with_exposed_provenance_mut(direct),
-    };
-    let sound = values.frame != 0
-        && values.pass != 0
-        && values.things != 0
-        && i32::try_from(first).is_ok()
-        && direct != 0;
-    sound.then_some(values)
 }

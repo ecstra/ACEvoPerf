@@ -149,8 +149,8 @@ pub struct PassDraws {
     /// `mov [rbp+78h],rax` and `mov r14,[rbp+78h]`.
     pub ninth: [(usize, &'static [u8]); 3],
     /// What it points to, the card's address of the frame's values and of the
-    /// pass's, and the table with the places of the things, each `mov r8,[r14+..]`.
-    pub values: [(usize, &'static [u8]); 3],
+    /// pass's, each `mov r8,[r14+..]`.
+    pub values: [(usize, &'static [u8]); 2],
     /// The table of all textures, `mov r8,[rbx+..]`, `lea rdx,[rsp+40h]`,
     /// `lea rcx,[r8+..]` and `mov r8d,[r8+..]`, then what makes the card's
     /// address of it.
@@ -158,6 +158,15 @@ pub struct PassDraws {
     pub textures_bytes: [u8; 23],
     pub table: usize,
     pub table_bytes: [u8; 19],
+    /// The buffer with the places of the things, `mov rcx,[rbx+..]`,
+    /// `lea rdx,[rbp+78h]` and `mov rcx,[rcx+..]`, then the start of the
+    /// function that makes the card's address of its table, the number of its
+    /// entry, `mov r8d,[rcx+..]`, none where that is -1, and the heap,
+    /// `mov rcx,[rcx+..]` and `add rcx,..`.
+    pub things: usize,
+    pub things_bytes: [u8; 15],
+    pub things_table: usize,
+    pub things_table_bytes: [u8; 21],
     /// Where a list is told which heap its tables lie in,
     /// `mov rax,[r15+..]`.
     pub heap: usize,
@@ -2041,7 +2050,6 @@ pub const V0_10_2: Build = Build {
         values: [
             (0x1FE_EF46, &[0x4D, 0x8B, 0x06]),
             (0x1FE_EF4E, &[0x4D, 0x8B, 0x46, 0x08]),
-            (0x1FE_EF60, &[0x4D, 0x8B, 0x46, 0x10]),
         ],
         textures: 0x1FE_EF72,
         textures_bytes: [
@@ -2058,6 +2066,20 @@ pub const V0_10_2: Build = Build {
             0x48, 0x89, 0x02, // mov [rdx],rax
             0x48, 0x8B, 0xC2, // mov rax,rdx
             0xC3, // ret
+        ],
+        things: 0x1FE_F0AF,
+        things_bytes: [
+            0x48, 0x8B, 0x4B, 0x28, // mov rcx,[rbx+28h]
+            0x48, 0x8D, 0x55, 0x78, // lea rdx,[rbp+78h]
+            0x48, 0x8B, 0x89, 0xB0, 0xD3, 0x00, 0x00, // mov rcx,[rcx+0D3B0h]
+        ],
+        things_table: 0x1EA_5B4B,
+        things_table_bytes: [
+            0x44, 0x8B, 0x41, 0x40, // mov r8d,[rcx+40h]
+            0x41, 0x83, 0xF8, 0xFF, // cmp r8d,-1
+            0x74, 0x29, // je
+            0x48, 0x8B, 0x49, 0x20, // mov rcx,[rcx+20h]
+            0x48, 0x81, 0xC1, 0xD8, 0x02, 0x00, 0x00, // add rcx,2D8h
         ],
         heap: 0x208_8229,
         heap_bytes: [0x49, 0x8B, 0x47, 0x20],
@@ -2414,18 +2436,22 @@ pub mod layout {
     pub const BUFFER_DIRECT: usize = 0x10;
 
     /// In what the ninth value of a pass's recording points to, the card's
-    /// addresses of the frame's values and of the pass's, and of the table
-    /// with the places of the things.
+    /// addresses of the frame's values and of the pass's.
     pub const VALUES_FRAME: usize = 0x00;
     pub const VALUES_PASS: usize = 0x08;
-    pub const VALUES_THINGS: usize = 0x10;
 
     /// In the renderer, the pointer to what its passes share, and in there
-    /// the heap of all tables and the number of the textures' first entry,
-    /// an `i32`.
+    /// the heap of all tables, the number of the textures' first entry, an
+    /// `i32`, and the pointer to the buffer with the places of the things.
     pub const RENDERER_SHARED: usize = 0x28;
     pub const SHARED_HEAP: usize = 0x2D8;
     pub const SHARED_TEXTURES: usize = 0xA9C8;
+    pub const SHARED_THINGS: usize = 0xD3B0;
+
+    /// In that buffer, the pointer back to what the passes share, and the
+    /// number of its entry in the heap, an `i32`, -1 where it has none.
+    pub const THINGS_SHARED: usize = 0x20;
+    pub const THINGS_ENTRY: usize = 0x40;
 
     /// In that heap, the bytes from one entry to the next, the card's address
     /// of the first, and the pointer to Direct3D's heap.
@@ -3363,11 +3389,18 @@ mod tests {
             assert_eq!(displacement(ninth.1, 3), frame + 9 * 8);
             assert_eq!(kept.1[3], taken.1[3]);
             // `mov r8,[r14]` names no distance either
-            let [values, pass, things] = draws.values;
+            let [values, pass] = draws.values;
             assert_eq!(values.1, [0x4D, 0x8B, 0x06]);
             assert_eq!(layout::VALUES_FRAME, 0);
             assert_eq!(usize::from(pass.1[3]), layout::VALUES_PASS);
-            assert_eq!(usize::from(things.1[3]), layout::VALUES_THINGS);
+
+            let things = &draws.things_bytes;
+            assert_eq!(usize::from(things[3]), layout::RENDERER_SHARED);
+            assert_eq!(displacement(things, 11), layout::SHARED_THINGS);
+            let table = &draws.things_table_bytes;
+            assert_eq!(usize::from(table[3]), layout::THINGS_ENTRY);
+            assert_eq!(usize::from(table[13]), layout::THINGS_SHARED);
+            assert_eq!(displacement(table, 17), layout::SHARED_HEAP);
 
             let textures = &draws.textures_bytes;
             assert_eq!(usize::from(textures[3]), layout::RENDERER_SHARED);
