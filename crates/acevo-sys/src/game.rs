@@ -166,6 +166,10 @@ pub struct FrameMoment {
     pub rate_bytes: [u8; 8],
     pub length: usize,
     pub length_bytes: [u8; 11],
+    /// Whether the physics is paused, `cmp byte ptr [rcx+..],0`, whether it
+    /// may be at all, and `add rcx,..`, where it says so.
+    pub paused: usize,
+    pub paused_bytes: [u8; 20],
     pub car: CarWrites,
 }
 
@@ -1579,6 +1583,13 @@ pub const V0_10_2: Build = Build {
         length_bytes: [
             0x48, 0x8D, 0x9E, 0xF0, 0x00, 0x00, 0x00, 0xC5, 0xFA, 0x10, 0x33,
         ],
+        paused: 0x158_2CD0,
+        paused_bytes: [
+            0x48, 0x83, 0xEC, 0x28, // sub rsp,28h
+            0x80, 0xB9, 0xF4, 0x00, 0x00, 0x00, 0x00, // cmp byte ptr [rcx+0F4h],0
+            0x74, 0x1B, // je
+            0x48, 0x81, 0xC1, 0x34, 0x2E, 0x00, 0x00, // add rcx,2E34h
+        ],
         car: CarWrites {
             body: 0x249_1A63,
             body_bytes: [0x89, 0x4F, 0x14],
@@ -2058,6 +2069,11 @@ pub mod layout {
     /// `f64`, and how long a step is, an `f32` in milliseconds.
     pub const PHYSICS_RATE: usize = 0x198;
     pub const PHYSICS_STEP_LENGTH: usize = 0xF0;
+
+    /// Whether the physics may be paused and whether it is, a `u8` each. It
+    /// makes no step while both are set.
+    pub const PHYSICS_MAY_PAUSE: usize = 0xF4;
+    pub const PHYSICS_PAUSED: usize = 0x2E34;
 
     /// In the frame loop, its clock, and in that whether the game evens out
     /// how long frames take, a `u8`.
@@ -2724,6 +2740,14 @@ mod tests {
             assert_eq!(
                 displacement(&moment.length_bytes, 3),
                 layout::PHYSICS_STEP_LENGTH
+            );
+            assert_eq!(
+                displacement(&moment.paused_bytes, 6),
+                layout::PHYSICS_MAY_PAUSE
+            );
+            assert_eq!(
+                displacement(&moment.paused_bytes, 16),
+                layout::PHYSICS_PAUSED
             );
             let car = &moment.car;
             assert_eq!(usize::from(car.body_bytes[2]), layout::CAR_MATRICES);

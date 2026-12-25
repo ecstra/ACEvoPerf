@@ -59,6 +59,8 @@ pub struct Step {
     pub length: f32,
     /// How much of that time goes by in as much of the clock's.
     pub rate: f64,
+    /// Whether the physics is paused, so no step follows this one.
+    pub paused: bool,
 }
 
 /// What a feature answers, on the thread that draws the game's frames, so it
@@ -157,6 +159,7 @@ fn check(image: Image, moment: &FrameMoment) -> Result<(), PatchError> {
         (moment.copy.run, moment.copy.bytes),
         (moment.rate, &moment.rate_bytes),
         (moment.length, &moment.length_bytes),
+        (moment.paused, &moment.paused_bytes),
         (car.body, &car.body_bytes),
         (car.speed, &car.speed_bytes),
         (car.place, &car.place_bytes),
@@ -265,11 +268,17 @@ fn move_cars(policy: Policy, controller: usize, list: usize) -> Option<()> {
         let [bits] = read_words(controller.checked_add(at)?)?;
         Some(f64::from_bits(bits))
     };
+    let marked = |at: usize| {
+        let mut mark = [0];
+        read_memory(controller.checked_add(at)?, &mut mark).then_some(mark != [0])
+    };
     let [length] = read_counts(controller.checked_add(layout::PHYSICS_STEP_LENGTH)?)?;
     let step = Step {
         end: time(layout::PHYSICS_CARS_TIME)?,
         length: f32::from_bits(length),
         rate: time(layout::PHYSICS_RATE)?,
+        // as the game itself asks
+        paused: marked(layout::PHYSICS_MAY_PAUSE)? && marked(layout::PHYSICS_PAUSED)?,
     };
     let cars = car::cars(list)?;
     let seconds = (policy.step)(step)?;
@@ -369,7 +378,7 @@ mod tests {
 
     /// A controller whose cars' step ends at 40 and is 3 long.
     fn controller(rate: f64) -> Vec<u8> {
-        let mut controller = vec![0; layout::PHYSICS_RATE + 8];
+        let mut controller = vec![0; layout::PHYSICS_PAUSED + 1];
         for (at, time) in [
             (layout::PHYSICS_CARS_TIME, 40.0),
             (layout::PHYSICS_RATE, rate),
@@ -428,6 +437,40 @@ mod tests {
             assert_eq!(move_cars(HALF, controller, list), None);
         }
         assert_eq!(cars, two_cars());
+    }
+
+    #[test]
+    fn a_step_says_whether_the_physics_is_paused() {
+        static STEPS: Mutex<Vec<Step>> = Mutex::new(Vec::new());
+        let policy = Policy {
+            step: |step| {
+                STEPS.lock().unwrap().push(step);
+                None
+            },
+            ..HALF
+        };
+        let cars = two_cars();
+        let list = list(&cars);
+        // a server's physics may not be paused, whatever its mark says
+        for (may, is, paused) in [
+            (0, 0, false),
+            (0, 1, false),
+            (1, 0, false),
+            (1, 1, true),
+            (255, 2, true),
+        ] {
+            let mut controller = controller(1.0);
+            controller[layout::PHYSICS_MAY_PAUSE] = may;
+            controller[layout::PHYSICS_PAUSED] = is;
+            move_cars(policy, controller.as_ptr().addr(), list.as_ptr().addr());
+            let step = Step {
+                end: 40.0,
+                length: 3.0,
+                rate: 1.0,
+                paused,
+            };
+            assert_eq!(STEPS.lock().unwrap().pop(), Some(step), "{may} {is}");
+        }
     }
 
     #[test]
