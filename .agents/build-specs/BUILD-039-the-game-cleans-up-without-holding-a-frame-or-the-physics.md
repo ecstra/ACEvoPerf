@@ -6,9 +6,10 @@ updated: 2026-12-25
 links: [bugs/BUG-034-the-picture-halts-for-a-moment-while-driving.md, bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, docs/systems/physics-and-the-frame.md, docs/systems/directstorage-and-video-memory.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/things-that-jump-out-of-place
 born: 2026-12-25
+done: 2026-12-25
 ---
 
 ## Goal
@@ -77,6 +78,6 @@ While driving, about once a second the game gives back all the textures and buff
 | 2 | Card memory in small parts, tests first | | agent | done |
 | 3 | Shapes deleted aside, tests first | | agent | done |
 | 4 | Who holds a lock and what the workers do, tests first | | agent | done |
-| 5 | The docs and the gates green | | agent | pending |
+| 5 | The docs and the gates green | | agent | done |
 | 6 | The owner's drive | | agent | done |
 
