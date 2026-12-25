@@ -127,6 +127,13 @@ pub struct TilePlacing {
     pub stretch_bytes: [u8; 3],
     pub next_stretch: usize,
     pub next_stretch_bytes: [u8; 4],
+    /// What kind a stretch is, `mov eax,[rdi]`, and the kind for which the
+    /// driver is told to leave as many tiles of the texture as they are,
+    /// `cmp eax,2`, `jne`, `mov ebx,eax`.
+    pub kind: usize,
+    pub kind_bytes: [u8; 2],
+    pub skipped: usize,
+    pub skipped_bytes: [u8; 7],
     /// Where in a region its size starts, `lea rcx,[rax+..]`, whose first
     /// number is how many tiles it has, and the way to the next,
     /// `add rax,..`.
@@ -1862,6 +1869,10 @@ pub const V0_10_2: Build = Build {
         stretch_bytes: [0x8B, 0x47, 0x10],
         next_stretch: 0x208_3BF4,
         next_stretch_bytes: [0x48, 0x83, 0xC7, 0x18],
+        kind: 0x208_3B60,
+        kind_bytes: [0x8B, 0x07],
+        skipped: 0x208_3B73,
+        skipped_bytes: [0x83, 0xF8, 0x02, 0x75, 0x04, 0x8B, 0xD8],
         region: 0x208_3AE4,
         region_bytes: [0x48, 0x8D, 0x48, 0x10],
         next_region: 0x208_3AC8,
@@ -2299,6 +2310,9 @@ pub mod layout {
     /// the texture they go to.
     pub const STRETCH_BYTES: usize = 0x18;
     pub const STRETCH_TILES: usize = 0x10;
+    /// What such a stretch starts with, a `u32`, where the driver is to leave
+    /// as many of the texture's tiles as they are.
+    pub const STRETCH_SKIPPED: u32 = 2;
     pub const REGION_BYTES: usize = 0x20;
     pub const REGION_TILES: usize = 0x10;
 
@@ -3086,6 +3100,7 @@ mod tests {
             ] {
                 assert_eq!(usize::from(byte), own);
             }
+            assert_eq!(u32::from(placing.skipped_bytes[2]), layout::STRETCH_SKIPPED);
         }
     }
 

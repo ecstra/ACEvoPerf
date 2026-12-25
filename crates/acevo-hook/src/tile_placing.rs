@@ -1,7 +1,9 @@
 //! How a loading thread of the game places a texture's tiles, at each known
 //! build's own spot. The graphics driver keeps a lock for all the tiles it is
 //! handed in one call, and a frame that needs the driver meanwhile waits
-//! (BUG-034). Here a feature says how many go in each part of the call.
+//! (BUG-034). Here a feature says how many go in each part of the call. A
+//! part names the whole of the texture's region and tells the driver to leave
+//! all tiles but its own as they are, so any call can be cut anywhere.
 
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -24,6 +26,12 @@ type Place = unsafe extern "system-unwind" fn(
 
 /// The most stretches or regions a list is read for.
 const MOST: usize = 65_536;
+
+/// One stretch of the pool, its kind, its first tile and how many it has,
+/// each in the low half of a word.
+type Stretch = [u64; 3];
+
+const _: () = assert!(size_of::<Stretch>() == layout::STRETCH_BYTES);
 
 /// A list of the game's, by its first byte, the one behind its last and the
 /// one behind its room.
@@ -138,6 +146,8 @@ fn check(image: Image, placing: &TilePlacing) -> Result<(), PatchError> {
         (placing.place, &placing.place_bytes),
         (placing.stretch, &placing.stretch_bytes),
         (placing.next_stretch, &placing.next_stretch_bytes),
+        (placing.kind, &placing.kind_bytes),
+        (placing.skipped, &placing.skipped_bytes),
         (placing.region, &placing.region_bytes),
         (placing.next_region, &placing.next_region_bytes),
     ])
@@ -154,29 +164,44 @@ unsafe extern "system-unwind" fn on_place(
     let Some(installed) = INSTALLED.get() else {
         return;
     };
-    let cut = guard(None, || Cut::of(stretches, regions));
-    let Some(cut) = cut else {
+    let whole = || {
         // SAFETY: the game's own function with the arguments the game passed.
         unsafe { (installed.place)(queue, texture, stretches, pool, regions) };
+    };
+    let Some(call) = guard(None, || Call::of(stretches, regions)) else {
+        whole();
         return;
     };
     let mut placed = Placed {
-        tiles: cut.tiles(),
-        stretches: cut.stretches.count,
-        regions: cut.regions.count,
+        tiles: call.all,
+        stretches: call.stretches.len(),
+        regions: call.regions,
         parts: Vec::new(),
     };
-    let mut from = Mark::default();
-    while from.tiles < placed.tiles {
+    let mut from = 0;
+    while from < call.stretches.len() {
         // a rule that fails has the rest go at once
         let tiles = guard(usize::MAX, || (installed.policy.next)(&placed.parts));
-        let to = cut.reach(from, tiles);
-        let part = cut.part(from, to);
+        let to = call.reach(from, tiles);
+        let all = from == 0 && to == call.stretches.len();
+        let part = if all {
+            None
+        } else {
+            guard(None, || call.part(from, to))
+        };
         let since = Instant::now();
-        // SAFETY: the game's own function with the game's arguments, but for lists that name a part of the game's own entries, which stay as long as this call.
-        unsafe { (installed.place)(queue, texture, &raw const part.0, pool, &raw const part.1) };
+        let to = if let Some(part) = &part {
+            let part = list_of(part);
+            // SAFETY: the game's own function with the game's arguments, but for a list of the mod's own that outlives the call and names as many tiles as the game's.
+            unsafe { (installed.place)(queue, texture, &raw const part, pool, regions) };
+            to
+        } else {
+            // the whole of it puts each tile where a part has put it already
+            whole();
+            call.stretches.len()
+        };
         placed.parts.push(Part {
-            tiles: to.tiles.saturating_sub(from.tiles),
+            tiles: call.tiles_between(from, to),
             took: since.elapsed(),
         });
         from = to;
@@ -189,100 +214,98 @@ unsafe extern "system-unwind" fn on_place(
     });
 }
 
-/// How far a call has come in both lists.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Mark {
-    stretches: usize,
-    regions: usize,
-    tiles: usize,
-}
-
-/// One of the two lists.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Entries {
-    start: usize,
-    count: usize,
-    /// The bytes of one.
-    each: usize,
-}
-
-impl Entries {
-    /// Those from one to another, as the game's functions take a list.
-    fn between(self, from: usize, to: usize) -> List {
-        let at = |entry: usize| self.start.saturating_add(entry.saturating_mul(self.each));
-        List {
-            start: at(from),
-            end: at(to),
-            room: at(to),
-        }
+/// The stretches as the game's function takes a list.
+fn list_of(stretches: &[Stretch]) -> List {
+    let start = stretches.as_ptr().expose_provenance();
+    let end = start.saturating_add(size_of_val(stretches));
+    List {
+        start,
+        end,
+        room: end,
     }
 }
 
-/// A call's two lists and every place where both may be cut.
-#[derive(Debug)]
-struct Cut {
-    stretches: Entries,
-    regions: Entries,
-    /// Where the same number of tiles is behind in both, in their order. The
-    /// last one is the end.
-    marks: Vec<Mark>,
+/// What a call of the game's asks for.
+#[derive(Debug, PartialEq, Eq)]
+struct Call {
+    stretches: Vec<Stretch>,
+    /// How many tiles each of those has.
+    tiles: Vec<usize>,
+    /// And all of them together.
+    all: usize,
+    /// How many regions of the texture they go to.
+    regions: usize,
 }
 
-impl Cut {
-    /// None where the lists do not read as such or do not end together.
-    fn of(stretches: *const List, regions: *const List) -> Option<Cut> {
-        let (stretches, of_stretches) =
-            entries(stretches, layout::STRETCH_BYTES, layout::STRETCH_TILES)?;
-        let (regions, of_regions) = entries(regions, layout::REGION_BYTES, layout::REGION_TILES)?;
-        let mut marks = Vec::new();
-        let mut at = Mark::default();
-        let mut in_regions = 0_usize;
-        let mut each = of_regions.iter();
-        for tiles in &of_stretches {
-            at.stretches = at.stretches.checked_add(1)?;
-            at.tiles = at.tiles.checked_add(*tiles)?;
-            while in_regions < at.tiles {
-                in_regions = in_regions.checked_add(*each.next()?)?;
-                at.regions = at.regions.checked_add(1)?;
-            }
-            if in_regions == at.tiles {
-                marks.push(at);
-            }
-        }
-        let end = marks.last()?;
-        let whole = end.stretches == stretches.count && end.regions == regions.count;
-        whole.then_some(Cut {
+impl Call {
+    /// None where the lists do not read as such or do not have as many tiles
+    /// as each other.
+    fn of(stretches: *const List, regions: *const List) -> Option<Call> {
+        let (bytes, tiles) = entries(stretches, layout::STRETCH_BYTES, layout::STRETCH_TILES)?;
+        let (_, of_regions) = entries(regions, layout::REGION_BYTES, layout::REGION_TILES)?;
+        let sum = |tiles: &[usize]| {
+            tiles
+                .iter()
+                .try_fold(0_usize, |sum, tiles| sum.checked_add(*tiles))
+        };
+        let all = sum(&tiles)?;
+        let (words, _) = bytes.as_chunks::<8>();
+        let (stretches, _) = words.as_chunks::<3>();
+        let stretches = stretches
+            .iter()
+            .map(|stretch| stretch.map(u64::from_le_bytes))
+            .collect();
+        (sum(&of_regions)? == all).then_some(Call {
             stretches,
-            regions,
-            marks,
+            tiles,
+            all,
+            regions: of_regions.len(),
         })
     }
 
-    fn tiles(&self) -> usize {
-        self.marks.last().map_or(0, |end| end.tiles)
+    fn tiles_between(&self, from: usize, to: usize) -> usize {
+        self.tiles.get(from..to).unwrap_or_default().iter().sum()
     }
 
-    /// The farthest place at most `tiles` after `from`, and at least the
-    /// next one.
-    fn reach(&self, from: Mark, tiles: usize) -> Mark {
-        let most = from.tiles.saturating_add(tiles);
-        let next = self.marks.partition_point(|mark| mark.tiles <= from.tiles);
-        let last = self.marks.partition_point(|mark| mark.tiles <= most);
-        let to = next.max(last.saturating_sub(1));
-        self.marks.get(to).copied().unwrap_or(from)
+    /// The farthest stretch up to which there are at most `tiles` from
+    /// `from` on, and at least the next one.
+    fn reach(&self, from: usize, tiles: usize) -> usize {
+        let mut left = tiles;
+        let fit = self
+            .tiles
+            .iter()
+            .skip(from)
+            .take_while(|own| {
+                let fits = left.checked_sub(**own);
+                left = fits.unwrap_or(0);
+                fits.is_some()
+            })
+            .count();
+        from.saturating_add(fit.max(1))
     }
 
-    fn part(&self, from: Mark, to: Mark) -> (List, List) {
-        (
-            self.stretches.between(from.stretches, to.stretches),
-            self.regions.between(from.regions, to.regions),
+    /// The stretches from one to another, with all others left as they are.
+    fn part(&self, from: usize, to: usize) -> Option<Vec<Stretch>> {
+        let skipped = |from: usize, to: usize| {
+            let tiles = u64::try_from(self.tiles_between(from, to)).ok()?;
+            Some((tiles > 0).then_some([u64::from(layout::STRETCH_SKIPPED), 0, tiles]))
+        };
+        let before = skipped(0, from)?;
+        let behind = skipped(to, self.tiles.len())?;
+        let own = self.stretches.get(from..to)?;
+        Some(
+            before
+                .into_iter()
+                .chain(own.iter().copied())
+                .chain(behind)
+                .collect(),
         )
     }
 }
 
-/// A list of the game's and how many tiles each entry of `each` bytes names
-/// at `tiles` in it.
-fn entries(list: *const List, each: usize, tiles: usize) -> Option<(Entries, Vec<usize>)> {
+/// The bytes of a list of the game's, and how many tiles each entry of `each`
+/// bytes names at `tiles` in it.
+fn entries(list: *const List, each: usize, tiles: usize) -> Option<(Vec<u8>, Vec<usize>)> {
     let mut own = [0; size_of::<List>()];
     if !read_memory(list.addr(), &mut own) {
         return None;
@@ -308,9 +331,7 @@ fn entries(list: *const List, each: usize, tiles: usize) -> Option<(Entries, Vec
             usize::try_from(u32::from_le_bytes(*own)).ok()
         })
         .collect();
-    let of_each = of_each?;
-    // one of no tiles would stand on either side of a cut
-    (!of_each.contains(&0)).then_some((Entries { start, count, each }, of_each))
+    Some((all, of_each?))
 }
 
 #[cfg(test)]
@@ -320,12 +341,28 @@ mod tests {
 
     use super::*;
 
-    /// An entry of either list by its own number and its tiles.
-    fn list(each: usize, at: usize, tiles: &[u32]) -> Vec<u8> {
-        let mut all = vec![0; each * tiles.len()];
-        for (number, (entry, tiles)) in all.chunks_mut(each).zip(tiles).enumerate() {
-            entry[0] = u8::try_from(number).unwrap();
-            entry[at..at + 4].copy_from_slice(&tiles.to_le_bytes());
+    /// The kind of a stretch that names places in the pool.
+    const PLACES: u32 = 0;
+
+    /// Stretches by their kind, their first tile and how many they have, with
+    /// something in the bytes nobody reads.
+    fn stretches(own: &[(u32, u32, u32)]) -> Vec<u8> {
+        own.iter()
+            .flat_map(|&(kind, first, tiles)| [kind, 0xAB, first, 0xCD, tiles, 0xEF])
+            .flat_map(u32::to_le_bytes)
+            .collect()
+    }
+
+    /// Single tiles from these places in the pool.
+    fn singles(places: &[u32]) -> Vec<u8> {
+        let own: Vec<_> = places.iter().map(|place| (PLACES, *place, 1)).collect();
+        stretches(&own)
+    }
+
+    fn regions(tiles: &[u32]) -> Vec<u8> {
+        let mut all = vec![0; layout::REGION_BYTES * tiles.len()];
+        for (entry, tiles) in all.chunks_mut(layout::REGION_BYTES).zip(tiles) {
+            entry[layout::REGION_TILES..][..4].copy_from_slice(&tiles.to_le_bytes());
         }
         all
     }
@@ -339,24 +376,14 @@ mod tests {
         }
     }
 
-    /// The numbers and the tiles of a list's entries.
-    fn read(list: *const List, each: usize, at: usize) -> Vec<(u8, usize)> {
-        let (entries, tiles) = entries(list, each, at).unwrap();
-        let numbers = (0..entries.count).map(|entry| {
-            let mut number = [0];
-            assert!(read_memory(entries.start + entry * each, &mut number));
-            number[0]
-        });
-        numbers.zip(tiles).collect()
-    }
-
-    /// Each call of the game's function, its stretches and its regions.
-    type Call = (Vec<(u8, usize)>, Vec<(u8, usize)>);
-
-    static CALLS: Mutex<Vec<Call>> = Mutex::new(Vec::new());
+    /// The texture of a test, the place in the pool that each of its tiles
+    /// has, and how many tiles each call of the game's function set.
+    static TEXTURE: Mutex<(Vec<Option<u32>>, Vec<usize>)> = Mutex::new((Vec::new(), Vec::new()));
     static DONE: Mutex<Vec<Placed>> = Mutex::new(Vec::new());
     static WATCHED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
+    /// Places tiles as the driver does, over a texture that is one region
+    /// after the other.
     unsafe extern "system-unwind" fn place(
         queue: usize,
         texture: usize,
@@ -365,15 +392,28 @@ mod tests {
         regions: *const List,
     ) {
         assert_eq!([queue, texture, pool], [1, 2, 3]);
-        let call = if stretches.is_null() {
-            (Vec::new(), Vec::new())
-        } else {
-            (
-                read(stretches, layout::STRETCH_BYTES, layout::STRETCH_TILES),
-                read(regions, layout::REGION_BYTES, layout::REGION_TILES),
-            )
-        };
-        CALLS.lock().unwrap().push(call);
+        let mut own = TEXTURE.lock().unwrap();
+        if stretches.is_null() {
+            own.1.push(0);
+            return;
+        }
+        let (bytes, tiles) =
+            entries(stretches, layout::STRETCH_BYTES, layout::STRETCH_TILES).unwrap();
+        let (_, of_regions) = entries(regions, layout::REGION_BYTES, layout::REGION_TILES).unwrap();
+        // the driver wants both lists to have as many
+        assert_eq!(tiles.iter().sum::<usize>(), of_regions.iter().sum());
+        let (mut at, mut set) = (0, 0);
+        for (stretch, tiles) in bytes.chunks(layout::STRETCH_BYTES).zip(tiles) {
+            let word = |at: usize| u32::from_le_bytes(stretch[at..at + 4].try_into().unwrap());
+            for tile in 0..tiles {
+                if word(0) != layout::STRETCH_SKIPPED {
+                    own.0[at] = Some(word(8) + u32::try_from(tile).unwrap());
+                    set += 1;
+                }
+                at += 1;
+            }
+        }
+        own.1.push(set);
     }
 
     /// Two tiles, then four, then all but where the first part had just one,
@@ -390,25 +430,26 @@ mod tests {
         done: |placed| DONE.lock().unwrap().push(placed.clone()),
     };
 
-    fn go(stretches: &[u32], regions: &[u32]) -> (Vec<Call>, Option<Placed>) {
-        let stretches = list(layout::STRETCH_BYTES, layout::STRETCH_TILES, stretches);
-        let regions = list(layout::REGION_BYTES, layout::REGION_TILES, regions);
-        let (stretches, regions) = (of(&stretches), of(&regions));
+    /// Where each tile of the texture ends up, how many each call set and
+    /// what the feature was told.
+    fn go(
+        stretches: &[u8],
+        regions: &[u8],
+        tiles: usize,
+    ) -> (Vec<Option<u32>>, Vec<usize>, Option<Placed>) {
+        *TEXTURE.lock().unwrap() = (vec![None; tiles], Vec::new());
+        let (stretches, regions) = (of(stretches), of(regions));
         // SAFETY: the stand in reads the two lists alone, which outlive the call.
         unsafe { on_place(1, 2, &raw const stretches, 3, &raw const regions) };
-        let calls = std::mem::take(&mut *CALLS.lock().unwrap());
-        (calls, DONE.lock().unwrap().pop())
+        let (texture, calls) = std::mem::take(&mut *TEXTURE.lock().unwrap());
+        (texture, calls, DONE.lock().unwrap().pop())
     }
 
-    fn tiles(placed: &Placed) -> Vec<usize> {
-        placed.parts.iter().map(|part| part.tiles).collect()
+    fn some(places: &[u32]) -> Vec<Option<u32>> {
+        places.iter().copied().map(Some).collect()
     }
 
     #[test]
-    #[expect(
-        clippy::deref_addrof,
-        reason = "a list made for one line is handed on by its place, as the game does it"
-    )]
     fn a_texture_is_placed_in_parts_that_together_are_the_call_as_it_was() {
         let installed = Installed {
             place,
@@ -422,64 +463,111 @@ mod tests {
         assert!(watch(|placed| WATCHED.lock().unwrap().push(placed.tiles)));
         assert!(!watch(|_| {}));
 
-        // ten tiles, each a stretch and a region of its own
-        let (calls, placed) = go(&[1; 10], &[1; 10]);
+        // ten tiles from all over the pool for one region, as the ground has them
+        let spots = [70, 3, 912, 44, 5, 16_000, 8, 23, 1, 0];
+        let (texture, calls, placed) = go(&singles(&spots), &regions(&[10]), 10);
+        assert_eq!(texture, some(&spots));
+        assert_eq!(calls, [2, 4, 4]);
         let placed = placed.unwrap();
-        assert_eq!(tiles(&placed), [2, 4, 4]);
+        let tiles: Vec<_> = placed.parts.iter().map(|part| part.tiles).collect();
+        assert_eq!(tiles, [2, 4, 4]);
         assert_eq!(
             [placed.tiles, placed.stretches, placed.regions],
-            [10, 10, 10]
+            [10, 10, 1]
         );
-        assert_eq!(calls.len(), 3);
-        for list in [0, 1] {
-            let all: Vec<_> = calls
-                .iter()
-                .flat_map(|call| if list == 0 { &call.0 } else { &call.1 })
-                .copied()
-                .collect();
-            let whole: Vec<_> = (0..10).map(|number| (number, 1)).collect();
-            assert_eq!(all, whole);
-        }
+        // and for a region each
+        let (texture, calls, placed) = go(&singles(&spots), &regions(&[1; 10]), 10);
+        assert_eq!((texture, calls), (some(&spots), vec![2, 4, 4]));
+        assert_eq!(placed.unwrap().regions, 10);
 
-        // a region of several stretches is never cut in two
-        let (calls, placed) = go(&[1, 1, 1, 1, 1, 1, 1, 1], &[1, 3, 4]);
-        assert_eq!(tiles(&placed.unwrap()), [1, 7]);
-        assert_eq!(calls[0], (vec![(0, 1)], vec![(0, 1)]));
-        assert_eq!(calls[1].1, [(1, 3), (2, 4)]);
-        assert_eq!(calls[1].0.len(), 7);
-        // nor is a stretch of several regions
-        let (calls, placed) = go(&[5, 2, 6], &[1, 1, 3, 2, 6]);
-        assert_eq!(tiles(&placed.unwrap()), [5, 2, 6]);
-        assert_eq!(calls[0], (vec![(0, 5)], vec![(0, 1), (1, 1), (2, 3)]));
-        assert_eq!(calls[2], (vec![(2, 6)], vec![(4, 6)]));
-        // one that has no cut goes whole
-        let (calls, placed) = go(&[3, 4], &[4, 3]);
-        assert_eq!(tiles(&placed.unwrap()), [7]);
-        assert_eq!(calls.len(), 1);
+        // a stretch of several tiles stays whole, and what the game itself leaves as it is does too
+        let mixed = stretches(&[
+            (PLACES, 50, 3),
+            (layout::STRETCH_SKIPPED, 0, 2),
+            (PLACES, 9, 1),
+        ]);
+        let (texture, calls, placed) = go(&mixed, &regions(&[4, 2]), 6);
+        assert_eq!(texture, [Some(50), Some(51), Some(52), None, None, Some(9)]);
+        assert_eq!(calls, [3, 1]);
+        let placed = placed.unwrap();
+        let tiles: Vec<_> = placed.parts.iter().map(|part| part.tiles).collect();
+        assert_eq!(tiles, [3, 3]);
 
-        // lists that do not fit each other are the game's own business
-        for (stretches, regions) in [
-            (&[1, 1][..], &[1, 1, 1][..]),
-            (&[1, 1, 1], &[1, 1]),
-            (&[2], &[1]),
-            (&[1, 0, 1], &[1, 1]),
-        ] {
-            let (stretches, regions) = (
-                list(layout::STRETCH_BYTES, layout::STRETCH_TILES, stretches),
-                list(layout::REGION_BYTES, layout::REGION_TILES, regions),
-            );
-            assert!(Cut::of(&raw const *&of(&stretches), &raw const *&of(&regions)).is_none());
-        }
-        // SAFETY: the stand in does not look at lists that are not there.
+        // a rule that fails has the rest go at once
+        let one_first = stretches(&[(PLACES, 7, 1), (PLACES, 20, 2), (PLACES, 30, 5)]);
+        let (texture, calls, _) = go(&one_first, &regions(&[8]), 8);
+        assert_eq!(texture, some(&[7, 20, 21, 30, 31, 32, 33, 34]));
+        assert_eq!(calls, [1, 7]);
+        // and one that fits the first part goes as the game asked for it
+        let (texture, calls, _) = go(&singles(&[6, 4]), &regions(&[2]), 2);
+        assert_eq!((texture, calls), (some(&[6, 4]), vec![2]));
+
+        // lists that are not there are the game's own business
+        // SAFETY: the stand in does not look at them.
         unsafe { on_place(1, 2, ptr::null(), 3, ptr::null()) };
-        assert_eq!(CALLS.lock().unwrap().len(), 1);
+        assert_eq!(TEXTURE.lock().unwrap().1, [0]);
         assert!(DONE.lock().unwrap().is_empty());
-        assert_eq!(*WATCHED.lock().unwrap(), [10, 8, 13, 7]);
+        assert_eq!(*WATCHED.lock().unwrap(), [10, 10, 6, 8, 2]);
+    }
+
+    #[test]
+    fn a_part_leaves_all_tiles_but_its_own_as_they_are() {
+        let bytes = stretches(&[(PLACES, 50, 3), (PLACES, 8, 1), (PLACES, 9, 1)]);
+        let texture = regions(&[5]);
+        let (own, texture) = (of(&bytes), of(&texture));
+        let call = Call::of(&raw const own, &raw const texture).unwrap();
+        let skipped = |tiles| [2, 0, tiles];
+        let part = |from, to| call.part(from, to).unwrap();
+        assert_eq!(part(0, 1), [call.stretches[0], skipped(2)]);
+        assert_eq!(part(1, 2), [skipped(3), call.stretches[1], skipped(1)]);
+        assert_eq!(
+            part(1, 3)[..],
+            [&[skipped(3)], &call.stretches[1..]].concat()
+        );
+        assert_eq!(part(0, 3), call.stretches);
+        assert_eq!(call.part(1, 4), None);
+    }
+
+    #[test]
+    fn a_part_reaches_as_far_as_its_tiles_go_and_one_stretch_at_least() {
+        let bytes = stretches(&[
+            (PLACES, 0, 2),
+            (PLACES, 5, 1),
+            (PLACES, 9, 4),
+            (PLACES, 20, 1),
+        ]);
+        let texture = regions(&[8]);
+        let (own, texture) = (of(&bytes), of(&texture));
+        let call = Call::of(&raw const own, &raw const texture).unwrap();
+        for (from, tiles, to) in [
+            (0, 0, 1),
+            (0, 2, 1),
+            (0, 3, 2),
+            (0, 6, 2),
+            (0, 7, 3),
+            (0, usize::MAX, 4),
+            (1, 1, 2),
+            (2, 1, 3),
+            (2, 4, 3),
+            (2, 5, 4),
+            (3, 9, 4),
+        ] {
+            assert_eq!(call.reach(from, tiles), to, "{tiles} from {from}");
+        }
+    }
+
+    #[test]
+    fn lists_of_other_lengths_are_left_to_the_game() {
+        for (own, texture) in [(&[1, 2][..], &[3][..]), (&[1, 2, 3], &[1, 1]), (&[1], &[2])] {
+            let (own, texture) = (singles(own), regions(texture));
+            let (own, texture) = (of(&own), of(&texture));
+            assert_eq!(Call::of(&raw const own, &raw const texture), None);
+        }
     }
 
     #[test]
     fn a_list_that_does_not_read_as_one_is_left_alone() {
-        let bytes = list(layout::STRETCH_BYTES, layout::STRETCH_TILES, &[1, 1]);
+        let bytes = singles(&[4, 5]);
         let whole = of(&bytes);
         let read = |list: List| {
             entries(
@@ -495,7 +583,6 @@ mod tests {
             (whole.start, whole.end - 1),
             (0, 0),
             (0, layout::STRETCH_BYTES),
-            (whole.start, whole.start + 65_537 * layout::STRETCH_BYTES),
         ] {
             assert_eq!(
                 read(List {
@@ -511,7 +598,7 @@ mod tests {
 
     #[test]
     fn a_list_is_cut_up_to_65_536_entries() {
-        let bytes = list_of_ones(65_537);
+        let bytes = regions(&vec![1; 65_537]);
         let whole = of(&bytes);
         let most = List {
             end: whole.end - layout::REGION_BYTES,
@@ -519,19 +606,10 @@ mod tests {
         };
         let count = |list: List| {
             let list = entries(&raw const list, layout::REGION_BYTES, layout::REGION_TILES);
-            list.map(|(entries, _)| entries.count)
+            list.map(|(_, tiles)| tiles.len())
         };
         assert_eq!(count(most), Some(65_536));
         assert_eq!(count(whole), None);
-    }
-
-    /// So many regions of one tile each.
-    fn list_of_ones(count: usize) -> Vec<u8> {
-        let mut all = vec![0; count * layout::REGION_BYTES];
-        for entry in all.chunks_mut(layout::REGION_BYTES) {
-            entry[layout::REGION_TILES] = 1;
-        }
-        all
     }
 
     #[test]
