@@ -20,6 +20,8 @@ The owner set the target on 2026-12-22 in these words.
 - "Just ensure you follow best practices"
 - "\"80.\" stable 80, not average. so ensuring it doesnt dip in heavy areas as well right?"
 
+On 2026-12-25 at 21:24 he made the target sharper. "A stable 80 FPS with traffic is what I need (not dropping below 70 in the toughest areas, Ive seen the game go upto 90 in some areas so its definitely possible with a few tricks and proper rehualing like we did with vram)"
+
 It carries step 6 of the plan `rust-rewrite-for-0-10`, free roam's frame rate and 1 percent lows. The ranking, the numbers and the rules every fix follows are in `docs/research/ranked-methods-for-free-roam.md`. Nothing here is built until the owner says so.
 
 ## Order
@@ -52,6 +54,8 @@ So the two passes that draw things make 2.1 ms of the difference, and they are n
 | 7 | fog, clouds and probe filtering beside the depth pass | | owner | pending |
 | 8 | the smaller leads on probes, shadows, smoke, texture feedback and the driver's shader optimisations | | owner | pending |
 | 9 | no long frames on the way, the ones that come at the same places on the road first, BUG-034 | | agent | pending |
+| 10 | Only triangles that can show go through the main pass, BUILD-043, in place of step 5, which would win next to nothing | | agent | pending |
+| 11 | The same for the depth pass, once BUILD-043 has paid in the game | | agent | pending |
 
 ## Done when
 

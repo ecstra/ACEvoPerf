@@ -78,6 +78,17 @@ On 2026-12-25 at 13:18 the owner put what jumps before all else, "arent we doing
 
 On 2026-12-25 at 21:18, after two ways to fade what pops in had failed, the owner set the second and the third aside. "lets drop it then. only a custom renderer can fix it properly and our tools arent setup properly for this yet. Lets move on to something else instead of popin. Something that the mod needs to do now." So BUG-031 and BUG-032 wait for a renderer of our own, and the fourth is next. The road near the car has mostly kept its detail since BUILD-027, and only far roads still show patches of ground, so the forests are proposed before BUILD-026.
 
+On 2026-12-25 at 21:24 he had the first taken off as done and the two that pop in made one. "finally, we are at step 4." This is the order in force.
+
+1. A stable 80 fps with traffic, never below 70 in the toughest places, plan `free-roam-at-80-fps`.
+2. Load times.
+3. The other visual faults, BUG-002's blurry fire truck and the ground that shows through far roads among them, BUG-004 and BUILD-026, then the small extras of TODO-025. At 21:25 he took the ground for done, and near the car it mostly is.
+4. Better looks, then the frame generation.
+5. The texture memory in blocks, TODO-023, then online and races, TODO-024.
+6. The release.
+
+Set aside until there is a renderer of our own, houses, trees and shadows that pop in, BUG-031 and BUG-032.
+
 BUG-003 is only watched, since it did not come back.
 
 ## Steps
