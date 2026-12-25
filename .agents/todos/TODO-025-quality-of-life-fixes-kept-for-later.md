@@ -18,6 +18,7 @@ The owner on 2026-12-25 at 12:25 of the traffic cars he touches, "Perhaps we can
 
 - **Touched traffic cars** are thrown up a little and then sink to their belly, since their solid shape has no wheels. The cause is known and the idea for a fix stands in BUG-013.
 - **Banners and grass that are knocked over** fall through the ground, BUG-033. The cause is not known.
+- **The road that is gone on the way back to the car.** The owner on 2026-12-25 at 22:40, "when i go on foot far away and come back, the road is gone (it comes back after a few frames, this is like our replay jumping test)". The mesh streamer lets the roads around the car go while the camera is away, TODO-027. Keeping the detail around the player's own car, wherever the camera is, would cure it here, and not in a replay.
 - **Running on foot as a toggle.** The owner on 2026-12-25 at 22:29, "map run to r3 (toggle, not hold)". The game's settings only know a button that is held. The walking camera asks once a frame whether `InputAction_Camera_Walk_Run`, 436, is down, the call at `0x1DE96FD`, so the mod could answer there. Until then it is R3 held, by `logs/tools/padrun.py`.
 
 ## Done when

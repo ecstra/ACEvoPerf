@@ -17,7 +17,6 @@ Built by the brain tool from the folder it lists.
 ### foundation
 
 - [TODO-019](TODO-019-every-fix-says-what-kind-it-is-and-how-to-tell-that-the-game-no-longer-needs-it.md), each part of the mod is sorted into repairs of the game, video memory, quality of life or a faster part of our own, with the check that shows Kunos fixed it, so it can be taken out or adapted cleanly
-- [TODO-027](TODO-027-try-the-mod-while-walking-in-free-roam.md), in free roam the player can leave the car and walk, and none of the mod's fixes has been tried with a camera that is on foot
 
 ### loading
 
@@ -56,6 +55,7 @@ Built by the brain tool from the folder it lists.
 
 ## Closed
 
+- foundation: 1 done, 0 dropped
 - logging: 1 done, 0 dropped
 - project: 1 done, 0 dropped
 - render: 1 done, 0 dropped
