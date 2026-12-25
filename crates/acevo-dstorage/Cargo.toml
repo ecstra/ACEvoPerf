@@ -39,6 +39,7 @@ acevo-texture-order.workspace = true
 acevo-tile-parts.workspace = true
 acevo-tile-wait.workspace = true
 acevo-traffic-ground.workspace = true
+acevo-visible-triangles.workspace = true
 
 [lints]
 workspace = true

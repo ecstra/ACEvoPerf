@@ -65,6 +65,7 @@ dependencies = [
  "acevo-tile-parts",
  "acevo-tile-wait",
  "acevo-traffic-ground",
+ "acevo-visible-triangles",
 ]
 
 [[package]]
@@ -199,6 +200,14 @@ dependencies = [
 
 [[package]]
 name = "acevo-traffic-ground"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-visible-triangles"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

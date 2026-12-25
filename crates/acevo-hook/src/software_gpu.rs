@@ -29,6 +29,9 @@ use acevo_sys::win32::{GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, Lo
 use crate::dxgi::{self, Adapter, DxgiError};
 use crate::gpu_timer::com::{self, Owned, vtbl};
 
+#[cfg(feature = "software-gpu")]
+pub mod triangles;
+
 /// How long one run may take before it counts as hung.
 const LONGEST_RUN: Duration = Duration::from_secs(30);
 
@@ -47,6 +50,8 @@ pub enum SoftwareGpuError {
     Failed(&'static str),
     #[error("the shader did not finish in {} s", LONGEST_RUN.as_secs())]
     TookTooLong,
+    #[error("Direct3D's own checks found a wrong call, {0}")]
+    Wrong(String),
 }
 
 /// The registers a shader reads and writes, all in space 0.
@@ -192,56 +197,11 @@ impl Program {
 
     /// Runs the list and waits for its end.
     fn execute(&self, list: *mut c_void) -> Result<(), SoftwareGpuError> {
-        let fence = com::create_fence(self.device.as_ptr())
-            .ok_or(SoftwareGpuError::Failed("CreateFence"))?;
-        // SAFETY: the queue is a live ID3D12CommandQueue.
-        let table = unsafe { vtbl::<ID3d12CommandQueueVtbl>(self.queue.as_ptr()) };
-        // SAFETY: one closed list of the queue's own device and kind.
-        unsafe { (table.execute_command_lists)(self.queue.as_ptr(), 1, &raw const list) };
-        if !com::signal(self.queue.as_ptr(), fence.as_ptr(), 1) {
-            return Err(SoftwareGpuError::Failed("Signal"));
-        }
-        let deadline = Instant::now() + LONGEST_RUN;
-        while com::completed(fence.as_ptr()) < 1 {
-            if Instant::now() > deadline {
-                return Err(SoftwareGpuError::TookTooLong);
-            }
-            std::thread::yield_now();
-        }
-        Ok(())
+        execute(&self.device, &self.queue, list)
     }
 
-    /// A buffer of at least `length` bytes that starts with `bytes`, the
-    /// rest of it zeros.
     fn buffer(&self, bytes: &[u8], length: usize) -> Result<Buffer, SoftwareGpuError> {
-        // constants are read in rows of 16 bytes, and an empty buffer is not allowed
-        let room = length.max(1).next_multiple_of(256);
-        let object = self.resource(&D3d12ResourceDesc {
-            dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-            width: room as u64,
-            height: 1,
-            depth_or_array_size: 1,
-            mip_levels: 1,
-            sample_desc: ONE_SAMPLE,
-            layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-            flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
-            ..D3d12ResourceDesc::default()
-        })?;
-        let data = com::map(object.as_ptr(), 0)
-            .ok_or(SoftwareGpuError::Failed("Map"))?
-            .cast::<u8>();
-        // SAFETY: the buffer holds `room` bytes, no fewer than `bytes` has, and the shader is not running.
-        unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), data.as_ptr(), bytes.len().min(room)) };
-        // SAFETY: the resource is a live ID3D12Resource.
-        let table = unsafe { vtbl::<ID3d12ResourceVtbl>(object.as_ptr()) };
-        // SAFETY: the call only reads the buffer's address.
-        let address = unsafe { (table.get_gpu_virtual_address)(object.as_ptr()) };
-        Ok(Buffer {
-            _object: object,
-            data,
-            length,
-            address,
-        })
+        buffer(&self.device, bytes, length)
     }
 
     fn texture(&self, texture: Texture) -> Result<Owned, SoftwareGpuError> {
@@ -277,43 +237,107 @@ impl Program {
 
     /// A heap a shader may see, with the texture's one descriptor.
     fn descriptor_heap(&self, texture: &Owned) -> Result<DescriptorHeap, SoftwareGpuError> {
-        let desc = D3d12DescriptorHeapDesc {
-            kind: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-            count: 1,
-            flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-            node_mask: 0,
-        };
-        let mut out = ptr::null_mut();
+        let heap = descriptor_heap(&self.device, 1)?;
         // SAFETY: the device is a live ID3D12Device.
         let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
-        // SAFETY: the description, the id and the out pointer outlive the call.
-        let result = unsafe {
-            (table.create_descriptor_heap)(
-                self.device.as_ptr(),
-                &raw const desc,
-                &IID_ID3D12_DESCRIPTOR_HEAP,
-                &raw mut out,
-            )
-        };
-        let object = made("CreateDescriptorHeap", result, out)?;
-        // SAFETY: the heap is a live ID3D12DescriptorHeap.
-        let heap = unsafe { vtbl::<ID3d12DescriptorHeapVtbl>(object.as_ptr()) };
-        let (mut cpu_start, mut gpu_start) = (0, 0);
-        // SAFETY: the place outlives the call, which fills it through the hidden return pointer.
-        unsafe { (heap.get_cpu_start)(object.as_ptr(), &raw mut cpu_start) };
-        // SAFETY: as above.
-        unsafe { (heap.get_gpu_start)(object.as_ptr(), &raw mut gpu_start) };
         // SAFETY: the place is the heap's first descriptor, and no description asks for the whole texture in its own format.
         unsafe {
             (table.create_shader_resource_view)(
                 self.device.as_ptr(),
                 texture.as_ptr(),
                 ptr::null(),
-                cpu_start,
+                heap.cpu_start,
             );
         }
-        Ok(DescriptorHeap { object, gpu_start })
+        Ok(heap)
     }
+}
+
+/// A buffer of at least `length` bytes that starts with `bytes`, the rest of
+/// it zeros.
+fn buffer(device: &Owned, bytes: &[u8], length: usize) -> Result<Buffer, SoftwareGpuError> {
+    // constants are read in rows of 16 bytes, and an empty buffer is not allowed
+    let room = length.max(1).next_multiple_of(256);
+    let desc = D3d12ResourceDesc {
+        dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+        width: room as u64,
+        height: 1,
+        depth_or_array_size: 1,
+        mip_levels: 1,
+        sample_desc: ONE_SAMPLE,
+        layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+        flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+        ..D3d12ResourceDesc::default()
+    };
+    let object = resource(device, &desc)?;
+    let data = com::map(object.as_ptr(), 0)
+        .ok_or(SoftwareGpuError::Failed("Map"))?
+        .cast::<u8>();
+    // SAFETY: the buffer holds `room` bytes, no fewer than `bytes` has, and the shader is not running.
+    unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), data.as_ptr(), bytes.len().min(room)) };
+    let address = com::gpu_address(object.as_ptr());
+    Ok(Buffer {
+        object,
+        data,
+        length,
+        address,
+    })
+}
+
+/// A heap for `count` descriptors a shader may see.
+fn descriptor_heap(device: &Owned, count: u32) -> Result<DescriptorHeap, SoftwareGpuError> {
+    let desc = D3d12DescriptorHeapDesc {
+        kind: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+        count,
+        flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+        node_mask: 0,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
+    // SAFETY: the description, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (table.create_descriptor_heap)(
+            device.as_ptr(),
+            &raw const desc,
+            &IID_ID3D12_DESCRIPTOR_HEAP,
+            &raw mut out,
+        )
+    };
+    let object = made("CreateDescriptorHeap", result, out)?;
+    // SAFETY: the heap is a live ID3D12DescriptorHeap.
+    let heap = unsafe { vtbl::<ID3d12DescriptorHeapVtbl>(object.as_ptr()) };
+    let (mut cpu_start, mut gpu_start) = (0, 0);
+    // SAFETY: the place outlives the call, which fills it through the hidden return pointer.
+    unsafe { (heap.get_cpu_start)(object.as_ptr(), &raw mut cpu_start) };
+    // SAFETY: as above.
+    unsafe { (heap.get_gpu_start)(object.as_ptr(), &raw mut gpu_start) };
+    Ok(DescriptorHeap {
+        object,
+        cpu_start,
+        gpu_start,
+    })
+}
+
+/// Runs one closed list on a queue of its own kind and waits for its end.
+fn execute(device: &Owned, queue: &Owned, list: *mut c_void) -> Result<(), SoftwareGpuError> {
+    let fence =
+        com::create_fence(device.as_ptr()).ok_or(SoftwareGpuError::Failed("CreateFence"))?;
+    // SAFETY: the queue is a live ID3D12CommandQueue.
+    let table = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue.as_ptr()) };
+    // SAFETY: one closed list of the queue's own device and kind.
+    unsafe { (table.execute_command_lists)(queue.as_ptr(), 1, &raw const list) };
+    if !com::signal(queue.as_ptr(), fence.as_ptr(), 1) {
+        return Err(SoftwareGpuError::Failed("Signal"));
+    }
+    let deadline = Instant::now() + LONGEST_RUN;
+    while com::completed(fence.as_ptr()) < 1 {
+        if Instant::now() > deadline {
+            return Err(SoftwareGpuError::TookTooLong);
+        }
+        std::thread::yield_now();
+    }
+    Ok(())
 }
 
 const ONE_SAMPLE: DxgiSampleDesc = DxgiSampleDesc {
@@ -323,12 +347,13 @@ const ONE_SAMPLE: DxgiSampleDesc = DxgiSampleDesc {
 
 struct DescriptorHeap {
     object: Owned,
+    cpu_start: usize,
     gpu_start: u64,
 }
 
 /// A buffer the processor sees for as long as it lives.
 struct Buffer {
-    _object: Owned,
+    object: Owned,
     data: NonNull<u8>,
     length: usize,
     address: u64,

@@ -1,0 +1,17 @@
+[package]
+name = "acevo-visible-triangles"
+description = "Leaves the triangles nobody can see out of the game's main drawing step, with a check of our own on the graphics card"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

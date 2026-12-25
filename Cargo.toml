@@ -30,6 +30,7 @@ acevo-texture-order = { path = "crates/acevo-texture-order" }
 acevo-tile-parts = { path = "crates/acevo-tile-parts" }
 acevo-tile-wait = { path = "crates/acevo-tile-wait" }
 acevo-traffic-ground = { path = "crates/acevo-traffic-ground" }
+acevo-visible-triangles = { path = "crates/acevo-visible-triangles" }
 thiserror = "2.0.21"
 windows-sys = { version = "0.101.0", features = [
   "Wdk_System_Threading",

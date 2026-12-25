@@ -10,14 +10,18 @@ use std::ptr::{self, NonNull};
 use acevo_sys::d3d12::{
     D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES, D3D12_HEAP_TYPE_DEFAULT,
     D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD, D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
-    D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST,
-    D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc,
-    D3d12HeapDesc, D3d12HeapProperties, D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc,
-    DxgiSampleDesc, ID3d12CommandAllocatorVtbl, ID3d12CommandQueueVtbl, ID3d12DeviceChildVtbl,
-    ID3d12DeviceVtbl, ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl,
-    ID3d12ResourceVtbl, IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_DEVICE,
-    IID_ID3D12_FENCE, IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP, IID_ID3D12_QUERY_HEAP,
-    IID_ID3D12_RESOURCE, WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
+    D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER,
+    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON,
+    D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ,
+    D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc, D3d12CommandSignatureDesc,
+    D3d12ComputePipelineStateDesc, D3d12HeapDesc, D3d12HeapProperties, D3d12IndirectArgumentDesc,
+    D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc, D3d12ShaderBytecode, DxgiSampleDesc,
+    ID3d12CommandAllocatorVtbl, ID3d12CommandQueueVtbl, ID3d12DeviceChildVtbl, ID3d12DeviceVtbl,
+    ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl, ID3d12ResourceVtbl,
+    IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_COMMAND_SIGNATURE,
+    IID_ID3D12_DEVICE, IID_ID3D12_FENCE, IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP,
+    IID_ID3D12_PIPELINE_STATE, IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE,
+    IID_ID3D12_ROOT_SIGNATURE, WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
 };
 use acevo_sys::dxgi::IUnknownVtbl;
 use acevo_sys::win32::GUID;
@@ -108,7 +112,7 @@ pub(super) fn vtable_address(object: *mut c_void) -> Option<usize> {
 }
 
 /// A new reference to `object` through the interface `iid`.
-pub(super) fn query(object: *mut c_void, iid: &GUID) -> Option<Owned> {
+pub(crate) fn query(object: *mut c_void, iid: &GUID) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the object is live, so its vtable starts with IUnknown's entries.
     let vtbl = unsafe { vtbl::<IUnknownVtbl>(object) };
@@ -312,6 +316,19 @@ pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> 
         bytes,
         D3D12_HEAP_TYPE_READBACK,
         D3D12_RESOURCE_STATE_COPY_DEST,
+        0,
+    )
+}
+
+/// A new buffer of `bytes` in the card's own memory, which its shaders may
+/// write.
+pub(crate) fn create_card_buffer(device: *mut c_void, bytes: u64) -> Option<Owned> {
+    create_buffer(
+        device,
+        bytes,
+        D3D12_HEAP_TYPE_DEFAULT,
+        D3D12_RESOURCE_STATE_COMMON,
+        D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
     )
 }
 
@@ -322,10 +339,17 @@ pub(crate) fn create_upload(device: *mut c_void, bytes: u64) -> Option<Owned> {
         bytes,
         D3D12_HEAP_TYPE_UPLOAD,
         D3D12_RESOURCE_STATE_GENERIC_READ,
+        0,
     )
 }
 
-fn create_buffer(device: *mut c_void, bytes: u64, heap: i32, state: i32) -> Option<Owned> {
+fn create_buffer(
+    device: *mut c_void,
+    bytes: u64,
+    heap: i32,
+    state: i32,
+    flags: u32,
+) -> Option<Owned> {
     let heap = D3d12HeapProperties {
         kind: heap,
         ..D3d12HeapProperties::default()
@@ -341,6 +365,7 @@ fn create_buffer(device: *mut c_void, bytes: u64, heap: i32, state: i32) -> Opti
             quality: 0,
         },
         layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+        flags,
         ..D3d12ResourceDesc::default()
     };
     let mut out = ptr::null_mut();
@@ -443,6 +468,119 @@ pub(crate) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
     } else {
         NonNull::new(data.cast())
     }
+}
+
+/// Where a buffer lies on the card.
+pub(crate) fn gpu_address(buffer: *mut c_void) -> u64 {
+    // SAFETY: the buffer is a live ID3D12Resource.
+    let vtbl = unsafe { vtbl::<ID3d12ResourceVtbl>(buffer) };
+    // SAFETY: the call only reads the buffer's address.
+    unsafe { (vtbl.get_gpu_virtual_address)(buffer) }
+}
+
+/// The root signature a compiled shader carries along.
+pub(crate) fn create_root_signature(device: *mut c_void, shader: &[u8]) -> Option<Owned> {
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the shader's bytes, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (vtbl.create_root_signature)(
+            device,
+            0,
+            shader.as_ptr().cast(),
+            shader.len(),
+            &IID_ID3D12_ROOT_SIGNATURE,
+            &raw mut out,
+        )
+    };
+    if result < 0 {
+        None
+    } else {
+        Owned::from_out(out)
+    }
+}
+
+/// The compiled compute `shader` made ready to run with this root signature.
+pub(crate) fn create_compute_pipeline(
+    device: *mut c_void,
+    root_signature: *mut c_void,
+    shader: &[u8],
+) -> Option<Owned> {
+    let desc = D3d12ComputePipelineStateDesc {
+        root_signature,
+        shader: D3d12ShaderBytecode {
+            bytes: shader.as_ptr().cast(),
+            length: shader.len(),
+        },
+        node_mask: 0,
+        cached: D3d12ShaderBytecode {
+            bytes: ptr::null(),
+            length: 0,
+        },
+        flags: 0,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the description, the shader it names, the live root signature, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (vtbl.create_compute_pipeline_state)(
+            device,
+            &raw const desc,
+            &IID_ID3D12_PIPELINE_STATE,
+            &raw mut out,
+        )
+    };
+    if result < 0 {
+        None
+    } else {
+        Owned::from_out(out)
+    }
+}
+
+/// What the card is to read out of each `stride` bytes of a buffer of
+/// commands that change parameters of this root signature.
+pub(crate) fn create_command_signature(
+    device: *mut c_void,
+    root_signature: *mut c_void,
+    stride: u32,
+    arguments: &[D3d12IndirectArgumentDesc],
+) -> Option<Owned> {
+    let desc = D3d12CommandSignatureDesc {
+        stride,
+        argument_count: u32::try_from(arguments.len()).ok()?,
+        arguments: arguments.as_ptr(),
+        node_mask: 0,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the description, the arguments it names, the live root signature, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (vtbl.create_command_signature)(
+            device,
+            &raw const desc,
+            root_signature,
+            &IID_ID3D12_COMMAND_SIGNATURE,
+            &raw mut out,
+        )
+    };
+    if result < 0 {
+        None
+    } else {
+        Owned::from_out(out)
+    }
+}
+
+/// Gives an object a name that tools show. It works without one too, so
+/// nothing depends on whether Direct3D took it.
+pub(crate) fn set_name(object: *mut c_void, name: &str) -> bool {
+    let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: every Direct3D 12 object starts with ID3D12Object's entries.
+    let vtbl = unsafe { vtbl::<ID3d12ObjectVtbl>(object) };
+    // SAFETY: the name ends in a NUL and outlives the call, which copies it.
+    unsafe { (vtbl.set_name)(object, wide.as_ptr()) >= 0 }
 }
 
 /// The value the fence has reached.
