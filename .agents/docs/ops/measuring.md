@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-25
+updated: 2026-12-26
 links: []
 author: ecstra
 editor: ecstra
@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `model-fades`, `farther-houses`, `tile-parts`, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `visible-triangles`, `tile-parts`, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 
@@ -52,6 +52,12 @@ The same drive played for two versions of the mod, so what one of them changed s
 - Two passes of one version differ by about 1 ms a frame at 19 of 20 places, so a smaller gain at a place needs more passes, while the whole drive's figures say more.
 - Pictures from 1:46 to 1:54 of that drive have leaves right in front of the camera, which move by themselves, and say nothing.
 - A pass and its pictures stay in `logs/`, as every session file does.
+
+## Turns within one drive
+
+- Ctrl+Shift+F6 has a development build turn the check of single triangles off and on again every 4 s, in a drive as in a replay, and the same keys stop it with the check on. Windows' information sound marks the start and the end, and nothing the turns between, so the driver looks for a change in the picture without being told when.
+- Each turn has a line in the mod's log, `the check of single triangles is on` or `is off`. The frames of PresentMon in a turn are held against those of the turns before and after it, which show nearly the same place.
+- The half second after each turn is left out, since frames on their way still show the turn before.
 
 ## The jump test
 

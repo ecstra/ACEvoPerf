@@ -135,6 +135,27 @@ mod tests {
     }
 
     #[test]
+    fn the_rests_for_all_reasons_are_added_up() {
+        let tally = Tally::default();
+        for (reason, times) in [
+            (Rest::Samples, 3),
+            (Rest::TwoEyes, 5),
+            (Rest::OtherPicture, 7),
+        ] {
+            for _ in 0..times {
+                tally.add(&Totals {
+                    rest: Some(reason),
+                    ..FRAME
+                });
+            }
+        }
+        assert_eq!(
+            tally.summary(),
+            "no frame was checked, and the check rested for 15"
+        );
+    }
+
+    #[test]
     fn a_frame_with_nothing_to_look_at_is_no_division_by_nought() {
         let tally = Tally::default();
         tally.add(&Totals {

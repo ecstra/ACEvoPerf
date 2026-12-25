@@ -2,7 +2,7 @@
 name: where-the-corners-go
 kind: doc
 description: what the card spends the two drawing steps on in three captured frames, which triangles never reach the screen, and what a check of single triangles wins there, measured on 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/ops/the-bench.md]
 author: ecstra
 editor: ecstra
@@ -58,24 +58,37 @@ Read on 2026-12-25 from three captured frames of free roam, a village in the cha
 
 ## The check as it ships, tried
 
-`crates/acevo-visible-triangles/src/check.hlsl` in the lab, fed by the addresses the game draws with, `logs/lab/ship.inl`, `shipsame.sh` for the pictures and `shiptoggle.sh` for the time. 2026-12-25, 23:10 to 23:26.
+`crates/acevo-visible-triangles/src/check.hlsl` in the lab, fed by the addresses the game draws with, `logs/lab/ship.inl`, `shipsame.sh` for the pictures and `shiptoggle.sh` for the time. 2026-12-26, 00:01, with room for every draw.
 
-| Frame | Saved, in turns, at 1,387 MHz | Triangles looked at and kept | Most commands of a draw |
+| Frame | Saved, in turns, at 1,387 MHz | Draws the check takes, and with something to show | Commands in all and the most of one draw |
 |---|---|---|---|
-| Forest of 50 fps | 3.5 ms, 5 pairs of 5 | 3.2 million, 0.69 | 452 |
-| Forest with traffic at speed | 1.9 ms, 5 of 5 | 2.1 million, 0.69 | 563 |
-| Rain, with 2.25 m of room for its wind | 0.3 ms, 5 of 5 | 1.4 million, 0.69 | 360 |
-| Village | not timed again | 1.3 million, 0.42 | 242 |
+| Forest of 50 fps | 3.1 ms, 6 pairs of 6 | 1,042 and 180 | 5,522 and 416 |
+| Forest with traffic at speed | 1.9 ms, 5 of 5 | 420 and 165 | 5,454 and 563 |
+| Village | 1.4 ms, 5 of 5 | 1,228 and 159 | 3,053 and 242 |
+| Rain, with 2.25 m of room for its wind | 0.4 ms, 4 of 5 | 1,182 and 176 | 4,569 and 360 |
 
-- **The pictures are the same.** 2, 3 and 115 texels an eye could tell apart in the forest, the traffic and the village, where two runs without it gave 0, 28 and 130. The two of the forest change place from run to run. Where two leaves lie at one depth the last one drawn wins, and the order changes. The rain has two states of its own, and a run with the check fell into the same as three without it, 52 texels apart. The lost column of the draft came from the shift of the picture the game makes for its smoothing, which the culling's matrix leaves out.
+In the forest the check looks at 3.7 million triangles and keeps 0.8.
+
+- **Each model gets the room it needed lately.** An indirect draw needs its room set aside before the card knows how much it takes. The same 640 commands for each of 819 draws took 16 MB, left the rest of the draws unchecked and cost the forest a fifth of a millisecond to half of one. So the mod reads back what each draw asked for and sets half as much again aside for its model, 48 commands at least. All draws fit into 8 MB, and one that suddenly needs more is the game's own for the few frames until that is known.
+- **The pictures are the same.** 2, 3 and 150 texels an eye could tell apart in the forest, the traffic and the village, where two runs without it gave 0, 28 and 55 to 130. The two of the forest change place from run to run. Where two leaves lie at one depth the last one drawn wins, and the order changes. The rain has two states of its own, and a run with the check fell into the same as three without it, 52 texels apart. The lost column of the draft came from the shift of the picture the game makes for its smoothing, which the culling's matrix leaves out.
 - **Where there is no room the game's own draw comes back.** With the list too short on purpose all 745 draws went whole, and not one texel differed.
 - Pieces of 256 triangles are the best of 128, 256, 512 and 1,024, with 3.45, 3.54, 3.07 and 2.63 ms.
-- 640 commands a draw, 2 million words of corners and the depth's levels take 26 MB at 1,443 by 812.
+- The commands, 2 million words of corners and the counts take 16 MB, and the depth's levels 3 MB at 1,443 by 812, 11 at 2,560 by 1,440 and 22 at 3,840 by 2,160.
+- **Where it steps aside.** `msaaSampleCount` at 620 of `renderPassData` is above 1 with the game's MSAA on, and `singlePassStereoPS` at 2,032 is not nought where both eyes of a headset are drawn at once. Then the check marks every draw as the game's own, TODO-029. Both read 1 and 0 in the captures.
+- **Linux.** vkd3d-proton takes a dispatch that changes root arguments only where the driver has device generated commands, and skips it silently on others, `d3d12_command_signature_create` and `d3d12_command_list_ExecuteIndirect` in its `command.c` of 2026-12-25. The game's own trees need the same, since their commands set two constants. Where the work was skipped the check finds nothing looked at and gives all draws back, and the mod turns it off with one line.
 - **Traps.** The arguments of an indirect dispatch have to stand in the order of the root signature. After it the addresses it set are gone, and a read of one takes the device down. The game's matrices take a place as a row vector. The places of the things are table 20 of the pass, 4 behind the start of the textures' table, and table 3 has the lights.
 
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
 - The recording of a pass, `0x1FEEB00`, is told the pass's kind at the pass's start. The main pass is kind 10, the depth passes 0 and 1, the mirrors 2 and 3, the probe 4, the sun's shadows 6 and 7, the picture for textures 17. The draws of kind 10 are the ones of 0 and 1 together, 11.05 million in the counted walk against 5.04 and 6.02. A draw holds one command, in 1 of 5,000 two.
-- **The pass brings all the check needs along.** Its seventh value points to the card's addresses of `frameData`, with the wind, and of `renderPassData`, with the matrices the corners are placed by, and to the table of the things' places. `depthBindlessIndex` at 1,440 in `frameData` counts into the table of the game's textures and gives `depthResolveTarget`, this frame's depth, copied before the mirrors are drawn. Read in the 50 fps capture.
-- All 65 command lists of a frame go to the card in one call, with the four of the main pass behind those of the depth and the mirrors, so a list of the mod's own fits between.
+- **The pass brings all the check needs along.** The recording's ninth value points to the card's addresses of `frameData`, with the wind, and of `renderPassData`, with the matrices the corners are placed by, and to the table of the things' places. `depthBindlessIndex` at 1,440 in `frameData` counts into the table of the game's textures and gives `depthResolveTarget`, this frame's depth, copied before the mirrors are drawn. Read in the 50 fps capture.
+- All 65 command lists of a frame go to the card in one call, with the four of the main pass behind those of the depth and the mirrors, so a list of the mod's own fits between. That call is `0x207D0A0`, with the queue's holder and the start and end of pointers to holders of lists, each with Direct3D's list at `+8`.
+- The heap of all tables is `+0x2D8` in what the renderer points to at `+0x28`, with the bytes of an entry at `+8`, the card's address of the first at `+0x18` and Direct3D's heap at `+0x20`. The textures start at the entry whose number stands at `+0xA9C8`, `0x1FEEF72` and `0x207FA30`.
+
+## How the mod puts it in
+
+- `acevo-hook` takes over the recording, the draws and that call, `pass_draws.rs`. `visible_triangles.rs` beside it follows a frame from its first main list to the card, and draws nothing from the check's lists before one frame was followed the whole way, since lists that went past the mod would draw what a frame before left there.
+- A taken draw is recorded twice into the game's list, once from the check's corners and commands with the number the check leaves, and once as the game asked for it, whose number the check sets to nought or one.
+- The shaders are built by a thread of the mod's own, so the first frames are drawn as before.
+- `visible_triangles/card.rs` has all calls into Direct3D. The tests of `acevo-visible-triangles` run it with the real shaders on Windows' software card with Direct3D's own checks on, and one of them draws 20,000 random triangles pixel by pixel and finds each one in view among those the check keeps.

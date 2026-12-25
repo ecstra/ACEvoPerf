@@ -2,7 +2,7 @@
 name: BUILD-043-only-triangles-that-can-show-go-through-the-main-drawing-step
 kind: build-spec
 description: a check on the graphics card between the depth pass and the main pass that leaves out every triangle this frame's own depth hides, so trees, grass and houses cost only what is seen of them
-updated: 2026-12-25
+updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/research/where-the-corners-go.md]
 author: ecstra
 editor: ecstra
@@ -27,17 +27,19 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 
 - A plant that sways. The check gives it room by the wind the game itself draws the frame with, 30 cm on a calm day and over 2 m in a storm, up to where the game's wind ends, 250 m, and none beyond.
 - A model of fewer than 64 triangles. It is drawn whole, since it costs little and may stand there a thousand times.
-- A model with its indices in 32 bits. It is checked as the others are.
+- A model with its indices in 32 bits. It is drawn whole, TODO-029.
+- MSAA, or a headset with both eyes in one pass. The check gives every draw back to the game and says so in one line, TODO-029.
+- A graphics driver that leaves the check's work out, as vkd3d-proton does on some. The check finds nothing looked at, gives every draw back and is turned off with one line.
 - A thing that turns to the camera by itself, some grass. It is drawn whole.
 - More triangles than the list has room for. The draw is done as the game asked for it, whole.
 - A first frame, a teleport, a camera change. The depth is this frame's own, so nothing can be a frame late.
 - A new resolution or a graphics change. The mod's own depth levels and lists are made again.
 - The mirrors, the shadows, the reflection probe and the picture for textures. They stay as they are.
 - NVIDIA, AMD and Intel. The shader uses what the game's own culling does and assumes no wave size. A card that takes longer for the check than it saves is possible, so a development build has both times in the log.
-- 6 GB of video memory. The lists and levels take about 60 MB at first, to be brought below 30 before it ships.
+- 6 GB of video memory. The lists take 16 MB and the levels 3 at the owner's picture, 11 at 2,560 by 1,440 and 22 at 3,840 by 2,160.
 - A higher resolution. More pixels mean larger triangles, so less is left out and less is won. The levels grow with it.
 - A game build whose places or bytes differ. The mod does nothing, with one line.
-- Proton. It needs indirect draws with a count, which the game does not use itself. That vkd3d-proton has them for this kind of command is to be read in its source before the hook is built.
+- Proton. vkd3d-proton has indirect draws with a count, and dispatches that change addresses where the driver has device generated commands, which the game's own trees need too. Read in its source, not tried.
 
 ## Out of scope
 
@@ -68,6 +70,9 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 - **The room for the wind follows the wind.** 15 cm lost leaves in the rain, and 2 m cost the forest half a millisecond.
 - **The check takes its numbers from the pass**, the matrices, the wind, the depth and the places of the things, all by the addresses the game draws with. So the mod reads no camera of its own, and nothing can be out of step with the corners.
 - Where a draw needs more commands than its share, it is drawn as the game asked, by a second draw whose number the check sets to nought or one.
+- 2026-12-26, 00:02. **The share follows what the model asked for a few frames ago.** Equal shares left a fifth of the forest's draws unchecked and took twice the memory.
+- **The check draws nothing before one frame was seen going to the card the whole way**, so a game that sends its lists past the mod keeps its own drawing.
+- What stands once, the cars that drive and the ground, step 7, wait for the owner's drive with what is built, since that says first whether the way pays in the game.
 
 ## Steps
 
@@ -76,9 +81,9 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | A capture of a forest with traffic and the mod's fixes on, from the owner | | agent | done |
 | 3 | The game's places read and proven, the draw, the index buffer, the submit, the depth and the view | | agent | done |
-| 4 | The shader and its tests | | agent | pending |
-| 5 | The hook and the lists, first for things in many places | | agent | pending |
-| 6 | The bench on and off in turns | | agent | pending |
+| 4 | The shader and its tests | | agent | done |
+| 5 | The hook and the lists, first for things in many places | | agent | done |
+| 6 | The bench on and off in turns | | agent | done |
 | 7 | Things that stand once, cars that drive and the ground | | agent | pending |
 | 8 | The owner's replay and drive, with and without | | agent | pending |
 | 9 | The docs, and the gates green | | agent | pending |

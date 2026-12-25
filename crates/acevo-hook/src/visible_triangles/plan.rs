@@ -203,7 +203,7 @@ impl Levels {
 
 /// A picture's size in one number, as the shaders hold it against the depth's.
 pub(super) fn packed([wide, high]: [u32; 2]) -> u32 {
-    wide | high << 16
+    wide + (high << 16)
 }
 
 /// Why the check rested for a whole pass.
@@ -375,6 +375,8 @@ mod tests {
         let own = Room::SHIPPED;
         let all = own.command_bytes() + own.corner_bytes() + own.count_bytes();
         assert!(all < 17_000_000, "{all} bytes");
+        // the largest frame measured takes 75,000 commands and 1.2 million words
+        assert!(own.commands > 150_000 && own.words > 1_800_000);
     }
 
     #[test]

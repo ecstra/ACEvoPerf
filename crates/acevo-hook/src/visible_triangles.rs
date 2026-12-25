@@ -15,6 +15,7 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 use std::io;
 use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
 
@@ -115,6 +116,15 @@ struct Check {
 /// Set before any call reaches the mod.
 static CHECK: OnceLock<Check> = OnceLock::new();
 
+/// Whether the game draws every triangle itself for now.
+static RESTING: AtomicBool = AtomicBool::new(false);
+
+/// Has the game draw every triangle itself from the next frame on, or the
+/// check go on. A development build holds the two against each other.
+pub fn rest(resting: bool) {
+    RESTING.store(resting, Ordering::Relaxed);
+}
+
 thread_local! {
     /// The frame whose main pass this thread records.
     static OWN: RefCell<Option<Arc<Frame>>> = const { RefCell::new(None) };
@@ -193,7 +203,7 @@ impl Check {
             // a panic while it was held leaves the drawing to the game
             let mut state = self.state.lock().ok()?;
             let State { flow, making, .. } = &mut *state;
-            let taken = flow.is_taken();
+            let taken = flow.is_taken() || RESTING.load(Ordering::Relaxed);
             flow.stretch(values.pass, stretch.list, || {
                 let list = ptr::with_exposed_provenance_mut(stretch.list);
                 let card = self.card(making, list, &mut news)?;

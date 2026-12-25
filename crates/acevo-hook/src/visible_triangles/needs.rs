@@ -66,7 +66,7 @@ impl Needs {
             Held { need: kept, ..held }
         };
         if let Some(place) = self.places.get(place) {
-            let word = held.name << NEED_BITS | u64::from(held.need);
+            let word = (held.name << NEED_BITS) + u64::from(held.need);
             place.store(word, Ordering::Relaxed);
         }
     }
@@ -100,16 +100,18 @@ struct Held {
 /// What a place holds of a model's name, never nought, and the two places the
 /// model may have.
 fn name(model: u64) -> (u64, [usize; 2]) {
-    // models lie at even steps, and one multiplication alone leaves most of
-    // them on a few places
-    let mut spread = model;
-    for factor in [0xFF51_AFD7_ED55_8CCD, 0xC4CE_B9FE_1A85_EC53] {
-        spread = (spread ^ (spread >> 33)).wrapping_mul(factor);
-    }
-    spread ^= spread >> 33;
+    let spread = spread(model);
     let first = usize::try_from(spread >> (u64::BITS - PLACE_BITS)).unwrap_or_default();
     let name = (spread << PLACE_BITS) >> NEED_BITS;
     (name.max(1), [first, first ^ 1])
+}
+
+/// The last step of the `MurmurHash3` of 128 bits. Models lie at even steps,
+/// and one multiplication alone leaves most of them on a few places.
+fn spread(model: u64) -> u64 {
+    let fold = |bits: u64| bits ^ (bits >> 33);
+    let once = fold(model).wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    fold(fold(once).wrapping_mul(0xC4CE_B9FE_1A85_EC53))
 }
 
 #[cfg(test)]
@@ -128,6 +130,15 @@ mod tests {
         assert_eq!(needs.share(0x2000), 48);
         needs.learn(0x2000, 30);
         assert_eq!(needs.share(0x2000), 61);
+    }
+
+    #[test]
+    fn a_model_s_name_and_places_are_parts_of_its_published_hash() {
+        assert_eq!(spread(1), 0xB456_BCFC_34C2_CB2C);
+        assert_eq!(spread(2), 0x3ABF_2A20_6506_83E7);
+        // the upper 14 bits are the place, and the 40 below them the name
+        assert_eq!(name(1), (0xAF_3F0D_30B2, [0x2D15, 0x2D14]));
+        assert_eq!(name(2), (0xCA_8819_41A0, [0x0EAF, 0x0EAE]));
     }
 
     #[test]
@@ -172,7 +183,7 @@ mod tests {
     fn the_larger_of_two_needs_stays_where_three_models_share_two_places() {
         let needs = Needs::new();
         let (_, places) = name(1);
-        let mut same = (1..).filter(|&model| name(model).1[0] & !1 == places[0] & !1);
+        let mut same = (1..1_000_000).filter(|&model| name(model).1[0] & !1 == places[0] & !1);
         let [a, b, c] = [(); 3].map(|()| same.next().unwrap());
         needs.learn(a, 500);
         needs.learn(b, 300);
