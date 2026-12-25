@@ -131,6 +131,12 @@ exclude_globs = [
   # the traffic's ground's install and its answers inside the game, beside
   # visits.rs, which its tests run
   "crates/acevo-traffic-ground/src/lib.rs",
+  # the install of the old textures' line and its answers inside the game,
+  # beside shares.rs, which its tests run
+  "crates/acevo-old-memory/src/lib.rs",
+  # the install of the old shapes' deleting and its answer inside the game,
+  # beside aside.rs, which its tests run
+  "crates/acevo-old-shapes/src/lib.rs",
   # the thread that writes down the physics' steps and its files inside the
   # game, beside car_steps.rs, which its tests run
   "crates/acevo-diag/src/car_steps_recorder.rs",

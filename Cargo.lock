@@ -54,6 +54,8 @@ dependencies = [
  "acevo-ground-room",
  "acevo-hook",
  "acevo-model-pieces",
+ "acevo-old-memory",
+ "acevo-old-shapes",
  "acevo-own-moment",
  "acevo-pool-sizing",
  "acevo-testbench",
@@ -92,6 +94,22 @@ dependencies = [
 
 [[package]]
 name = "acevo-model-pieces"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-old-memory"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-old-shapes"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

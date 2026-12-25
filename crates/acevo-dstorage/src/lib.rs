@@ -105,6 +105,12 @@ fn setup() -> Option<Core> {
     if !left_out("traffic-ground") {
         acevo_traffic_ground::install();
     }
+    if !left_out("old-memory") {
+        acevo_old_memory::install();
+    }
+    if !left_out("old-shapes") {
+        acevo_old_shapes::install();
+    }
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
@@ -213,6 +219,8 @@ fn write_summary() {
     acevo_car_pictures::write_summary();
     acevo_own_moment::write_summary();
     acevo_traffic_ground::write_summary();
+    acevo_old_memory::write_summary();
+    acevo_old_shapes::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]
