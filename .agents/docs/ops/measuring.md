@@ -2,7 +2,7 @@
 name: measuring
 kind: doc
 description: how to record a run with the development build and PresentMon so frame times and memory line up
-updated: 2026-12-24
+updated: 2026-12-25
 links: []
 author: ecstra
 editor: ecstra
@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 

@@ -2,7 +2,7 @@
 name: texture-streamer
 kind: doc
 description: how the texture streamer shares out the pool on 0.10.2, why the ground runs it over, and the 0.9.1 findings still to recheck
-updated: 2026-12-24
+updated: 2026-12-25
 links: []
 author: ecstra
 editor: ecstra
@@ -19,7 +19,9 @@ and a new pool sizing strategy with a safe margin on lower end cards.
 Read on 2026-12-22 from the exe, stamp `0x6B22C5E3`, and from a full memory snapshot of a jammed loading screen. RVAs from the exe's base.
 
 - The renderer calls the streamer each frame at `0x2181120`. A second after a pass ended it marks the next one as due, sooner where the pool runs over, and `0x21842E0` hands the pass, `0x21885D0`, to the loading threads as a job of their own.
-- **A pass that starts while any loading job is unfinished only drops.** The one that starts with none loads too. The log calls the two `Streaming kick Out` and `In`.
+- **A pass that starts while any loading job is unfinished only drops.** The one that starts with none loads too. The log calls the two `Streaming kick Out` and `In`. The game asks for that count at `0x2184818` through `0x165158`, and nowhere else in the exe. Any job counts. In free roam a third of the passes came with some open, mostly two or three, BUG-023.
+- What the mod does about it since BUILD-033. `acevo-texture-loads` stands at that call through `texture_loads` in `acevo-hook`, and the game hears of none where 64 or fewer are open. The game itself starts no second load for a texture whose load is under way, `0x217C2D0`, and counts the tiles such loads still wait for as used, `0x2189CE2`.
+- The second between two passes is a whole number at `+0xE0` of the streamer, the time of the next one is at `+0x38`, and the 128 textures a pass loads at most are at `+0xE4`.
 - **The share.** From the pool's size a pass takes away 1,024 tiles, 64 MB, and all that textures outside its care hold or wait for. What is left it gives out by rank. So in steady driving the pool stands at its size less 1,024 tiles.
 - A texture not granted its level keeps it for 2 s, then falls to its coarsest, `0x1EA3500`. A load under way for a level no longer granted is cancelled through the same flag the mod's hang fix sets.
 - A load takes its tiles one at a time at `0x1EA02D0` and keeps those it has while it waits for the next. The wait has no end of its own.

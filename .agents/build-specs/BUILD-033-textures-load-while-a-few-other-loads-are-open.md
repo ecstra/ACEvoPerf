@@ -6,7 +6,7 @@ updated: 2026-12-25
 links: [bugs/BUG-023-signs-and-posters-get-sharp-one-to-two-seconds-late-at-speed.md, docs/systems/texture-streamer.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: fix/textures-wait-for-their-load
 born: 2026-12-25
 ---
@@ -27,7 +27,7 @@ Textures the game has already given room to wait for seconds, since one open loa
 - A loading screen and a jump in a replay, with thousands of jobs open. The rule does not apply, so nothing is added to a full list, BUG-016.
 - A pass whose own 128 loads are still under way a second later. Up to 64 left the next one may load, with more it waits. So a slow disk is not handed more than it can do.
 - A texture whose load is under way as the next pass comes. The game checks for that itself and starts no second one, `0x217C2D0`.
-- A full pool. The game still holds each load against the room, and a load that waits for tiles is cancelled as before.
+- A full pool. The game still holds each load against the room, and a load that waits for tiles is cancelled as before. Loads still under way count as used, since a load notes its tiles as waited for when it is asked for, `0x1EA7630`, before its job is made, and a pass adds those to what the textures hold, `0x2189865` and `0x2189CE2`.
 - NVIDIA, AMD and Intel, 6 to 24 GB, any resolution and Proton. The rule is a number of jobs and touches no graphics call. A larger pool has fewer loads and gains less.
 - A game build whose bytes differ. The game's own rule stays, with one line.
 
@@ -64,8 +64,8 @@ Textures the game has already given room to wait for seconds, since one open loa
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The rule and the place in the game with its bytes, tests first | | agent | pending |
-| 3 | The docs and the gates green | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The rule and the place in the game with its bytes, tests first | | agent | done |
+| 3 | The docs and the gates green | | agent | done |
 | 4 | The owner's launch | | agent | pending |
 

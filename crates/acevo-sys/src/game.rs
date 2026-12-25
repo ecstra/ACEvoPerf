@@ -82,6 +82,22 @@ pub struct Build {
 
     /// The skeletons of models that bend.
     pub skeletons: Option<Skeletons>,
+
+    /// Where the texture streamer asks whether a pass may load.
+    pub texture_loads: Option<TextureLoads>,
+}
+
+/// The texture streamer's question, as a pass comes due, how many loads are
+/// open. Unless there are none the pass only drops textures.
+pub struct TextureLoads {
+    /// The question, asked where the streamer's state is 1, with the pointer
+    /// at `layout::STREAMER_JOBS` in `rcx`, and `sete bl` for the answer.
+    pub ask: CallSpot,
+    /// The jump that stands at the call's thunk.
+    pub thunk_bytes: [u8; 5],
+    /// Where it goes, the reading of `layout::JOBS_UNFINISHED`.
+    pub count: usize,
+    pub count_bytes: [u8; 24],
 }
 
 /// The start of every load of a world and the game's own emptying of the
@@ -572,6 +588,7 @@ pub const V0_10_1: Build = Build {
     menu_pictures: None,
     car_pictures: None,
     skeletons: None,
+    texture_loads: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1164,6 +1181,32 @@ pub const V0_10_2: Build = Build {
         interface_bytes: [0x48, 0x8B, 0x09, 0xE9, 0xE9, 0xF5, 0x2A, 0xFF],
         count: 0xE7_230C,
         count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
+    }),
+    texture_loads: Some(TextureLoads {
+        ask: CallSpot {
+            run: 0x218_480A,
+            bytes: &[
+                0x83, 0x7E, 0x20, 0x01, // cmp dword ptr [rsi+20h],1
+                0x0F, 0x85, 0xB6, 0x00, 0x00, 0x00, // jne
+                0x48, 0x8B, 0x4E, 0x08, // mov rcx,[rsi+8]
+                0xE8, 0x3B, 0x09, 0xFE, 0xFD, // call
+                0x85, 0xC0, // test eax,eax
+                0x0F, 0x94, 0xC3, // sete bl
+            ],
+            call_at: 14,
+            thunk: 0x16_5158,
+        },
+        thunk_bytes: [0xE9, 0xB3, 0x2C, 0x94, 0x02],
+        count: 0x2AA_7E10,
+        count_bytes: [
+            0x48, 0x83, 0xEC, 0x28, // sub rsp,28h
+            0x48, 0x81, 0xC1, 0x70, 0x01, 0x00, 0x00, // add rcx,170h
+            0xE8, 0x9B, 0xC9, 0x6C, 0xFD, // call, which answers rcx
+            0x8B, 0x00, // mov eax,[rax]
+            0x90, // nop
+            0x48, 0x83, 0xC4, 0x28, // add rsp,28h
+            0xC3, // ret
+        ],
     }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
@@ -2007,6 +2050,25 @@ mod tests {
             assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
             assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
             assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_texture_loads_name_the_count_the_mod_answers_for() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.texture_loads.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for loads in places {
+            let ask = &loads.ask;
+            assert_eq!(call_goes_to(ask), ask.thunk);
+            assert_eq!(usize::from(ask.bytes[2]), layout::STREAMER_STATE);
+            assert_eq!(usize::from(ask.bytes[13]), layout::STREAMER_JOBS);
+            assert_eq!(loads.thunk_bytes[0], 0xE9);
+            let count = ask.thunk + 5 + displacement(&loads.thunk_bytes, 1);
+            assert_eq!(count, loads.count);
+            assert_eq!(displacement(&loads.count_bytes, 7), layout::JOBS_UNFINISHED);
         }
     }
 

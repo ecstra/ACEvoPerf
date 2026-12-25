@@ -31,6 +31,7 @@ acevo-model-pieces.workspace = true
 acevo-pool-sizing.workspace = true
 acevo-testbench = { workspace = true, optional = true }
 acevo-texture-entries.workspace = true
+acevo-texture-loads.workspace = true
 acevo-texture-order.workspace = true
 acevo-tile-wait.workspace = true
 

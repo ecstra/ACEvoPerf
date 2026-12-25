@@ -87,6 +87,9 @@ fn setup() -> Option<Core> {
     if !left_out("texture-order") {
         acevo_texture_order::install();
     }
+    if !left_out("texture-loads") {
+        acevo_texture_loads::install();
+    }
     if !left_out("model-pieces") {
         acevo_model_pieces::install();
         if !left_out("skeletons") {
@@ -193,6 +196,7 @@ fn write_summary() {
     acevo_ground_room::write_summary();
     acevo_texture_entries::write_summary();
     acevo_texture_order::write_summary();
+    acevo_texture_loads::write_summary();
     acevo_model_pieces::write_summary();
     acevo_car_pictures::write_summary();
     #[cfg(feature = "diag")]
