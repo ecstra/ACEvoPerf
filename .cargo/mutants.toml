@@ -128,6 +128,9 @@ exclude_globs = [
   # the frames' moments' install and its answers inside the game, beside
   # moments.rs and carry.rs, which its tests run
   "crates/acevo-own-moment/src/lib.rs",
+  # the traffic's ground's install and its answers inside the game, beside
+  # visits.rs, which its tests run
+  "crates/acevo-traffic-ground/src/lib.rs",
   # the thread that writes down the physics' steps and its files inside the
   # game, beside car_steps.rs, which its tests run
   "crates/acevo-diag/src/car_steps_recorder.rs",

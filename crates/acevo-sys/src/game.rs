@@ -95,6 +95,39 @@ pub struct Build {
 
     /// Where a frame's time is read and where it gets its cars.
     pub frame_moment: Option<FrameMoment>,
+
+    /// How the game sets its traffic on the ground.
+    pub traffic_ground: Option<TrafficGround>,
+}
+
+/// Once a frame the game goes over its traffic. It sets each car within 50 m
+/// of the camera on what a ray found below it, and asks for a new ray, which
+/// the physics' thread answers. The answers are kept by a car's number and
+/// stay as the car leaves the 50 m.
+pub struct TrafficGround {
+    /// The two calls that go over the traffic, of a server's and of the
+    /// game's own, with the world into `rcx`, what goes on in it into `rdx`
+    /// and the time that went by into `xmm2`.
+    pub passes: [CallSpot; 2],
+    /// A car farther off goes without, `test cl,cl`, `je`.
+    pub near: usize,
+    pub near_bytes: [u8; 8],
+    /// The look up of a near car's answer, under the lock over them. The
+    /// call makes the place in the list out of the car's number at `rcx`.
+    pub look: CallSpot,
+    /// The jump that stands at that call's thunk, and where it goes.
+    pub number_thunk_bytes: [u8; 5],
+    pub number: usize,
+    pub number_bytes: [u8; 18],
+    /// Where no answer has the number, the car stays on its own way.
+    pub none: usize,
+    pub none_bytes: [u8; 14],
+    /// No ray is asked for beyond the 50 m, `cmp byte ptr [rsp+30h],0`, `je`.
+    pub ask: usize,
+    pub ask_bytes: [u8; 11],
+    /// An answer is there, under the same lock. The call finds or makes its
+    /// place in the list at `rcx`, with the car's number at `r8`.
+    pub answer: CallSpot,
 }
 
 /// The moment a frame shows. The loop works out how long the last frame took
@@ -751,6 +784,7 @@ pub const V0_10_1: Build = Build {
     drawn_things: None,
     physics_steps: None,
     frame_moment: None,
+    traffic_ground: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -1568,6 +1602,76 @@ pub const V0_10_2: Build = Build {
             ground_x_bytes: [0x89, 0x4A, 0xFC],
         },
     }),
+    traffic_ground: Some(TrafficGround {
+        passes: [
+            CallSpot {
+                run: 0x9E_6E2B,
+                bytes: &[
+                    0xC5, 0xF8, 0x28, 0xD6, // vmovaps xmm2,xmm6
+                    0x48, 0x8B, 0xD5, // mov rdx,rbp
+                    0x48, 0x8B, 0xCF, // mov rcx,rdi
+                    0xE8, 0x20, 0x24, 0x76, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x14_925A,
+            },
+            CallSpot {
+                run: 0x9E_74CC,
+                bytes: &[
+                    0xC5, 0xF8, 0x28, 0xD6, // vmovaps xmm2,xmm6
+                    0x48, 0x8B, 0xD6, // mov rdx,rsi
+                    0x48, 0x8B, 0xCB, // mov rcx,rbx
+                    0xE8, 0x7F, 0x1D, 0x76, 0xFF, // call
+                ],
+                call_at: 10,
+                thunk: 0x14_925A,
+            },
+        ],
+        near: 0x9B_AF4C,
+        near_bytes: [0x84, 0xC9, 0x0F, 0x84, 0x60, 0x09, 0x00, 0x00],
+        look: CallSpot {
+            run: 0x9B_AF89,
+            bytes: &[
+                0x48, 0x8D, 0x4F, 0x20, // lea rcx,[rdi+20h]
+                0xE8, 0xA4, 0xCC, 0x80, 0xFF, // call
+                0x49, 0x23, 0x85, 0xD0, 0x1F, 0x00, 0x00, // and rax,[r13+1FD0h]
+                0x48, 0x03, 0xC0, // add rax,rax
+            ],
+            call_at: 4,
+            thunk: 0x1C_7C36,
+        },
+        number_thunk_bytes: [0xE9, 0x15, 0xD2, 0x6C, 0x00],
+        number: 0x89_4E50,
+        number_bytes: [
+            0x48, 0x8B, 0xD1, // mov rdx,rcx
+            0x48, 0xB9, 0x25, 0x23, 0x22, 0x84, 0xE4, 0x9C, 0xF2, 0xCB, // mov rcx,..
+            0xE9, 0xA1, 0xB0, 0x84, 0xFF, // jmp
+        ],
+        none: 0x9B_AFD3,
+        none_bytes: [
+            0x33, 0xC9, // xor ecx,ecx
+            0x48, 0x85, 0xC9, // test rcx,rcx
+            0x49, 0x0F, 0x44, 0xC8, // cmove rcx,r8
+            0x49, 0x3B, 0xC8, // cmp rcx,r8
+            0x74, 0x20, // je
+        ],
+        ask: 0x9B_BB34,
+        ask_bytes: [
+            0x80, 0x7C, 0x24, 0x30, 0x00, 0x0F, 0x84, 0x9A, 0x00, 0x00, 0x00,
+        ],
+        answer: CallSpot {
+            run: 0x98_91ED,
+            bytes: &[
+                0x4C, 0x8D, 0x47, 0x10, // lea r8,[rdi+10h]
+                0x48, 0x8B, 0x0F, // mov rcx,[rdi]
+                0x48, 0x81, 0xC1, 0xA0, 0x1F, 0x00, 0x00, // add rcx,1FA0h
+                0x48, 0x8D, 0x54, 0x24, 0x30, // lea rdx,[rsp+30h]
+                0xE8, 0xA3, 0x99, 0x76, 0xFF, // call
+            ],
+            call_at: 19,
+            thunk: 0xF_2BA8,
+        },
+    }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
             run: 0x20E_CC04,
@@ -1977,6 +2081,10 @@ pub mod layout {
     pub const CAR_PLACE: usize = 0x2D4;
     pub const CAR_TURNING: usize = 0x2F8;
     pub const CAR_GROUND: usize = 0x5D0;
+
+    /// In the world the traffic drives in, the answers about the ground below
+    /// its cars, found by a car's number, a `u64`.
+    pub const TRAFFIC_ANSWERS: usize = 0x1FA0;
 
     /// In the streaming object, the pointer to the card, the game's copy of
     /// the list of entries, and the numbers of textures and buffers. Those
@@ -2641,6 +2749,29 @@ mod tests {
             let ground = displacement(&car.ground_bytes, 3);
             assert_eq!(usize::from(256 - u16::from(car.ground_x_bytes[2])), 4);
             assert_eq!(ground - 4, layout::CAR_GROUND);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_traffic_s_ground_name_one_list_of_answers() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.traffic_ground.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for ground in places {
+            let [remote, own] = &ground.passes;
+            for spot in [remote, own, &ground.look, &ground.answer] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            assert_eq!(remote.thunk, own.thunk);
+            assert_eq!(ground.number_thunk_bytes[0], 0xE9);
+            let number = ground.look.thunk + 5 + displacement(&ground.number_thunk_bytes, 1);
+            assert_eq!(number, ground.number);
+            // the look up takes the list's mask, and the answer the list itself
+            let list = displacement(ground.answer.bytes, 10);
+            assert_eq!(list, layout::TRAFFIC_ANSWERS);
+            assert_eq!(displacement(ground.look.bytes, 12), list + 0x30);
         }
     }
 

@@ -61,6 +61,7 @@ dependencies = [
  "acevo-texture-loads",
  "acevo-texture-order",
  "acevo-tile-wait",
+ "acevo-traffic-ground",
 ]
 
 [[package]]
@@ -167,6 +168,14 @@ dependencies = [
  "acevo-core",
  "acevo-hook",
  "thiserror",
+]
+
+[[package]]
+name = "acevo-traffic-ground"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]
