@@ -65,7 +65,7 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The spec and the owner's ack | | agent | done |
-| 2 | A capture of a forest with traffic and the mod's fixes on, from the owner | | agent | pending |
+| 2 | A capture of a forest with traffic and the mod's fixes on, from the owner | | agent | done |
 | 3 | The game's places read and proven, the draw, the index buffer, the submit, the depth and the view | | agent | pending |
 | 4 | The shader and its tests | | agent | pending |
 | 5 | The hook and the lists, first for things in many places | | agent | pending |
