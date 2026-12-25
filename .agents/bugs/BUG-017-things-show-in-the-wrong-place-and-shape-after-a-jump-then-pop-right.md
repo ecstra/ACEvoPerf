@@ -37,6 +37,7 @@ In a free roam replay of the Eifel map the ground shows in the wrong place and t
 - **A normal start of free roam does not show it.** In three launches the ground was at its finest 1 to 2 s after the world came up, and in the one that was timed 3 s before the page of the drive opened, `logs/turns-1-20261225/`. The game holds its loading screen until then. Free roam replays exist in the development build alone.
 - **While driving, no road close ahead was missing.** Every piece 40 to 160 m ahead that is in the list of drawn roads at all was in it each time, but for one second with two pieces, in three stretches of two drives, `logs/tools/roads2.py`. That list is read once a second, so a fault of a few frames would slip through.
 - **A lead for the few frames, not proven.** `acevo_instances.csv` has every write of where houses, roads and plants stand. In a drive about 25 to 40 times a second a place on the card is written for another thing within 100 frames of the last write, at the least after 1 or 2 frames, `logs/tools/flips2.py`. BUG-015 has it that this memory is handed out again a frame early. If a thing is still drawn from its old place in that moment, it shows in another's place and shape. In the clips nothing was seen that must be this. A recorder of who draws from which place, held against who was given it, would tell.
+- **In a plain drive the world shifts for another reason.** The owner saved four clips of plain driving on 2026-12-25 at 13:59, `logs/drive-clips-20261225/`. In none of them a thing stands in another's place or shape. The world leaps as a whole, where the physics stalls, which BUILD-038 carries over, and where a frame of the game's takes far too long, BUG-034. A car that dropped for one picture had the ground of an earlier visit, BUILD-036. So what is left of this bug is the skip in a replay.
 
 ## Steps
 
@@ -47,4 +48,4 @@ In a free roam replay of the Eifel map the ground shows in the wrong place and t
 | 3 | A cause, then a fix spec or a note that it is the game's to fix | | agent | pending |
 | 4 | Pictures of the frames after one jump, with the fixes and without, once the comparison keeps pictures (BUILD-024) | | agent | pending |
 | 5 | A screen recording of the moment the owner sees something jump, read frame by frame with the development build's logs beside it | | agent | done |
-| 6 | Whether a thing is ever drawn from a place on the card that was given to another, by a recorder in the development build, and a clip of a plain drive | | agent | pending |
+| 6 | Whether a thing is ever drawn from a place on the card that was given to another, by a recorder in the development build, and a clip of a plain drive | | agent | skipped |

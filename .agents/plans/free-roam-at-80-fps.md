@@ -2,7 +2,7 @@
 name: free-roam-at-80-fps
 kind: plan
 description: take free roam from a median of 18.4 ms to 80 fps on the reference machine with the picture unchanged, one measured fix at a time
-updated: 2026-12-24
+updated: 2026-12-25
 links: [docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
@@ -40,6 +40,7 @@ Since 2026-12-24 each step is also held against the owner's drive played back in
 | 6 | the plants shaded once per visible pixel, or their hidden triangles skipped, whichever the replay shows is faster | | owner | pending |
 | 7 | fog, clouds and probe filtering beside the depth pass | | owner | pending |
 | 8 | the smaller leads on probes, shadows, smoke, texture feedback and the driver's shader optimisations | | owner | pending |
+| 9 | no long frames on the way, the ones that come at the same places on the road first, BUG-034 | | agent | pending |
 
 ## Done when
 

@@ -3,7 +3,7 @@ name: BUG-034-the-picture-halts-for-a-moment-while-driving
 kind: bug
 description: while driving in free roam a frame takes 25 to 67 ms where 15 is usual, some 20 times a minute, since the game's own thread gives back card memory, waits for the driver or waits for its other threads
 updated: 2026-12-25
-links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-037-test-builds-write-down-what-the-game-does-in-a-long-frame.md]
+links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-037-test-builds-write-down-what-the-game-does-in-a-long-frame.md, build-specs/BUILD-039-the-game-cleans-up-without-holding-a-frame-or-the-physics.md]
 author: ecstra
 editor: ecstra
 status: open
@@ -35,7 +35,7 @@ All from his drive of 14:44 to 14:55 with the development build of 4941545, `log
 
 ## Cause
 
-- **Card memory given back.** The start of a frame, `0x1F1C0D0`, empties a list of things the card is done with, `0x1EA3B90`, and gives every one of them back at once, `0x206D000`. For each the driver frees its addresses through Windows, and all of that is on the game's own thread. The frames come 1.03 s apart, as the passes of the texture streamer do, which makes the textures it gives another size anew and drops the old ones.
+- **Card memory given back.** The start of a frame, `0x1F1C0D0`, empties a list of things the card is done with, `0x1EA3B90`, and gives every one of them back at once, `0x206D000`. For each the driver frees its addresses through Windows, and all of that is on the game's own thread. The frames come 1.03 s apart, as the passes of the texture streamer do, so they are most likely the textures it drops. Taken away since BUILD-039, which the next drive has to show.
 - **Tiles mapped.** `0x2083970` hands the new tiles to the driver, `UpdateTileMappings`, on the game's thread. The driver stands in `RtlEnterCriticalSection`, so another thread holds its lock. Which one is not known. Threads that make or drop textures are the likely ones.
 - **Jobs.** `0x2A96200` waits for a group of jobs and runs other jobs meanwhile. The waits are in the update of the world, `0x9D7780` and `0x1FBCD40`. Which jobs come late is not known.
 

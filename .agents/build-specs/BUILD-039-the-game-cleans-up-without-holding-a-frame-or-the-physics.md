@@ -62,6 +62,10 @@ While driving, about once a second the game gives back all the textures and buff
 ## Changes
 
 - 2026-12-25, 15:04, the owner's ack for all three parts, "Build all three".
+- The pieces of models, BUILD-027, change the first five bytes of the function that gives a texture or buffer back. The first draft of the card memory's part held those bytes against the game's own, so it would have stood down in every launch. It looks at bytes further in now, and a test holds the two against each other.
+- The recorder looks at a thread of the game by its number, reads the stack it is on from the thread's own block each time, since the game's workers change stacks as they change jobs, and never looks at itself.
+- **A dry run** against a made up game with 13 workers, where one holds a lock for 50 ms that the frame waits for. All 17 looks after the first 10 ms named the right worker and the function it was in.
+- The places of both fixes were held against the game's exe byte for byte outside of the game.
 
 ## Steps
 
@@ -70,7 +74,7 @@ While driving, about once a second the game gives back all the textures and buff
 | 1 | The spec and the owner's ack | | agent | done |
 | 2 | Card memory in small parts, tests first | | agent | done |
 | 3 | Shapes deleted aside, tests first | | agent | done |
-| 4 | Who holds a lock and what the workers do, tests first | | agent | pending |
+| 4 | Who holds a lock and what the workers do, tests first | | agent | done |
 | 5 | The docs and the gates green | | agent | pending |
 | 6 | The owner's drive | | agent | pending |
 
