@@ -39,10 +39,13 @@ Built by the brain tool from the folder it lists.
 - [BUG-032](BUG-032-light-and-shadow-on-trees-and-houses-change-in-steps-as-one-comes-closer.md), far trees are flat pictures with a material of their own that turn into real trees at 317 to 636 m, and the sun's shadows come in three zones that end at 65, 179 and 650 m, so the shading changes several times on the way in
 - [BUG-033](BUG-033-knocked-over-things-fall-through-the-ground.md), in free roam banners and tufts of grass that the car knocks loose fall through the ground instead of lying on it
 - [BUG-034](BUG-034-the-picture-halts-for-a-moment-while-driving.md), while driving in free roam a frame takes 25 to 67 ms where 15 is usual, some 20 times a minute, since the game's own thread gives back card memory, waits for the driver or waits for its other threads
+- [BUG-035](BUG-035-the-graphics-driver-stands-still-for-a-second-and-a-half-once-in-a-while.md), twice so far nine frames in a row took 94 to 268 ms with the card idle and every call into its driver taking some 75 ms, with and without the mod's fades, and what does it is not known
+- [BUG-037](BUG-037-distant-trees-look-washed-out.md), the owner sees far trees with a pale, whitish blur over them, which is not looked into yet
 
 ### nit
 
 - [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
+- [BUG-036](BUG-036-a-house-in-n-rburg-turns-from-dark-to-lit-in-one-frame.md), house_1_13 is nearly black beyond 218 m and lit within it, as the game's file has only zeros for the second set of texture places in its last step
 
 ## Fixed
 

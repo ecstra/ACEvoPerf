@@ -26,6 +26,9 @@ Read from the frame of free roam captured on 2026-12-22 and from the game's mesh
 - The change from picture to tree and the start of the shadows lie in the same stretch, so a forest changes its shading twice within a few hundred metres.
 - Not looked at: the light from the sky and the surroundings, which comes from volumes of stored light, and how a billboard is lit in its shader.
 - No single switch was seen in a picture, since the replay's are 2 s apart.
+- **The plants' own fades are short or missing.** Read from the files of the Eifel and the common assets on 2026-12-25, `logs/tools/plants.py`, distances in the picture. Grass swaps at 18 m in the middle over 0.5 m to each side, and 101 of its 229 swaps have no fade at all. Trees swap at 137 m in the middle over 5 m, and 40 of 177 have none. Garden hedges and the like swap at 22 m with none in all 12, and all 13 end with none.
+- Where they end, most plants fade already, grass over 15 m and trees over 30, and 23 of 70 trees do not.
+- The owner on 2026-12-25 at 19:29, after two passes of the short replay. "shadows are still popping in, same with lighting." and "Some items are still popping in tho (some grass and stuff, perhaps apply the same fade to EVERYTHING?)". At 19:18 he had asked "Can we apply the same to lighting and shadows?"
 
 ## Cause
 
@@ -45,4 +48,5 @@ The game has three options of its own for this, all off in the drives of 2026-12
 | 2 | What a longer blend costs in the bench's captured frames | | agent | pending |
 | 3 | A fix spec for the owner's ack | | agent | pending |
 | 4 | A drive with the game's own stable options off and on, what each cures and costs | | agent | done |
+| 5 | Longer fades for grass, trees and hedges as BUILD-041 has them for solid things, and what they cost in the forests | | agent | pending |
 

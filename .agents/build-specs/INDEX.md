@@ -56,3 +56,8 @@ Built by the brain tool from the folder it lists.
 - [BUILD-038](BUILD-038-the-world-keeps-moving-while-the-physics-stalls.md), where the physics stands still for a moment, the player's car and the camera go on by their own speed to the frame's moment, so the world no longer halts for one picture and leaps in the next
 - [BUILD-039](BUILD-039-the-game-cleans-up-without-holding-a-frame-or-the-physics.md), old textures and buffers go back to the card a few at a time, solid shapes the physics is done with are deleted on a thread of the mod's own, and test builds name who holds the driver's lock and which jobs come late
 - [BUILD-040](BUILD-040-a-loading-texture-no-longer-holds-the-driver-up-for-a-frame.md), the game's loading threads hand a texture's tiles to the graphics driver a small part at a time, so the frame gets its turn in between, and test builds write down how long each takes
+
+## Dropped
+
+- [BUILD-041](BUILD-041-a-house-fades-into-its-far-picture-instead-of-swapping-in-one-frame.md), everything solid that stands around a track fades between the steps of its detail and where it appears, as trees do, so nothing of it changes in one frame
+- [BUILD-042](BUILD-042-every-change-of-detail-takes-the-same-half-second-for-everything-the-game-draws.md), one fade by time in the two places where the game picks what version of a thing it draws, in place of a rule for each kind of model

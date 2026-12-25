@@ -36,6 +36,7 @@ Built by the brain tool from the folder it lists.
 - [free-roam-gpu-steps-2026-12-17](research/free-roam-gpu-steps-2026-12-17.md), the GPU time of each render step on 0.10.2, the Nürburgring against free roam, from the first launch of the GPU timer, with the world's geometry passes holding most of the gap
 - [free-roam-vegetation-split-2026-12-17](research/free-roam-vegetation-split-2026-12-17.md), what grass, vegetation wind, far trees and all small vegetation cost of free roam's geometry passes, one setting at a time from one parked view on 0.10.2
 - [game-0-10-changes](research/game-0-10-changes.md), what 0.10 changed for the mod, from the 0.10.1 logs and files and the patch notes
+- [how-games-hide-a-model-that-changes-its-detail](research/how-games-hide-a-model-that-changes-its-detail.md), what papers and other games do so that nobody sees a model swap, and what of it a mod can use, read on 2026-12-25 for the houses
 - [lighter-content-through-the-package](research/lighter-content-through-the-package.md), how the mod could hand the engine lighter versions of its own meshes and materials, the free roam forests first, built on the player's machine, from the 2026-12-16 research
 - [loading-and-stutter-leads](research/loading-and-stutter-leads.md), what could shorten the startup wait and loads and remove hitches during play on 0.10.1, ranked, from the 2026-12-16 research
 - [one-drive-with-and-without-the-mod-2026-12-24](research/one-drive-with-and-without-the-mod-2026-12-24.md), the same five minute drive played as a replay with every fix left out and with every fix on, 54 against 71 frames a second, 153 of 153 places faster, and the textures that go missing without them
@@ -56,6 +57,7 @@ Built by the brain tool from the folder it lists.
 - [content-package](systems/content-package.md), the content.kspkg layout, its 64 MB table, slot format, hash and XOR key, which still read on 0.10.1
 - [directstorage-and-video-memory](systems/directstorage-and-video-memory.md), the queues, the staging buffer, tiled textures and how the engine sizes the tile pool and mesh budget from what is left, with what 0.10.1 logs
 - [engine-flags](systems/engine-flags.md), the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
+- [how-a-model-steps-through-its-detail](systems/how-a-model-steps-through-its-detail.md), where the game keeps a model's steps of detail, how it fades between two of them, how a draw gets its program and pipeline, and what the mod does so that solid models fade, read on 0.10.2
 - [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
 - [physics-and-the-frame](systems/physics-and-the-frame.md), how the physics' steps of 3 ms and the traffic reach a frame on 0.10.2, what a car's data holds, how traffic is set on the ground, and what the mod changes in each
 - [replays](systems/replays.md), how the game records, saves and plays back a drive on 0.10.2, and how each mode says whether it is recorded, which free roam answers with no
