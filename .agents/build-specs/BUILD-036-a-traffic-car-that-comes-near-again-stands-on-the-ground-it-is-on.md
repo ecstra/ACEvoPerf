@@ -50,6 +50,10 @@ In free roam traffic cars jump up or down by up to a metre for one frame, some 5
 - `brain gates` green.
 - One launch by the owner, two drives in free roam. `logs/tools/jumps13.py` found 8 cars that jumped in the last one, and none may be left at 50 m.
 
+## Changes
+
+- 2026-12-25, 12:13 to 12:19, the first launch with it, `logs/ground-snap-1-20261225/`. Of 75 cars that crossed 50 m none jumped by over 2 cm, where 21 of 173 had in the three drives before, 12 of 100. **It proves little all the same.** The log counts one car that came near again, whose old ground was held back. The owner drove 13.9 km out and never over the same stretch twice, `logs/tools/roam1.py`, so there were hardly any cars to come back. In the drives with the jumps he had turned around. So a drive with turns in it is still owed, and it goes with the next launch.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
