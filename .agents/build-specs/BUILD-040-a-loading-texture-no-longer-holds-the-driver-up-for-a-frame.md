@@ -65,6 +65,8 @@ While driving in free roam a frame waits for up to 50 ms, two or three times a m
 - With parts of 4 tiles that skip the rest, a frame outside of the game waited 2 to 3.6 ms at most where it waited 12 to 19, and the placing took a third longer.
 - The game ended as the owner paused at the end of that launch. It was the development build's look at the game's threads, TODO-026, and none of the fixes.
 - The owner gave his word at 16:31 to change the tests of the first draft, "Yes, update them (Recommended)".
+- **The second launch, 16:46 to 16:49**, `logs/ground-parts-1-20261225`, development build b0b3a92. The ground's 14, 25 and 81 tiles still take the loading thread 7 to 138 ms, and the driver gets them in pieces of 5.5 ms for the first and 4.2 at most after it, 1 to 2 as a rule. 18,294 textures went in 32,985 parts, and none was given up on. In all 159 readings the finest ground was drawn within 96 m, and a road was short of its detail in 1 of 34,119. The game paused and quit as it should.
+- **One long frame is left of it**, 43 ms at 16:47:50, as ten squares of ground were placed one behind the other. A frame makes several calls into the driver and waits for a piece at each. Tried outside of the game, a frame with twelve such calls waits 61 to 77 ms with the ground placed at once, 10 in parts, and 5 where the loading thread rests after each slow part for as long as it took. That makes the placing 2.5 times as long. It is left for the stable 80, BUG-034, as the owner agreed for the smaller stutters.
 
 ## Steps
 
@@ -74,5 +76,5 @@ While driving in free roam a frame waits for up to 50 ms, two or three times a m
 | 2 | The parts and their rule, tests first | | agent | done |
 | 3 | The rows of the development build | | agent | done |
 | 4 | The docs and the gates green | | agent | pending |
-| 5 | The owner's drive | | agent | pending |
+| 5 | The owner's drive | | agent | done |
 

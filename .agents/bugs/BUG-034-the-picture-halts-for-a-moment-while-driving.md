@@ -51,6 +51,17 @@ All from his drive of 14:44 to 14:55 with the development build of 4941545, `log
 - Memory stood at 13.9 GB, as before the recorder's fault.
 - The game ended as the owner paused, by the development build's look at the game's threads, TODO-026. It is in no player build.
 
+**The drive with BUILD-040 as it is, 2026-12-25, 16:46 to 16:49**, `logs/ground-parts-1-20261225`, development build b0b3a92, `logs/tools/sums.py`.
+
+| Drive | Fps | 1 percent low | Over 25 ms a minute | Over 40 ms a minute | Longest |
+|---|---|---|---|---|---|
+| 14:47, before BUILD-039 | 66 | 40 | 14.6 | 1.0 | 67 ms |
+| 16:19, first draft of BUILD-040 | 67 | 46 | 3.7 | 0 | 36 ms |
+| 16:46, BUILD-040 | 66 | 45 | 2.2 | 0.4 | 43 ms |
+
+- Memory 13.8 GB, the card's 4.0 of 4.8 GB, 69 to 87 degrees and held back by heat in 6 of 100 readings.
+- The one frame over 40 ms came as ten squares of ground were placed one behind the other, BUILD-040 has what would halve it.
+
 ## Cause
 
 - **Card memory given back.** The start of a frame, `0x1F1C0D0`, empties a list of things the card is done with, `0x1EA3B90`, and gives every one of them back at once, `0x206D000`. For each the driver frees its addresses through Windows, and all of that is on the game's own thread. The frames come 1.03 s apart, as the passes of the texture streamer do, so they are most likely the textures it drops. Gone since BUILD-039.
@@ -62,6 +73,7 @@ All from his drive of 14:44 to 14:55 with the development build of 4941545, `log
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | Spread the giving back of card memory over the frames | | agent | done |
-| 2 | Name the thread that holds the driver's lock, and take the wait away | | agent | pending |
+| 2 | Name the thread that holds the driver's lock, and take the wait away | | agent | done |
 | 3 | Name the jobs that come late | | agent | done |
+| 4 | Have the loading thread rest after each slow part, so a frame with many calls into the driver waits half as long, with the stable 80 | | agent | pending |
 

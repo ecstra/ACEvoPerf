@@ -29,6 +29,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Windows' information sound says that the game took the save up, and its error sound that nothing was recorded or the save was not done.
 - `[testbench]` lines in the mod's log say that the save was asked for and that the game took it up. The game's own log says `Saving replay` and `Replay saved`, or why not. The picture stands still for about a second meanwhile.
 - The file goes to `Replay\Temp` under the game's folder in Saved Games and shows in the game's replay menu under Auto saved. It carries the driver's name and Steam number, so a copy lives in `logs/` alone.
+- `logs/replays/ringwerk-there-and-back.rpy` is the short one for tests, 165 s from the Ringwerk out and back, saved by the owner on 2026-12-25 at 16:49 at the end of the drive `logs/ground-parts-1-20261225`, whose numbers it can be held against.
 - A free roam replay starts before the world is whole, and a jump in it loads much of the world anew, for up to 39 s. So a measured pass runs from the start without a jump. `docs/systems/replays.md` says what else is known.
 
 ## A pass of a replay
