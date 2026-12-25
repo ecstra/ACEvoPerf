@@ -65,6 +65,40 @@ fn setup() -> Option<Core> {
     };
     #[cfg(not(feature = "diag"))]
     let left_out = |_: &str| false;
+    install_fixes(folder, &left_out);
+    #[cfg(feature = "diag")]
+    install_recorders(&diag);
+    #[cfg(feature = "diag")]
+    acevo_testbench::install(diag.session);
+    match Core::load(folder) {
+        Ok(core) => {
+            if !left_out("decompression") {
+                acevo_decompression::install(&core);
+            }
+            #[cfg(feature = "diag")]
+            if let Some(home) = &diag.home {
+                acevo_diag::experiment_apply::apply(home, &core);
+            }
+            match core.sdk_version() {
+                Some(version) => DSTORAGE.info(&format!(
+                    "the game's own core, SDK version {version:#X}, every call handed to it unchanged"
+                )),
+                None => {
+                    DSTORAGE.warning("the game's own core, which reports no SDK version");
+                }
+            }
+            Some(core)
+        }
+        Err(error) => {
+            DSTORAGE.error(&format!("{error}, so every DirectStorage call fails"));
+            None
+        }
+    }
+}
+
+/// Puts every fix in place that needs no DirectStorage, all but the ones a
+/// development build is told to leave out.
+fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     acevo_tile_wait::install();
     if !left_out("pool-sizing") {
         acevo_pool_sizing::install();
@@ -114,33 +148,8 @@ fn setup() -> Option<Core> {
     if !left_out("tile-parts") {
         acevo_tile_parts::install();
     }
-    #[cfg(feature = "diag")]
-    install_recorders(&diag);
-    #[cfg(feature = "diag")]
-    acevo_testbench::install(diag.session);
-    match Core::load(folder) {
-        Ok(core) => {
-            if !left_out("decompression") {
-                acevo_decompression::install(&core);
-            }
-            #[cfg(feature = "diag")]
-            if let Some(home) = &diag.home {
-                acevo_diag::experiment_apply::apply(home, &core);
-            }
-            match core.sdk_version() {
-                Some(version) => DSTORAGE.info(&format!(
-                    "the game's own core, SDK version {version:#X}, every call handed to it unchanged"
-                )),
-                None => {
-                    DSTORAGE.warning("the game's own core, which reports no SDK version");
-                }
-            }
-            Some(core)
-        }
-        Err(error) => {
-            DSTORAGE.error(&format!("{error}, so every DirectStorage call fails"));
-            None
-        }
+    if !left_out("visible-triangles") {
+        acevo_visible_triangles::install();
     }
 }
 
@@ -232,6 +241,7 @@ fn write_summary() {
     acevo_old_memory::write_summary();
     acevo_old_shapes::write_summary();
     acevo_tile_parts::write_summary();
+    acevo_visible_triangles::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]

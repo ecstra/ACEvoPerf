@@ -9,7 +9,9 @@
 //
 // Everything is counted on the card, so the game's code around it only ever
 // draws what it finds in the lists written here. Where a list has no room the
-// game's own draw takes its place, whole.
+// game's own draw takes its place, whole. So it does for all of them where the
+// check cannot tell what shows, with more than one sample a pixel, with a
+// picture for each eye, and on a driver that leaves the check itself out.
 //
 // The mod ships it compiled, one file for each entry point. How that is made
 // after a change here stands in .agents/docs/ops/building-the-culling-shader.md.
@@ -30,15 +32,24 @@ static const uint THREADS = 64;
 // totals that stand before them.
 static const uint COMMAND_BYTES = 32;
 static const uint COUNT_BYTES = 8;
-static const uint TOTALS_BYTES = 16;
+static const uint TOTALS_BYTES = 32;
 static const uint WORK_BYTES = 40;
 
 // Where the totals stand, the words taken of the list of corners, the draws
-// that have work, and the triangles looked at and kept.
+// that have work, the triangles looked at and kept, the draws that had work
+// and went back to the game's own, and why the whole pass did.
 static const uint WORDS_TAKEN = 0;
 static const uint WORK_FOUND = 4;
 static const uint TRIANGLES_SEEN = 8;
 static const uint TRIANGLES_KEPT = 12;
+static const uint SENT_BACK = 16;
+static const uint REST = 20;
+
+// Why the check rests for a pass.
+static const uint REST_NOT = 0;
+static const uint REST_SAMPLES = 1;
+static const uint REST_TWO_EYES = 2;
+static const uint REST_OTHER_PICTURE = 3;
 
 // A leaf may stand elsewhere than its model says by this much, for each metre
 // a second of the game's wind and with its gusts, and never by less than the
@@ -70,7 +81,9 @@ cbuffer Own : register(b0)
     uint which;
     uint draws;
     uint mostWords;
-    uint unusedOwn;
+    // The size of the picture the levels have room for, its height in the
+    // upper half.
+    uint madeFor;
 };
 
 // The game's own values for the frame, as far as they are read here.
@@ -103,6 +116,11 @@ cbuffer Pass : register(b2)
     float unusedPass2;
     float3 eye;
     float unusedPass3;
+    uint4 unusedPass4[3];
+    float3 unusedPass5;
+    float samples;
+    uint4 unusedPass6[88];
+    uint twoEyes;
 };
 
 StructuredBuffer<Draw> table : register(t0);
@@ -124,6 +142,17 @@ uint2 pictureSize()
     uint2 size;
     textures[depthTexture].GetDimensions(size.x, size.y);
     return size;
+}
+
+// Why the check rests for this pass, if it does.
+uint restsFor()
+{
+    if (samples > 1)
+        return REST_SAMPLES;
+    if (twoEyes != 0)
+        return REST_TWO_EYES;
+    uint2 size = pictureSize();
+    return (size.x | size.y << 16) == madeFor ? REST_NOT : REST_OTHER_PICTURE;
 }
 
 // The levels of the depth are as wide and high as the next power of two, so
@@ -162,9 +191,14 @@ void levelMain(uint3 id : SV_DispatchThreadID)
 {
     uint2 size = pictureSize();
     uint2 whole = roundUp(size);
+    uint rest = restsFor();
     if (which == 1 && all(id.xy == 0))
+    {
         counts.Store4(0, 0);
-    if (any(id.xy >= whole >> which))
+        counts.Store2(SENT_BACK, uint2(0, rest));
+    }
+    // in another picture's levels this one's would lie outside
+    if (rest != REST_NOT || any(id.xy >= whole >> which))
         return;
     float farthest = 1;
     [unroll] for (uint i = 0; i < 4; ++i)
@@ -189,7 +223,7 @@ void prepareMain(uint3 id : SV_DispatchThreadID)
     uint parts = (indicesAndThings.x / 3 + PART - 1) / PART;
     uint groups = parts * indicesAndThings.y;
     // the most groups a dispatch may have
-    bool whole = groups > 65535;
+    bool whole = groups > 65535 || restsFor() != REST_NOT;
     counts.Store2(TOTALS_BYTES + id.x * COUNT_BYTES, uint2(0, whole));
     if (whole || groups == 0)
         return;
@@ -210,6 +244,8 @@ uint cornerAt(uint index)
 // them out but for a sway of up to `room` metres.
 bool mayShow(float4 a, float4 b, float4 c, float room, float2 size, uint2 whole)
 {
+    if (max(a.w, max(b.w, c.w)) + room < 0)
+        return false;
     float nearest = min(a.w, min(b.w, c.w)) - room;
     if (nearest <= 0.05)
         return true;
@@ -346,7 +382,8 @@ void checkMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
 }
 
 // A draw that needed more commands than its share goes back to the game's own
-// for this frame, and where the list of corners had no room all of them do.
+// for this frame. All of them do where the list of corners had no room, and
+// where there was work and the driver did none of it.
 [RootSignature(ROOT)]
 [numthreads(THREADS, 1, 1)]
 void settleMain(uint3 id : SV_DispatchThreadID)
@@ -354,6 +391,13 @@ void settleMain(uint3 id : SV_DispatchThreadID)
     if (id.x >= draws)
         return;
     uint count = TOTALS_BYTES + id.x * COUNT_BYTES;
-    if (counts.Load(WORDS_TAKEN) > mostWords || counts.Load(count) > table[id.x].mostCommands)
+    bool undone = counts.Load(WORK_FOUND) != 0 && counts.Load(TRIANGLES_SEEN) == 0;
+    if (undone || counts.Load(WORDS_TAKEN) > mostWords || counts.Load(count) > table[id.x].mostCommands)
         counts.Store2(count, uint2(0, 1));
+    // a draw of nothing is no draw that went back
+    if (counts.Load(count + 4) != 0 && commands.Load(table[id.x].command + 12) != 0)
+    {
+        uint ignored;
+        counts.InterlockedAdd(SENT_BACK, 1, ignored);
+    }
 }

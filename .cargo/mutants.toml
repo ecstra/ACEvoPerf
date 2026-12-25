@@ -121,6 +121,17 @@ exclude_globs = [
   # the install at the draws of a pass and the four callbacks the game calls,
   # whose test runs them against stand ins for the game's functions
   "crates/acevo-hook/src/pass_draws.rs",
+  # the check of single triangles' install and the callbacks the game's draws
+  # reach, beside visible_triangles/flow.rs and plan.rs, which its tests run
+  "crates/acevo-hook/src/visible_triangles.rs",
+  # the check's calls into Direct3D 12, which the tests of the crate with its
+  # shaders run on Windows' software graphics card with Direct3D's own checks
+  # on, and the harness they run it in
+  "crates/acevo-hook/src/visible_triangles/card.rs",
+  "crates/acevo-hook/src/software_gpu/triangles.rs",
+  # the check's install and its lines inside the game, beside tally.rs and
+  # the shaders, which its tests run
+  "crates/acevo-visible-triangles/src/lib.rs",
   # the counting's install and its lines at the game's exit, beside the counts
   # themselves, which its test runs
   "crates/acevo-diag/src/passes.rs",

@@ -136,6 +136,32 @@ pub struct PassDraws {
     /// The list into `rcx` and into `rdx` the start and the end of pointers
     /// to the views of the vertices.
     pub vertices: Thunk,
+    /// The way of a frame's lists to the card, with the holder of the queue
+    /// into `rcx` and into `rdx` the start and the end of pointers to the
+    /// lists.
+    pub submit: Thunk,
+    /// In there, the taking of a list and of the queue.
+    pub submitted: usize,
+    pub submitted_bytes: [u8; 7],
+    pub queue: usize,
+    pub queue_bytes: [u8; 14],
+    /// In the recording, the taking of its ninth value, `mov rax,[rbp+..]`,
+    /// `mov [rbp+78h],rax` and `mov r14,[rbp+78h]`.
+    pub ninth: [(usize, &'static [u8]); 3],
+    /// What it points to, the card's address of the frame's values and of the
+    /// pass's, and the table with the places of the things, each `mov r8,[r14+..]`.
+    pub values: [(usize, &'static [u8]); 3],
+    /// The table of all textures, `mov r8,[rbx+..]`, `lea rdx,[rsp+40h]`,
+    /// `lea rcx,[r8+..]` and `mov r8d,[r8+..]`, then what makes the card's
+    /// address of it.
+    pub textures: usize,
+    pub textures_bytes: [u8; 23],
+    pub table: usize,
+    pub table_bytes: [u8; 19],
+    /// Where a list is told which heap its tables lie in,
+    /// `mov rax,[r15+..]`.
+    pub heap: usize,
+    pub heap_bytes: [u8; 4],
 }
 
 /// A jump on the way to a function, and the function's first bytes.
@@ -1980,6 +2006,61 @@ pub const V0_10_2: Build = Build {
                 0x48, 0x83, 0xC2, 0x08, // add rdx,8
             ],
         },
+        submit: Thunk {
+            at: 0xF_7919,
+            jump: [0xE9, 0x82, 0x57, 0xF8, 0x01],
+            function: 0x207_D0A0,
+            bytes: &[
+                0x48, 0x89, 0x5C, 0x24, 0x18, // mov [rsp+18h],rbx
+                0x48, 0x89, 0x4C, 0x24, 0x08, // mov [rsp+8],rcx
+                0x55, 0x56, 0x57, // push rbp, rsi, rdi
+                0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, // push r12 to r15
+                0x48, 0x8B, 0xEC, // mov rbp,rsp
+                0x48, 0x83, 0xEC, 0x50, // sub rsp,50h
+                0x4C, 0x8B, 0xF2, // mov r14,rdx
+                0x4C, 0x8B, 0xE1, // mov r12,rcx
+            ],
+        },
+        submitted: 0x207_D1B0,
+        submitted_bytes: [
+            0x49, 0x8B, 0x07, // mov rax,[r15]
+            0x4C, 0x8B, 0x60, 0x08, // mov r12,[rax+8]
+        ],
+        queue: 0x207_D315,
+        queue_bytes: [
+            0x49, 0x8B, 0x4C, 0x24, 0x08, // mov rcx,[r12+8]
+            0x48, 0x85, 0xC9, // test rcx,rcx
+            0x75, 0x04, // jne
+            0x49, 0x8B, 0x0C, 0x24, // mov rcx,[r12]
+        ],
+        ninth: [
+            (0x1FE_EB5A, &[0x48, 0x8B, 0x85, 0xD0, 0x02, 0x00, 0x00]),
+            (0x1FE_EB6D, &[0x48, 0x89, 0x45, 0x78]),
+            (0x1FE_EF39, &[0x4C, 0x8B, 0x75, 0x78]),
+        ],
+        values: [
+            (0x1FE_EF46, &[0x4D, 0x8B, 0x06]),
+            (0x1FE_EF4E, &[0x4D, 0x8B, 0x46, 0x08]),
+            (0x1FE_EF60, &[0x4D, 0x8B, 0x46, 0x10]),
+        ],
+        textures: 0x1FE_EF72,
+        textures_bytes: [
+            0x4C, 0x8B, 0x43, 0x28, // mov r8,[rbx+28h]
+            0x48, 0x8D, 0x54, 0x24, 0x40, // lea rdx,[rsp+40h]
+            0x49, 0x8D, 0x88, 0xD8, 0x02, 0x00, 0x00, // lea rcx,[r8+2D8h]
+            0x45, 0x8B, 0x80, 0xC8, 0xA9, 0x00, 0x00, // mov r8d,[r8+0A9C8h]
+        ],
+        table: 0x207_FA30,
+        table_bytes: [
+            0x49, 0x63, 0xC0, // movsxd rax,r8d
+            0x48, 0x0F, 0xAF, 0x41, 0x08, // imul rax,[rcx+8]
+            0x48, 0x03, 0x41, 0x18, // add rax,[rcx+18h]
+            0x48, 0x89, 0x02, // mov [rdx],rax
+            0x48, 0x8B, 0xC2, // mov rax,rdx
+            0xC3, // ret
+        ],
+        heap: 0x208_8229,
+        heap_bytes: [0x49, 0x8B, 0x47, 0x20],
     }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
@@ -2331,6 +2412,26 @@ pub mod layout {
     /// its own buffer the pointer to Direct3D's.
     pub const LIST_DIRECT: usize = 0x08;
     pub const BUFFER_DIRECT: usize = 0x10;
+
+    /// In what the ninth value of a pass's recording points to, the card's
+    /// addresses of the frame's values and of the pass's, and of the table
+    /// with the places of the things.
+    pub const VALUES_FRAME: usize = 0x00;
+    pub const VALUES_PASS: usize = 0x08;
+    pub const VALUES_THINGS: usize = 0x10;
+
+    /// In the renderer, the pointer to what its passes share, and in there
+    /// the heap of all tables and the number of the textures' first entry,
+    /// an `i32`.
+    pub const RENDERER_SHARED: usize = 0x28;
+    pub const SHARED_HEAP: usize = 0x2D8;
+    pub const SHARED_TEXTURES: usize = 0xA9C8;
+
+    /// In that heap, the bytes from one entry to the next, the card's address
+    /// of the first, and the pointer to Direct3D's heap.
+    pub const HEAP_STEP: usize = 0x08;
+    pub const HEAP_START: usize = 0x18;
+    pub const HEAP_DIRECT: usize = 0x20;
 
     /// In a list of things drawn one by one, the start and the end of the
     /// things and of their places.
@@ -3238,6 +3339,43 @@ mod tests {
             }
             let buffer = usize::from(draws.draw.bytes[35]);
             assert_eq!(buffer, layout::BUFFER_DIRECT);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_pass_s_values_name_the_places_the_mod_reads() {
+        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
+        for draws in places {
+            let submit = &draws.submit;
+            assert_eq!(submit.jump[0], 0xE9);
+            let function = submit.at + 5 + displacement(&submit.jump, 1);
+            assert_eq!(function, submit.function);
+            let list = usize::from(draws.submitted_bytes[6]);
+            assert_eq!(list, layout::LIST_DIRECT);
+            // `mov rcx,[r12]` names no distance, so the first pointer starts the holder
+            assert_eq!(draws.queue_bytes[10..], [0x49, 0x8B, 0x0C, 0x24]);
+            let second = usize::from(draws.queue_bytes[4]);
+            assert_eq!(layout::QUEUE_HOLDER, [0, second]);
+
+            // seven pushes and the frame lie below what the caller left on the stack
+            let frame = 0x250 + 7 * 8;
+            let [ninth, kept, taken] = draws.ninth;
+            assert_eq!(displacement(ninth.1, 3), frame + 9 * 8);
+            assert_eq!(kept.1[3], taken.1[3]);
+            // `mov r8,[r14]` names no distance either
+            let [values, pass, things] = draws.values;
+            assert_eq!(values.1, [0x4D, 0x8B, 0x06]);
+            assert_eq!(layout::VALUES_FRAME, 0);
+            assert_eq!(usize::from(pass.1[3]), layout::VALUES_PASS);
+            assert_eq!(usize::from(things.1[3]), layout::VALUES_THINGS);
+
+            let textures = &draws.textures_bytes;
+            assert_eq!(usize::from(textures[3]), layout::RENDERER_SHARED);
+            assert_eq!(displacement(textures, 12), layout::SHARED_HEAP);
+            assert_eq!(displacement(textures, 19), layout::SHARED_TEXTURES);
+            assert_eq!(usize::from(draws.table_bytes[7]), layout::HEAP_STEP);
+            assert_eq!(usize::from(draws.table_bytes[11]), layout::HEAP_START);
+            assert_eq!(usize::from(draws.heap_bytes[3]), layout::HEAP_DIRECT);
         }
     }
 

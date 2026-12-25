@@ -48,4 +48,5 @@ pub mod thread_stacks;
 pub mod tile_placing;
 pub mod tile_wait;
 pub mod traffic_ground;
+pub mod visible_triangles;
 pub mod window;
