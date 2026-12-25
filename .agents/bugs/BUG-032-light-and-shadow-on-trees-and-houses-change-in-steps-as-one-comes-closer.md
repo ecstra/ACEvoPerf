@@ -35,6 +35,8 @@ The distances above are the game's own choice, to save work. Nothing is broken i
 
 None yet. Finer or farther shadows and later pictures cost frame time in the forests, which are the slowest places already. A longer blend from picture to tree and between the shadow zones would cost less, and neither was tried. A setting the player can change in the menu is no fix, by the project's rules.
 
+The game has three options of its own for this, all off in the drives of 2026-12-25. `experimentalStableLod` keeps the look of trees and trackside objects the same up to a distance, 1,000 m as it stands. `experimentalStableShadows` does so for their sun shadows and needs the first. `stableShadowCascades` "spreads the shadow detail more evenly with distance and blends it more softly", on its own. The game calls the first more demanding. Its forerunner on 0.9.1 cured pop in and halved the frame rate, `docs/history/what-the-c-mod-learned-on-0-9-1.md`. What each cures and costs on 0.10.2 is not tried.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -42,4 +44,5 @@ None yet. Finer or farther shadows and later pictures cost frame time in the for
 | 1 | How the billboard's shader is lit against the tree's, and what the stored light does with distance | | agent | pending |
 | 2 | What a longer blend costs in the bench's captured frames | | agent | pending |
 | 3 | A fix spec for the owner's ack | | agent | pending |
+| 4 | A drive with the game's own stable options off and on, what each cures and costs | | agent | pending |
 
