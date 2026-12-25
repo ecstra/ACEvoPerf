@@ -102,6 +102,10 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::install();
     #[cfg(feature = "diag")]
+    if let Some(session) = &diag.session {
+        acevo_diag::places_recorder::install(session);
+    }
+    #[cfg(feature = "diag")]
     acevo_testbench::install(diag.session);
     match Core::load(folder) {
         Ok(core) => {
@@ -201,6 +205,8 @@ fn write_summary() {
     acevo_car_pictures::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
+    #[cfg(feature = "diag")]
+    acevo_diag::places_recorder::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::gpu_timing::write_summary();
 }

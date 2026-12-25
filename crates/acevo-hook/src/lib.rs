@@ -10,6 +10,7 @@
 pub mod car_pictures;
 pub mod clock;
 pub mod dialog;
+pub mod drawn_things;
 pub mod dstorage;
 pub mod dxgi;
 pub mod exceptions;

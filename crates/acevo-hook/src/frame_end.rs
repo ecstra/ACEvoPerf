@@ -22,8 +22,9 @@ type Done = unsafe extern "system-unwind" fn(renderer: usize);
 /// Set before any call reaches the mod.
 static DONE: OnceLock<Done> = OnceLock::new();
 
-/// Who is called, the pictures, the ground and the remaking of the renderer.
-static LISTENERS: [OnceLock<Listener>; 3] = [const { OnceLock::new() }; 3];
+/// Who is called, the pictures, the ground, the remaking of the renderer and
+/// the watch over what is drawn.
+static LISTENERS: [OnceLock<Listener>; 4] = [const { OnceLock::new() }; 4];
 
 /// Whether the spot is patched. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);
@@ -61,6 +62,11 @@ impl FrameEnd {
     /// The swap chain, a live `IDXGISwapChain3`.
     pub(crate) fn chain(&self) -> Option<*mut c_void> {
         self.held(layout::RENDERER_CHAIN, layout::CHAIN_HOLDER)
+    }
+
+    /// Where the streaming object lies.
+    pub(crate) fn streaming(&self) -> Option<usize> {
+        read_pointer(self.renderer.checked_add(layout::FRAMES_STREAMING)?)
     }
 
     /// The object one of the renderer's holders stands for, its second

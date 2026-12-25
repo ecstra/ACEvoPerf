@@ -114,6 +114,13 @@ exclude_globs = [
   # the watch over the ground's materials inside the game, beside
   # ground_textures.rs, which its tests run
   "crates/acevo-diag/src/ground_watch.rs",
+  # the install at the lists of what is drawn and the four callbacks the game
+  # calls, whose test runs them against stand ins for the game's functions,
+  # beside drawn_things/read.rs, which its tests run
+  "crates/acevo-hook/src/drawn_things.rs",
+  # the thread that follows what is drawn and its files inside the game,
+  # beside places.rs, which its tests run
+  "crates/acevo-diag/src/places_recorder.rs",
   # the replays' install and the callback the game calls on each step, beside
   # replays/recording.rs, which its tests run
   "crates/acevo-hook/src/replays.rs",

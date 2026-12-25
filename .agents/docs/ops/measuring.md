@@ -100,7 +100,7 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `state` is 0 between two passes, 1 where one is due and 2 while one runs. A pass is due every second, so a 2 that stays means the pass hangs.
 - `capacity` is the pool in 64 KB tiles. `kept_out` is what it cannot share out, the tiles of textures it does not look after and its margin of 1,024, and `shared_out` the rest, never below 0. Since BUILD-025 it grants the tiles of textures that ask for nothing to no other, which the counts do not show.
 - `asked`, `granted` and `granted_tiles` are the finer levels its textures wanted, the ones that fit and their tiles, and `textures` how many it looks after.
-- `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. While there are any, a pass only drops textures.
+- `pending_tiles` is what all loads under way still wait for, and `unfinished_jobs` the loading threads' open jobs. With more than 64 a pass only drops textures, and without `texture-loads` it does so with any.
 
 ## acevo_menu_pictures.csv
 
@@ -123,6 +123,14 @@ NVIDIA's Nsight Graphics brings a monitor that writes a dump when the card fault
 - `acevo_roads.csv` has every road model the mesh streamer looks after, by the number in its file's name, with how many `steps` of detail it has, the one the last frame `wanted` and the one `loaded`, both counted from the coarsest, and its distance as the streamer takes it.
 - `acevo_models.csv` counts all models, those in the last pass's list, those `short` of what they want, the loads and drops since the start, the drops that wait for their 2 s and the loads the budget held back.
 - The mod's own log says once where blocks of the finest ground have been on their way for 5 s.
+
+## The files of what is drawn
+
+- For BUG-028, where things flash in other places. The lists the game makes of a frame are copied on their way to the card and looked through on a thread of the mod's own. `counter` is the performance counter, as in `acevo_diag.csv`, and `frame` counts the starts of frames since the launch.
+- `acevo_frames.csv` has a line for each frame. `things` are the cars, people and all else drawn one by one, each once, and `moving` the ones whose place differs from the last frame's. `upload_at_the_end` is how many bytes of the frame's upload buffer were taken as it ended, and `upload_at_the_next` how many as the next one started. Both are empty where they did not read. Any difference was written after the frame was on its way to the card.
+- `acevo_places.csv` has the odd things, 64 a frame at most. `strange` is one whose last place, as the game gives it, was within 2 cm of nothing in the last frame. `jerked` is one that moved by 0.1 m more or less up or down than in the frame before, or 1 m to the side. `mesh` tells one mesh and detail step from another, `wide`, `high` and `long` are its box. Then come its place, its last place and how far it had moved in the frame before, in metres with the height second.
+- `acevo_instances.csv` has a line for each write of instances, for houses, roads and plants, with where the first of them lies on the card and stands in the world.
+- A stop of the game moves everything farther in one frame, so a jerk counts where others beside it did not jerk.
 
 ## exceptions.log
 
