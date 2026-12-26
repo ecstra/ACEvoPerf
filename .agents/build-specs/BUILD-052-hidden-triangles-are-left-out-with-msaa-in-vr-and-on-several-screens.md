@@ -79,3 +79,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 ## Changes
 
 - 2026-12-26, 20:05. The draft had the check take part in the list a small pass shares with the count of its things. Read again, the guess would run before that count, so a small pass is cut in two instead.
+- 2026-12-26, 20:47 to 20:52. **The owner's drive with MSAA works**, `logs/msaa-1-20261226`, test build b989a30, no crash. At 4 samples the game turned DLSS off by itself and drew 1920 by 1080 pixels.
+  - With MSAA 4x 56.1 fps without the fix and 63.3 with it, 1 percent low 43 and 49. A turn is 1.57 ms shorter than the ones beside it, nine in ten chances between 1.02 and 2.13, in 14 of 16 turns less of the card.
+  - With DLSS and no MSAA on the same drive 69.8 and 72.8, 0.49 ms, between 0.08 and 0.93.
+  - Not held against each other yet are pictures of the game with and without the fix at 4 samples.
