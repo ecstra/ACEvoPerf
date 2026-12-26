@@ -97,6 +97,24 @@ The owner's drive of 2026-12-26, 08:45 to 08:50, `logs/triangles-1-20261226`, te
 - The card reached 87 degrees from 08:49 on and went from 1,747 to between 1,665 and 1,710 MHz, its driver's own reason being the heat.
 - What is left of the 16 ms are 4.1 for the models before the check, 3.6 for the main pass, 2.2 for DLSS and what follows it, 0.9 for fog and 0.7 for the check. `logs/tools/turns.py`, `turnsteps.py` and `beforeafter.py` read all this.
 
+## Two looks before the depth pass, tried
+
+Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` and `echo.py`, whose second set of lists repeats the game's own. The guess reads the depth of the frame before out of the capture and the matrices `prevView` at 144 and `prevProjection` at 336 of `renderPassData`.
+
+| Frame | Won on top of the check of the main pass, 1,387 MHz | Looked at, guessed, and added by the second look |
+|---|---|---|
+| Forest of 50 fps, 19.7 ms without any check | 16.1 to 13.1 ms, 6 pairs of 6 | 3.7 million, 0.48, 0.34 |
+| Traffic at 215 km/h | 14.3 to 12.4 ms, 5 of 5 | 2.5 million, 0.42, 0.53 |
+| Village | 15.9 to 14.6 ms, 5 of 5 | 1.6 million, 0.19, 0.47 |
+| Rain | 16.4 to 15.3 ms, 4 of 5 | 1.6 million, 0.36, 0.54 |
+
+- **The depth is the same to the bit** in the forest and in the traffic, with a guess of nothing and with a guess of everything too. 79 texels of the velocity differ, where two leaves lie at one depth and the last one drawn wins.
+- The main pass tests for an equal depth and writes none, so what the depth pass misses is gone from the picture.
+- The depth passes and the main pass draw the same models with the same things, the 1,093 draws of the still one and the 799 of the moving one being the 1,892 of the main one. They have commands of their own, so what the two looks find has to be carried over to the main pass by the first thing and the indices of each draw.
+- **The check is the costly part.** With 3.7 million triangles one look takes about 1.4 ms at 1,387 MHz, and 1,042 draws of nothing cost less than the 0.2 ms such a run can tell. Two thirds of the pieces of 256 triangles have nothing to show.
+- **The recording of a pass does all of it itself**, `0x1FEEB00`. It begins the list, sets the targets, the heaps and the views, draws and closes it, all through 14 small functions that take the game's holder of a list. The holder is an allocator at `+0`, the list at `+8` and a byte at `+0x10`, so one of the mod's own serves them as well. Two viewports for a headset stand behind the byte at `+0xB25` of the pass.
+- What others measured, collected by a research round on the same day. Ubisoft's second look took 0.30 ms on an Xbox One and Nanite's 0.41 with its drawing. Triangle culling took Alan Wake 2's depth pass from 2.56 to 2.24 ms on an Xbox Series X. Indiana Jones and the Great Circle tests single triangles against the frame before's visible occluders and then draws the full depth. Nobody has written of it for leaves with cut outs.
+
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
