@@ -25,6 +25,7 @@ The owner asked for a bigger step on 2026-12-26 at 11:52, in the spirit of Sodiu
 | The ground through the looks | 0.3 ms | At most 0.1, its corners are cheap |
 | Any one feature of the lighting | One dear one | All of it together is 0.95 of the main pass's 4.4. Light from the surroundings 0.50, lamps 0.39, fog 0.22, decals 0.16 |
 | Blurrier textures in the main pass | Less waiting for memory | 0.1 ms |
+| Draw commands with nothing in them left out, 4,670 of 5,205 a frame in the forest and 2,990 of 4,200 in traffic | 1 to 2 ms | Nothing, the main pass 4.443 and 4.446 ms, the depth passes at most 0.05 less, `logs/lab/skipcmp.sh` |
 
 - **Why lighter models win so little.** The triangles that show are 14 pixels large on average in the forest, and only 82,000 of 529,000 of the trees' are under one pixel, `logs/lab/sizes.py`. The tiny ones were mostly hidden, and those are gone already. Others measured large wins at one pixel a triangle, 10.3 to 4.1 ms on an RTX 3070, http://filmicworlds.com/blog/visibility-buffer-rendering-with-material-graphs/, and this game is no longer there. The test leaves leaves out without enlarging the rest, so more shows behind them, and a real one would win a little more.
 - The second queue was tried on the owner's RTX 3060 alone, and with fog, light probes and lamps. A card of AMD's may do better. DLSS is not in the lab.

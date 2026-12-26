@@ -51,6 +51,7 @@ Built by the brain tool from the folder it lists.
 
 - [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 - [BUG-036](BUG-036-a-house-in-n-rburg-turns-from-dark-to-lit-in-one-frame.md), house_1_13 is nearly black beyond 218 m and lit within it, as the game's file has only zeros for the second set of texture places in its last step
+- [BUG-040](BUG-040-half-a-second-at-half-the-frame-rate-after-each-change-of-the-camera.md), each time the camera changes in free roam, on foot, back in the car or in a pause, the card draws the clouds whole for 32 frames, 11 to 12 ms more in each, so 72 fps fall to some 40 for half a second
 
 ## Fixed
 

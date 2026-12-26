@@ -43,13 +43,25 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 
 **Is this the best method?** For the recorder, yes. Looks at the threads from outside, `logs/tools/spin.py`, name a function but not the job it belongs to or when it ran, and the call stacks of long frames say nothing about a usual one. One hook at the one place all jobs go through covers them all. Its weakest point is its own cost, two readings of the clock and some 60 ns a job.
 
+## Changes
+
+2026-12-26, the owner's drive of 15:37 to 15:43 with 4bef4a7, `logs/jobs-1-20261226`, 71.8 fps over 18,671 frames, and 69.2 with a 1 percent low of 53.1 in plain driving alone.
+
+- **The wait is for the ground's job**, in 4,796 of 5,125 frames, but it is 0.91 ms a frame and not 2.5 to 3. The rest of `0x9D7780` is the thread's own work, 0.42 behind `0xBE0F50`, 0.37 behind `0x9DA42C`, 0.23 behind `0x9D8C42` and 0.21 behind `0x9D8F00`. The job itself runs for 1.7 ms, 0.68 of it in the culling's dispatch behind `0xCA1442` and 0.33 in the loop over tiles behind `0xC9EDE9`.
+- **The card is the limit again.** The thread works 11.4 ms a frame and the card 13.8, `logs/tools/limits.py` and `whatif.py`. The ground's wait gone alone is 71.8 to 72.2 fps by that sum, below the owner's bar. The card 1.5 ms shorter is 77.6, both together 79.3, and 1.5 less on the thread with 2.0 less on the card 83.0.
+- **Six stutters of 26 to 42 ms in 214 s of plain driving are the ground's job.** It takes 7 to 24 ms behind `0xCA1CF6`, where it drops a square of ground that is no longer near, and the thread stands and waits. In 6 of 13 looks at that job in long frames of the day before it was giving memory back to Windows there, `0xC82FB0` at `0xCA1D1F`, `ZwFreeVirtualMemory`.
+- A seventh, 41 ms, stood in `0x9D4CA3` and the job in `0xCA1442` for the same 28.7 ms, so both waited for a third. Not explained.
+- The long frames at 15:42:56 are the pause, and those at 15:40 the camera's changes, BUG-040.
+- The two old recorders cost the thread 0.2 ms a frame, held against the drive before at 94 places. So they are a part of what BUG-038 could not explain, and not all of it.
+- So the mending is for the stutters first. The wait of each frame goes with savings on the card, plan step 15.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
 | 1 | The recorder of jobs and the stamps, with tests | | agent | done |
 | 2 | The two old recorders rest unless asked for | | agent | done |
-| 3 | A drive that says which job ends last | | agent | pending |
+| 3 | A drive that says which job ends last | | agent | done |
 | 4 | The mending | | agent | pending |
 | 5 | The owner's drive with the mending in turns | | agent | pending |
 
