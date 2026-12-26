@@ -32,22 +32,10 @@ A test that passes at once proves little. Break the rule it stands for in a copy
 
 ## The check of single triangles
 
-The check that leaves hidden triangles out of the main pass has one source, `crates/acevo-visible-triangles/src/check.hlsl`, with four entry points that ship as four files. The compiler is the one of Windows' SDK 10.0.26100.0, `dxc.exe` 1.9.2602.17, with its `dxil.dll` beside it. From `crates/acevo-visible-triangles/src` run
+The check that leaves hidden triangles out of the depth passes and the main one has one source, `crates/acevo-visible-triangles/src/check.hlsl`, with seven entry points that ship as seven files. In the order they run they are `start`, `prepare`, `guess`, `levels`, `look`, `settle` and `carry`, each with `Main` behind its name in the source. The compiler is the one of Windows' SDK 10.0.26100.0, `dxc.exe` 1.9.2602.17, with its `dxil.dll` beside it. From `crates/acevo-visible-triangles/src` run
 
 ```powershell
-dxc -T cs_6_5 -E levelMain -O3 -Qstrip_debug -Fo levels.dxil check.hlsl
-```
-
-```powershell
-dxc -T cs_6_5 -E prepareMain -O3 -Qstrip_debug -Fo prepare.dxil check.hlsl
-```
-
-```powershell
-dxc -T cs_6_5 -E checkMain -O3 -Qstrip_debug -Fo check.dxil check.hlsl
-```
-
-```powershell
-dxc -T cs_6_5 -E settleMain -O3 -Qstrip_debug -Fo settle.dxil check.hlsl
+foreach ($e in 'start','prepare','guess','levels','look','settle','carry') { dxc -T cs_6_5 -E "${e}Main" -O3 -Qstrip_debug -Fo "$e.dxil" check.hlsl }
 ```
 
 - `cargo test -p acevo-visible-triangles` runs them on the software card with the mod's own lists and recording, `software_gpu::triangles`. Where Windows has its Graphics Tools, Direct3D's own checks watch every call and a wrong one fails the test.

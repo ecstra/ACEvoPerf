@@ -63,7 +63,10 @@ The depth step draws every corner of every tree in the game's lists, and shades 
 
 ## Changes
 
-- None yet.
+- 2026-12-26, a draw of the main pass finds its like in the depth passes on the card, by the part of the model and a sum over its things. The plan was to pair them by where they stand in the game's lists, and the captures show the two passes list things in orders of their own.
+- 2026-12-26, a guess with no room is no reason to draw a model whole. What it could not take is left to the second look, and only where that has no room either is the model whole.
+- 2026-12-26, with a headset the first frame tells and the check then stays out for 300 frames before it asks again, so nobody pays for lists that draw nothing.
+- 2026-12-26, a frame whose lists do not all go to the card in one call stops the check for good. All four captures have them in one.
 
 ## Steps
 

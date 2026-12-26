@@ -115,6 +115,24 @@ Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` 
 - **The recording of a pass does all of it itself**, `0x1FEEB00`. It begins the list, sets the targets, the heaps and the views, draws and closes it, all through 14 small functions that take the game's holder of a list. The holder is an allocator at `+0`, the list at `+8` and a byte at `+0x10`, so one of the mod's own serves them as well. Two viewports for a headset stand behind the byte at `+0xB25` of the pass.
 - What others measured, collected by a research round on the same day. Ubisoft's second look took 0.30 ms on an Xbox One and Nanite's 0.41 with its drawing. Triangle culling took Alan Wake 2's depth pass from 2.56 to 2.24 ms on an Xbox Series X. Indiana Jones and the Great Circle tests single triangles against the frame before's visible occluders and then draws the full depth. Nobody has written of it for leaves with cut outs.
 
+## Two looks before the depth pass, as they ship, tried
+
+`crates/acevo-visible-triangles/src/check.hlsl` in the lab with the room and the lists the mod has, `logs/lab/real.py`, `realtoggle.sh` for the time and `realsame.sh` for the pictures. 2026-12-26, 09:48 to 09:52. The main pass has no check of its own any more and draws what the two looks found.
+
+| Frame | The game's own, 1,387 MHz | With both looks | Looked at, guessed, and added |
+|---|---|---|---|
+| Forest of 50 fps | 19.63 ms | 13.44 ms, 10 pairs of 10 | 3.69 million, 0.49, 0.31 |
+| Traffic at 215 km/h | 16.55 ms | 12.85 ms, 10 of 10 | 2.47 million, 0.52, 0.42 |
+| Village | 16.76 ms | 14.69 ms, 10 of 10 | 1.58 million, 0.22, 0.43 |
+| Rain | 17.05 ms | 15.40 ms, 10 of 10 | 1.57 million, 0.42, 0.46 |
+
+- **The depth is the same to the bit in all four**, in a second frame too, where the room is what the first one asked for. The colours differ no more than two runs without it do. 23 and 86 texels of the velocity differ in the forest and the rain, where two surfaces lie at one depth.
+- **Every draw of the main pass found its like in the depth passes.** The two passes have the same things for a draw but list them in orders of their own, and only 1,093 of the forest's 1,892 pairs stand at a fixed distance in the list. So the shader adds up a mixed number of each thing and finds the pair by the sums, the indices and the part of the model.
+- The most any of the four asked for was 1.4 million of 2.6 million words of corners, 126,000 of 524,000 words of notes and 351,000 of 524,000 commands set aside.
+- **Only the pass of what moves knows the camera of the frame before.** `prevView` in the values of the still pass and of the main one is this frame's own view again. The guess takes its values from kind 1.
+- **A few draws have three buffers of corners**, the things in the third. They are left to the game, as before.
+- **Traps.** The lab put the depth of the frame before back into its texture before each frame, which the game's own culling reads too, so 6,500 pixels seemed lost where only the culling had differed. An input that is bound in a list counts as read there, even where the shader never touches it, so the rows of the depth are bound only once they are filled.
+
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
@@ -125,7 +143,9 @@ Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` 
 
 ## How the mod puts it in
 
-- `acevo-hook` takes over the recording, the draws and that call, `pass_draws.rs`. `visible_triangles.rs` beside it follows a frame from its first main list to the card, and draws nothing from the check's lists before one frame was followed the whole way, since lists that went past the mod would draw what a frame before left there.
-- A taken draw is recorded twice into the game's list, once from the check's corners and commands with the number the check leaves, and once as the game asked for it, whose number the check sets to nought or one.
+- `acevo-hook` takes over the recording, the draws, that call and the 12 small functions that tell a list anything else, `pass_draws.rs`. `visible_triangles.rs` beside it follows a frame from its first list to the card, `flow.rs`, and draws nothing from the check's lists before one frame was followed the whole way, since lists that went past the mod would draw what a frame before left there.
+- While the game records a stretch of a depth pass, all it tells its list is told to one of the mod's own too, but for the draws. A taken draw goes into the game's list with the number of commands the guess leaves, and into the mod's with the number the second look adds and once more as the game asked for it, whose number the check sets to nought or one.
+- In the call that takes a frame's lists to the card the guess goes before the first of the depth passes, the second look and the mod's own lists behind the last of them, and the handing on before the main pass. A frame whose lists do not all go in one call, depth first, stops the check for good with one line.
+- The game has one more pass of kind 1 with a depth of its own, 16 bits a pixel, `0x1FEEB00` told by its eleventh value that the list is open already. It is known by its texture and left alone.
 - The shaders are built by a thread of the mod's own, so the first frames are drawn as before.
-- `visible_triangles/card.rs` has all calls into Direct3D. The tests of `acevo-visible-triangles` run it with the real shaders on Windows' software card with Direct3D's own checks on, and one of them draws 20,000 random triangles pixel by pixel and finds each one in view among those the check keeps.
+- `visible_triangles/card.rs` and `recorder.rs` have all calls into Direct3D, `frame.rs` the draws on the game's own threads. The tests of `acevo-visible-triangles` run it with the real shaders on Windows' software card with Direct3D's own checks on, and one of them draws 20,000 random triangles pixel by pixel and finds each one in view among those the check keeps.
