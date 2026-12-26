@@ -4,7 +4,9 @@
 //! forgets it before free roam, and there the vehicle picker of a garage and
 //! the map fill it again, so the world went without that memory until the
 //! game was quit. Here the game empties it before every world and as every
-//! drive begins or goes on, with its own function for it.
+//! drive begins or goes on, with its own function for it. The map shows none
+//! of them and had its own pieces wait for seconds behind them (BUG-012), so
+//! for it they are left out.
 
 pub mod tally;
 
@@ -25,7 +27,7 @@ static TALLY: Mutex<Tally> = Mutex::new(Tally::new());
 /// Has the store emptied before every world and as every drive begins, where
 /// the build is one the mod holds the places of.
 pub fn install() {
-    match car_pictures::install(Policy { emptied }) {
+    match car_pictures::install(Policy { emptied, left_out }) {
         Ok(()) => LOG.info(
             "the pictures of the car selection are let go of before every world loads and as every drive begins, as the game does before a race",
         ),
@@ -48,6 +50,13 @@ fn tally() -> Option<MutexGuard<'static, Tally>> {
         Ok(tally) => Some(tally),
         Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
         Err(TryLockError::WouldBlock) => None,
+    }
+}
+
+/// The map was not given a picture it asked for.
+fn left_out() {
+    if let Some(line) = tally().and_then(|mut tally| tally.leave_out()) {
+        LOG.info(line);
     }
 }
 

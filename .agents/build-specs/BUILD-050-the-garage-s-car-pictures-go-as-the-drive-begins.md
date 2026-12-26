@@ -19,8 +19,9 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 
 - Once the driving screen has loaded, whichever way it was opened, the mod has the game empty its store of car pictures in the main loop's next frame, with the game's own function for it, where the store has any.
 - Before every world loads it does so as today, BUILD-030.
-- The picker and the map load the pictures again the next time they open, as after a new world today.
-- The log says once for each of the two occasions how many pictures went the first time. The summary says how many went and at how many loads and starts of a drive.
+- The picker loads the pictures again the next time it opens, as after a new world today.
+- **The map of free roam gets no car pictures.** While the menu shows its page `freeroam-map`, the game's loading of each picture is left out. Any other page gets them as today.
+- The log says once for each of the two occasions how many pictures went the first time, and once that the map's were left out. The summary says how many went and at how many loads and starts of a drive, and how many were left out.
 
 ## Edge cases
 
@@ -50,8 +51,8 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 - **Not every change of screen.** A page that still shows the pictures would lose them.
 - **Not fewer or smaller pictures.** The picker would show empty places.
 - **Not leaving the loading out.** A picture asked for by its address, `/thumbnail/<car>/<view>`, is loaded when it is needed, `0xE5DA8D`. But there is a second way, by a key, `0xE5FFB0`, which looks in the store alone and says `Thumbnail texture not found in cache` where it has none, so a page that asks that way would show nothing.
-- **Leaving it out for the map alone** would be better still, since the map shows none of them as far as seen. The request is the same as the picker's, so the mod would have to know which page asks. That is not read yet and belongs to BUG-012.
-- **The weakest point** is that each opening of the map loads the 283 MB again, and the world gives up as much detail for that time and gets it back after. The time the emptying takes was the other. In the first launch the longest frame as a garage is left was 175 to 231 ms with it and 186 to 190 without, so it does not show.
+- **Left out for the map alone.** The menu's own code, `uiresources\js\components.js`, has the map ask for all car models into a list that nothing reads, and its page shows no car picture. The request is the picker's too, so the mod goes by the page. The menu tells the game its page before it shows it, a state copied at `0x881DD7` whose first name is `freeroam-map`, and the game loads the pictures one after the other at `0x7D67A6` in the main loop. A page that has just loaded counts as no map until it says so, so the picker can never go without by a leftover.
+- **The weakest point** is that each visit to the picker loads the 283 MB again, which its logos wait behind as they do on the first visit, BUG-043. The time the emptying takes was the other. In the first launch the longest frame as a garage is left was 175 to 231 ms with it and 186 to 190 without, so it does not show.
 
 ## Steps
 
@@ -64,6 +65,7 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 ## Changes
 
 - **2026-12-26, 18:00, the place.** The owner's launch of 17:44 to 17:51, `logs/garage-1-20261226/`, build `92ebf02`, showed the 283 MB come back at each of three garages, and gone again at 17:46:15 as he opened the map from the pause menu. The map asks for all car models too, `Requesting car models`, and its way back opens the driving screen from the page's own script, which the first place never heard of. The world had 551 MB for the next 80 s, to the next garage. An older session, `logs/ground-snap-1-20261225/` at 12:13:53, has the same. So the mod listens for the page itself now.
+- **2026-12-26, 18:16, the map.** The launch of 18:04 to 18:08, `logs/garage-2-20261226/`, build `16a8fc4`, had the pictures go after all five visits, three of the map and two of a garage, 1,397 in all. But each opening of the map had to wait for them, 2.7, 2.7 and 2.4 s, where only the first did before, and the owner saw it, "it takes way longer to load the map on each run now, but it does load fully it seems like". So the map gets none any more.
 
 ## Proof
 

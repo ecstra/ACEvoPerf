@@ -24,11 +24,13 @@ The owner's words on 2026-12-22, "Map doesnt load full? it goes away after i mov
 
 - **Seen again on 2026-12-26**, session `garage-1-20261226`, a build with all drawing and memory fixes. The owner at 17:58, "The map still had the issue we talked about (it not loading properly, and when it doesn load properly the minimap also follows)". So the small map fills once the large one has.
 - He opened the map at 17:46:14.9. The page asked for all car models, the 278 car pictures of BUG-042 took 278 MB within a quarter second, and the texture pool was full with 222 loads waiting until 17:46:17. In that time the pictures handed to the menu's engine went from 23 to 29, and once the waiting was over to 56. The pieces of the map are not among them as far as known, so this is a lead and no proof.
-- No recording says yet which pieces of the map were asked for and when each came. The game writes a line for each file the menu asks for, `Gameface OnResourceRequest - id: {} url: {}`, at a level its log leaves out.
+- **The wait is the car pictures.** `garage-2-20261226`, the map opened three times, at 18:05:24.7, 18:06:30.7 and 18:06:50.0, each time with the car pictures loading anew. The pictures handed to the menu's engine stood still for 2.7, 2.7 and 2.4 s and then jumped by 31, 38 and 34 in one reading, each time as the last load that waited for room in the pool was through. The pieces of the map are among them, 8 to 16 tiles each, since their number moves with the map. The owner's screenshot of 18:06:51 has the map half empty, one second into the third wait. He wrote "it takes way longer to load the map on each run now, but it does load fully it seems like".
 
 ## Cause
 
-A guess to check. A load that waits for room in the texture pool goes back on the queue of the same three loading threads that bring in everything else, as BUG-001 found. With hundreds waiting, the map's pieces may never get their turn. The road surfaces and the traffic of BUG-004 may wait behind the same queue.
+For the seconds after the map opens, known since 2026-12-26. The map asks for all car models, which has the game load 278 car pictures it never shows, 278 MB into a full pool, and the pieces of the map wait behind them. BUILD-050 leaves them out for the map.
+
+For a map that stays empty however long the player waits, as on 2026-12-22, still a guess. A load that waits for room in the texture pool goes back on the queue of the same three loading threads that bring in everything else, as BUG-001 found. With hundreds waiting, the map's pieces may never get their turn. The road surfaces and the traffic of BUG-004 may wait behind the same queue.
 
 A development build can settle it. It counts the waiting loads already, and has to show what else is queued and for how long.
 

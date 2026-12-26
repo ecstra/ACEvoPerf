@@ -49,12 +49,14 @@ Built by the brain tool from the folder it lists.
 - [BUG-041](BUG-041-once-in-some-minutes-of-driving-a-frame-waits-thirty-milliseconds-for-nobody-known.md), three single frames of 41 to 49 ms in seven minutes of driving on 2026-12-26 stood for 28.7 to 33.6 ms in three different places, with nothing loading beside them, and what they waited for is not known
 - [BUG-042](BUG-042-the-vehicle-picker-in-a-free-roam-garage-keeps-283-mb-of-the-texture-pool-until-the-game-is-quit.md), opening the vehicle picker in a garage of free roam leaves the world 680 MB of textures in place of some 958 for the rest of the drive, since the game and the mod let go of the car pictures only before a world loads
 - [BUG-043](BUG-043-the-logos-of-the-car-makers-take-three-to-four-seconds-to-show-in-a-garage.md), opening the vehicle picker in a garage of free roam shows the makers' logos three to four seconds late, since they wait for room in a texture pool that is full
+- [BUG-044](BUG-044-the-makers-logos-sometimes-stay-in-texture-memory-after-the-garage.md), after a visit to the vehicle picker some 134 MB of car makers' logos can stay with the menu's engine for the rest of the drive, so the world has that much less for its textures
 
 ### nit
 
 - [BUG-013](BUG-013-some-traffic-cars-slide-with-still-wheels-and-vanish-after-a-crash.md), in free roam some of the traffic slides along with wheels that do not turn, sunk into the ground to the rims, and a traffic car that crashed is gone after a while
 - [BUG-036](BUG-036-a-house-in-n-rburg-turns-from-dark-to-lit-in-one-frame.md), house_1_13 is nearly black beyond 218 m and lit within it, as the game's file has only zeros for the second set of texture places in its last step
 - [BUG-040](BUG-040-half-a-second-at-half-the-frame-rate-after-each-change-of-the-camera.md), each time the camera changes in free roam, on foot, back in the car or in a pause, the card draws the clouds whole for 32 frames, 11 to 12 ms more in each, so 72 fps fall to some 40 for half a second
+- [BUG-045](BUG-045-the-video-on-the-big-screens-beside-the-road-is-blurry.md), the picture on the trackside screens is coarse blocks from near by, since the game's own file holds 64 pictures of 256 by 256 on one sheet
 
 ## Fixed
 

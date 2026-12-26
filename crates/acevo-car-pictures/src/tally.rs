@@ -10,6 +10,8 @@ pub struct Tally {
     worlds: u64,
     drives: u64,
     pictures: u64,
+    /// The ones the map asked for and never got.
+    left_out: u64,
 }
 
 impl Tally {
@@ -18,7 +20,17 @@ impl Tally {
             worlds: 0,
             drives: 0,
             pictures: 0,
+            left_out: 0,
         }
+    }
+
+    /// Counts a picture left out for the map, and answers with a line for the
+    /// log where it is the session's first.
+    pub fn leave_out(&mut self) -> Option<&'static str> {
+        self.left_out = self.left_out.saturating_add(1);
+        (self.left_out == 1).then_some(
+            "the map asked for the pictures of all cars, which it shows none of, so they are left out and its own pieces come first",
+        )
     }
 
     /// Counts one emptying, and answers with a line for the log where it is
@@ -54,13 +66,15 @@ impl Tally {
             worlds,
             drives,
             pictures,
+            left_out,
         } = self;
         if *worlds == 0 && *drives == 0 {
-            return "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of"
-                .to_owned();
+            return format!(
+                "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and {left_out} were left out for the map"
+            );
         }
         format!(
-            "{pictures} car pictures let go of, before a world loaded {worlds} times and as a drive began {drives} times"
+            "{pictures} car pictures let go of, before a world loaded {worlds} times and as a drive began {drives} times, and {left_out} left out for the map"
         )
     }
 }
@@ -116,24 +130,34 @@ mod tests {
         let mut tally = Tally::new();
         assert_eq!(
             tally.summary(),
-            "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of"
+            "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and 0 were left out for the map"
+        );
+        // the map says so once
+        assert_eq!(
+            tally.leave_out().unwrap(),
+            "the map asked for the pictures of all cars, which it shows none of, so they are left out and its own pieces come first"
+        );
+        assert_eq!(tally.leave_out(), None);
+        assert_eq!(
+            tally.summary(),
+            "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and 2 were left out for the map"
         );
         tally.count(emptied(Occasion::Drive, 278, 0));
         assert_eq!(
             tally.summary(),
-            "278 car pictures let go of, before a world loaded 0 times and as a drive began 1 times"
+            "278 car pictures let go of, before a world loaded 0 times and as a drive began 1 times, and 2 left out for the map"
         );
         let mut tally = Tally::new();
         tally.count(emptied(Occasion::World, 278, 0));
         assert_eq!(
             tally.summary(),
-            "278 car pictures let go of, before a world loaded 1 times and as a drive began 0 times"
+            "278 car pictures let go of, before a world loaded 1 times and as a drive began 0 times, and 0 left out for the map"
         );
         tally.count(emptied(Occasion::World, 280, 3));
         tally.count(emptied(Occasion::Drive, 100, 0));
         assert_eq!(
             tally.summary(),
-            "655 car pictures let go of, before a world loaded 2 times and as a drive began 1 times"
+            "655 car pictures let go of, before a world loaded 2 times and as a drive began 1 times, and 0 left out for the map"
         );
     }
 }
