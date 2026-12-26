@@ -24,6 +24,7 @@ acevo-core.workspace = true
 acevo-culling.workspace = true
 acevo-decompression.workspace = true
 acevo-diag = { workspace = true, optional = true }
+acevo-draw-threads.workspace = true
 acevo-ground.workspace = true
 acevo-ground-room.workspace = true
 acevo-hook.workspace = true
@@ -31,6 +32,7 @@ acevo-model-pieces.workspace = true
 acevo-old-memory.workspace = true
 acevo-old-shapes.workspace = true
 acevo-own-moment.workspace = true
+acevo-physics-rest.workspace = true
 acevo-pool-sizing.workspace = true
 acevo-testbench = { workspace = true, optional = true }
 acevo-texture-entries.workspace = true

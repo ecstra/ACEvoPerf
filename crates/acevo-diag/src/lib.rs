@@ -27,6 +27,8 @@ pub mod session;
 pub mod session_start;
 pub mod stalls;
 pub mod stalls_recorder;
+pub mod steps;
+pub mod steps_recorder;
 pub mod streamer;
 pub mod texture_record;
 

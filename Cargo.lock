@@ -42,6 +42,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acevo-draw-threads"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "acevo-dstorage"
 version = "0.0.0"
 dependencies = [
@@ -50,6 +58,7 @@ dependencies = [
  "acevo-culling",
  "acevo-decompression",
  "acevo-diag",
+ "acevo-draw-threads",
  "acevo-ground",
  "acevo-ground-room",
  "acevo-hook",
@@ -57,6 +66,7 @@ dependencies = [
  "acevo-old-memory",
  "acevo-old-shapes",
  "acevo-own-moment",
+ "acevo-physics-rest",
  "acevo-pool-sizing",
  "acevo-testbench",
  "acevo-texture-entries",
@@ -120,6 +130,14 @@ dependencies = [
 
 [[package]]
 name = "acevo-own-moment"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-physics-rest"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

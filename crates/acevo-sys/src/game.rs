@@ -2,6 +2,8 @@
 //! address is an RVA from the exe's base. Nothing here checks itself, so
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
+mod frame_calls;
+
 /// The patch spots of one game build, each read from that build's exe.
 pub struct Build {
     /// The build's name, as the exe writes it.
@@ -110,6 +112,78 @@ pub struct Build {
 
     /// How the draws of a pass are recorded.
     pub pass_draws: Option<PassDraws>,
+
+    /// The threads the drawing is shared by.
+    pub draw_threads: Option<DrawThreads>,
+
+    /// How the physics' thread waits for its next step.
+    pub physics_rest: Option<PhysicsRest>,
+
+    /// The calls the game's own thread makes on its way through a frame,
+    /// each where it stands and the thunk it goes to, or none.
+    pub frame_calls: &'static [usize],
+}
+
+/// The game shares its work among three groups of threads, made at its start
+/// and sized by a fixed rule. The frame loop asks the renderer for the one
+/// that draws before it updates the world. While the game loads it starts
+/// the groups anew at other sizes by one function.
+pub struct DrawThreads {
+    /// The loop's asking, with what holds the renderer into `rcx`. The group
+    /// comes back in `rax`.
+    pub ask: CallSpot,
+    /// The jump that stands at that call's thunk, and the function, which
+    /// adds the group's place in the renderer, `mov rax,[rcx+68h]`,
+    /// `add rax,1020h`.
+    pub ask_thunk_bytes: [u8; 5],
+    pub ask_function: usize,
+    pub ask_function_bytes: [u8; 11],
+    /// Ends a group's threads and starts one for each entry of a list, with
+    /// the group into `rcx` and the list into `rdx`.
+    pub again: Thunk,
+    /// In the starting, where the threads stand in the group and the list's
+    /// length, `lea r13,[rcx+148h]`, `mov rbx,[rdx+8]`, `sub rbx,[rdx]`,
+    /// `sar rbx,3`.
+    pub threads: usize,
+    pub threads_bytes: [u8; 18],
+    /// The most pieces a pass is cut into, one for 256 draws,
+    /// `sar eax,8`, `mov edi,4`, `cmp eax,edi`, `cmovl edi,eax`.
+    pub cut: usize,
+    pub cut_bytes: [u8; 13],
+    /// Where the most stands in there.
+    pub cut_most_at: usize,
+    /// Behind it, how many pieces of the frame are taken,
+    /// `lea rcx,[r15+138h]`, with the renderer in `r15`.
+    pub taken: usize,
+    pub taken_bytes: [u8; 7],
+    /// How many lists for pieces the renderer makes for a frame,
+    /// `cmp rcx,30h`.
+    pub lists: usize,
+    pub lists_bytes: [u8; 4],
+}
+
+impl DrawThreads {
+    /// The most pieces of a pass as the game has it.
+    pub const CUT: u8 = 4;
+    /// The lists for pieces the game makes for a frame.
+    pub const LISTS: u8 = 0x30;
+}
+
+/// The physics has a thread of its own that goes round in a loop. It reads
+/// the clock and goes round again while its next step is not due.
+pub struct PhysicsRest {
+    /// The top of the loop, with the controller in `rsi`, `vzeroupper`,
+    /// `call`, `vmovaps xmm7,xmm0`, `xor ebp,ebp`,
+    /// `vcomisd xmm0,[rsi+190h]`, `jbe` past the step.
+    pub ask: CallSpot,
+    /// The jump that stands at the clock's thunk, and the clock.
+    pub clock_thunk_bytes: [u8; 5],
+    pub clock: usize,
+    pub clock_bytes: [u8; 22],
+    /// The end of the loop, which goes on until the controller says that it
+    /// is over, `cmp byte ptr [rsi+2E36h],0`, `je`.
+    pub over: usize,
+    pub over_bytes: [u8; 13],
 }
 
 /// One function records a stretch of a pass's draws into a command list, on
@@ -970,6 +1044,9 @@ pub const V0_10_1: Build = Build {
     old_shapes: None,
     tile_placing: None,
     pass_draws: None,
+    draw_threads: None,
+    physics_rest: None,
+    frame_calls: &[],
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -2394,6 +2471,94 @@ pub const V0_10_2: Build = Build {
             len: 5,
         },
     }),
+    draw_threads: Some(DrawThreads {
+        ask: CallSpot {
+            run: 0x79_EC12,
+            bytes: &[
+                0x49, 0x8B, 0x8E, 0x88, 0x12, 0x00, 0x00, // mov rcx,[r14+1288h]
+                0x48, 0x8B, 0x89, 0x20, 0x04, 0x00, 0x00, // mov rcx,[rcx+420h]
+                0xE8, 0xC5, 0x14, 0xA1, 0xFF, // call
+                0x48, 0x8B, 0xD8, // mov rbx,rax
+            ],
+            call_at: 14,
+            thunk: 0x1B_00EA,
+        },
+        ask_thunk_bytes: [0xE9, 0xB1, 0x89, 0xE1, 0x01],
+        ask_function: 0x1FC_8AA0,
+        ask_function_bytes: [
+            0x48, 0x8B, 0x41, 0x68, // mov rax,[rcx+68h]
+            0x48, 0x05, 0x20, 0x10, 0x00, 0x00, // add rax,1020h
+            0xC3, // ret
+        ],
+        again: Thunk {
+            at: 0xB_A168,
+            jump: [0xE9, 0xE3, 0xAC, 0x9D, 0x02],
+            function: 0x2A9_4E50,
+            bytes: &[
+                0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+                0x57, // push rdi
+                0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
+                0x48, 0x8B, 0xDA, // mov rbx,rdx
+                0x48, 0x8B, 0xF9, // mov rdi,rcx
+                0xE8, 0x77, 0xDC, 0x6E, 0xFD, // call, the ending
+                0x48, 0x8B, 0xD3, // mov rdx,rbx
+                0x48, 0x8B, 0xCF, // mov rcx,rdi
+                0x48, 0x8B, 0x5C, 0x24, 0x30, // mov rbx,[rsp+30h]
+                0x48, 0x83, 0xC4, 0x20, // add rsp,20h
+                0x5F, // pop rdi
+                0xE9, 0x98, 0x87, 0x60, 0xFD, // jmp, the starting
+            ],
+        },
+        threads: 0x2A9_56BD,
+        threads_bytes: [
+            0x4C, 0x8D, 0xA9, 0x48, 0x01, 0x00, 0x00, // lea r13,[rcx+148h]
+            0x48, 0x8B, 0x5A, 0x08, // mov rbx,[rdx+8]
+            0x48, 0x2B, 0x1A, // sub rbx,[rdx]
+            0x48, 0xC1, 0xFB, 0x03, // sar rbx,3
+        ],
+        cut: 0x1FE_E0BB,
+        cut_bytes: [
+            0xC1, 0xF8, 0x08, // sar eax,8
+            0xBF, 0x04, 0x00, 0x00, 0x00, // mov edi,4
+            0x3B, 0xC7, // cmp eax,edi
+            0x0F, 0x4C, 0xF8, // cmovl edi,eax
+        ],
+        cut_most_at: 4,
+        taken: 0x1FE_E0CB,
+        taken_bytes: [0x49, 0x8D, 0x8F, 0x38, 0x01, 0x00, 0x00],
+        lists: 0x1FD_64F3,
+        lists_bytes: [0x48, 0x83, 0xF9, 0x30],
+    }),
+    physics_rest: Some(PhysicsRest {
+        ask: CallSpot {
+            run: 0x158_F5A0,
+            bytes: &[
+                0xC5, 0xF8, 0x77, // vzeroupper
+                0xE8, 0x6E, 0xC7, 0xC0, 0xFE, // call
+                0xC5, 0xF8, 0x28, 0xF8, // vmovaps xmm7,xmm0
+                0x33, 0xED, // xor ebp,ebp
+                0xC5, 0xF9, 0x2F, 0x86, 0x90, 0x01, 0x00, 0x00, // vcomisd xmm0,[rsi+190h]
+                0x0F, 0x86, 0x70, 0x03, 0x00, 0x00, // jbe
+            ],
+            call_at: 3,
+            thunk: 0x19_BD16,
+        },
+        clock_thunk_bytes: [0xE9, 0xC5, 0x9E, 0x96, 0x02],
+        clock: 0x2B0_5BE0,
+        clock_bytes: [
+            0x48, 0x83, 0xEC, 0x28, // sub rsp,28h
+            0x80, 0x3D, 0x9B, 0x44, 0xC7, 0x03, 0x00, // cmp byte ptr [..],0
+            0x74, 0x09, // je
+            0x48, 0x83, 0xC4, 0x28, // add rsp,28h
+            0xE9, 0x21, 0x4C, 0x50, 0xFD, // jmp
+        ],
+        over: 0x158_F92C,
+        over_bytes: [
+            0x80, 0xBE, 0x36, 0x2E, 0x00, 0x00, 0x00, // cmp byte ptr [rsi+2E36h],0
+            0x0F, 0x84, 0x67, 0xFC, 0xFF, 0xFF, // je
+        ],
+    }),
+    frame_calls: frame_calls::BUILD_0_10_2,
 };
 
 /// Every build the mod holds patch spots for.
@@ -2714,6 +2879,17 @@ pub mod layout {
     /// makes no step while both are set.
     pub const PHYSICS_MAY_PAUSE: usize = 0xF4;
     pub const PHYSICS_PAUSED: usize = 0x2E34;
+
+    /// Whether the physics is over, a `u8`, after which its thread ends.
+    pub const PHYSICS_OVER: usize = 0x2E36;
+
+    /// In the renderer, the group of threads that draws and how many pieces
+    /// of passes the frame has taken so far, an `i32`. In a group, the start
+    /// and the end of its threads, a handle and a number of 16 bytes each.
+    pub const RENDERER_DRAW_GROUP: usize = 0x1020;
+    pub const RENDERER_PIECES: usize = 0x138;
+    pub const GROUP_THREADS: usize = 0x148;
+    pub const GROUP_THREAD_LEN: usize = 0x10;
 
     /// In the frame loop, its clock, and in that whether the game evens out
     /// how long frames take, a `u8`.
@@ -3503,6 +3679,74 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_bytes_of_the_drawing_threads_name_the_places_the_mod_reads() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.draw_threads.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for draw in places {
+            assert_eq!(call_goes_to(&draw.ask), draw.ask.thunk);
+            for (at, jump, function) in [
+                (draw.ask.thunk, &draw.ask_thunk_bytes, draw.ask_function),
+                (draw.again.at, &draw.again.jump, draw.again.function),
+            ] {
+                assert_eq!(jump[0], 0xE9);
+                // a jump may go beyond the end of the numbers and round to its place
+                let to = u32::try_from(at + 5 + displacement(jump, 1)).unwrap();
+                assert_eq!(usize::try_from(to).unwrap(), function);
+            }
+            let group = displacement(&draw.ask_function_bytes, 6);
+            assert_eq!(group, layout::RENDERER_DRAW_GROUP);
+            assert_eq!(displacement(&draw.threads_bytes, 3), layout::GROUP_THREADS);
+            assert_eq!(displacement(&draw.taken_bytes, 3), layout::RENDERER_PIECES);
+            assert_eq!(draw.cut_bytes[draw.cut_most_at], DrawThreads::CUT);
+            assert_eq!(draw.cut + draw.cut_bytes.len() + 3, draw.taken);
+            assert_eq!(draw.lists_bytes[3], DrawThreads::LISTS);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_physics_loop_name_what_it_waits_for() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.physics_rest.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for rest in places {
+            let ask = &rest.ask;
+            assert_eq!(call_goes_to(ask), ask.thunk);
+            let clock = ask.thunk + 5 + displacement(&rest.clock_thunk_bytes, 1);
+            assert_eq!(clock, rest.clock);
+            assert_eq!(displacement(ask.bytes, 18), layout::PHYSICS_STEP_END);
+            // past the step it goes to the end of the loop, and from there back to its top
+            let end = ask.run + ask.bytes.len();
+            assert_eq!(end + displacement(ask.bytes, 24), rest.over);
+            assert_eq!(displacement(&rest.over_bytes, 2), layout::PHYSICS_OVER);
+            let behind = rest.over + rest.over_bytes.len();
+            let back = displacement(&rest.over_bytes, 9);
+            assert_eq!(behind + back - (1 << 32), ask.run);
+        }
+    }
+
+    #[test]
+    fn the_calls_of_a_frame_are_pairs_with_no_place_twice() {
+        for build in BUILDS {
+            let (pairs, rest) = build.frame_calls.as_chunks::<2>();
+            assert_eq!(rest, [0_usize; 0]);
+            let mut sites: Vec<_> = pairs.iter().map(|[site, _]| *site).collect();
+            sites.sort_unstable();
+            assert!(sites.windows(2).all(|two| two[0] + 5 <= two[1]));
+            // the thunks stand before all code, and the asking for the drawing threads has a hook of its own
+            assert!(pairs.iter().all(|[site, thunk]| thunk < site));
+            if let Some(draw) = &build.draw_threads {
+                assert!(!sites.contains(&(draw.ask.run + draw.ask.call_at)));
+            }
+        }
+        assert_eq!(V0_10_2.frame_calls.len(), 2 * 268);
     }
 
     #[test]

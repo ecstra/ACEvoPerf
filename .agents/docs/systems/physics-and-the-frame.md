@@ -2,7 +2,7 @@
 name: physics-and-the-frame
 kind: doc
 description: how the physics' steps of 3 ms and the traffic reach a frame on 0.10.2, what a car's data holds, how traffic is set on the ground, and what the mod changes in each
-updated: 2026-12-25
+updated: 2026-12-26
 links: [bugs/BUG-028-cars-and-houses-flash-in-other-places-more-often-after-a-graphics-change-and-at-low-frame-rates.md, build-specs/BUILD-035-cars-and-the-world-stand-where-they-are-at-the-frame-s-own-moment.md]
 author: ecstra
 editor: ecstra
@@ -13,6 +13,7 @@ Read on 2026-12-25 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 ## The physics' thread
 
 - The physics has a thread of its own, `0x158F4C0`. As long as the clock is past the end of its last step, it makes the next one, 3 ms long, and gives it the time at which it ends. So a step is made as its 3 ms begin, and what it leaves lies ahead of the clock.
+- Until the next step is due the game has the thread go round from `0x158F5A0` to `0x158F933` and read the clock, with no rest but in a pause. That took 99 percent of a core in a drive. Since BUILD-047 `acevo-physics-rest`, through `physics_wait` in `acevo-hook`, has it sleep on Windows' fine timer for most of that time, and it wakes 0.2 to 1.5 ms early by what the last sleeps ran over.
 - A step takes some 0.8 ms to work out, 1.7 ms in 1 of 100, and up to 19 ms in a stutter. While driving every step came 3 ms after the last, with none left out. Two to three times a minute one takes 9 to 18 ms, and a frame that comes meanwhile finds the car as old as that, BUG-028.
 - **What holds a step up**, by the looks at its thread in the launch `logs/carried-1-20261225/`, 15 long steps while driving. In 12 of them the physics throws away solid shapes it no longer needs, thousands in one step. A task handed to it, `0x12AE200`, first takes each `InstancedCollisionCapsuleODE` out of the world and then deletes it, `0x28109B0`, with its `dxQuadTreeSpace` and every `dxGeom` in there, one by one, `0x281AAF0`. The shapes are upright capsules, most likely tree trunks, which is not checked. In the other 3, each right after a pause, it waits for a lock at `0x23617DC` that another thread holds.
 - What the mod does about it since BUILD-039. `acevo-old-shapes`, through `old_shapes` in `acevo-hook`, stands where each group is deleted, `0x12AE280`, and hands it to a thread of the mod's own. The game deletes outside of the physics' lock, and a group owns all it deletes. The one thing groups share is a spare block of memory the physics engine keeps, which it takes and puts back by an atomic exchange. A group that is still in the world, its byte at `+0x40` set, is deleted right there. Meshes and boxes, `InstancedCollisionMeshODE` and `InstancedCollisionBoxODE`, go the same way.

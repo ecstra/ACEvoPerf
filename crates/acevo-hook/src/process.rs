@@ -4,13 +4,13 @@
 use std::ptr;
 
 use acevo_sys::win32::{
-    CloseHandle, CreateToolhelp32Snapshot, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+    CloseHandle, CreateToolhelp32Snapshot, FILETIME, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetCurrentProcessId,
-    GetModuleFileNameW, GetModuleHandleExW, GetThreadDescription, HMODULE, INVALID_HANDLE_VALUE,
-    K32GetProcessMemoryInfo, LocalFree, OpenThread, PROCESS_MEMORY_COUNTERS,
-    PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory, TH32CS_SNAPTHREAD,
-    THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First, Thread32Next,
-    WriteProcessMemory,
+    GetModuleFileNameW, GetModuleHandleExW, GetProcessAffinityMask, GetThreadDescription,
+    GetThreadTimes, HMODULE, INVALID_HANDLE_VALUE, K32GetProcessMemoryInfo, LocalFree, OpenThread,
+    PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory,
+    TH32CS_SNAPTHREAD, THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First,
+    Thread32Next, WriteProcessMemory,
 };
 
 /// The longest module path or thread name read, in UTF-16 units.
@@ -189,6 +189,44 @@ pub fn threads_named(part: &str) -> Vec<(u32, String)> {
         .collect()
 }
 
+/// How long a thread has run since it started, in the kernel and outside of
+/// it, in 100 ns, where it still runs.
+pub fn thread_time(id: u32) -> Option<[u64; 2]> {
+    // SAFETY: OpenThread takes plain values and answers a handle or null.
+    let thread = unsafe { OpenThread(THREAD_QUERY_LIMITED_INFORMATION, 0, id) };
+    if thread.is_null() {
+        return None;
+    }
+    let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+    // SAFETY: the handle was opened above with the access the call needs, and it fills the four places it is given.
+    let answered = unsafe {
+        GetThreadTimes(
+            thread,
+            &raw mut made,
+            &raw mut ended,
+            &raw mut kernel,
+            &raw mut user,
+        )
+    };
+    // SAFETY: the handle was opened above and is closed once, here.
+    unsafe { CloseHandle(thread) };
+    let whole =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    (answered != 0).then(|| [whole(kernel), whole(user)])
+}
+
+/// How many logical processors the process may run on, or `None` where
+/// Windows does not answer.
+pub fn processors() -> Option<usize> {
+    let [mut own, mut all] = [0_usize; 2];
+    // SAFETY: GetCurrentProcess only hands back the pseudo handle for this process.
+    let this_process = unsafe { GetCurrentProcess() };
+    // SAFETY: the call fills the two masks it is given.
+    let answered = unsafe { GetProcessAffinityMask(this_process, &raw mut own, &raw mut all) };
+    let count = usize::try_from(own.count_ones()).unwrap_or(0);
+    (answered != 0 && count > 0).then_some(count)
+}
+
 /// The text up to its NUL, read no further than `LONGEST_TEXT` units.
 fn wide_text(text: PWSTR) -> Option<String> {
     let mut units = Vec::new();
@@ -211,6 +249,27 @@ mod tests {
     use std::thread;
 
     use super::*;
+
+    #[test]
+    fn a_thread_that_works_has_a_time_that_grows() {
+        // SAFETY: the call takes nothing and answers a number.
+        let own = unsafe { acevo_sys::win32::GetCurrentThreadId() };
+        let whole = || thread_time(own).unwrap().iter().sum::<u64>();
+        let before = whole();
+        let start = std::time::Instant::now();
+        // Windows counts in steps of up to 16 ms
+        while start.elapsed().as_millis() < 5_000 && whole() == before {
+            std::hint::spin_loop();
+        }
+        assert!(whole() > before);
+        assert_eq!(thread_time(0), None);
+    }
+
+    #[test]
+    fn the_test_runs_on_at_least_one_processor() {
+        let all = thread::available_parallelism().unwrap().get();
+        assert!((1..=all).contains(&processors().unwrap()));
+    }
 
     #[test]
     fn the_threads_of_a_name_are_found_and_no_other() {

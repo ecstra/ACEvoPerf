@@ -69,7 +69,14 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     install_recorders(&diag);
     #[cfg(feature = "diag")]
+    let session = diag.session.clone();
+    #[cfg(feature = "diag")]
     acevo_testbench::install(diag.session);
+    // the time stamps go in front of calls the others look for, so they come last
+    #[cfg(feature = "diag")]
+    if let Some(session) = &session {
+        acevo_diag::steps_recorder::install(session);
+    }
     match Core::load(folder) {
         Ok(core) => {
             if !left_out("decompression") {
@@ -150,6 +157,12 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     }
     if !left_out("visible-triangles") {
         acevo_visible_triangles::install();
+    }
+    if !left_out("draw-threads") {
+        acevo_draw_threads::install();
+    }
+    if !left_out("physics-rest") {
+        acevo_physics_rest::install();
     }
 }
 
@@ -242,6 +255,10 @@ fn write_summary() {
     acevo_old_shapes::write_summary();
     acevo_tile_parts::write_summary();
     acevo_visible_triangles::write_summary();
+    acevo_draw_threads::write_summary();
+    acevo_physics_rest::write_summary();
+    #[cfg(feature = "diag")]
+    acevo_diag::steps_recorder::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::ground_watch::write_summary();
     #[cfg(feature = "diag")]

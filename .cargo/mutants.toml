@@ -164,6 +164,25 @@ exclude_globs = [
   # the thread that writes down the physics' steps and its files inside the
   # game, beside car_steps.rs, which its tests run
   "crates/acevo-diag/src/car_steps_recorder.rs",
+  # the install at the asking for the threads that draw and the answer the game
+  # gets, whose test runs it against stand ins for the game's functions
+  "crates/acevo-hook/src/draw_threads.rs",
+  # the same at the physics' waiting
+  "crates/acevo-hook/src/physics_wait.rs",
+  # the install of the stamps at the calls of a frame and the machine code in
+  # front of each, which its test runs with a function of its own behind it
+  "crates/acevo-hook/src/frame_steps.rs",
+  # CreateWaitableTimerExW, SetWaitableTimer and WaitForSingleObject
+  "crates/acevo-hook/src/fine_timer.rs",
+  # the install of the threads that draw and its answers inside the game,
+  # beside share.rs, which its tests run
+  "crates/acevo-draw-threads/src/lib.rs",
+  # the install of the physics' sleep and its answers inside the game, beside
+  # naps.rs, which its tests run
+  "crates/acevo-physics-rest/src/lib.rs",
+  # the thread that writes down the steps of a frame and its files inside the
+  # game, beside steps.rs, which its tests run
+  "crates/acevo-diag/src/steps_recorder.rs",
   # the thread that looks at the game's threads in long frames and its file
   # inside the game, beside stalls.rs, which its tests run
   "crates/acevo-diag/src/stalls_recorder.rs",

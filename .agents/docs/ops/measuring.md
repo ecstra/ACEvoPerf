@@ -21,7 +21,7 @@ How to record a run with the development build and PresentMon, so frame times an
 - Where `LOCALAPPDATA` is not set or the folder cannot be made, a line in the log says so and those files are not written. The game folder stays clean either way.
 - Under Proton the folder sits in the game's prefix, under `<Steam library>/steamapps/compatdata/3058630/pfx/drive_c/users/steamuser/AppData/Local/ACEvoPerf/`, going by Proton's usual layout. Not checked on a Linux machine.
 - An optional `acevo_experiment.txt` in `%LOCALAPPDATA%\ACEvoPerf\` changes one thing for a launch, read at setup and named in the log. `tile_pool_mb = <MB>` makes the game build its texture tile pool at that size through its own setting, and `gpu_decompression = off` hands DirectStorage a configuration with GPU decompression disabled. Deleting the file ends the experiment.
-- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `visible-triangles`, `tile-parts`, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
+- An optional `acevo_leave_out.txt` beside it names fixes the launch goes without, one a line, `draw-threads`, `physics-rest`, `visible-triangles`, `tile-parts`, `old-memory`, `old-shapes`, `traffic-ground`, `own-moment`, `car-pictures`, `pool-sizing`, `culling`, `ground`, `ground-detail`, `ground-room`, `texture-entries`, `texture-order`, `texture-loads`, `model-pieces`, `skeletons` or `decompression`, to find the one behind a fault. The log says which were left out. An agent running inside a packaged app writes it from a terminal of the user's own, since Windows keeps such an app's new files under `%LOCALAPPDATA%` to itself.
 
 ## Saving a drive as a replay
 
@@ -55,12 +55,23 @@ The same drive played for two versions of the mod, so what one of them changed s
 
 ## Turns within one drive
 
-- Ctrl+Shift+F6 has a development build turn the check of single triangles off and on again every 4 s, in a drive as in a replay, and the same keys stop it with the check on. Windows' information sound marks the start and the end, and nothing the turns between, so the driver looks for a change in the picture without being told when.
-- Each turn has a line in the mod's log, `the check of single triangles is on at` or `is off at`, with the performance counter that PresentMon's frames carry too. `logs/tools/turns.py <session>` holds the frames of each turn against those of the turns before and after it, which show nearly the same place.
+- Ctrl+Shift+F6 has a development build turn the fix under test off and on again every 4 s, in a drive as in a replay, and the same keys stop it with the fix on. That is the threads that draw since BUILD-047 and was the check of single triangles before. Windows' information sound marks the start and the end, and nothing the turns between, so the driver looks for a change in the picture without being told when.
+- Ctrl+Shift+F4 turns the sleep of the physics off and on, one press each, with `the sleep of the physics is on at` or `is off at` in the log. What it wins is heat, which takes minutes to show.
+- Each turn has a line in the mod's log, `the fix under test is on at` or `is off at`, with the performance counter that PresentMon's frames carry too. `logs/tools/turns.py <session>` holds the frames of each turn against those of the turns before and after it, which show nearly the same place.
 - The half second after each turn is left out, since frames on their way still show the turn before.
 - `acevo_recording.csv` has four times a second how many stretches of each kind of pass the game's threads recorded, how long all of them took and the longest, with all the mod did in them. Kinds 0 and 1 are the depth passes and 10 the main one.
 - From outside the game, `logs/tools/threadcpu.py AssettoCorsaEVO.exe <csv>` writes down every 2 s how much processor time each thread took, and `logs/tools/spin.py` with the same arguments where the game's own threads are, some 45 times a second. The second one halts each thread for the look, so neither runs in a drive whose speed is held against another. They end with the game or once `<csv>.stop` is there.
 - Two drives are held against each other only at the same places driven the same way, `logs/tools/cellturns.py`, and a replay's speed only with the card's clock beside it, `logs/tools/whole.py` and `clockin.py`. A hot laptop runs its card some 6 percent slower. PresentMon's idle time of the card can read zero where the card's own steps show it waiting, so `logs/tools/startwait.py` is the one to believe.
+
+## Why one drive is slower than another
+
+Every development build writes down what it takes to answer this, since BUILD-047.
+
+- `acevo_steps.csv` has a row for each frame of the game's own thread, with the performance counter, the frame's length in microseconds, whether every stamp is there and each step of 30 microseconds or more. A step is named by where the call that starts it stands in the exe, and it lasts until the next stamped call. `79E02D` is the wait for the card at the top, `79FBC1` and all of `8FD` and `1FB` to `1FC` the drawing, `9E4` to `9E6` and `9CE` to `9D5` the update of the world. The 268 calls stand in `crates/acevo-sys/src/game/frame_calls.rs`, and `logs/tools/pickcalls.py` picked them.
+- `acevo_threads.csv` has once a second how much of a core each of the game's threads took.
+- `logs/tools/machine.py <csv>` runs beside the game and writes down every 4 s how fast the processor runs, how much of it is in use and what every other program takes. It goes into the session's folder as `machine.csv`.
+- `logs/tools/why.py <session> <session>` holds two drives against each other at the places both went through the same way, and names the steps, the threads, the clocks and the programs that differ. A session may end in `@hh:mm:ss-hh:mm:ss` for a part of it and in `:on` or `:off` for the turns of one kind.
+- The mod's log ends with the longest steps of the game's thread, their mean and their longest.
 
 ## Pictures with and without the check
 

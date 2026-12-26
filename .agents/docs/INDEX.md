@@ -69,6 +69,7 @@ Built by the brain tool from the folder it lists.
 - [texture-numbers](systems/texture-numbers.md), how shaders find textures by number on 0.10.2, how the game gives a deleted one's number back, and how the ground's materials name theirs
 - [texture-streamer](systems/texture-streamer.md), how the texture streamer shares out the pool on 0.10.2, why the ground runs it over, and the 0.9.1 findings still to recheck
 - [the-free-roam-ground](systems/the-free-roam-ground.md), how the game places, culls and stores the free roam terrain, read from the 0.10.2 exe and package, with every address the hidden ground work needs
+- [the-game-s-threads](systems/the-game-s-threads.md), how the game splits the processor among drawing, physics and loading, how jobs and passes are handed out, when the card gets a frame's work, and what the mod changes in each
 - [ui-engine](systems/ui-engine.md), the Cohtml essentials a UI fix needs, selector matching and invalidation costs, the view rotation and the hazards
 
 ## writeups

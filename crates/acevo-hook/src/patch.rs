@@ -166,6 +166,33 @@ pub fn redirect_call(
     retarget_call(site, rva, expected, target)
 }
 
+/// Puts `target` in front of whatever the call at `rva` in the exe goes to,
+/// which is the RVA `expected` or, where a fix has the call already, a cave
+/// of the mod's own. `target` is made from where the call goes now, since it
+/// goes on there.
+pub fn chain_call(
+    image: Image,
+    rva: usize,
+    expected: usize,
+    target: impl FnOnce(usize) -> Option<usize>,
+) -> Result<(), PatchError> {
+    let site = image.address(rva).ok_or(PatchError::OutOfReach)?;
+    let expected = image.address(expected).ok_or(PatchError::OutOfReach)?;
+    // every cave lies below the exe, and nothing of the game's does
+    let now = goes_to(site, |now| now == expected || now < image.base)
+        .ok_or(PatchError::BytesDiffer { rva })?;
+    retarget_call(site, rva, now, target(now).ok_or(PatchError::OutOfReach)?)
+}
+
+/// Where the call at `site` goes, where it is one and goes where it may.
+fn goes_to(site: usize, may: impl Fn(usize) -> bool) -> Option<usize> {
+    let mut call = [0; CALL_LEN];
+    process::read_memory(site, &mut call)
+        .then(|| code::call_target(site, &call))
+        .flatten()
+        .filter(|now| may(*now))
+}
+
 /// Points the call at `site` at `target`, after checking it still goes to
 /// `expected`. `rva` names the site in an error.
 fn retarget_call(
@@ -370,6 +397,27 @@ mod tests {
         ));
         run(&cave);
         assert_eq!(SECOND_OLD.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_call_is_known_by_where_it_may_go() {
+        let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
+        let old = second_old as extern "system" fn() as usize;
+        cave.fill(&caller(&cave, old)).unwrap();
+        let site = cave.address() + CALL_AT;
+        assert_eq!(goes_to(site, |now| now == old), Some(old));
+        assert_eq!(goes_to(site, |now| now != old), None);
+        // what stands before the call is none
+        assert_eq!(goes_to(site - 1, |_| true), None);
+        assert_eq!(goes_to(8, |_| true), None);
+    }
+
+    #[test]
+    fn a_call_of_an_exe_that_is_none_of_the_game_s_is_left_alone() {
+        let image = Image::main().unwrap();
+        // the exe starts with its header, where no call stands
+        let result = chain_call(image, 0, 0x1000, |_| panic!("nothing goes in front"));
+        assert!(matches!(result, Err(PatchError::BytesDiffer { rva: 0 })));
     }
 
     #[test]

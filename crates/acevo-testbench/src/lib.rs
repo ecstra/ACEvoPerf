@@ -3,11 +3,12 @@
 //! other modes, and one key asks for the save, since free roam has no button
 //! for it. Another key plays a replay from its start to its end and notes
 //! what `acevo-tools replay` holds against another version's, a third jumps
-//! about in one the same way each time, a fourth has the check of single
-//! triangles take turns with the game's own drawing, and a fifth holds the
-//! pictures with and without it against each other. Only the entry crate
-//! depends on this one, behind its `diag` feature, so a player build never
-//! carries it.
+//! about in one the same way each time, a fourth has the threads that draw
+//! take turns with the game's own number, a fifth holds the pictures with
+//! and without the check of single triangles against each other, and a sixth
+//! turns the sleep of the physics off and on. Only the entry crate depends
+//! on this one, behind its `diag` feature, so a player build never carries
+//! it.
 
 pub mod jump_test;
 mod loads;
@@ -24,20 +25,22 @@ use std::time::Instant;
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, pictures, pools, visible_triangles};
+use acevo_hook::{clock, draw_threads, physics_wait, pictures, pools, visible_triangles};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
 use crate::pass::{Pass, Run};
 use crate::record::{Recorder, Shown};
 use crate::save_key::SaveKey;
-use crate::turns::Turns;
+use crate::turns::{Switch, Turns};
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("testbench");
 
 /// The keys that together save the drive, the ones that start and stop the
-/// jump test, a pass, the turns of the check and the pairs of pictures.
+/// jump test, a pass, the turns of the threads that draw and the pairs of
+/// pictures, and the ones that turn the sleep of the physics off and on.
+const SLEEP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F4];
 const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F5];
 const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 const TURN_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
@@ -49,6 +52,7 @@ struct Bench {
     jumps: JumpTest,
     pass: Pass,
     turns: Turns,
+    sleep: Switch,
     pairs: Pairs,
     /// The writing of the pass or the pairs under way.
     recorder: Option<Recorder>,
@@ -61,6 +65,7 @@ static BENCH: Mutex<Bench> = Mutex::new(Bench {
     jumps: JumpTest::new(),
     pass: Pass::new(),
     turns: Turns::new(),
+    sleep: Switch::new(),
     pairs: Pairs::new(),
     recorder: None,
 });
@@ -80,7 +85,7 @@ pub fn install(session: Option<PathBuf>) {
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, and Ctrl+Shift+F6 has the check of single triangles take turns",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the threads that draw take turns with the game's own number, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
             );
         }
         Err(error) => LOG.warning(&format!(
@@ -117,13 +122,23 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         .step(now, window::keys_held(&PAIR_KEYS), playing, open_loads());
     note_pair(&mut bench.recorder, &pair, playing, frame);
     let turned = bench.turns.step(now, window::keys_held(&TURN_KEYS));
+    let slept = bench.sleep.step(window::keys_held(&SLEEP_KEYS));
     drop(bench);
     if let Some(check) = pair.check {
         visible_triangles::rest(!check);
     }
     let sounds = [
-        turned.and_then(take_turn),
-        pair.turn.and_then(take_turn),
+        turned.and_then(|news| take_turn(news, "the fix under test", |on| draw_threads::rest(!on))),
+        slept.map(|on| {
+            physics_wait::rest(!on);
+            tell_of_turn("the sleep of the physics", on);
+            Sound::Done
+        }),
+        pair.turn.and_then(|news| {
+            take_turn(news, "the check of single triangles", |on| {
+                visible_triangles::rest(!on);
+            })
+        }),
         pair.news.map(tell_of_pair),
         saved.and_then(|news| {
             tell_of_save(news);
@@ -148,25 +163,29 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         .unwrap_or(Wish::Nothing)
 }
 
-/// Turns the check on or off. Only the start and the end are heard, so the
-/// driver looks for a change in the picture without being told when.
-fn take_turn(news: turns::News) -> Option<Sound> {
+/// Turns what is under test on or off. Only the start and the end are heard,
+/// so the driver looks for a change in the picture without being told when.
+fn take_turn(news: turns::News, name: &str, put: impl FnOnce(bool)) -> Option<Sound> {
     let on = match news {
         turns::News::Started => false,
         turns::News::Turn { on } => on,
         turns::News::Stopped => true,
     };
-    visible_triangles::rest(!on);
-    // PresentMon's frames carry the same counter
-    let counter = clock::performance_counter().unwrap_or_default();
-    LOG.info(&format!(
-        "the check of single triangles is {} at {counter}",
-        if on { "on" } else { "off" }
-    ));
+    put(on);
+    tell_of_turn(name, on);
     match news {
         turns::News::Started | turns::News::Stopped => Some(Sound::Done),
         turns::News::Turn { .. } => None,
     }
+}
+
+fn tell_of_turn(name: &str, on: bool) {
+    // PresentMon's frames carry the same counter
+    let counter = clock::performance_counter().unwrap_or_default();
+    LOG.info(&format!(
+        "{name} is {} at {counter}",
+        if on { "on" } else { "off" }
+    ));
 }
 
 /// Hands what the pass has to say of this frame to its writing, which starts
