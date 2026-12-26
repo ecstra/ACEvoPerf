@@ -78,6 +78,25 @@ In the forest the check looks at 3.7 million triangles and keeps 0.8.
 - **Linux.** vkd3d-proton takes a dispatch that changes root arguments only where the driver has device generated commands, and skips it silently on others, `d3d12_command_signature_create` and `d3d12_command_list_ExecuteIndirect` in its `command.c` of 2026-12-25. The game's own trees need the same, since their commands set two constants. Where the work was skipped the check finds nothing looked at and gives all draws back, and the mod turns it off with one line.
 - **Traps.** The arguments of an indirect dispatch have to stand in the order of the root signature. After it the addresses it set are gone, and a read of one takes the device down. The game's matrices take a place as a row vector. The places of the things are table 20 of the pass, 4 behind the start of the textures' table, and table 3 has the lights.
 
+## In the game
+
+The owner's drive of 2026-12-26, 08:45 to 08:50, `logs/triangles-1-20261226`, test build 6608062, free roam through the forest, the check off and on every 4 s for 132 s. The card was the limit in 96% of the frames.
+
+| | Off | On |
+|---|---|---|
+| Frame rate | 58.3 fps | 62.6 fps |
+| 1% low | 48 fps | 51 fps |
+| The card's work a frame | 17.14 ms | 15.99 ms |
+| Main pass | 5.58 ms | 3.64 ms |
+| The check itself | | 0.73 ms |
+| Models before it, the depth pass and the shadows | 4.11 ms | 4.14 ms |
+
+- Held against the turns beside it, a turn with the check took 1.19 ms less of the card, in 31 of 31, and up to 1.97 at the slowest places, 53 to 59 fps. Two halves of an old drive with nothing changed differ by 0.24 ms this way.
+- The owner saw no difference in the picture.
+- In 11,614 frames the check looked at 2.15 million triangles each and left out 71 of 100. 3,534 draws in 2,798 frames had no room yet and were drawn whole. A frame asked for 1.6 million of the 2.1 million words for corners at most, which is too close for a heavier scene.
+- The card reached 87 degrees from 08:49 on and went from 1,747 to between 1,665 and 1,710 MHz, its driver's own reason being the heat.
+- What is left of the 16 ms are 4.1 for the models before the check, 3.6 for the main pass, 2.2 for DLSS and what follows it, 0.9 for fog and 0.7 for the check. `logs/tools/turns.py`, `turnsteps.py` and `beforeafter.py` read all this.
+
 ## Where the game could be asked
 
 - All indirect draws go through one function of the game's, `0x207D4E0`, with the only call of `ExecuteIndirect` in its renderer at `0x207D509`. The index buffer is set in one place, `0x20885C8`, and the vertex buffers in one, `0x2088ABF`. Read from the 0.10.2 exe.
