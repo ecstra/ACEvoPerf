@@ -97,6 +97,25 @@ The owner's drive of 2026-12-26, 08:45 to 08:50, `logs/triangles-1-20261226`, te
 - The card reached 87 degrees from 08:49 on and went from 1,747 to between 1,665 and 1,710 MHz, its driver's own reason being the heat.
 - What is left of the 16 ms are 4.1 for the models before the check, 3.6 for the main pass, 2.2 for DLSS and what follows it, 0.9 for fog and 0.7 for the check. `logs/tools/turns.py`, `turnsteps.py` and `beforeafter.py` read all this.
 
+## In the game, with both looks
+
+The owner's drive of 2026-12-26, 10:16 to 10:18, `logs/looks-1-20261226`, test build 8e3f913, free roam through the forest with turns of 4 s for 2 minutes. No crash, and nothing he noticed.
+
+| | Off | On |
+|---|---|---|
+| Frame rate | 58.5 fps | 65.5 fps |
+| 1% low | 44 fps | 51 fps |
+| The card's work a frame | 17.09 ms | 15.28 ms |
+| Main lists | 5.33 ms | 3.58 ms |
+| Depth lists, with the mod's second ones | 3.04 ms | 1.80 ms |
+| The two looks | | 1.00 ms |
+| Recording the depth and the main lists, all threads together | 3.49 ms | 5.10 ms |
+
+- Held against the turns beside it, a turn with the looks took 1.70 ms less of the card, in 26 of 29, and up to 4.7 less at the slowest places, 51 fps without and 65 to 68 with. The check of the main pass alone had won 1.19 in the morning's drive.
+- The recording's 1.6 ms more spread over about four threads, and the longest single stretch went from 1.67 to 1.65 ms. The card was the limit all the time.
+- In 13,723 frames the card looked at 1.93 million triangles each. The guess drew 20 of 100, the second look added 15 and 63 were never drawn. 3,184 draws in 1,965 frames had no room and 1,816 of the main pass found none before them to go by. A frame asked for 2.87 million words of corners at most, more than the 2.62 it had room for.
+- The card reached 87 degrees and went from 1,747 to 1,612 MHz, held back by its heat.
+
 ## Two looks before the depth pass, tried
 
 Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` and `echo.py`, whose second set of lists repeats the game's own. The guess reads the depth of the frame before out of the capture and the matrices `prevView` at 144 and `prevProjection` at 336 of `renderPassData`.
