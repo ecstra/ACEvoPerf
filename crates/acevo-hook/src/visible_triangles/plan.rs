@@ -519,6 +519,8 @@ mod tests {
         assert_eq!(SMALL.mask_bytes(), 160);
         assert_eq!(SMALL.key_bytes(), 32_768 + 96);
         assert_eq!(SMALL.count_bytes(), 64 + 96);
+        // the shader writes to all of its places, whatever the room
+        assert_eq!(SHOWN_BYTES, 2_359_296);
         let own = Room::SHIPPED;
         let all = own.command_bytes()
             + own.corner_bytes()
