@@ -2,7 +2,7 @@
 name: bugs-index
 kind: doc
 description: the defect tracker's index, open bugs first
-updated: 2026-12-25
+updated: 2026-12-26
 links: [INDEX.md]
 ---
 
@@ -41,6 +41,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-034](BUG-034-the-picture-halts-for-a-moment-while-driving.md), while driving in free roam a frame takes 25 to 67 ms where 15 is usual, some 20 times a minute, since the game's own thread gives back card memory, waits for the driver or waits for its other threads
 - [BUG-035](BUG-035-the-graphics-driver-stands-still-for-a-second-and-a-half-once-in-a-while.md), twice so far nine frames in a row took 94 to 268 ms with the card idle and every call into its driver taking some 75 ms, with and without the mod's fades, and what does it is not known
 - [BUG-037](BUG-037-distant-trees-look-washed-out.md), the owner sees far trees with a pale, whitish blur over them, which is not looked into yet
+- [BUG-038](BUG-038-the-card-waits-longer-for-the-processor-in-a-drive-than-it-did-a-day-ago.md), a drive on 2026-12-26 ran 1 ms a frame slower than two of the day before at the same places, the card did 1 ms less work and stood idle 1 ms more, and what the processor does more is not known
 
 ### nit
 

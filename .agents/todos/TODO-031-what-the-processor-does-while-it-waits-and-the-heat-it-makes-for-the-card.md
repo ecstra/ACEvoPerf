@@ -20,6 +20,15 @@ On a laptop the processor and the card share their cooler. In the owner's drive 
 - For the ones that are busy in every frame, read in the exe whether they work or wait in a loop.
 - Weigh it in one replay with and without, by the card's clock and heat as well as by the frame rate, since it takes minutes until the card is hot.
 
+## What was found
+
+2026-12-26, 13:05 to 13:30, `logs/small-1-20261226/spin.csv` and `threads.csv`.
+
+- Waiting in a loop is little. The game's own thread does it in 7 of 100 looks in the drive and 11 in the replay, and the workers in 0 to 4. The idle ones sleep in Windows.
+- The game's own thread takes 73 percent of a core in the drive and 81 in the replay. Eight workers take some 30 percent of one each in the replay.
+- So the heat comes from work and not from waiting. The speed run of that replay had the card at 1,605 MHz and 86.5 degrees after 11 minutes of pictures, held by heat in 98 of 100 looks.
+- What is worth a look is the work the mod itself adds to the processor, which stands in the bug on the card that waits longer for the processor.
+
 ## Done when
 
 - The busiest threads are named with what they do.

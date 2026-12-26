@@ -34,10 +34,37 @@ The owner asked for a bigger step on 2026-12-26 at 11:52, in the spirit of Sodiu
 
 - Sodium keeps what it worked out for a part of the world and only does it again when that part changes. Its change list names a cache for each region of the terrain, https://modrinth.com/mod/sodium/changelog.
 - Distant Horizons draws far land from simple copies it built once, and fades them into the near one, https://www.curseforge.com/minecraft/mc-mods/distant-horizons. This game has flat pictures for far trees and painted houses already, so that part is taken.
-- What both share is work that is done once and used again. That is what this game does not do for fog, shadows and light.
+- What both share is work that is done once and used again. This game does so for its clouds and its fog alone.
+
+## The small pictures get the detail of the large one
+
+Found on 2026-12-26, 12:22 to 12:50, while looking at how fog, shadows, mirrors and reflections could take turns.
+
+- The sun's shadow is a picture of 1,024 by 1,024, the mirrors one of 768 by 192, a face of the reflections one of 128 by 128. The game draws each with the models at the detail the full screen gets, 3.2 million triangles for the shadows of the 50 fps forest and 1.3 to 1.5 million of the ground alone for the mirrors, of which 3,300 to 13,600 pixels show any.
+- **Here the number of triangles does matter**, unlike in the main pass. The four together, at 1,387 MHz.
+
+| Frame | As the game has it | A half of the triangles | A quarter | One a thing |
+|---|---|---|---|---|
+| Forest of 50 fps | 2.87 ms | 1.84 | 1.39 | 1.06 |
+| Traffic at 215 km/h | 2.72 ms | | 1.52 | |
+
+- **The ground is the simplest part of it**, one grid of 64 by 64 cells for all tiles, and takes 0.74 ms of the forest's 2.87. BUILD-046 drew it with every second corner in the mirrors and the shadows and with every eighth in the two others. In the lab that won 0.36 and 0.35 ms in the two frames, and 1.0 and 0.9 in the village and the rain, which are captures without the mod's real heights and so have more of the ground in them. **In the game the frame got no shorter.** The card worked 0.17 ms less and waited 0.12 longer for the processor, and some banks got false shadows, so it was dropped.
+- **The trees in the shadows** are the next, 0.74 ms in the forest. They need a lighter form with larger leaves, or their shadows get thin.
+- Each time the card writes into a command it is about to draw from, it waits for what it is drawing. Three such places in the reflections cost more than they won.
+- **Trap: the lab's forest and traffic have no near ground.** The mod brings in the finest heights by its own blocks, which a capture does not hold, so the ground near the camera falls away in both and is missing in their mirrors. Their times hold for the number of triangles alone, and the 0.93 ms of the ground in the forest's main pass, `docs/research/where-the-corners-go.md`, is for cliffs that are not there in the game. The village and the rain show it right.
+- **Trap: the rain's picture shifts by 1.2 percent in brightness in every other run** with nothing changed, so it takes several runs to call anything a change there.
+
+## Why the steps do not take turns
+
+Spreading them over two frames was the owner's go at 12:20 and was dropped for the way above.
+
+- A shadow one frame old stands up to 40 cm off under a car at 30 m a second, in every other frame.
+- The fog already mixes each frame with the ones before, `temporalReproject` and `historyIndex` in its program, and the clouds take 16 frames. Its grid turns with the camera, so an old one is off by a cell in a bend.
+- The mirrors have such a switch of the game's own, `alternate_rendering`, and work out the frame between by themselves.
 
 ## What is left
 
-- **Steps that need not run in every frame.** Fog takes 0.94 ms, the sun's shadows some 1.0, the mirrors 0.78 and the light probe 0.23, each in nearly every frame of the live drive, `logs/tools/everyframe.py`. The game's own feedback for textures runs in only 45 of 100. Spread evenly, a half of those 3 ms is up to 1.5 ms off every frame. The risk is a shadow or a fog that is one frame old, which has to be seen in pictures at speed before it is built.
+- **The processor first**, BUG-038. In the drive of 2026-12-26 at 13:07 the card waited 2.2 ms a frame for it, twice as long as the day before, so work taken off the card alone no longer makes the frame shorter there. The line above that the card is the limit in every live frame came from PresentMon, whose idle time cannot be trusted alone.
+- **The small pictures**, as above, the trees in the sun's shadows. In the live drive the shadows take some 1.0 ms, the mirrors 0.78 and the light probe 0.23, each in nearly every frame, `logs/tools/everyframe.py`, and the feedback for textures 0.30 in 45 of 100.
 - **Heat.** TODO-031. The card loses 6 percent of its clock to it for more than half of a drive, up to 0.9 ms. The game's threads take four cores. Whoever waits for a group of jobs, `0x2A96200`, asks again and again without a rest until they are done, the main thread among them. An idle worker sleeps, `0x2A95E00`, so that part is sound. How much of the four cores is waiting has to be sampled in a running game.
 - **The owner's car**, TODO-030, about 0.4 ms by estimate, and a small copy of the corners for the check, 0.25 ms in the forest.

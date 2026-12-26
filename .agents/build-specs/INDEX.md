@@ -64,3 +64,4 @@ Built by the brain tool from the folder it lists.
 
 - [BUILD-041](BUILD-041-a-house-fades-into-its-far-picture-instead-of-swapping-in-one-frame.md), everything solid that stands around a track fades between the steps of its detail and where it appears, as trees do, so nothing of it changes in one frame
 - [BUILD-042](BUILD-042-every-change-of-detail-takes-the-same-half-second-for-everything-the-game-draws.md), one fade by time in the two places where the game picks what version of a thing it draws, in place of a rule for each kind of model
+- [BUILD-046](BUILD-046-the-ground-is-drawn-coarser-where-its-picture-is-small.md), mirrors, shadows, reflections and the texture step get the whole ground at full detail, 1.3 to 1.5 million triangles for a few thousand pixels in the mirrors alone, so the mod gives these passes a coarser grid of the same tiles

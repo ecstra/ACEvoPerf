@@ -2,7 +2,7 @@
 name: TODO-027-try-the-mod-while-walking-in-free-roam
 kind: todo
 description: in free roam the player can leave the car and walk, and none of the mod's fixes has been tried with a camera that is on foot
-updated: 2026-12-25
+updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md]
 author: ecstra
 editor: ecstra
@@ -34,7 +34,7 @@ The owner on 2026-12-25 at 21:59. "I completely forgot. IN free roam, you can ge
 - **The road is gone for some frames on the way back to the car.** The mesh streamer lets the roads around the car go to their coarsest while the camera is away, and that lies below the ground, BUG-004. On the four ways back 74, 47, 31 and 8 road pieces got finer within a second. It is what a jump in a replay does, BUG-017, and stands in TODO-025.
 - He saw no shaking, nothing that vanished up close and named no fault of the car, and walked right into houses, which have no walls for the player.
 - 72 to 89 fps in his screenshots.
-- Walking is `InputAction_Camera_Walk`, 407, F9 on the keyboard. The gamepad got it by `logs/tools/padmap.py` and the scripts beside it, d-pad down to get out, d-pad up for the car, the sticks to move and look and LB held to run.
+- Walking is `InputAction_Camera_Walk`, 407, F9 on the keyboard. The gamepad got it by `logs/tools/padmap.py` and the scripts beside it, d-pad down to get out, RB for the car since 2026-12-26, the sticks to move and look and LB held to run. RB had that action from the game itself, and `padrb.py` took the copy off the d-pad's up.
 
 ## Done when
 
