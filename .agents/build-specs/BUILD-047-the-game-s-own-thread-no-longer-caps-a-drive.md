@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, bugs/BUG-038-the-card-waits-longer-for-the-processor-in-a-drive-than-it-did-a-day-ago.md, todos/TODO-033-more-of-the-game-s-own-threads-draw.md, todos/TODO-034-the-physics-waits-asleep-instead-of-in-a-loop.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: fix/the-card-waits-for-the-processor
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -81,6 +82,12 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 
 - 2026-12-26, 14:47. **Passes are cut into 4 pieces as before.** The first draft cut them into 8, and the owner's launch of 14:44 ended after half a minute as the world loaded, `logs/crash-cut-1-20261226`. The game keeps a record for each pass with room for the counts of four pieces, and the sixth writes over the pass's name behind it. The spec had looked at the number of lists and not at that record. A finer cut would need the pieces from the fifth on to share a place, and it is only worth a look if the recorder shows the passes' own pieces as what the thread waits for.
 - In that launch the physics' thread took 26 percent of a core and not 99, with 7 of 3,708 sleeps ending late.
+- 2026-12-26, 15:05 to 15:13. **The owner's drive with 2d98995 went through**, `logs/threads-1-20261226`, no crash, threads started anew 48 times.
+  - **More threads that draw win.** Over 44 turns the game's own thread needs 1.10 ms less, give or take 0.07, 13.60 to 12.49. The frame is 0.71 ms shorter, give or take 0.11, in 37 of 42 turns. That is 67.4 to 70.7 fps, the 1 percent low from 50 to 55 and the frames under 60 fps from 14 to 6 in 100. The two waits for jobs fell by 0.66 and 0.65 ms, `logs/tools/why.py`. The longest frame around a switch is 17.5 ms in the middle, so starting threads anew is not seen.
+  - At the places shared with the drives of 2025-12-25 it is 0.93 ms faster than those, over only 16 seconds.
+  - **The sleep of the physics** takes its thread from 99 to 32 percent of a core and all of the game from 492 to 449. The card ran at 1,625 MHz with it and 1,611 without, at 86.5 degrees in both and on other roads, so what it wins in frames is not shown.
+  - **The steps stay in time.** With the sleep 2.1 in 100 steps came more than 3.5 ms after the last, without it 2.7, and none over 9 ms, `logs/tools/stepeven.py`. 230 of 100,517 sleeps ended late. With 10 threads that draw it is 10.8 in 100 against 6.4 with 5, in the turns through the city, and over 5 ms 1 in 8,000 in both.
+  - **What holds the thread now.** Before the passes are handed out it waits 2.5 to 3 ms for the update of the world, in `0x9D7780` behind `0x8FD7D5`, mostly at `0x9D783E` for jobs. Then come the passes with 1.7 to 2.4 and the look for what shows with 0.6 to 1.2. In the drive's last part it waited 4 ms a frame for the card, so the card is the limit again on many roads.
 
 ## Steps
 
@@ -91,5 +98,5 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 | 3 | The threads that draw, tests first | | agent | done |
 | 4 | The sleep of the physics, tests first | | agent | done |
 | 5 | The keys, the docs and the gates green | | agent | done |
-| 6 | The owner's drive | | agent | pending |
+| 6 | The owner's drive | | agent | done |
 

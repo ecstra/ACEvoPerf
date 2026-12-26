@@ -60,6 +60,7 @@ So the two passes that draw things make 2.1 ms of the difference, and they are n
 | 13 | The physics waits asleep instead of in a loop, TODO-034, for the heat | | agent | pending |
 | 14 | The check of hidden triangles made cheaper for the processor, BUG-038 | | agent | pending |
 | 15 | The small wins together, the mirrors' ground, lighter trees in the shadows, the owner's car, only if they add up | | agent | pending |
+| 16 | What the game's thread waits for before the passes, 2.5 to 3 ms a frame, TODO-035 | | agent | pending |
 
 ## Done when
 

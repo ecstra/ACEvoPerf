@@ -35,4 +35,5 @@ Not known. The mod's code is ruled out for this launch. What is left is the mach
 ## Next
 
 - The owner at 15:01, "the picture froze. I had to force shut down. I guess it might be windows. lets try now?". So the machine hung and he ended it by the power button, which fits event 41 with no code.
-- The next start of the game is with the player build and no recorder beside it. The test build comes after that, and `machine.py` last.
+- 15:02 to 15:04, the player build with no recorder beside it started and drove as always. 15:04 to 15:13, the test build 2d98995 with `gpulog.sh` and PresentMon, a drive of eight minutes, no freeze either.
+- `machine.py` stays out of the next launches. If the machine ever hangs without it, it is cleared.

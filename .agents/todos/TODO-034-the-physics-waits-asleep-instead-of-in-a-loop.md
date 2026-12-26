@@ -6,10 +6,11 @@ updated: 2026-12-26
 links: [docs/systems/physics-and-the-frame.md, todos/TODO-031-what-the-processor-does-while-it-waits-and-the-heat-it-makes-for-the-card.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: performance
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## What

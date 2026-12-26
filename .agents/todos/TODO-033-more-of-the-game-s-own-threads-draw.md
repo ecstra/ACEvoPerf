@@ -6,10 +6,11 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, bugs/BUG-038-the-card-waits-longer-for-the-processor-in-a-drive-than-it-did-a-day-ago.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: render
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## What
