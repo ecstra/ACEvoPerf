@@ -283,6 +283,7 @@ impl Check {
         let part = Part::of(stretch.pass.kind)?;
         // what else goes into the list of a depth pass would be missing in the check's own
         if part.is_depth() && !stretch.opens {
+            self.tell([News::Rests(Rest::SharedList)]);
             return None;
         }
         let depth = read::depth(stretch)?;

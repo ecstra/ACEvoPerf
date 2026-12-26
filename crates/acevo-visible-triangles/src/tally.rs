@@ -27,6 +27,9 @@ pub struct Tally {
     /// The frames the check rested for, by why.
     other_kind: AtomicU64,
     outside: AtomicU64,
+    /// The depth passes it had no part in, since they had no list of their
+    /// own.
+    shared_list: AtomicU64,
 }
 
 impl Tally {
@@ -85,6 +88,10 @@ impl Tally {
                 &self.outside,
                 "a view of the game's does not lie in its depth, so it draws hidden triangles too",
             ),
+            Rest::SharedList => (
+                &self.shared_list,
+                "a depth pass of the game's has no list of its own, so it draws hidden triangles too",
+            ),
         };
         (count.fetch_add(1, Ordering::Relaxed) == 0).then_some(why)
     }
@@ -93,16 +100,20 @@ impl Tally {
     pub fn summary(&self) -> String {
         let of = |count: &AtomicU64| count.load(Ordering::Relaxed);
         let frames = of(&self.frames);
-        let rested = of(&self.other_kind) + of(&self.outside);
+        let rested = format!(
+            "the check rested for {}, and {} depth passes had no list of their own",
+            of(&self.other_kind) + of(&self.outside),
+            of(&self.shared_list),
+        );
         if frames == 0 {
-            return format!("no frame was checked, and the check rested for {rested}");
+            return format!("no frame was checked, {rested}");
         }
         let looked_at = of(&self.looked_at);
         let in_100 = |count: u64| (count * 100).checked_div(looked_at).unwrap_or_default();
         let (guessed, added) = (of(&self.guessed), of(&self.added));
         let left_out = looked_at.saturating_sub(guessed + added);
         format!(
-            "in {frames} frames the card looked at {} triangles each, of which the guess drew {} in 100, the second look added {} and {} were never drawn, {} draws in {} frames had no room and were drawn whole, {} of the main pass had none before them to go by, a frame asked for {} words of corners, {} of notes and {} commands at most, and the check rested for {rested}",
+            "in {frames} frames the card looked at {} triangles each, of which the guess drew {} in 100, the second look added {} and {} were never drawn, {} draws in {} frames had no room and were drawn whole, {} of the main pass had none before them to go by, a frame asked for {} words of corners, {} of notes and {} commands at most, {rested}",
             looked_at / frames,
             in_100(guessed),
             in_100(added),
@@ -203,7 +214,7 @@ mod tests {
         tally.add(&FRAME);
         assert_eq!(
             tally.summary(),
-            "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners, 96 of notes and 384 commands at most, and the check rested for 0"
+            "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners, 96 of notes and 384 commands at most, the check rested for 0, and 0 depth passes had no list of their own"
         );
     }
 
@@ -213,6 +224,7 @@ mod tests {
         let reasons = [
             (Rest::OtherKind, "cannot read", 2),
             (Rest::Outside, "does not lie in", 5),
+            (Rest::SharedList, "no list of its own", 3),
         ];
         for (reason, words, again) in reasons {
             let told = tally.rests(reason).unwrap();
@@ -223,12 +235,15 @@ mod tests {
         }
         assert_eq!(
             tally.summary(),
-            "no frame was checked, and the check rested for 9"
+            "no frame was checked, the check rested for 9, and 4 depth passes had no list of their own"
         );
         tally.add(&FRAME);
         let summary = tally.summary();
         assert!(summary.starts_with("in 1 frames the card looked at 1000 triangles each"));
-        assert!(summary.ends_with("rested for 9"), "{summary}");
+        assert!(
+            summary.ends_with("rested for 9, and 4 depth passes had no list of their own"),
+            "{summary}"
+        );
     }
 
     #[test]

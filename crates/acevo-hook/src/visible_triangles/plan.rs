@@ -389,6 +389,9 @@ pub enum Rest {
     /// Its part does not lie in the depth, or it is one of more views than
     /// there are.
     Outside,
+    /// A depth pass has no list of its own, since it has a single draw or the
+    /// game has no more of the 48 lists it cuts a frame's passes into.
+    SharedList,
 }
 
 /// What the check did in one frame.
