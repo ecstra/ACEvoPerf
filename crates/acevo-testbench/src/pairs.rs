@@ -226,7 +226,6 @@ fn play(moment: u32, last: f64, now: Instant, replay: Playing) -> (Option<Stage>
     if moment > last_moment(replay.length) {
         let answer = Answer {
             wish: Wish::JumpTo(0.0),
-            note: Some(Run::Pictures),
             news: Some(News::Kept),
             ..Answer::NOTHING
         };
