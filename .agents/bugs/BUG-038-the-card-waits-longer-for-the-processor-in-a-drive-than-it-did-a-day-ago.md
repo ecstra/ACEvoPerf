@@ -43,15 +43,29 @@ The clock was the same or higher. The check of hidden triangles wins 1 to 1.7 ms
 
 The card has 8.5 percent less to do and ran 6 percent slower from heat, since the speed run came after 11 minutes of pictures, where the older ones came first on a cooler laptop. At the Ringwerk, second 120 to 135, it was 90 fps on the 25th, 83 with the check off and 80 with it on, since the card is quick there and waits for the processor.
 
-**What may take the processor's time.** None of it is shown yet.
+**The game's own thread is what holds a drive back**, read on 2026-12-26 at 14:00. The frame's start is recorded with the end of the thread's wait for the card, `acevo_clocks.csv`, so the rest of the frame is what the thread needs, `logs/tools/thread.py`. In the drives of the 25th that is 13.8 to 13.9 ms, in the long replay 10.9 with the check off. The card gets all of a frame's work in one go, 14.1 ms behind its top. So a drive has always been capped at some 70 fps, and whatever is added to that thread costs frames at once. TODO-033 and TODO-034 are about the cap.
 
-- The check has the game record more. All threads together take 7.05 ms a frame with it and 5.76 without, `acevo_recording.csv` in memory-1. Players get this one.
-- The counting of every draw, in test builds since 9b80807 of 25 December 22:05.
-- The two samplers run from outside, `spin.py` and `threadcpu.py`. Both ran in small-1, `spin.py` in no drive before it, and it halts each thread it looks at.
+**When it began.** The thread's time against the drives of 10:50 and 11:23 on the 25th, same places, same way.
+
+| Drive | The thread, ms a frame | Known reason |
+|---|---|---|
+| 25 December 12:44 | 0.4 more | None |
+| 15:33 | 0.5 more | NVIDIA's recording was on |
+| 16:18 | 0.1 more | |
+| 16:46 | 0.6 more | None. The ground in parts, BUILD-040, went in between, and its slow parts add 0.02 |
+| 26 December 08:46 | 0.6 more | 0.1 is the check of BUILD-043 |
+| 10:13 | 0.8 more | 0.46 is the check in two looks, BUILD-044 |
+| 13:07 | 1.5 more | 0.46 the check, some 0.2 the coarser ground and the two samplers |
+
+- **The check of hidden triangles costs the thread 0.46 ms** in the drive of 10:13, give or take 0.06, 0.57 in the replay of 10:37 and 0.41 in that of 11:53, by turns, `logs/tools/threadturns.py`. All threads together record 10.2 ms a frame with it and 7.5 without, `recper.py`. Where the card is the limit it still wins, 1.7 ms of the frame in the forest.
+- The coarser ground and the samplers together cost 0.23 in the replay, give or take 0.07, against the one of 10:37.
+- The processor was no slower. Passes with nothing to draw took as long to record in all sessions.
+- **Not explained** is about half a millisecond in every drive since 16:46, and what is left of the 1.5. The first drive of the table shows that two drives can lie 0.4 apart with nothing changed.
+
+**Beside the game** a hidden window of Raycast's draws some 80 pictures a second in every session since 17 December, `logs/tools/others.py`, and takes a fifth of a core. It is no reason for the drop, but it heats the laptop.
 
 ## Next
 
-- A drive with the player build and only PresentMon and the card's clock, so it is known what a player gets.
-- A test build whose key turns the recorders, so one drive shows what they cost.
-- The speed run before the pictures from now on.
-- Then make the check cheaper to record.
+- TODO-033, more threads that draw, and TODO-034, the physics asleep while it waits, in one test build with a key for each.
+- The check made cheaper to record.
+- The speed run before the pictures from now on, and no samplers in a run whose speed counts.

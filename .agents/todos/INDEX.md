@@ -27,6 +27,10 @@ Built by the brain tool from the folder it lists.
 - [TODO-021](TODO-021-choose-what-windows-moves-off-the-graphics-card-first-when-memory-runs-short.md), where another program takes video memory while the game runs, Windows moves some of the game's off the card, and nothing says what should go last
 - [TODO-023](TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back.md), the texture pool as many blocks of 64 MB behind the game's own tile numbers could give some back for a graphics change or another program without loading everything again
 
+### performance
+
+- [TODO-034](TODO-034-the-physics-waits-asleep-instead-of-in-a-loop.md), in a drive the physics' thread takes 99 percent of a core, since it asks for the time without a rest until its next step is due, which heats the laptop and holds the card's clock down
+
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
@@ -44,6 +48,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-030](TODO-030-the-check-of-single-triangles-for-cars-that-drive-things-that-stand-once-and-the-ground.md), the check that leaves hidden triangles out takes only things drawn in many places, so the cars that drive, single houses and the ground still go to the card whole
 - [TODO-031](TODO-031-what-the-processor-does-while-it-waits-and-the-heat-it-makes-for-the-card.md), in more than half of a drive the owner's card is held back by heat and loses 6 to 8 percent of its clock, so processor work that wins nothing costs frames too
 - [TODO-032](TODO-032-lighter-trees-for-the-sun-s-shadows.md), the sun's shadows draw up to 1.2 million triangles of trees into a picture of 1,024 by 1,024, so a form with fewer and larger leaves would save about half a millisecond in the forests
+- [TODO-033](TODO-033-more-of-the-game-s-own-threads-draw.md), the game gives drawing 5 threads of 16 and each waits 61 percent of the time, while its main thread is busy for all of the frame and caps a drive at some 70 fps
 
 ### stability
 

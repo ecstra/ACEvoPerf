@@ -56,6 +56,10 @@ So the two passes that draw things make 2.1 ms of the difference, and they are n
 | 9 | no long frames on the way, the ones that come at the same places on the road first, BUG-034 | | agent | pending |
 | 10 | Only triangles that can show go through the main pass, BUILD-043, in place of step 5, which would win next to nothing | | agent | done |
 | 11 | The same for the depth pass, once BUILD-043 has paid in the game | | agent | done |
+| 12 | More of the game's own threads draw, TODO-033, since its main thread caps a drive at some 70 fps | | agent | pending |
+| 13 | The physics waits asleep instead of in a loop, TODO-034, for the heat | | agent | pending |
+| 14 | The check of hidden triangles made cheaper for the processor, BUG-038 | | agent | pending |
+| 15 | The small wins together, the mirrors' ground, lighter trees in the shadows, the owner's car, only if they add up | | agent | pending |
 
 ## Done when
 
