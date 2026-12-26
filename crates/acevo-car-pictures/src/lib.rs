@@ -1,8 +1,9 @@
-//! Gives the texture memory of the car selection back (BUG-022). The game
-//! loads a picture for each of its car models as that page opens and keeps
-//! them in a store, 278 MB. It empties the store before a race and forgets
-//! it before free roam, so the world went without that memory until the game
-//! was quit. Here the game empties it before every world, with its own
+//! Gives the texture memory of the car selection back (BUG-022, BUG-042).
+//! The game loads a picture for each of its car models as that page opens
+//! and keeps them in a store, 278 MB. It empties the store before a race and
+//! forgets it before free roam and after a visit to a garage there, so the
+//! world went without that memory until the game was quit. Here the game
+//! empties it before every world and as every drive begins, with its own
 //! function for it.
 
 pub mod tally;
@@ -21,12 +22,12 @@ const LOG: Feature = Feature::new("car-pictures");
 /// game exits.
 static TALLY: Mutex<Tally> = Mutex::new(Tally::new());
 
-/// Has the store emptied before every world, where the build is one the mod
-/// holds the places of.
+/// Has the store emptied before every world and as every drive begins, where
+/// the build is one the mod holds the places of.
 pub fn install() {
     match car_pictures::install(Policy { emptied }) {
         Ok(()) => LOG.info(
-            "the pictures of the car selection are let go of before every world loads, as the game does before a race",
+            "the pictures of the car selection are let go of before every world loads and as every drive begins, as the game does before a race",
         ),
         Err(error) => LOG.warning(&format!(
             "{error}, so the car selection's pictures stay in texture memory once it was opened"

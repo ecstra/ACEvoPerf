@@ -666,6 +666,19 @@ pub struct CarPictures {
     /// Setting the count of the emptied store to none, `mov [rsi+..],rdi`.
     pub count: usize,
     pub count_bytes: [u8; 7],
+    /// Where the client is told which screen to open. It keeps that in
+    /// itself, `lea rbx,[rcx+..]`, and has its text made for the log, with
+    /// what it keeps into `rcx` and room for a string into `rdx`.
+    pub screen: usize,
+    pub screen_bytes: [u8; 7],
+    pub text: CallSpot,
+    /// The jump that stands at that call's thunk, and where the function
+    /// starts the string at `rdx`, a string of Microsoft's C++ library with
+    /// its length at 10h, `mov [rdx+10h],r14` and
+    /// `mov qword ptr [rdx+18h],0Fh` near the end.
+    pub text_thunk_bytes: [u8; 5],
+    pub string: usize,
+    pub string_bytes: [u8; 38],
 }
 
 /// A run of the game's code of which a few instructions, whole ones, give
@@ -1726,6 +1739,32 @@ pub const V0_10_2: Build = Build {
         interface_bytes: [0x48, 0x8B, 0x09, 0xE9, 0xE9, 0xF5, 0x2A, 0xFF],
         count: 0xE7_230C,
         count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
+        screen: 0x7D_76C5,
+        screen_bytes: [0x48, 0x8D, 0x99, 0x90, 0x14, 0x00, 0x00],
+        text: CallSpot {
+            run: 0x7D_792E,
+            bytes: &[
+                0x48, 0x8D, 0x55, 0xF7, // lea rdx,[rbp-9]
+                0x48, 0x8B, 0xCB, // mov rcx,rbx
+                0xE8, 0xE9, 0xC3, 0x96, 0xFF, // call
+            ],
+            call_at: 7,
+            thunk: 0x14_3D23,
+        },
+        text_thunk_bytes: [0xE9, 0x48, 0xFC, 0xD7, 0x02],
+        string: 0x2EC_398A,
+        string_bytes: [
+            0x48, 0x8B, 0xDA, // mov rbx,rdx
+            0x48, 0x8B, 0xF9, // mov rdi,rcx
+            0x48, 0x89, 0x55, 0x27, // mov [rbp+27h],rdx
+            0x45, 0x33, 0xF6, // xor r14d,r14d
+            0x44, 0x89, 0x75, 0xA7, // mov [rbp-59h],r14d
+            0x0F, 0x57, 0xC0, // xorps xmm0,xmm0
+            0x0F, 0x11, 0x02, // movups [rdx],xmm0
+            0x4C, 0x89, 0x72, 0x10, // mov [rdx+10h],r14
+            0x48, 0xC7, 0x42, 0x18, 0x0F, 0x00, 0x00, 0x00, // mov qword ptr [rdx+18h],0Fh
+            0x44, 0x88, 0x32, // mov [rdx],r14b
+        ],
     }),
     drawn_things: Some(DrawnThings {
         list_thunk: 0x13_64D9,
@@ -3275,6 +3314,13 @@ pub mod layout {
     pub const PARTS_MENU: usize = 0x100;
     pub const MENU_HOLDER: usize = 0xA8;
 
+    /// In the client, the screen it was last told to open.
+    pub const CLIENT_SCREEN: usize = 0x1490;
+
+    /// In a string of Microsoft's C++ library, its length, one `u64`. One of
+    /// more than fifteen bytes starts with the pointer to them.
+    pub const STRING_LENGTH: usize = 0x10;
+
     /// In the interface object, how many pictures the game's store has, one
     /// for each car model since the car selection was opened.
     pub const CAR_PICTURES: usize = 0x588;
@@ -3715,6 +3761,14 @@ mod tests {
             assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
             assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
             assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
+            // the text is made of what the client keeps, by the function that starts the string
+            assert_eq!(displacement(&store.screen_bytes, 3), layout::CLIENT_SCREEN);
+            assert!(store.screen < store.text.run);
+            assert_eq!(call_goes_to(&store.text), store.text.thunk);
+            assert_eq!(store.text_thunk_bytes[0], 0xE9);
+            let maker = store.text.thunk + 5 + displacement(&store.text_thunk_bytes, 1);
+            assert!(maker < store.string && store.string < maker + 0x20);
+            assert_eq!(usize::from(store.string_bytes[26]), layout::STRING_LENGTH);
         }
     }
 
