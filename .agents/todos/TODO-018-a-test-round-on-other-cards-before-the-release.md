@@ -27,7 +27,7 @@ A release candidate goes to a few players first, picked so each line has at leas
 | Processor and RAM | Intel and AMD, 6 cores and up, 16 and 32 GB |
 | Resolution | 1080p, 1440p, 4K, ultrawide or triple screens |
 | System | Windows 11, Windows 10, Linux through Proton with one Radeon |
-| VR | one headset at least |
+| VR | one headset at least, and one with the four views of `XR_VARJO_quad_views` if one can be found, since the two close ones stay black on a normal screen |
 | Upscaling | DLSS, DLAA, FSR, XeSS where the game has it, none, and MSAA |
 | Settings | the lowest and the highest of each, once each |
 

@@ -8,7 +8,7 @@ author: ecstra
 editor: ecstra
 ---
 
-Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames. The view of a headset was seen running on 2026-12-26 at 21:07, two pictures of 721 and 722 by 812 pixels side by side in one depth of 1443 by 812, `logs/vr-1-20261226`. Three screens were seen at 21:31, three pictures of 481 by 812 pixels that join into one wide one, `logs/triple-1-20261226`. Four views were not yet.
+Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames. The view of a headset was seen running on 2026-12-26 at 21:07, two pictures of 721 and 722 by 812 pixels side by side in one depth of 1443 by 812, `logs/vr-1-20261226`. Three screens were seen at 21:31, three pictures of 481 by 812 pixels that join into one wide one, `logs/triple-1-20261226`. Four views were seen at 21:47, and the two that show the middle of the picture stay black on a normal screen, with every fix of the mod left out too, `logs/quad-2-20261226`. Why was not looked into.
 
 ## The views
 

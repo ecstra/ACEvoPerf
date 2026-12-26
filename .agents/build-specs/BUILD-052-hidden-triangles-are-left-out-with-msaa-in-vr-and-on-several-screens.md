@@ -93,3 +93,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
   - 82 moments kept twice with and twice without the fix, 0 squares that differ more than by themselves.
   - The card holds every frame, 27.3 ms of 27.3, at 1,720 MHz and 84 degrees on average, with 4.4 of 5.2 GB in use.
   - 1,485 depth passes had no list of their own, against 6,116 in the run for a headset, whose renderer made 48.
+- 2026-12-26, 21:47 to 21:53. **Four views run and cannot be judged on a normal screen**, `logs/quad-1-20261226`. The fix takes part in all four, two wide ones of 411 by 1080 pixels and two of 549 by 1080 that show the middle at 0.35 of the angle, `0x204DE20`. No crash.
+  - The two of the middle are black but for a fence. They are as black without the fix, and as black in the menu with every fix of the mod left out, `logs/quad-2-20261226`. So the game does it, or the way the test build asks for these views, and no part of the mod does.
+  - In 18 moments of the replay the two wide pictures show no square that differs with the fix. The middle ones prove nothing, and the run was too short for a frame rate.
+  - Whether the middle is whole can only a headset with four views show, so TODO-018 names it.
