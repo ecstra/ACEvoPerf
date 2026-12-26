@@ -6,7 +6,9 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
+use acevo_core::log::WallClock;
 use acevo_hook::pass_draws::{self, Draw, Listener, Pass};
 
 use crate::LOG;
@@ -94,6 +96,52 @@ impl Counts {
     }
 }
 
+/// The file with how long the game's threads record each kind of pass, and
+/// its first line. Two looks at the depth passes have the game tell a second
+/// list all it tells its own (BUILD-044), and this says what that costs.
+pub const RECORDING: (&str, &str) = (
+    "acevo_recording.csv",
+    "counter,time,kind,stretches,ms,longest_ms\n",
+);
+
+/// The stretches of one kind of pass since the last row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Spent {
+    stretches: u32,
+    all: Duration,
+    longest: Duration,
+}
+
+impl Spent {
+    fn add(&mut self, took: Duration) {
+        self.stretches += 1;
+        self.all += took;
+        self.longest = self.longest.max(took);
+    }
+
+    fn row(&self, counter: i64, at: WallClock, kind: u32) -> String {
+        format!(
+            "{counter},{:02}:{:02}:{:02}.{:03},{kind},{},{:.3},{:.3}\n",
+            at.hour,
+            at.minute,
+            at.second,
+            at.millis,
+            self.stretches,
+            self.all.as_secs_f64() * 1e3,
+            self.longest.as_secs_f64() * 1e3,
+        )
+    }
+}
+
+static SPENT: Mutex<BTreeMap<u32, Spent>> = Mutex::new(BTreeMap::new());
+
+/// The rows for what was recorded since the last call.
+pub fn recording_rows(counter: i64, at: WallClock) -> String {
+    let spent = std::mem::take(&mut *SPENT.lock().unwrap_or_else(PoisonError::into_inner));
+    let rows = spent.iter().map(|(kind, own)| own.row(counter, at, *kind));
+    rows.collect()
+}
+
 static TOTALS: Mutex<BTreeMap<Kind, Counts>> = Mutex::new(BTreeMap::new());
 
 thread_local! {
@@ -105,6 +153,7 @@ pub fn install() {
     let listener = Listener {
         stretch: on_stretch,
         draw: on_draw,
+        recorded: on_recorded,
     };
     match pass_draws::install(listener) {
         Ok(()) => LOG.info("the draws of every pass are counted"),
@@ -130,6 +179,11 @@ fn on_draw(draw: &Draw) {
             counts.draw(draw);
         }
     });
+}
+
+fn on_recorded(pass: &Pass, took: Duration) {
+    let mut spent = SPENT.lock().unwrap_or_else(PoisonError::into_inner);
+    spent.entry(pass.kind).or_default().add(took);
 }
 
 /// Writes one line for each kind of pass.
@@ -167,6 +221,29 @@ mod tests {
             at: 0,
             most,
         }
+    }
+
+    #[test]
+    fn the_time_of_each_kind_s_stretches_goes_into_one_row() {
+        let pass = |kind| Pass {
+            kind,
+            picture: [0; 4],
+        };
+        for (kind, micros) in [(10, 1_500), (0, 400), (10, 2_250)] {
+            on_recorded(&pass(kind), Duration::from_micros(micros));
+        }
+        let at = WallClock {
+            hour: 9,
+            minute: 5,
+            second: 7,
+            millis: 40,
+        };
+        assert_eq!(
+            recording_rows(77, at),
+            "77,09:05:07.040,0,1,0.400,0.400\n77,09:05:07.040,10,2,3.750,2.250\n"
+        );
+        // and what was written once is not written again
+        assert_eq!(recording_rows(78, at), "");
     }
 
     #[test]

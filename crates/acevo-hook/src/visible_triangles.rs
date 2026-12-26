@@ -251,7 +251,7 @@ impl Check {
         let depth = read::depth(stretch)?;
         let values = read::values(stretch)?;
         if let Some(rest) = read::rests_for(&com::description(depth), picture) {
-            // the depth passes have a second texture that is none of the picture's
+            // once a frame is enough, and each has a main pass
             if part == Part::Main {
                 self.rests(values.pass, rest);
             }

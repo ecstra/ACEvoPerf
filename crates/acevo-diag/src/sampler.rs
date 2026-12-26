@@ -25,6 +25,7 @@ use crate::memory::{
     AdapterUse, CSV_HEADER, Sample, VideoMemory, Window, csv_row, megabytes, pick_adapter,
 };
 use crate::menu_pictures::{MENU_PICTURES, menu_pictures_row};
+use crate::passes::{RECORDING, recording_rows};
 use crate::pools::{POOLS_CSV_HEADER, PoolSample, PoolWindow, pools_row};
 use crate::streamer::{STREAMER_CSV_HEADER, streamer_row};
 use crate::texture_record::{self, TextureRecord};
@@ -98,6 +99,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
     let mut pools_csv = create_csv(path, "acevo_pools.csv", POOLS_CSV_HEADER);
     let mut streamer_csv = create_csv(path, "acevo_streamer.csv", STREAMER_CSV_HEADER);
     let mut menu_csv = create_csv(path, MENU_PICTURES.0, MENU_PICTURES.1);
+    let mut recording_csv = create_csv(path, RECORDING.0, RECORDING.1);
     let mut textures = TextureFiles::create(path);
     let mut ground = GroundFiles::create(path);
     if ground.is_some() {
@@ -153,14 +155,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             mesh_words: pools.and_then(|pools| pools.mesh_block_words()),
         };
         pool_window.add(pool_sample.tiles);
-        if let Some(file) = pools_csv.as_mut()
-            && let Err(error) = file.write_all(pools_row(&pool_sample).as_bytes())
-        {
-            LOG.warning(&format!(
-                "acevo_pools.csv stopped taking rows, {error}, so the pools go unwritten"
-            ));
-            pools_csv = None;
-        }
+        write_pools(&mut pools_csv, &pool_sample);
         if let Some(streamer) = pools.and_then(|pools| pools.texture_streamer()) {
             write_streamer(
                 &mut streamer_csv,
@@ -168,6 +163,7 @@ fn run(path: &Path, stopped: &Receiver<()>) {
             );
         }
         write_menu_pictures(&mut menu_csv, sample.counter, sample.at);
+        write_recording(&mut recording_csv, sample.counter, sample.at);
         write_textures(&mut textures, samples, pools, sample.at);
         write_ground(&mut ground, samples, pools, sample.at);
         samples += 1;
@@ -382,6 +378,29 @@ fn write_menu_pictures(csv: &mut Option<File>, counter: i64, at: WallClock) {
     {
         LOG.warning(&format!(
             "acevo_menu_pictures.csv stopped taking rows, {error}, so the menu's pictures go unwritten"
+        ));
+        *csv = None;
+    }
+}
+
+fn write_pools(csv: &mut Option<File>, sample: &PoolSample) {
+    if let Some(file) = csv.as_mut()
+        && let Err(error) = file.write_all(pools_row(sample).as_bytes())
+    {
+        LOG.warning(&format!(
+            "acevo_pools.csv stopped taking rows, {error}, so the pools go unwritten"
+        ));
+        *csv = None;
+    }
+}
+
+fn write_recording(csv: &mut Option<File>, counter: i64, at: WallClock) {
+    if let Some(file) = csv.as_mut()
+        && let Err(error) = file.write_all(recording_rows(counter, at).as_bytes())
+    {
+        LOG.warning(&format!(
+            "{} stopped taking rows, {error}, so the passes' recording goes unwritten",
+            RECORDING.0
         ));
         *csv = None;
     }

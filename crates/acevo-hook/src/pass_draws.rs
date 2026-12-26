@@ -16,6 +16,7 @@ use std::ffi::c_void;
 use std::ptr;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::time::{Duration, Instant};
 
 use acevo_sys::game::{self, PassDraws, Thunk, layout};
 
@@ -164,6 +165,8 @@ pub struct Draw {
 pub struct Listener {
     pub stretch: fn(&Pass),
     pub draw: fn(&Draw),
+    /// The stretch is over and took this long, with all the mod did in it.
+    pub recorded: fn(&Pass, Duration),
 }
 
 /// A stretch of a pass on its way into a list.
@@ -407,9 +410,10 @@ unsafe extern "system-unwind" fn on_record(
     // SAFETY: the pass is the game's, which its own function is about to read at the same places.
     let own = unsafe { read_pass(pass) };
     PASS.set(Some(own));
-    if let Some(listener) = installed.listener.get() {
+    let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
-    }
+        (listener, Instant::now())
+    });
     let stand_in = STAND_IN.get();
     if let Some(stand_in) = stand_in {
         let stretch = Stretch {
@@ -435,6 +439,9 @@ unsafe extern "system-unwind" fn on_record(
     ECHO.set(echo);
     if let Some(stand_in) = stand_in {
         guard((), || (stand_in.leave)());
+    }
+    if let Some((listener, start)) = heard {
+        guard((), || (listener.recorded)(&own, start.elapsed()));
     }
     PASS.set(pass);
 }
@@ -678,6 +685,8 @@ mod tests {
     enum Told {
         Stretch(Pass),
         Draw(Draw),
+        /// A stretch is over, and whether it took as long as the game's part.
+        Recorded(Pass, bool),
         GameRecords([usize; 11]),
         GameDraws(usize, usize, usize, u64, u32),
         GameSetsIndices(usize),
@@ -733,6 +742,10 @@ mod tests {
         tell(Told::GameRecords([
             renderer, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
         ]));
+        let start = Instant::now();
+        while start.elapsed() < STRETCH {
+            std::hint::spin_loop();
+        }
         for (kind, state) in ON_STATES.iter().enumerate() {
             // SAFETY: the stand in looks at nothing.
             let answer = unsafe { state(list, 31, 32, 33) };
@@ -784,6 +797,9 @@ mod tests {
 
     /// The holder that is told the same as the game's, nought for none.
     static ECHO_OF_IT: AtomicUsize = AtomicUsize::new(0);
+
+    /// How long the game's part of a stretch takes at least.
+    const STRETCH: Duration = Duration::from_millis(2);
 
     /// Where a draw says its signature and its commands are held.
     static HELD: Mutex<[usize; 2]> = Mutex::new([21, 22]);
@@ -910,14 +926,14 @@ mod tests {
         // the eleventh value is a single byte, and the rest of it means nothing
         for eleventh in [11, 0x100] {
             let mut taken = offered(eleventh, &[held_list]);
-            taken.push(Told::Leave);
+            taken.extend([Told::Leave, Told::Recorded(pass, true)]);
             assert_eq!(told_by(|| record_with(eleventh)), taken);
         }
 
         // what the game tells its list a second one hears too, all but the draw
         ECHO_OF_IT.store(echo.address(), Ordering::Relaxed);
         let mut both = offered(11, &[held_list, echo.address()]);
-        both.push(Told::Leave);
+        both.extend([Told::Leave, Told::Recorded(pass, true)]);
         assert_eq!(told_by(record), both);
         ECHO_OF_IT.store(0, Ordering::Relaxed);
         // and once the stretch is over it hears nothing
@@ -954,7 +970,7 @@ mod tests {
         let mut left = offered(11, &[held_list]);
         let [signature, commands] = held;
         left.push(Told::GameDraws(held_list, signature, commands, 64, 3));
-        left.push(Told::Leave);
+        left.extend([Told::Leave, Told::Recorded(pass, true)]);
         assert_eq!(told_by(record), left);
         let queue = [0x81, 0x82];
         let expected = [
@@ -969,6 +985,7 @@ mod tests {
         let listener = Listener {
             stretch: |pass| tell(Told::Stretch(*pass)),
             draw: |draw| tell(Told::Draw(*draw)),
+            recorded: |pass, took| tell(Told::Recorded(*pass, took >= STRETCH)),
         };
         let installed = Installed {
             record,
@@ -1021,7 +1038,7 @@ mod tests {
             Told::GameRecords([1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
         ];
         expected.extend(told_to(&[4]));
-        expected.extend([Told::Draw(told), draws]);
+        expected.extend([Told::Draw(told), draws, Told::Recorded(pass, true)]);
         assert_eq!(*TOLD.lock().unwrap(), expected);
         TOLD.lock().unwrap().clear();
 

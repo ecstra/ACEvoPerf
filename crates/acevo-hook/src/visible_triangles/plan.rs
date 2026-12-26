@@ -513,6 +513,8 @@ mod tests {
         assert!(all < 30_000_000, "{all} bytes");
         // the largest frame measured takes 75,000 commands and 1.6 million words for one pass
         assert!(own.commands > 400_000 && own.words > 2_500_000);
+        // and 16,900 pieces of 256 triangles, eight words each
+        assert!(own.masks > 3 * 16_900 * 8);
     }
 
     #[test]

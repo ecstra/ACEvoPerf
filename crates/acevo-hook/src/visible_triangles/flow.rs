@@ -126,8 +126,8 @@ impl<F> Flow<F> {
     ///
     /// Nothing says which frame a pass is of. The game ends each frame before
     /// it records the next, so a new pass is of the frame that has none of
-    /// its kind yet and draws into the same `texture`. The game has more
-    /// passes of these kinds, with a depth of their own.
+    /// its kind yet and draws into the same `texture`. Another view would have
+    /// a depth of its own.
     pub(super) fn stretch(
         &mut self,
         part: Part,
@@ -135,12 +135,13 @@ impl<F> Flow<F> {
         list: usize,
         start: impl FnOnce() -> Option<F>,
     ) -> Option<&mut F> {
-        let known = self.open.iter().position(|open| open.has(part, values));
-        let own = known.or_else(|| {
-            let joins =
-                |open: &Open<F>| open.ends == 0 && open.lacks(part) && open.texture == texture;
-            self.open.iter().position(joins)
-        });
+        // an address is used again some frames later, so one that has ended is no match
+        let find = |joins: &dyn Fn(&Open<F>) -> bool| {
+            let mut open = self.open.iter();
+            open.position(|open| open.ends == 0 && joins(open))
+        };
+        let own = find(&|open| open.has(part, values))
+            .or_else(|| find(&|open| open.lacks(part) && open.texture == texture));
         // a list holds one recording, so an older pass that had it is gone
         for (number, open) in self.open.iter_mut().enumerate() {
             if own != Some(number) {
@@ -409,8 +410,23 @@ mod tests {
         flow.frame_ends();
         let next = record(&mut flow, "next", &[(Main, 6, 21)]);
         assert_eq!(next, Some("next"));
-        // but one more stretch of a pass it has is still its own
-        assert_eq!(record(&mut flow, "new", &[(Still, 5, 22)]), Some("ended"));
+        // even where a pass has its values at the same address again
+        assert_eq!(record(&mut flow, "new", &[(Still, 5, 22)]), Some("next"));
+    }
+
+    #[test]
+    fn a_stretch_goes_to_the_view_that_has_its_pass_before_one_that_has_none() {
+        let mut flow = proven();
+        record(&mut flow, "left", &[(Still, 5, 20)]);
+        record(&mut flow, "right", &[(Still, 7, 30)]);
+        // which of the two a new pass is of nobody can say, so the first takes it
+        assert_eq!(record(&mut flow, "", &[(Moving, 8, 31)]), Some("left"));
+        assert_eq!(record(&mut flow, "", &[(Moving, 9, 32)]), Some("right"));
+        assert_eq!(record(&mut flow, "", &[(Main, 10, 33)]), Some("left"));
+        assert_eq!(record(&mut flow, "", &[(Main, 11, 34)]), Some("right"));
+        assert_eq!(record(&mut flow, "", &[(Main, 11, 35)]), Some("right"));
+        record(&mut flow, "third", &[(Main, 12, 36)]);
+        assert_eq!(record(&mut flow, "", &[(Main, 11, 37)]), Some("right"));
     }
 
     #[test]
@@ -435,6 +451,14 @@ mod tests {
         record(&mut flow, "next", &[(Still, 7, 21), (Main, 8, 20)]);
         assert_eq!(flow.submit(&[21, 20]), [going("next", 0, 1, 1)]);
         assert_eq!(flow.submit(&[20, 21]), []);
+
+        // and the lists nobody recorded again are still the older one's
+        let older = [(Still, 5, 20), (Still, 5, 25), (Main, 6, 21), (Main, 6, 26)];
+        record(&mut flow, "older", &older);
+        flow.frame_ends();
+        record(&mut flow, "newer", &[(Still, 7, 20), (Main, 8, 21)]);
+        assert_eq!(flow.submit(&[20, 21]), [going("newer", 0, 1, 1)]);
+        assert_eq!(flow.submit(&[25, 26]), [going("older", 0, 1, 1)]);
     }
 
     #[test]

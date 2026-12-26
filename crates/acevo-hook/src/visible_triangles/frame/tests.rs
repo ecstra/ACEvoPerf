@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 
-use acevo_sys::d3d12::ID3d12GraphicsCommandListVtbl;
+use acevo_sys::d3d12::{D3d12IndirectArgumentDesc, ID3d12GraphicsCommandListVtbl};
 
 use super::*;
 use crate::pass_draws::{Indices, Pass, Vertices};
@@ -267,6 +267,56 @@ fn a_model_s_need_is_learned_for_each_look_by_itself() {
     };
     assert_eq!(shares(0x1000), [166, 316]);
     assert_eq!(shares(0x5000), [466, 616]);
+}
+
+#[test]
+fn a_draw_goes_into_the_list_its_stretch_has() {
+    let bench = Bench::new();
+    let frame = &bench.frame;
+    let device = software_gpu::device().unwrap();
+    // a command of nothing but a draw needs no root signature
+    let draws = [D3d12IndirectArgumentDesc {
+        kind: 1,
+        ..D3d12IndirectArgumentDesc::default()
+    }];
+    let signature = com::create_command_signature(device.as_ptr(), ptr::null_mut(), 32, &draws);
+    let signature = signature.unwrap();
+    let list = List::new();
+    let call = Call {
+        list: list.as_ptr(),
+        signature: signature.as_ptr(),
+        commands: frame.drawn.as_ptr(),
+    };
+    let two = Draw { most: 2, ..TREE };
+    let [none, one] = [(); 2].map(|()| frame.open_echo().unwrap());
+    assert!(!frame.draw_depth(&two, &call, none));
+    assert!(
+        !frame.draw_depth(&TREE, &call, 16),
+        "a list that is not there"
+    );
+    assert_eq!(told(), []);
+    assert!(frame.draw_depth(&TREE, &call, one));
+    // two corners and a command of its own, the rest went into the other list
+    assert_eq!(told().len(), 3);
+    assert_eq!(frame.buffers(), (frame.drawn.as_ptr(), 0x3000));
+    frame.close_echo(none);
+    frame.close_echo(one);
+    let own = frame.echoes[one].list.as_ptr();
+    assert_eq!(frame.second_lists().unwrap(), [own]);
+}
+
+#[test]
+fn a_table_takes_its_entries_and_nothing_past_them() {
+    let device = software_gpu::device().unwrap();
+    let table = Table::<u32>::new(device.as_ptr(), 3).unwrap();
+    for number in 0..4 {
+        table.write(number, 70 + number);
+    }
+    // the memory of a buffer goes on for 64 KB, whatever was asked for
+    // SAFETY: the mapping holds more than four words, and nobody writes them now.
+    let words = unsafe { table.entries.cast::<[u32; 4]>().read() };
+    assert_eq!(words, [70, 71, 72, 0]);
+    assert_eq!(table.address(), com::gpu_address(table.object.as_ptr()));
 }
 
 #[test]
