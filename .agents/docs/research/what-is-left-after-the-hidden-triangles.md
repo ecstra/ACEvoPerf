@@ -67,6 +67,32 @@ Spreading them over two frames was the owner's go at 12:20 and was dropped for t
 - The fog already mixes each frame with the ones before, `temporalReproject` and `historyIndex` in its program, and the clouds take 16 frames. Its grid turns with the camera, so an old one is off by a cell in a bend.
 - The mirrors have such a switch of the game's own, `alternate_rendering`, and work out the frame between by themselves.
 
+## Work that is done once, and leaves shaded once
+
+Two leads tried in the lab on 2026-12-26, 18:26 to 18:35, on the owner's word of 18:26, "Start both tests". Times are at 1,387 MHz, and a drive runs at some 1,700.
+
+**The sun's shadows of things that stand still can be kept.** This is the Sodium idea, and the capture shows what it needs.
+
+- The game draws three pictures of 1,024 by 1,024 places for the sun and one for the player's car. In the forest they take 0.37, 0.66, 0.25 and 0.08 ms, in traffic 0.30, 0.48, 0.22 and 0.06.
+- **They always cover the same.** The three are 152.12, 397.75 and 1,458.00 m wide in both frames, a place is 0.149, 0.388 and 1.424 m, and each is as deep as it is wide. So a picture of the frame before is off by the way the camera went and nothing else, half a metre at 30 m a second. The pass's constants hold it, the sun's view at five rows and its width at thirteen rows of four numbers.
+- **Nearly all in them stands still.** Of 3.1 million triangles in the forest 979 are people's, and 121,000 of 2.8 million in traffic. No traffic car showed by its name, so cars may be more than that.
+- Kept with the matrix it was drawn with, an old picture is right for all that stands still. One picture is drawn anew in each frame in turn, and what moves is drawn into a copy in every frame.
+- By these times that saves two thirds of 1.29 ms in the forest and of 1.00 in traffic, less some 0.1 for the copies, which is an estimate. In a drive that comes to 0.5 to 0.65 ms. The culling for these pictures and the processor's recording of their draws would shrink too, which is not counted.
+- Not known yet: whether the game records what moves apart from what stands still, as its two kinds of pass 6 and 7 suggest, and where the lighting takes the matrix from.
+
+**Leaves cost twice what a road does, and coarser shading does not help.** `logs/lab/leafms.sh`.
+
+| | Forest | Traffic |
+|---|---|---|
+| Main pass | 4.44 ms | 3.74 |
+| Plants in it | 2.64 | 2.11 |
+| Plants with pixels that do nothing | 0.60 | 0.46 |
+| Plants shaded for 2 by 2 pixels at once | 2.44 | 1.93 |
+
+- So 2.0 and 1.65 ms are the plants' pixels alone. A leaf's pixel takes 2.9 ns and a road's 1.3 to 1.5.
+- Shading for 2 by 2 pixels takes the shaded pixels from 454,579 to 288,629 for the largest group and the time by 8 percent. The card always shades four at once, and a leaf fills few of them.
+- Shading each visible pixel once would win some 1.3 ms here and 1 ms in a drive, by estimate. It needs the game's own program for surfaces, 5,611 lines and 75 readings of textures for the leaves, turned into another form on the player's machine, since nothing of the game's can ship. That is a large work with much that can go wrong.
+
 ## What is left
 
 - **The processor first**, BUG-038. In the drive of 2026-12-26 at 13:07 the card waited 2.2 ms a frame for it, twice as long as the day before, so work taken off the card alone no longer makes the frame shorter there. The line above that the card is the limit in every live frame came from PresentMon, whose idle time cannot be trusted alone.

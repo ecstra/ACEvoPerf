@@ -61,6 +61,7 @@ So the two passes that draw things make 2.1 ms of the difference, and they are n
 | 14 | The check of hidden triangles made cheaper for the processor, BUG-038 | | agent | pending |
 | 15 | The small wins together, the mirrors' ground, lighter trees in the shadows, the owner's car, only if they add up | | agent | pending |
 | 16 | What the game's thread waits for before the passes, 2.5 to 3 ms a frame, TODO-035 | | agent | done |
+| 17 | The sun's shadows of things that stand still are kept | | agent | pending |
 
 ## Done when
 
