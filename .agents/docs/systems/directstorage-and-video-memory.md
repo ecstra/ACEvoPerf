@@ -58,7 +58,18 @@ under the 0.10.1 heading at the end.
 
 Read on 2026-12-24 from the 0.10.2 exe, whose remainder is the budget less 800 MB less what is in use beyond the pools, as `docs/research/where-the-video-memory-goes-2026-12-22.md` has it.
 
-- **By itself the game never takes its texture pool above 1,433 MB, whatever the card.** The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144, and the setting is not in the menu, so it stays at the lowest. A card with 8 GB and one with 24 GB both end up there.
+- **The texture pool grows with the card**, read on 2026-12-26 after the owner asked how a 5080 does it. The sizing at `0x1EA1D70` takes 0.4 of the remainder, at least 512 MB and at most the number at `+0xD3CC` of the streaming object. That number comes from `texturePoolSize`, 1433, 2048, 3072 or 6144. As the window is made, `0x1F15805`, the game sets it by the budget Windows gives it, whatever the settings file says.
+
+| Budget | `texturePoolSize` | At most |
+|---|---|---|
+| up to 9,000 MB | Low | 1,433 MB |
+| above 9,000 | Medium | 2,048 MB |
+| above 12,000 | High | 3,072 MB |
+| above 20,000 | Ultra | 6,144 MB |
+
+- So a card with 16 GB gets up to 3,072 MB and one with 24 GB 6,144. Until that day this page said that every card stops at 1,433 MB, which was read from the sizing alone and was wrong.
+- The menu has a slider for it that its style sheet hides, `.texturepool`. Its presets move it all the same, to Low for the lowest, Medium for the next three and High for Ultra, `components.js` in the package. What the game does with that while it runs was not tried.
+- The game has a switch of its own for the budget it is told, `vram_budget_mb`, at `0x722B3B4` and read at `0x2082970`, and `potato`, which tells it 6,144 MB.
 - The mesh budget is 0.4 of the same remainder, at least 256 MB, `0x1EA1B80`, with no upper limit. The game asks for the two one after the other, at the sizing `0x1EF3710`, each through a call of its own, so they can be given different answers.
 - The pool is one heap, made at `0x1EB02F0`, with a list of its free tiles beside it. The game can remake it at another size while it runs, `0x1EB0560`. That waits for every load, lets go of every texture, waits for the card, makes the new heap, frees the old one and loads the textures again, so it suits a loading screen and not a drive. On 2026-12-24 it took 7 s in free roam and 10 more until the pool was full again.
 - Of a texture whose byte at `+0x178` is set only the coarsest level comes back then, which is all but 64 of them in the snapshot of 2026-12-22, and the streamer or the ground asks for the rest. The others, mostly pictures of the menu, come back as they were. Together that was 400 MB.

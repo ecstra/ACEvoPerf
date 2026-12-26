@@ -43,8 +43,9 @@ Most of this was learned on 0.9.1, so each fact needs rechecking on 0.10 unless 
 
 ## Fields that mattered on 0.9.1
 
-- `graphics.textureQuality` and `graphics.texturePoolSize`. The pool size is not in the menu and
-  unset means Low, which is 1433 MB under the canonical pool sizes flag.
+- `graphics.textureQuality` and `graphics.texturePoolSize`. The menu hides the pool size, and unset
+  means Low, 1433 MB. On 0.10.2 the game sets it by the card's budget at each start, as the page on
+  DirectStorage and video memory says.
 - `graphics.levelOfDetail.staticLevelOfDetail`, which the menu never wrote, so it sat at Low for
   everyone. The experimental static LOD fixed pop in and halved the frame rate.
 - `graphics.upscaling.mode` and `dlss_preset`. Ultra Quality rendered 1443 by 812 for 1080p.
