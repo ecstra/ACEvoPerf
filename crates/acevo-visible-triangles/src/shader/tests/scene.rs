@@ -2,7 +2,7 @@
 //! stands somewhere in the world and looks along -z, x to the right and y up,
 //! and every place here is told from it in metres.
 
-use acevo_hook::software_gpu::triangles::{Checker, DEPTH_TEXTURE, Left, Model, OwnCommand, Scene};
+use acevo_hook::software_gpu::triangles::{Checker, Left, Model, OwnCommand, Scene};
 use acevo_hook::visible_triangles::{Room, Totals};
 
 use super::CHECK;
@@ -28,10 +28,29 @@ pub(super) fn depth_at(distance: f32) -> f32 {
     0.1 / distance - 1e-5
 }
 
-/// Where a point lies in the picture, in pixels.
-pub(super) fn pixel([x, y, z]: Point) -> [f32; 2] {
+/// Where the right eye stands beside the camera, and how much farther left
+/// its picture has everything, since a headset's lens is not in the middle.
+const RIGHT_EYE: f32 = 0.4;
+const RIGHT_SHIFT: f32 = 16.0;
+
+/// Where a point lies in the picture of an eye, in pixels. The first eye is
+/// the camera itself.
+pub(super) fn pixel(eye: usize, [x, y, z]: Point) -> [f32; 2] {
     let scale = PIXELS_AT_ONE_METRE / -z;
-    [MIDDLE[0] + x * scale, MIDDLE[1] - y * scale]
+    let (beside, shift) = [(0.0, 0.0), (RIGHT_EYE, RIGHT_SHIFT)][eye];
+    [
+        MIDDLE[0] - shift + (x - beside) * scale,
+        MIDDLE[1] - y * scale,
+    ]
+}
+
+/// Where the picture of a view starts in the depth its passes draw into, how
+/// wide and high that is, and what the depth has all around the picture.
+#[derive(Clone, Copy)]
+pub(super) struct Lies {
+    pub(super) at: [u32; 2],
+    pub(super) depth: [u32; 2],
+    pub(super) around: f32,
 }
 
 /// What the depth passes drew.
@@ -130,10 +149,14 @@ pub(super) struct World {
     pub(super) shapes: Vec<Shape>,
     pub(super) wind: f32,
     pub(super) gusts: f32,
-    pub(super) samples: f32,
-    pub(super) two_eyes: u32,
-    /// The size of the depth the game's own values name.
-    pub(super) size_named: [u32; 2],
+    /// The samples of a pixel, and which of them have a hole through all of
+    /// the camera's depth, by the pixel across and down and their number.
+    pub(super) samples: u32,
+    pub(super) holes: Vec<[usize; 3]>,
+    /// The depth of the right eye, where both are drawn at once.
+    pub(super) right: Option<Depth>,
+    /// Where the picture lies, or none where it is all there is.
+    pub(super) lies: Option<Lies>,
     /// The number of its first thing on the card.
     pub(super) first_thing: usize,
 }
@@ -163,11 +186,55 @@ impl World {
             shapes,
             wind: 0.0,
             gusts: 0.0,
-            samples: 1.0,
-            two_eyes: 0,
-            size_named: PICTURE,
+            samples: 1,
+            holes: Vec::new(),
+            right: None,
+            lies: None,
             first_thing: 0,
         }
+    }
+
+    /// The depth of each eye.
+    pub(super) fn eyes(&self) -> Vec<&Depth> {
+        [Some(&self.depth), self.right.as_ref()]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    /// The depth of one sample of a pixel in the picture of an eye.
+    pub(super) fn depth_of(&self, eye: usize, [across, down, sample]: [usize; 3]) -> f32 {
+        if eye == 0 && self.holes.contains(&[across, down, sample]) {
+            return 0.0;
+        }
+        self.eyes()[eye].at(across, down)
+    }
+
+    /// The size of the depth, the part of it that is the view's, and all its
+    /// numbers.
+    fn so_far(&self) -> ([u32; 2], [i32; 4], Vec<f32>) {
+        let eyes = self.eyes().len();
+        let size = [PICTURE[0] * u32::try_from(eyes).unwrap(), PICTURE[1]];
+        let lies = self.lies.unwrap_or(Lies {
+            at: [0, 0],
+            depth: size,
+            around: 0.0,
+        });
+        let [wide, high] = lies.depth.map(|side| side as usize);
+        let [left, top] = lies.at.map(|side| side as usize);
+        let samples = self.samples as usize;
+        let mut all = vec![lies.around; wide * high * samples];
+        for eye in 0..eyes {
+            for (down, across) in (0..HIGH).flat_map(|down| (0..WIDE).map(move |own| (down, own))) {
+                let first = ((top + down) * wide + left + eye * WIDE + across) * samples;
+                for sample in 0..samples {
+                    all[first + sample] = self.depth_of(eye, [across, down, sample]);
+                }
+            }
+        }
+        let end = [lies.at[0] + size[0], lies.at[1] + size[1]];
+        let part = [lies.at[0], lies.at[1], end[0], end[1]].map(u32::cast_signed);
+        (lies.depth, part, all)
     }
 
     /// The frame before it, when this was the depth and the camera had yet to
@@ -199,19 +266,23 @@ impl World {
             things: vec![0; self.first_thing * 32],
             ..Shared::default()
         };
+        let eyes = u32::try_from(self.eyes().len()).unwrap();
         let models: Vec<(Model, [u32; 2])> = self
             .shapes
             .iter()
-            .map(|shape| model(shape, &mut shared))
+            .map(|shape| model(shape, eyes, &mut shared))
             .collect();
         let (models, firsts): (Vec<_>, Vec<_>) = models.into_iter().unzip();
+        let (depth, part, so_far) = self.so_far();
         let (left, totals) = checker
             .run(&Scene {
                 frame: &self.frame(),
-                pass: &self.pass(),
-                picture: PICTURE,
-                size_named: self.size_named,
-                so_far: &self.depth.0,
+                pass: &pass(),
+                depth,
+                samples: self.samples,
+                part,
+                both_eyes: eyes == 2,
+                so_far: &so_far,
                 things: &shared.things,
                 list: &shared.list,
                 models: &models,
@@ -221,7 +292,7 @@ impl World {
         let drawn = left
             .iter()
             .zip(shapes)
-            .map(|(left, (shape, firsts))| drawn(left, shape, firsts));
+            .map(|(left, (shape, firsts))| drawn(left, shape, eyes, firsts));
         (drawn.collect(), totals)
     }
 
@@ -230,32 +301,35 @@ impl World {
         put(&mut values, 252, &[self.wind]);
         put(&mut values, 260, &[self.gusts]);
         put(&mut values, 276, &[WIND_ENDS]);
-        values[1_440..1_444].copy_from_slice(&DEPTH_TEXTURE.to_le_bytes());
         values
     }
+}
 
-    fn pass(&self) -> Vec<u8> {
-        let mut values = vec![0; 2_048];
-        // each matrix lies there column by column
-        let view = [
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ];
-        let projection = [
-            [1.08, 0.0, 0.0, 0.0],
-            [0.0, 1.92, 0.0, 0.0],
-            [0.0, 0.0, 1e-5, 0.1],
-            [0.0, 0.0, -1.0, 0.0],
-        ];
-        put(&mut values, 80, view.as_flattened());
-        put(&mut values, 208, projection.as_flattened());
-        put(&mut values, 528, &CAMERA);
-        put(&mut values, 620, &[self.samples]);
-        values[2_032..2_036].copy_from_slice(&self.two_eyes.to_le_bytes());
-        values
-    }
+/// The game's own values for a pass, the right eye's among them whether it is
+/// drawn or not.
+fn pass() -> Vec<u8> {
+    let mut values = vec![0; 2_048];
+    // each matrix lies there column by column
+    let mut view = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+    let mut projection = [
+        [1.08, 0.0, 0.0, 0.0],
+        [0.0, 1.92, 0.0, 0.0],
+        [0.0, 0.0, 1e-5, 0.1],
+        [0.0, 0.0, -1.0, 0.0],
+    ];
+    put(&mut values, 80, view.as_flattened());
+    put(&mut values, 208, projection.as_flattened());
+    put(&mut values, 528, &CAMERA);
+    view[0][3] = -RIGHT_EYE;
+    projection[0][2] = RIGHT_SHIFT / MIDDLE[0];
+    put(&mut values, 1_696, view.as_flattened());
+    put(&mut values, 1_760, projection.as_flattened());
+    values
 }
 
 fn put(values: &mut [u8], at: usize, floats: &[f32]) {
@@ -264,9 +338,10 @@ fn put(values: &mut [u8], at: usize, floats: &[f32]) {
     }
 }
 
-/// The game's own model and commands of a shape, its things put behind the
-/// ones there, and where each pass's own start in the list.
-fn model(shape: &Shape, shared: &mut Shared) -> (Model, [u32; 2]) {
+/// The game's own model and commands of a shape, which draw each thing once
+/// for every eye, its things put behind the ones there, and where each pass's
+/// own start in the list.
+fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
     let stride = shape.stride as usize;
     let mut vertices = vec![0; CORNERS_BEFORE as usize * stride];
     for corner in shape.triangles.as_flattened() {
@@ -299,7 +374,7 @@ fn model(shape: &Shape, shared: &mut Shared) -> (Model, [u32; 2]) {
             constants[0],
             constants[1],
             u32::from(corners),
-            u32::try_from(entries.len()).unwrap(),
+            u32::try_from(entries.len()).unwrap() * eyes,
             INDICES_BEFORE,
             CORNERS_BEFORE,
             first,
@@ -361,16 +436,16 @@ pub(super) struct Drawn {
 
 /// Holds the main pass against the depth pass, which has to have the depth of
 /// all the main pass draws and draw nothing twice.
-fn drawn(left: &Left, shape: &Shape, [in_depth, in_main]: [u32; 2]) -> Drawn {
-    let [guessed, added] =
-        [&left.guessed, &left.added].map(|own| kept(own, shape, CONSTANTS[0], in_depth));
+fn drawn(left: &Left, shape: &Shape, eyes: u32, [in_depth, in_main]: [u32; 2]) -> Drawn {
+    let kept = |own: &[OwnCommand], constants| kept(own, shape, eyes, constants, in_depth);
+    let [guessed, added] = [&left.guessed, &left.added].map(|own| kept(own, CONSTANTS[0]));
     let mut all = [guessed.clone(), added.clone()].concat();
     all.sort_unstable();
     let count = all.len();
     all.dedup();
     assert_eq!(all.len(), count, "a triangle was drawn twice");
     if left.main_whole == 0 {
-        let main = kept(&left.main, shape, CONSTANTS[1], in_depth);
+        let main = kept(&left.main, CONSTANTS[1]);
         assert_eq!(left.whole, 0);
         assert_eq!(main, all, "the main pass draws something else");
     } else {
@@ -390,6 +465,7 @@ fn drawn(left: &Left, shape: &Shape, [in_depth, in_main]: [u32; 2]) -> Drawn {
 fn kept(
     own: &[OwnCommand],
     shape: &Shape,
+    eyes: u32,
     constants: [u32; 2],
     first_thing: u32,
 ) -> Vec<(usize, usize)> {
@@ -397,7 +473,7 @@ fn kept(
     for (command, corners) in own {
         let [first, second, count, times, _, base, thing, _] = *command;
         assert_eq!([first, second], constants);
-        assert_eq!((times, base), (1, CORNERS_BEFORE));
+        assert_eq!((times, base), (eyes, CORNERS_BEFORE));
         assert_eq!(count as usize, corners.len());
         let thing = (thing - first_thing) as usize;
         assert!(thing < shape.things.len());

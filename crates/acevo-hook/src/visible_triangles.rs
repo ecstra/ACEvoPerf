@@ -5,13 +5,17 @@
 //! the guess's part into the game's list and the second look's into one that
 //! is told all the game tells its own. The main pass draws what both found.
 //!
-//! What the check needs is made by a thread of its own, so the game draws its
+//! For a headset and for several screens a frame has a view for each, one
+//! beside the other in one depth. Each has a check of its own.
+//!
+//! What a check needs is made by a thread of its own, so the game draws its
 //! first frames as before.
 
 mod card;
 mod flow;
 mod frame;
 mod needs;
+mod pieces;
 mod plan;
 mod read;
 mod recorder;
@@ -25,7 +29,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
 
 pub use card::{CardError, Shaders};
-pub use plan::{Rest, Room, Totals};
+pub use plan::{Rest, Room, Totals, View};
 
 #[cfg(feature = "software-gpu")]
 pub(crate) use card::{Card, Values};
@@ -37,13 +41,13 @@ pub(crate) use plan::Place;
 use crate::frame_end;
 use crate::gpu_timer::com;
 use crate::pass_draws::{self, Call, Draw, StandIn, Stretch};
+use crate::patch::{Cave, Image, PatchError, code, overwrite};
+use acevo_sys::game::{self, PassPieces};
 use card::Lists;
-use flow::{Flow, Part, Places};
+use flow::{Flow, Part, Places, Target};
 use frame::Frame;
-
-/// How many frames the check stays out of once the card said it cannot tell
-/// what shows, before it tries again.
-const REST_FRAMES: u32 = 300;
+use pieces::{Exits, JUMP, STUB_LEN, stub};
+use plan::VIEWS;
 
 /// Why the game draws every triangle again.
 #[derive(Debug, thiserror::Error)]
@@ -64,13 +68,16 @@ pub enum Stopped {
 /// hears of it answers at once.
 #[derive(Debug)]
 pub enum News {
-    /// It is in place and holds this many bytes on the card, without what the
-    /// picture takes.
+    /// It is in place for one more view and holds this many bytes on the card
+    /// for it, without what the picture takes.
     Ready(u64),
-    /// What it did in a frame, some frames later.
+    /// It has a part in this view of a frame.
+    Draws(View),
+    /// What it did in a view of a frame, some frames later.
     Did(Totals),
-    /// It stays out of a frame.
+    /// It stays out of a view of a frame.
     Rests(Rest),
+    /// The game draws all of a view from here on.
     Stopped(Stopped),
 }
 
@@ -82,13 +89,17 @@ pub type Listener = fn(News);
 pub enum InstallError {
     #[error(transparent)]
     Draws(#[from] pass_draws::InstallError),
+    #[error("the mod does not know where this build of the game cuts its passes")]
+    NotOnThisBuild,
+    #[error(transparent)]
+    Pieces(#[from] PatchError),
     #[error(transparent)]
     FrameEnd(#[from] frame_end::InstallError),
     #[error("the check is already installed")]
     AlreadyInstalled,
 }
 
-/// How far the check's own part of the card is.
+/// How far one view's own part of the card is.
 enum Making {
     NotAsked,
     Asked(JoinHandle<Result<Card, CardError>>),
@@ -98,7 +109,7 @@ enum Making {
     Stopped(Option<Card>),
 }
 
-/// What is kept for one frame.
+/// What is kept for one view of a frame.
 struct Kept {
     frame: Arc<Frame>,
     values: Values,
@@ -106,11 +117,10 @@ struct Kept {
 
 struct State {
     flow: Flow<Kept>,
-    making: Making,
+    /// By the number of the view.
+    making: [Making; VIEWS],
     /// The frames whose checks go to the card right now.
     going: Vec<Arc<Frame>>,
-    /// How many frames the check stays out of from here on.
-    rests: u32,
     /// The values of the last main pass it could have no part in.
     rested: u64,
 }
@@ -155,15 +165,21 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
         listener,
         state: Mutex::new(State {
             flow: Flow::new(),
-            making: Making::NotAsked,
+            making: [const { Making::NotAsked }; VIEWS],
             going: Vec::new(),
-            rests: 0,
             rested: 0,
         }),
     };
     if CHECK.set(check).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
+    let image = Image::main().ok_or(InstallError::NotOnThisBuild)?;
+    let draws = image
+        .stamp()
+        .and_then(game::build)
+        .and_then(|build| build.pass_draws.as_ref())
+        .ok_or(InstallError::NotOnThisBuild)?;
+    cut_small_passes(image, &draws.pieces)?;
     frame_end::listen(|_| {
         if let Some(check) = CHECK.get() {
             check.frame_ends();
@@ -177,6 +193,28 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
         submitted,
     })?;
     Ok(())
+}
+
+/// Checks every byte, then has the game ask the mod how a pass is cut.
+fn cut_small_passes(image: Image, pieces: &PassPieces) -> Result<(), PatchError> {
+    image.check(&[(pieces.run, pieces.bytes)])?;
+    let range = pieces.asks_at..pieces.asks_at + pieces.asks_len;
+    let asks = pieces.bytes.get(range).ok_or(PatchError::OutOfReach)?;
+    let address = |rva: usize| image.address(rva).ok_or(PatchError::OutOfReach);
+    let site = address(pieces.run + pieces.asks_at)?;
+    let exits = Exits {
+        uncut: address(pieces.uncut)?,
+        counted: site + pieces.asks_len,
+        taken: address(pieces.run + pieces.taken_at)?,
+    };
+    let cave = Cave::reserve(image, STUB_LEN)?;
+    let code = stub(cave.address(), &exits).ok_or(PatchError::OutOfReach)?;
+    cave.fill(&code)?;
+    // a jump differs from a call in its first byte alone
+    let [_, d0, d1, d2, d3] = code::call(site, cave.address()).ok_or(PatchError::OutOfReach)?;
+    let mut with = vec![JUMP, d0, d1, d2, d3];
+    with.resize(asks.len(), code::NOP);
+    overwrite(image, pieces.run + pieces.asks_at, asks, &with)
 }
 
 fn enter(stretch: &Stretch) -> Option<usize> {
@@ -247,47 +285,43 @@ impl Check {
         if part.is_depth() && !stretch.opens {
             return None;
         }
-        let picture = read::picture(stretch)?;
         let depth = read::depth(stretch)?;
         let values = read::values(stretch)?;
-        if let Some(rest) = read::rests_for(&com::description(depth), picture) {
-            // once a frame is enough, and each has a main pass
-            if part == Part::Main {
-                self.rests(values.pass, rest);
+        let kind = com::description(depth);
+        let view = match View::of(&kind, stretch.pass.picture, stretch.view, stretch.both_eyes) {
+            Ok(view) => view,
+            Err(rest) => {
+                // once a view is enough, and each has a main pass
+                if part == Part::Main {
+                    self.rests(values.pass, rest);
+                }
+                return None;
             }
-            return None;
-        }
+        };
         let mut news = Vec::new();
         let frame = {
             // a panic while it was held leaves the drawing to the game
             let mut state = self.state.lock().ok()?;
-            let State {
-                flow,
-                making,
-                rests,
-                ..
-            } = &mut *state;
-            let taken = flow.is_taken() || RESTING.load(Ordering::Relaxed);
-            let pass = (values.pass, depth.addr());
-            let kept = flow.stretch(part, pass, stretch.list, || {
+            let State { flow, making, .. } = &mut *state;
+            let making = making.get_mut(view.number)?;
+            let taken = flow.is_taken(view.number) || RESTING.load(Ordering::Relaxed);
+            let target = Target {
+                view: view.number,
+                texture: depth.addr(),
+            };
+            let kept = flow.stretch(part, (values.pass, target), stretch.list, || {
                 let list = ptr::with_exposed_provenance_mut(stretch.list);
                 let card = self.card(making, list, &mut news)?;
                 if taken {
                     return None;
                 }
-                if let Some(left) = rests.checked_sub(1) {
-                    *rests = left;
-                    return None;
-                }
-                let (frame, totals) = card.open(picture, depth)?;
+                let (frame, totals) = card.open(view, depth)?;
                 if totals.is_some_and(|totals| totals.undone) {
                     stop(making, Stopped::Undone, &mut news);
                     return None;
                 }
-                if totals.is_some_and(|totals| totals.rest.is_some()) {
-                    *rests = REST_FRAMES;
-                }
                 news.extend(totals.map(News::Did));
+                news.push(News::Draws(view));
                 Some(Kept { frame, values })
             });
             kept.map(|kept| Arc::clone(&kept.frame))
@@ -367,9 +401,12 @@ impl Check {
                 ..
             } = &mut *state;
             for one in flow.submit(lists) {
+                let Some(making) = making.get_mut(one.frame.frame.view.number) else {
+                    continue;
+                };
                 // lists recorded before the check stopped still need it
                 let (Making::Made(card) | Making::Stopped(Some(card))) = making else {
-                    break;
+                    continue;
                 };
                 let recorded = match one.places {
                     Some(places) => card
@@ -397,6 +434,9 @@ impl Check {
         if let Ok(mut state) = self.state.lock() {
             let State { making, going, .. } = &mut *state;
             for frame in going.drain(..) {
+                let Some(making) = making.get_mut(frame.view.number) else {
+                    continue;
+                };
                 if let Making::Made(card) | Making::Stopped(Some(card)) = &mut *making
                     && let Err(error) = card.sent(&frame, queue)
                 {

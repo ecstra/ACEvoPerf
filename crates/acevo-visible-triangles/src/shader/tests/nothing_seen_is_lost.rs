@@ -3,7 +3,9 @@
 //! among those the check keeps, wherever the wind has moved it and whatever
 //! the frame before looked like.
 
-use super::scene::{Depth, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel};
+use super::scene::{
+    Depth, Lies, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel,
+};
 use acevo_hook::visible_triangles::Room;
 
 /// Numbers that look random and are the same in every run.
@@ -42,8 +44,23 @@ fn add(a: Point, b: Point) -> Point {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-/// Whether a pixel of the triangle lies in front of what the depth has.
-fn is_seen(corners: Triangle, depth: &Depth) -> bool {
+/// Where the samples of a pixel lie, from its corner on, as Direct3D has them.
+fn samples_of(world: &World) -> &'static [[f64; 2]] {
+    match world.samples {
+        1 => &[[0.5, 0.5]],
+        4 => &[
+            [0.375, 0.125],
+            [0.875, 0.375],
+            [0.125, 0.625],
+            [0.625, 0.875],
+        ],
+        other => panic!("nobody wrote down where {other} samples lie"),
+    }
+}
+
+/// Whether a sample of the triangle lies in front of what the depth of an eye
+/// has.
+fn is_seen(corners: Triangle, world: &World) -> bool {
     if corners.iter().all(|corner| corner[2] > 0.0) {
         return false;
     }
@@ -51,7 +68,20 @@ fn is_seen(corners: Triangle, depth: &Depth) -> bool {
         // it reaches past the camera, and the check draws such a one always
         return true;
     }
-    let [a, b, c] = corners.map(|corner| pixel(corner).map(f64::from));
+    (0..world.eyes().len()).any(|eye| {
+        let mut samples = samples_of(world).iter().enumerate();
+        samples.any(|sample| is_seen_at(sample, eye, corners, world))
+    })
+}
+
+/// The same for one sample of all pixels of an eye.
+fn is_seen_at(
+    (sample, lies): (usize, &[f64; 2]),
+    eye: usize,
+    corners: Triangle,
+    world: &World,
+) -> bool {
+    let [a, b, c] = corners.map(|corner| pixel(eye, corner).map(f64::from));
     let side = |from: [f64; 2], to: [f64; 2], at: [f64; 2]| {
         (to[0] - from[0]) * (at[1] - from[1]) - (to[1] - from[1]) * (at[0] - from[0])
     };
@@ -60,25 +90,26 @@ fn is_seen(corners: Triangle, depth: &Depth) -> bool {
         return false;
     }
     let near = corners.map(|corner| 1.0 / f64::from(-corner[2]));
-    // the middles of the pixels between its ends
-    let middles = |axis: usize| {
+    // the samples of the pixels between its ends
+    let between = |axis: usize| {
         let own = [a[axis], b[axis], c[axis]];
         let low = own.into_iter().fold(f64::MAX, f64::min);
         let high = own.into_iter().fold(f64::MIN, f64::max);
         (0..PICTURE[axis])
-            .map(|pixel| f64::from(pixel) + 0.5)
+            .map(move |pixel| f64::from(pixel) + lies[axis])
             .enumerate()
-            .filter(move |&(_, middle)| low <= middle && middle <= high)
+            .filter(move |&(_, own)| low <= own && own <= high)
     };
-    middles(1).any(|(row, y)| {
-        middles(0).any(|(column, x)| {
+    between(1).any(|(row, y)| {
+        between(0).any(|(column, x)| {
             let at = [x, y];
             let part = [side(b, c, at), side(c, a, at), side(a, b, at)].map(|part| part / all);
             if part.iter().any(|&part| part < 0.0) {
                 return false;
             }
             let near: f64 = part.iter().zip(near).map(|(part, near)| part * near).sum();
-            0.1 * near - 1e-5 >= f64::from(depth.at(column, row))
+            let depth = world.depth_of(eye, [column, row, sample]);
+            0.1 * near - 1e-5 >= f64::from(depth)
         })
     })
 }
@@ -119,8 +150,9 @@ fn world(dice: &mut Dice) -> World {
     }
 }
 
-#[test]
-fn every_triangle_in_view_is_drawn() {
+/// Runs so many worlds, each changed first, and fails where one loses a
+/// triangle that is in view.
+fn loses_nothing(rounds: usize, change: impl Fn(usize, &mut Dice, &mut World)) {
     let mut dice = Dice(20_251_225);
     let mut checker = checker(Room {
         draws: 1,
@@ -130,8 +162,9 @@ fn every_triangle_in_view_is_drawn() {
     });
     let (mut seen, mut left_out) = (0, 0);
     let (mut guessed, mut added) = (0, 0);
-    for round in 0..20 {
+    for round in 0..rounds {
         let mut world = world(&mut dice);
+        change(round, &mut dice, &mut world);
         // the frame before had other walls, none, or one that hides all, and another camera
         let before = match round % 4 {
             0 => Depth::sky(),
@@ -160,7 +193,7 @@ fn every_triangle_in_view_is_drawn() {
             // the length of a sway this far each way stays below the room
             let far = if still { 0.0 } else { sway / 1.8 };
             let moved = own.map(|corner| add(add(corner, at), dice.offset(far)));
-            if is_seen(moved, &world.depth) {
+            if is_seen(moved, &world) {
                 seen += 1;
                 assert!(
                     drawn.kept.contains(&(0, number)),
@@ -170,8 +203,43 @@ fn every_triangle_in_view_is_drawn() {
         }
     }
     // a check that keeps everything or sees nothing would prove nothing
-    assert!(seen > 3_000, "{seen} in view");
-    assert!(left_out > 5_000, "{left_out} left out");
-    assert!(guessed > 2_000, "{guessed} by the guess");
-    assert!(added > 2_000, "{added} by the second look");
+    assert!(seen > 150 * rounds, "{seen} in view");
+    assert!(left_out > 250 * rounds, "{left_out} left out");
+    assert!(guessed > 100 * rounds, "{guessed} by the guess");
+    assert!(added > 100 * rounds, "{added} by the second look");
+}
+
+/// A part of a larger depth, with something near all around it or nothing.
+fn a_part(dice: &mut Dice) -> Lies {
+    let at = [dice.below(700), dice.below(200)];
+    Lies {
+        at: at.map(|side| u32::try_from(side).unwrap()),
+        depth: [1_400, 400],
+        around: dice.roll().round(),
+    }
+}
+
+#[test]
+fn every_triangle_in_view_is_drawn() {
+    loses_nothing(20, |_, _, _| {});
+}
+
+#[test]
+fn nor_is_one_lost_with_several_samples_a_pixel() {
+    loses_nothing(8, |round, dice, world| {
+        world.samples = 4;
+        world.holes = (0..40)
+            .map(|_| [dice.below(320), dice.below(180), dice.below(4)])
+            .collect();
+        world.lies = (round % 2 == 1).then(|| a_part(dice));
+    });
+}
+
+#[test]
+fn nor_in_a_part_of_the_depth_or_for_both_eyes_at_once() {
+    loses_nothing(12, |round, dice, world| {
+        world.lies = (round % 4 != 3).then(|| a_part(dice));
+        world.right = (round % 3 != 0).then(|| walls(dice));
+        world.samples = if round % 2 == 0 { 1 } else { 4 };
+    });
 }

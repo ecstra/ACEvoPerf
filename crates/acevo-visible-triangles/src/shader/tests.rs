@@ -3,9 +3,10 @@
 
 mod nothing_seen_is_lost;
 mod scene;
+mod views;
 
 use acevo_hook::software_gpu::triangles::Checker;
-use acevo_hook::visible_triangles::{Rest, Room, Shaders, Totals};
+use acevo_hook::visible_triangles::{Room, Shaders, Totals};
 
 use super::CHECK;
 use scene::{Depth, Drawn, HERE, PLENTY, Point, Shape, Thing, Triangle, WIND_ENDS, World, checker};
@@ -546,47 +547,6 @@ fn the_totals_tell_the_guess_from_the_second_look() {
 }
 
 #[test]
-fn the_check_rests_where_it_cannot_tell_what_shows() {
-    let plain = World::new(
-        Depth::everywhere(5.0),
-        vec![Shape::of(&[plate([0.0, 0.0, -10.0])])],
-    );
-    let cases = [
-        (
-            Some(Rest::Samples),
-            World {
-                samples: 4.0,
-                ..plain.clone()
-            },
-        ),
-        (
-            Some(Rest::TwoEyes),
-            World {
-                two_eyes: 1,
-                ..plain.clone()
-            },
-        ),
-        (
-            Some(Rest::OtherPicture),
-            World {
-                size_named: [320, 181],
-                ..plain.clone()
-            },
-        ),
-    ];
-    for (rest, world) in cases {
-        let mut checker = checker(PLENTY);
-        let (drawn, _) = world.run(&mut checker);
-        assert!(drawn[0].is_whole() && drawn[0].kept.is_empty(), "{rest:?}");
-        let own = totals(&world, &mut checker);
-        assert_eq!((own.rest, own.sent_back, own.undone), (rest, 1, false));
-        // and it goes on once it can
-        plain.run(&mut checker);
-        assert!(plain.run(&mut checker).0[0].is_only(&[]), "{rest:?}");
-    }
-}
-
-#[test]
 fn a_driver_that_leaves_the_work_out_leaves_all_of_it_to_the_game() {
     // a shader that looks at no triangle stands in for the one never run
     let nothing = CHECK.settle;
@@ -656,17 +616,23 @@ fn digest((name, bytes): (&str, &[u8])) -> u64 {
 /// compile, the lines this prints go into `check.digests`.
 #[test]
 fn the_compiled_shaders_belong_to_their_source() {
-    // git may have written the source with Windows line ends
-    let plain_ends = include_str!("../check.hlsl").replace("\r\n", "\n");
+    // git may have written the sources with Windows line ends
+    let plain_ends = |source: &str| source.replace("\r\n", "\n");
+    let check = plain_ends(include_str!("../check.hlsl"));
+    let gather = plain_ends(include_str!("../gather.hlsl"));
     let files = [
-        ("check.hlsl", plain_ends.as_bytes()),
+        ("check.hlsl", check.as_bytes()),
+        ("gather.hlsl", gather.as_bytes()),
+        ("gather.dxil", CHECK.gather),
+        ("gather_samples.dxil", CHECK.gather_samples),
         ("start.dxil", CHECK.start),
         ("prepare.dxil", CHECK.prepare),
         ("guess.dxil", CHECK.guess),
         ("levels.dxil", CHECK.levels),
         ("look.dxil", CHECK.look),
+        ("look_ways.dxil", CHECK.look_ways),
         ("settle.dxil", CHECK.settle),
         ("carry.dxil", CHECK.carry),
     ];
-    assert_eq!(files.map(digest), [0; 8]);
+    assert_eq!(files.map(digest), [0; 12]);
 }

@@ -1,0 +1,38 @@
+---
+name: how-the-game-draws-several-views-and-smooths-edges
+kind: doc
+description: the views of a headset and of several screens in one depth, both eyes at once, the samples of MSAA and where a pass of few draws goes, as read from 0.10.2
+updated: 2026-12-26
+links: [build-specs/BUILD-052-hidden-triangles-are-left-out-with-msaa-in-vr-and-on-several-screens.md, docs/systems/shaders-and-pipelines.md]
+author: ecstra
+editor: ecstra
+---
+
+Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames. None of the ways with more than one view was seen running yet.
+
+## The views
+
+- The renderer holds how many views a frame has at `+0x1D6104`, 0 for one, 1 for a headset, 2 for three screens and 3 for the four views of some headsets. The views are one more than that number, `0x20051D0`.
+- The launch options `-stereo`, `-triple` and `-quad` ask for them on a normal screen, and `-ipd_mm` sets how far apart the eyes are. The window takes them over at `0x1F152C7`. They are still in the shipped game.
+- All views lie side by side in one depth texture, at the renderer's `+0x8798`. The places are set by `0x20017F0` for a headset and by `0x2003570` for screens.
+- The passes are set up in `0x1FBCD40`. Each view has its depth of still things, kind 0, its depth of moving ones, kind 1, and its pass for flags, kind 0x10, one view after the other. After all of them each view has its main pass, kind 10, and what follows that.
+- A pass has its viewport at `+0xA54`, its part of the picture at `+0xA6C`, left, top, right and bottom, the mode at `+0xAC8` and the number of its view at `+0xACC`.
+- With more than one view the game hides nothing by the depth of the frame before, `0x1FA4CB1`. So it draws more in VR than on one screen, for each eye.
+
+## Both eyes in one pass
+
+- The setting `single_pass_stereo`, off by default, stands at the renderer's `+0x1D60A2`. The game takes it for a headset, and for four views in pairs, where the card lets a vertex shader pick the viewport, `0x1FFB790`.
+- Such a pass has a byte at `+0xB25`, set at `0x2003213`, and its part of the picture is that of both eyes. The recording halves it into two viewports at `0x1FEED39`.
+- Each thing is drawn twice. The card's own count of things is taken times two, by `stereoInstanceMultiplier` at 160 of an entry of `InstanceVisibilityFinalizeDrawCommands`. The list of things steps on with every second one, `0x1FABF05`. The lowest bit of the instance's number picks the eye, 0 for the left.
+- The left eye has `view` at 80 and `projection` at 208 of `renderPassData`, the right one `viewRight` at 1,696 and `projectionRight` at 1,760.
+- Some materials have no shader for both eyes. The key of a pipeline has bit 40 where it draws each eye, set at `0x2131673`, and only those have the count times two. The recording finds a pipeline by its key in a table at `0x1FC9280`, where the key lies 8 bytes before the pipeline.
+
+## Several samples
+
+- With MSAA the texture `msaaDepth` has 2, 4 or 8 samples a pixel. All depth passes and the main pass draw into it. It is there without MSAA too, with one sample.
+- Direct3D copies a depth only as a whole, and never one with several samples. A shader can read both.
+
+## A pass of few draws
+
+- `0x1FEC930` records a pass. First the card works out what it draws and how many of each, in the list the pass is given. One of 512 draws or more is then cut into two to four pieces, each with a list of its own. One of fewer goes into the same list right behind that work, which `0x1FEE0A5` decides.
+- So nothing of the mod's can go between that work and the draws of a small pass. On low settings the depth passes are small ones.

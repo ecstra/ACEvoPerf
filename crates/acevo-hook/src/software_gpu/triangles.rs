@@ -8,29 +8,24 @@ use std::rc::Rc;
 
 use acevo_sys::d3d12::{
     D3D12_BUFFER_SRV_FLAG_RAW, D3D12_COMMAND_LIST_TYPE_DIRECT,
-    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-    D3D12_HEAP_TYPE_DEFAULT, D3D12_MESSAGE_SEVERITY_ERROR, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_HEAP_TYPE_DEFAULT,
+    D3D12_MESSAGE_SEVERITY_ERROR, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
     D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_STATE_COPY_DEST,
     D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_SRV_DIMENSION_BUFFER,
     D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12BufferViewDesc,
     D3d12CopyPlace, D3d12HeapProperties, D3d12Message, D3d12PlacedFootprint, D3d12ResourceDesc,
     D3d12TextureCopyLocation, D3d12TransitionBarrier, DXGI_FORMAT_R32_FLOAT,
-    DXGI_FORMAT_R32_TYPELESS, GetDebugInterface, ID3d12DebugVtbl, ID3d12DeviceVtbl,
+    DXGI_FORMAT_R32_TYPELESS, DxgiSampleDesc, GetDebugInterface, ID3d12DebugVtbl, ID3d12DeviceVtbl,
     ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl, IID_ID3D12_DEBUG, IID_ID3D12_INFO_QUEUE,
     IID_ID3D12_RESOURCE,
 };
 
-use super::{
-    Buffer, DescriptorHeap, ONE_SAMPLE, RawEntry, SoftwareGpuError, buffer, d3d12_entry,
-    descriptor_heap, device, execute, made, resource,
-};
-use crate::gpu_timer::com::{self, Owned, vtbl};
+use super::samples::Filling;
+use super::{Buffer, RawEntry, SoftwareGpuError, buffer, d3d12_entry, device, execute, made};
+use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
 use crate::pass_draws::{Draw, Indices, Pass, Vertices};
-use crate::visible_triangles::{Card, Place, Room, Shaders, Totals, Values};
-
-/// The number of the depth's entry in the table of textures.
-pub const DEPTH_TEXTURE: u32 = 1;
+use crate::visible_triangles::{Card, Place, Room, Shaders, Totals, Values, View};
 
 /// The bytes of one of the game's commands.
 const COMMAND: usize = 32;
@@ -40,12 +35,15 @@ const COMMAND: usize = 32;
 pub struct Scene<'a> {
     pub frame: &'a [u8],
     pub pass: &'a [u8],
-    /// The picture the passes draw into.
-    pub picture: [u32; 2],
-    /// The size of the depth the frame's values name.
-    pub size_named: [u32; 2],
-    /// What the depth passes have drawn once the second look is taken, as
-    /// large as the picture.
+    /// The size of the depth the passes draw into, and the samples a pixel.
+    pub depth: [u32; 2],
+    pub samples: u32,
+    /// The part of it that is the view's, left, top, right and bottom, and
+    /// whether that is one half for each eye.
+    pub part: [i32; 4],
+    pub both_eyes: bool,
+    /// What the depth passes have drawn once the second look is taken, all of
+    /// the depth row by row, the samples of a pixel one after the other.
     pub so_far: &'a [f32],
     pub things: &'a [u8],
     /// The list all draws take their things from.
@@ -162,11 +160,11 @@ impl Checker {
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
         let (frame_values, pass_values) = (buffer(scene.frame)?, buffer(scene.pass)?);
         let (things, list) = (buffer(scene.things)?, buffer(scene.list)?);
-        // only its size is asked for, so nothing is written into it
-        let named = described(scene.size_named, DXGI_FORMAT_R32_FLOAT, 0);
-        let named = resource(&self.device, &named)?;
-        let so_far = self.depth(scene.picture, scene.so_far)?;
-        let heap = self.heap(&things, &named)?;
+        let so_far = self.depth(scene)?;
+        let view = com::description(so_far.as_ptr());
+        let view = View::of(&view, scene.part, 0, scene.both_eyes)
+            .map_err(|rest| SoftwareGpuError::Wrong(format!("the check rests, {rest:?}")))?;
+        let heap = self.heap(&things)?;
         let commands: Vec<u8> = scene
             .models
             .iter()
@@ -178,7 +176,7 @@ impl Checker {
         let commands = buffer(&commands)?;
         let (frame, totals) = self
             .card
-            .open(scene.picture, so_far.as_ptr())
+            .open(view, so_far.as_ptr())
             .ok_or(failed("opening a frame"))?;
 
         let mut models: Vec<Held> = Vec::new();
@@ -204,7 +202,6 @@ impl Checker {
             frame: frame_values.address,
             pass: pass_values.address,
             things: heap.gpu_start,
-            textures: heap.gpu_start,
             heap: heap.object.as_ptr(),
         };
         let recorded = self.card.record(&frame, &values);
@@ -246,17 +243,34 @@ impl Checker {
 
     /// A depth a pass draws into, filled and in the state such a pass leaves
     /// it in.
-    fn depth(&self, size: [u32; 2], texels: &[f32]) -> Result<Owned, SoftwareGpuError> {
+    fn depth(&self, scene: &Scene) -> Result<Owned, SoftwareGpuError> {
+        let (size, samples, texels) = (scene.depth, scene.samples, scene.so_far);
         let [width, height] = size;
         let heap = D3d12HeapProperties {
             kind: D3D12_HEAP_TYPE_DEFAULT,
             ..D3d12HeapProperties::default()
         };
-        let desc = described(
-            size,
-            DXGI_FORMAT_R32_TYPELESS,
-            D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
-        );
+        let desc = D3d12ResourceDesc {
+            dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            width: u64::from(width),
+            height,
+            depth_or_array_size: 1,
+            mip_levels: 1,
+            format: DXGI_FORMAT_R32_TYPELESS,
+            sample_desc: DxgiSampleDesc {
+                count: samples,
+                quality: 0,
+            },
+            layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
+            flags: D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
+            ..D3d12ResourceDesc::default()
+        };
+        // one with several samples can only be drawn into
+        let state = if samples > 1 {
+            D3D12_RESOURCE_STATE_DEPTH_WRITE
+        } else {
+            D3D12_RESOURCE_STATE_COPY_DEST
+        };
         let mut out = ptr::null_mut();
         // SAFETY: the device is a live ID3D12Device.
         let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
@@ -267,13 +281,18 @@ impl Checker {
                 &raw const heap,
                 0,
                 &raw const desc,
-                D3D12_RESOURCE_STATE_COPY_DEST,
+                state,
                 ptr::null(),
                 &IID_ID3D12_RESOURCE,
                 &raw mut out,
             )
         };
         let object = made("CreateCommittedResource", result, out)?;
+        if samples > 1 {
+            let filling = Filling::new(&self.device, &object, (size, samples), texels)?;
+            self.run_once(|list, table| filling.record(list, table))?;
+            return Ok(object);
+        }
         let pitch = (width * 4).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
         let mut rows = Vec::new();
         for row in texels.chunks(width as usize) {
@@ -351,9 +370,10 @@ impl Checker {
         execute(&self.device, &self.queue, &[list.as_ptr()])
     }
 
-    /// A heap with the things' places first and the depth behind them.
-    fn heap(&self, things: &Buffer, depth: &Owned) -> Result<DescriptorHeap, SoftwareGpuError> {
-        let heap = descriptor_heap(&self.device, 2)?;
+    /// A heap with the things' places.
+    fn heap(&self, things: &Buffer) -> Result<Heap, SoftwareGpuError> {
+        let heap = com::create_shader_heap(self.device.as_ptr(), 1)
+            .ok_or(SoftwareGpuError::Failed("CreateDescriptorHeap"))?;
         // SAFETY: the device is a live ID3D12Device.
         let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
         let raw = D3d12BufferViewDesc {
@@ -365,29 +385,13 @@ impl Checker {
             stride: 0,
             flags: D3D12_BUFFER_SRV_FLAG_RAW,
         };
-        // SAFETY: the buffer is live and holds this many words, and the place is the heap's first.
+        // SAFETY: the buffer is live and holds this many words, and the place is the heap's own.
         unsafe {
             (table.create_shader_resource_view)(
                 self.device.as_ptr(),
                 things.object.as_ptr(),
                 (&raw const raw).cast(),
                 heap.cpu_start,
-            );
-        }
-        // SAFETY: the call only answers the step between two places of a heap.
-        let step = unsafe {
-            (table.get_descriptor_size)(
-                self.device.as_ptr(),
-                D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-            )
-        };
-        // SAFETY: the texture is live, and the place is the second of the heap's two.
-        unsafe {
-            (table.create_shader_resource_view)(
-                self.device.as_ptr(),
-                depth.as_ptr(),
-                ptr::null(),
-                heap.cpu_start + step as usize,
             );
         }
         Ok(heap)
@@ -520,22 +524,6 @@ impl ReadLists {
                 Some((*command, corners))
             })
             .collect()
-    }
-}
-
-/// A texture of one level, of this size and format.
-fn described([width, height]: [u32; 2], format: u32, flags: u32) -> D3d12ResourceDesc {
-    D3d12ResourceDesc {
-        dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-        width: u64::from(width),
-        height,
-        depth_or_array_size: 1,
-        mip_levels: 1,
-        format,
-        sample_desc: ONE_SAMPLE,
-        layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
-        flags,
-        ..D3d12ResourceDesc::default()
     }
 }
 

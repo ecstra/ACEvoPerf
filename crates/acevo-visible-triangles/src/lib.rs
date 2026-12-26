@@ -36,20 +36,23 @@ pub fn install() {
 fn hear(news: News) {
     match news {
         News::Ready(bytes) => LOG.info(&format!(
-            "the check of single triangles is ready and holds {} MB on the card",
+            "the check of single triangles is ready for a view and holds {} MB on the card for it",
             bytes >> 20
         )),
-        News::Did(totals) => say(TALLY.add(&totals)),
-        News::Rests(rest) => say(TALLY.rests(rest)),
+        News::Draws(view) => {
+            if let Some(line) = TALLY.draws(&view) {
+                LOG.info(&line);
+            }
+        }
+        News::Did(totals) => TALLY.add(&totals),
+        News::Rests(rest) => {
+            if let Some(line) = TALLY.rests(rest) {
+                LOG.info(line);
+            }
+        }
         News::Stopped(why) => LOG.warning(&format!(
-            "{why}, so the game draws hidden triangles too from here on"
+            "{why}, so the game draws the hidden triangles of a view too from here on"
         )),
-    }
-}
-
-fn say(line: Option<&str>) {
-    if let Some(line) = line {
-        LOG.info(line);
     }
 }
 

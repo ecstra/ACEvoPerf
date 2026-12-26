@@ -59,8 +59,9 @@ type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const V
 /// behind it, all of them whole numbers or pointers.
 type State = unsafe extern "system-unwind" fn(list: usize, a: usize, b: usize, c: usize) -> usize;
 
-/// How many kinds of it there are.
+/// How many kinds of it there are, and which of them sets the pipeline.
 const STATES: usize = 12;
+const PIPELINE: usize = 7;
 
 /// What it answers is not known to be nothing, so the mod hands it back.
 type Submit = unsafe extern "system-unwind" fn(queue: usize, lists: *const Lists) -> usize;
@@ -183,6 +184,10 @@ pub(crate) struct Stretch {
     /// Whether the list is opened and closed for this stretch, so nothing
     /// else is recorded into it.
     pub(crate) opens: bool,
+    /// The number of the view it draws, an eye's or a screen's, and whether
+    /// it draws the next one too, each in a half of its part of the picture.
+    pub(crate) view: u32,
+    pub(crate) both_eyes: bool,
 }
 
 /// One of the draws as it is about to reach Direct3D, each a live object of
@@ -192,6 +197,8 @@ pub(crate) struct Call {
     pub(crate) list: *mut c_void,
     pub(crate) signature: *mut c_void,
     pub(crate) commands: *mut c_void,
+    /// Whether it draws each thing twice, once for each eye.
+    pub(crate) each_eye: bool,
 }
 
 /// Who stands in for the game at some draws, on the game's own threads.
@@ -238,6 +245,10 @@ thread_local! {
     /// The game's holder of the list this thread records into, and the one
     /// that is told the same.
     static ECHO: Cell<Option<[usize; 2]>> = const { Cell::new(None) };
+    /// Whether the pass draws both eyes at once, and whether the pipeline
+    /// that is set does so. The game has no such one for some materials.
+    static BOTH_EYES: Cell<bool> = const { Cell::new(false) };
+    static EACH_EYE: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The holder that is told what the game tells this one, if there is one.
@@ -365,7 +376,6 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.picture, &draws.picture_bytes),
         (draws.submitted, &draws.submitted_bytes),
         (draws.queue, &draws.queue_bytes),
-        (draws.textures, &draws.textures_bytes),
         (draws.table, &draws.table_bytes),
         (draws.things, &draws.things_bytes),
         (draws.things_table, &draws.things_table_bytes),
@@ -374,6 +384,12 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.depth, &draws.depth_bytes),
         (draws.view, &draws.view_bytes),
         (draws.texture, &draws.texture_bytes),
+        (draws.start, &draws.start_bytes),
+        (draws.number, &draws.number_bytes),
+        (draws.both_eyes, &draws.both_eyes_bytes),
+        (draws.key, &draws.key_bytes),
+        (draws.keyed, &draws.keyed_bytes),
+        (draws.each_eye, &draws.each_eye_bytes),
     ])
 }
 
@@ -406,10 +422,14 @@ unsafe extern "system-unwind" fn on_record(
     let Some(installed) = INSTALLED.get() else {
         return;
     };
-    let before = (PASS.get(), ECHO.get());
+    let before = (PASS.get(), ECHO.get(), BOTH_EYES.get());
     // SAFETY: the pass is the game's, which its own function is about to read at the same places.
     let own = unsafe { read_pass(pass) };
+    // SAFETY: as above.
+    let (number, both_eyes) = unsafe { read_view(pass) };
     PASS.set(Some(own));
+    BOTH_EYES.set(both_eyes);
+    EACH_EYE.set(false);
     let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
@@ -425,6 +445,8 @@ unsafe extern "system-unwind" fn on_record(
             values: a9,
             // the game looks at the lowest byte alone
             opens: a11 & 0xFF != 0,
+            view: number,
+            both_eyes,
         };
         let echo = guard(None, || (stand_in.enter)(&stretch));
         ECHO.set(echo.map(|own| [list, own]));
@@ -435,8 +457,9 @@ unsafe extern "system-unwind" fn on_record(
             renderer, pass, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
         );
     };
-    let (pass, echo) = before;
+    let (pass, echo, both_eyes) = before;
     ECHO.set(echo);
+    BOTH_EYES.set(both_eyes);
     if let Some(stand_in) = stand_in {
         guard((), || (stand_in.leave)());
     }
@@ -475,6 +498,12 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
     else {
         return 0;
     };
+    if KIND == PIPELINE && BOTH_EYES.get() {
+        let key = a.wrapping_sub(layout::PIPELINE_KEY_BEFORE);
+        // SAFETY: the recording found the pipeline in the table it lies in behind its key.
+        let key = unsafe { held(key, 0) } as u64;
+        EACH_EYE.set(key & layout::KEY_EACH_EYE != 0);
+    }
     // SAFETY: the game's own function with the arguments the game passed.
     let answer = unsafe { state(list, a, b, c) };
     if let Some(own) = echo_of(list) {
@@ -505,6 +534,19 @@ unsafe fn read_pass(pass: *const u32) -> Pass {
     // SAFETY: as above, for the part of the picture.
     let picture = unsafe { picture.cast::<[i32; 4]>().read() };
     Pass { kind, picture }
+}
+
+/// The number of the view the pass draws, and whether it draws both eyes.
+///
+/// # Safety
+///
+/// `pass` is a pass of the game's.
+unsafe fn read_view(pass: *const u32) -> (u32, bool) {
+    // SAFETY: the number lies in the pass, as the caller's contract says.
+    let view = unsafe { pass.wrapping_byte_add(layout::PASS_VIEW).read() };
+    let both_eyes = pass.cast::<u8>().wrapping_add(layout::PASS_BOTH_EYES);
+    // SAFETY: as above, for the byte.
+    (view, unsafe { both_eyes.read() } != 0)
 }
 
 unsafe extern "system-unwind" fn on_indices(list: usize, view: *const Indices) {
@@ -591,6 +633,7 @@ unsafe extern "system-unwind" fn on_draw(
                 signature: object(unsafe { held(signature, 0) }),
                 // SAFETY: as above, for the buffer of commands.
                 commands: object(unsafe { held(commands, layout::BUFFER_DIRECT) }),
+                each_eye: EACH_EYE.get(),
             };
             if guard(false, || (stand_in.draw)(&draw, &call)) {
                 return;
@@ -696,8 +739,9 @@ mod tests {
         GameSubmits(usize, Vec<usize>),
         Enter(Stretch),
         Leave,
-        /// The list, the signature and the buffer of commands of a draw.
-        Offered([usize; 3]),
+        /// The list, the signature and the buffer of commands of a draw, and
+        /// whether it draws each thing for each eye.
+        Offered([usize; 3], bool),
         Submit(Vec<usize>),
         Submitted(usize),
     }
@@ -746,9 +790,10 @@ mod tests {
         while start.elapsed() < STRETCH {
             std::hint::spin_loop();
         }
+        let first = FIRST_VALUE.load(Ordering::Relaxed);
         for (kind, state) in ON_STATES.iter().enumerate() {
-            // SAFETY: the stand in looks at nothing.
-            let answer = unsafe { state(list, 31, 32, 33) };
+            // SAFETY: the stand in looks at nothing, and the mod looks before the first value alone and only where the test put a key there.
+            let answer = unsafe { state(list, first, 32, 33) };
             assert_eq!(answer, kind + 100, "the game's own answer");
         }
         draw_one(list);
@@ -784,11 +829,15 @@ mod tests {
         state::<11>,
     ];
 
+    /// The first value a stretch tells its list with each state.
+    static FIRST_VALUE: AtomicUsize = AtomicUsize::new(31);
+
     /// What a stretch tells these lists, each of them in turn, up to its draw.
     fn told_to(lists: &[usize]) -> Vec<Told> {
+        let first = FIRST_VALUE.load(Ordering::Relaxed);
         let states = (0..STATES).flat_map(|kind| {
             let each = lists.iter();
-            each.map(move |&list| Told::GameTells(kind, [list, 31, 32, 33]))
+            each.map(move |&list| Told::GameTells(kind, [list, first, 32, 33]))
         });
         let vertices = lists.iter().copied().map(Told::GameSetsVertices);
         let indices = lists.iter().copied().map(Told::GameSetsIndices);
@@ -856,7 +905,10 @@ mod tests {
         leave: || tell(Told::Leave),
         draw: |_, call| {
             let objects = [call.list, call.signature, call.commands];
-            tell(Told::Offered(objects.map(<*mut c_void>::addr)));
+            tell(Told::Offered(
+                objects.map(<*mut c_void>::addr),
+                call.each_eye,
+            ));
             TAKES.load(Ordering::Relaxed)
         },
         submit: |lists| {
@@ -906,6 +958,8 @@ mod tests {
                     list: 0x71,
                     values: 9,
                     opens: eleventh == 11,
+                    view: 2,
+                    both_eyes: false,
                 }),
                 Told::GameRecords([1, 3, held_list, 5, 6, 7, 8, 9, 10, eleventh, 12]),
             ];
@@ -919,7 +973,7 @@ mod tests {
                     at: 64,
                     most: 3,
                 }),
-                Told::Offered([0x71, 0x72, 0x73]),
+                Told::Offered([0x71, 0x72, 0x73], false),
             ]);
             told
         };
@@ -978,6 +1032,50 @@ mod tests {
             Told::GameSubmits(expose(&queue), vec![0x71, 0x74]),
         ];
         assert_eq!(told_by(|| submit(&queue)), expected);
+        for (both_eyes, key, each_eye) in [
+            (true, layout::KEY_EACH_EYE | 5, true),
+            (true, layout::KEY_EACH_EYE - 1, false),
+            // where the pass draws one eye, no pipeline draws both
+            (false, layout::KEY_EACH_EYE, false),
+        ] {
+            assert_eq!(eyes_of(held_list, both_eyes, key), (both_eyes, each_eye));
+        }
+    }
+
+    /// Records a stretch of a pass that draws both eyes at once or one, with
+    /// a pipeline of this key, and answers what whoever stands in heard of
+    /// the pass and of its draw.
+    fn eyes_of(list: usize, both_eyes: bool, key: u64) -> (bool, bool) {
+        let mut raw = a_pass();
+        raw[layout::PASS_BOTH_EYES / 4] = u32::from(both_eyes) << (layout::PASS_BOTH_EYES % 4 * 8);
+        let entry = [0x55, key, 0x66];
+        let pipeline = expose(&entry) + 8 + layout::PIPELINE_KEY_BEFORE;
+        FIRST_VALUE.store(pipeline, Ordering::Relaxed);
+        let told = told_by(|| {
+            // SAFETY: the pass, the list's holder and the key have all that is looked at.
+            unsafe { on_record(1, raw.as_ptr(), 3, list, 5, 6, 7, 8, 9, 10, 11, 12) };
+        });
+        FIRST_VALUE.store(31, Ordering::Relaxed);
+        let [_, Told::Enter(stretch), ..] = &told[..] else {
+            panic!("the stretch is told right behind its pass, {told:?}");
+        };
+        let offered = told.iter().find_map(|told| {
+            if let Told::Offered(_, each_eye) = told {
+                Some(*each_eye)
+            } else {
+                None
+            }
+        });
+        (stretch.both_eyes, offered.unwrap())
+    }
+
+    /// A pass of the game's, the third view of its frame.
+    fn a_pass() -> [u32; layout::PASS_BOTH_EYES / 4 + 1] {
+        let mut pass = [0; layout::PASS_BOTH_EYES / 4 + 1];
+        pass[0] = 7;
+        pass[layout::PASS_PICTURE / 4..][..4].copy_from_slice(&[1, 2, 1920, 1080]);
+        pass[layout::PASS_VIEW / 4] = 2;
+        pass
     }
 
     #[test]
@@ -1014,12 +1112,9 @@ mod tests {
         assert_eq!(*TOLD.lock().unwrap(), game_s());
         TOLD.lock().unwrap().clear();
 
-        let mut pass = [0_u32; layout::PASS_PICTURE / 4 + 4];
-        pass[0] = 7;
-        pass[layout::PASS_PICTURE / 4..].copy_from_slice(&[1, 2, 1920, 1080]);
+        let raw = a_pass();
         // SAFETY: the pass above has all the mod reads, and the stand in looks at none of it.
-        unsafe { on_record(1, pass.as_ptr(), 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) };
-        let raw = pass;
+        unsafe { on_record(1, raw.as_ptr(), 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) };
         let pass = Pass {
             kind: 7,
             picture: [1, 2, 1920, 1080],

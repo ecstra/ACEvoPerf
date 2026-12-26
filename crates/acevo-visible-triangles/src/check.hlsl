@@ -13,20 +13,23 @@
 // Everything is counted on the card, so the game's code around it only ever
 // draws what it finds in the lists written here. A guess that finds no room is
 // left to the second look. Where that has none the model is drawn whole, as
-// the game asked. So all of them are where the check cannot tell what shows,
-// with more than one sample a pixel, with a picture for each eye, and on a
-// driver that leaves the check itself out.
+// the game asked. So all of them are on a driver that leaves the check itself
+// out.
+//
+// A frame for a headset or for several screens has a check for each view. Only
+// where the game draws both eyes at once does one check look for both, the
+// left one in the left half of the picture. A command then draws each thing
+// twice, and what either eye sees is drawn for both.
 //
 // The mod ships it compiled, one file for each entry point. How that is made
 // after a change here stands in .agents/docs/ops/building-the-culling-shader.md.
 
 #define ROOT \
-    "RootConstants(num32BitConstants=7, b0)," \
+    "RootConstants(num32BitConstants=8, b0)," \
     "CBV(b1), CBV(b2)," \
     "SRV(t0), SRV(t1), SRV(t2), SRV(t3), SRV(t4), SRV(t5), SRV(t6)," \
     "UAV(u0), UAV(u1), UAV(u2), UAV(u3), UAV(u4), UAV(u5), UAV(u6), UAV(u7)," \
-    "DescriptorTable(SRV(t0, space=1))," \
-    "DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE))"
+    "DescriptorTable(SRV(t0, space=1))"
 
 // The triangles one group looks at, and each of its threads.
 static const uint PART = 256;
@@ -45,12 +48,11 @@ static const uint TRIANGLES_SEEN = 8;
 static const uint TRIANGLES_GUESSED = 12;
 static const uint TRIANGLES_ADDED = 16;
 static const uint MASKS_TAKEN = 20;
-static const uint REST = 24;
-static const uint GROUPS_ASKED = 28;
-static const uint GROUPS_GUESSED = 32;
-static const uint GROUPS_LOOKED = 36;
-static const uint SENT_BACK = 40;
-static const uint WITHOUT_PARTNER = 44;
+static const uint GROUPS_ASKED = 24;
+static const uint GROUPS_GUESSED = 28;
+static const uint GROUPS_LOOKED = 32;
+static const uint SENT_BACK = 36;
+static const uint WITHOUT_PARTNER = 40;
 static const uint TOTALS_BYTES = 64;
 
 // Behind them each draw of the depth pass has four words, the commands of the
@@ -65,11 +67,16 @@ static const uint LOOK = 8;
 static const uint MAIN_BYTES = 8;
 static const uint ASKED_BYTES = 8;
 
-// Why the check rests for a pass.
-static const uint REST_NOT = 0;
-static const uint REST_SAMPLES = 1;
-static const uint REST_TWO_EYES = 2;
-static const uint REST_OTHER_PICTURE = 3;
+// How the game draws the view, a bit each. The second look is compiled twice,
+// once with PLAIN set for a view with neither, since the questions alone cost
+// it 0.06 of its 1.01 ms.
+static const uint SEVERAL_SAMPLES = 1;
+static const uint BOTH_EYES = 2;
+#ifdef PLAIN
+#define WAYS 0
+#else
+#define WAYS ways
+#endif
 
 // The table that finds a draw of the depth pass by what it draws stands
 // first in the keys, a power of two of places, then the key of each draw.
@@ -134,6 +141,7 @@ cbuffer Own : register(b0)
     uint madeFor;
     // Counts the frames, as far as eight bits go.
     uint frameNumber;
+    uint ways;
 };
 
 // The game's own values for the frame, as far as they are read here.
@@ -147,14 +155,11 @@ cbuffer Frame : register(b1)
     float2 unusedWind0;
     float unusedWindBefore;
     float windEndsAt;
-    float2 unusedWind1;
-    uint4 unusedFrame1[72];
-    int depthTexture;
-    int3 unusedFrame2;
 };
 
-// The game's own values for the pass, as far as they are read here. Both
-// matrices take a place relative to this frame's camera.
+// The game's own values for the pass, as far as they are read here. All
+// matrices take a place relative to this frame's camera, and the last two are
+// the right eye's where both are drawn at once.
 cbuffer Pass : register(b2)
 {
     uint4 unusedPass0;
@@ -169,11 +174,9 @@ cbuffer Pass : register(b2)
     float unusedPass2;
     float3 eye;
     float unusedPass3;
-    uint4 unusedPass4[3];
-    float3 unusedPass5;
-    float samples;
-    uint4 unusedPass6[88];
-    uint twoEyes;
+    uint4 unusedPass4[71];
+    float4x4 viewRight;
+    float4x4 projectionRight;
 };
 
 StructuredBuffer<DepthDraw> depthTable : register(t0);
@@ -184,7 +187,6 @@ ByteAddressBuffer list : register(t4);
 ByteAddressBuffer rows : register(t5);
 StructuredBuffer<MainDraw> mainTable : register(t6);
 ByteAddressBuffer things : register(t0, space1);
-Texture2D<float> textures[] : register(t0, space2);
 
 RWByteAddressBuffer corners : register(u0);
 RWByteAddressBuffer drawn : register(u1);
@@ -215,16 +217,10 @@ uint2 pictureSize()
     return uint2(madeFor & 0xffff, madeFor >> 16);
 }
 
-// Why the check rests for this pass, if it does.
-uint restsFor()
+// How often a command draws each of its things.
+uint eyesDrawn()
 {
-    if (samples > 1)
-        return REST_SAMPLES;
-    if (twoEyes != 0)
-        return REST_TWO_EYES;
-    uint2 size;
-    textures[depthTexture].GetDimensions(size.x, size.y);
-    return all(size == pictureSize()) ? REST_NOT : REST_OTHER_PICTURE;
+    return WAYS & BOTH_EYES ? 2 : 1;
 }
 
 // The levels of the depth are as wide and high as the next power of two, so
@@ -264,7 +260,7 @@ float depthOf(uint2 whole, uint level, uint2 texel)
 void startMain(uint3 id : SV_DispatchThreadID)
 {
     if (id.x < TOTALS_BYTES / 4)
-        counts.Store(id.x * 4, id.x == REST / 4 ? restsFor() : 0);
+        counts.Store(id.x * 4, 0);
     if (id.x < SLOTS)
         keys.Store(id.x * 4, 0);
 }
@@ -316,7 +312,8 @@ Key keyOf(uint2 indicesAt, uint command, uint thread)
         sums = 0;
     GroupMemoryBarrierWithGroupSync();
     uint3 own = 0;
-    [loop] for (uint nth = thread; nth < asked.y; nth += THREADS)
+    uint count = asked.y / eyesDrawn();
+    [loop] for (uint nth = thread; nth < count; nth += THREADS)
     {
         uint2 entry = list.Load2((firstThing + nth) * 8);
         uint once = mixed(entry.x + mixed(entry.y));
@@ -354,13 +351,14 @@ void prepareMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     if (thread != 0)
         return;
     uint2 indicesAndThings = commands.Load2(draw.command + 8);
+    indicesAndThings.y /= eyesDrawn();
     uint parts = (indicesAndThings.x / 3 + PART - 1) / PART;
     uint groups = parts * indicesAndThings.y;
     uint maskFrom = 0;
     if (groups != 0)
         counts.InterlockedAdd(MASKS_TAKEN, groups * MASK_WORDS, maskFrom);
     // the most groups a dispatch may have, and no more than there are masks for
-    bool whole = groups > 65535 || maskFrom + groups * MASK_WORDS > mostMasks || counts.Load(REST) != REST_NOT;
+    bool whole = groups > 65535 || maskFrom + groups * MASK_WORDS > mostMasks;
     counts.Store4(countsOf(group.x), uint4(0, 0, 0, whole && groups != 0));
 
     keys.Store4(keyAt(group.x), key.model);
@@ -464,10 +462,20 @@ uint placeFor(Piece piece)
     return NOWHERE;
 }
 
-// Whether any of the triangle may show, its corners as the vertex shader gives
-// them out but for a sway of up to `room` metres.
-bool mayShow(float4 a, float4 b, float4 c, float room, float2 size, uint2 whole)
+// One eye, or the one camera there is, with the part of the picture that is
+// its own, which starts so many pixels from the left.
+struct Eye
 {
+    float4x4 projects;
+    uint left;
+    float2 size;
+};
+
+// Whether any of the triangle may show to an eye, its corners as the vertex
+// shader gives them out but for a sway of up to `room` metres.
+bool mayShow(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
+{
+    float2 size = own.size;
     if (max(a.w, max(b.w, c.w)) + room < 0)
         return false;
     float nearest = min(a.w, min(b.w, c.w)) - room;
@@ -478,17 +486,25 @@ bool mayShow(float4 a, float4 b, float4 c, float room, float2 size, uint2 whole)
     float2 r = c.xy / c.w;
     float2 low = min(p, min(q, r));
     float2 high = max(p, max(q, r));
-    float2 focal = float2(projection[0].x, projection[1].y) * size * 0.5;
+    float2 focal = float2(own.projects[0].x, own.projects[1].y) * size * 0.5;
     float2 grow = room * focal / nearest + SNAP_PIXELS;
     float2 from = float2(low.x * 0.5 + 0.5, 0.5 - high.y * 0.5) * size - grow;
     float2 to = float2(high.x * 0.5 + 0.5, 0.5 - low.y * 0.5) * size + grow;
     if (any(to < 0) || any(from > size))
         return false;
-    // the first and the last pixel whose middle lies in between
+    // the first and the last pixel whose middle lies in between, or any of it
+    // where there are several samples, which lie all over the pixel
     int2 first = (int2)ceil(max(from, 0) - 0.5);
     int2 last = (int2)floor(min(to, size) - 0.5);
+    if (WAYS & SEVERAL_SAMPLES)
+    {
+        first = (int2)floor(max(from, 0));
+        last = (int2)ceil(min(to, size)) - 1;
+    }
     if (any(first > last))
         return false;
+    first.x += own.left;
+    last.x += own.left;
     uint span = (uint)max(last.x - first.x, last.y - first.y);
     uint level = span == 0 ? 0 : firstbithigh(span) + 1;
     if (level > mostLevels(whole))
@@ -498,8 +514,23 @@ bool mayShow(float4 a, float4 b, float4 c, float room, float2 size, uint2 whole)
     float farthest = min(min(depthOf(whole, level, f), depthOf(whole, level, l)),
         min(depthOf(whole, level, uint2(f.x, l.y)), depthOf(whole, level, uint2(l.x, f.y))));
     // the depth of a distance, as the projection makes it
-    float depth = projection[2].z / projection[2].w + projection[3].z / nearest;
+    float depth = own.projects[2].z / own.projects[2].w + own.projects[3].z / nearest;
     return depth * ON_IT >= farthest;
+}
+
+// What a triangle shows, that it may and that it surely does.
+static const uint MAY = 1;
+static const uint SURELY = 2;
+
+uint shownTo(float3 stands[3], float4x4 sees, Eye own, float room, uint2 whole)
+{
+    float4 clip[3];
+    [unroll] for (uint i = 0; i < 3; ++i)
+        clip[i] = mul(mul(float4(stands[i], 1), sees), own.projects);
+    if (!mayShow(clip[0], clip[1], clip[2], room, own, whole))
+        return 0;
+    // what only a sway may bring out is not sure
+    return room == 0 || mayShow(clip[0], clip[1], clip[2], 0, own, whole) ? MAY | SURELY : MAY;
 }
 
 groupshared uint found;
@@ -555,7 +586,7 @@ void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint ke
             {
                 // with no corners it draws nothing, where one of an older frame may stand
                 uint own = ((guess ? draw.firstGuess : draw.firstLook) + slot) * COMMAND_BYTES;
-                drawn.Store4(own, uint4(piece.constants, fits ? found * 3 : 0, 1));
+                drawn.Store4(own, uint4(piece.constants, fits ? found * 3 : 0, eyesDrawn()));
                 drawn.Store4(own + 16, uint4(taken * 2, piece.base, piece.thing, 0));
             }
             if (!guess && !hasRoom)
@@ -650,6 +681,9 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     float room = sways ? max(SWAY_AT_LEAST, SWAY_BY_WIND * windStrength * (1 + 2 * windGusts)) : 0;
     uint2 size = pictureSize();
     uint2 whole = roundUp(size);
+    size.x /= eyesDrawn();
+    Eye left = { projection, 0, size };
+    Eye right = { projectionRight, size.x, size };
 
     uint first = thread * EACH;
     uint notedHere = noted[first / 32] >> (first % 32);
@@ -659,19 +693,21 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     [loop] for (uint i = 0; i < EACH && first + i < piece.triangles; ++i)
     {
         uint3 corner = cornersOf(piece, first + i);
-        float4 clip[3];
+        float3 stands[3];
         [unroll] for (uint j = 0; j < 3; ++j)
         {
             float3 own = asfloat(vertices.Load3((corner[j] + piece.base) * draw.stride));
-            float3 stands = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
-            clip[j] = mul(mul(float4(stands, 1), view), projection);
+            stands[j] = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
         }
-        if (!turns && !mayShow(clip[0], clip[1], clip[2], room, size, whole))
+        uint shows = turns ? MAY | SURELY : shownTo(stands, view, left, room, whole);
+        if ((WAYS & BOTH_EYES) && !(shows & SURELY))
+            shows |= shownTo(stands, viewRight, right, room, whole);
+        if (!shows)
             continue;
         if (!(notedHere >> i & 1))
             keep[kept++] = corner;
-        // what only a sway may bring out is not kept, so the next frame draws it behind what shows
-        if (turns || !sways || mayShow(clip[0], clip[1], clip[2], 0, size, whole))
+        // the rest is not kept, so the next frame draws it behind what shows
+        if (shows & SURELY)
             showsHere |= 1u << i;
     }
     if (showsHere)

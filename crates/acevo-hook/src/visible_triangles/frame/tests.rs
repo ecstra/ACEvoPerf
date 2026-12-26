@@ -96,6 +96,7 @@ fn call(list: &List, commands: usize) -> Call {
         list: list.as_ptr(),
         signature: ptr::without_provenance_mut(SIGNATURE),
         commands: ptr::without_provenance_mut(commands),
+        each_eye: false,
     }
 }
 
@@ -252,6 +253,28 @@ fn a_draw_of_the_main_pass_draws_what_both_looks_found_and_then_the_whole() {
 }
 
 #[test]
+fn a_draw_that_counts_its_things_unlike_its_view_stays_the_game_s() {
+    let mut bench = Bench::new();
+    for both_eyes in [false, true] {
+        bench.frame.view.both_eyes = both_eyes;
+        for each_eye in [false, true] {
+            let (list, second) = (List::new(), List::new());
+            let call = Call {
+                each_eye,
+                ..call(&list, COMMANDS)
+            };
+            let own = each_eye == both_eyes;
+            let drawn = bench.frame.record_depth(&TREE, &call, second.as_ptr());
+            assert_eq!(drawn, own, "in the depth");
+            assert_eq!(told().is_empty(), !own);
+            assert_eq!(bench.frame.draw_main(&TREE, &call), own, "in the main pass");
+            assert_eq!(told().is_empty(), !own);
+        }
+        bench.frame.shares = Shares::default();
+    }
+}
+
+#[test]
 fn a_model_s_need_is_learned_for_each_look_by_itself() {
     let bench = Bench::new();
     let list = List::new();
@@ -289,6 +312,7 @@ fn a_draw_goes_into_the_list_its_stretch_has() {
         list: list.as_ptr(),
         signature: signature.as_ptr(),
         commands: frame.drawn.as_ptr(),
+        each_eye: false,
     };
     let two = Draw { most: 2, ..TREE };
     let [none, one] = [(); 2].map(|()| frame.open_echo().unwrap());
@@ -349,9 +373,13 @@ fn only_lists_that_draw_something_go_and_only_whole_ones() {
         // the next frame starts with none
         let texture = ptr::without_provenance_mut(0x900);
         let next = picture(&bench);
-        bench.frame.start(next, texture);
+        let view = View {
+            samples: 4,
+            ..View::default()
+        };
+        bench.frame.start(next, view, texture);
         assert_eq!(bench.frame.second_lists().unwrap(), []);
-        assert_eq!(bench.frame.depth, texture);
+        assert_eq!((bench.frame.depth, bench.frame.view), (texture, view));
     }
     let opened = (0..20).filter_map(|_| bench.frame.open_echo()).count();
     assert_eq!(opened, 16);

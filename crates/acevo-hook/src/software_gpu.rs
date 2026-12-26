@@ -9,26 +9,26 @@ use std::time::{Duration, Instant};
 use acevo_sys::d3d12::{
     CreateDevice, D3D_FEATURE_LEVEL_11_0, D3D_ROOT_SIGNATURE_VERSION_1,
     D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_CPU_PAGE_PROPERTY_WRITE_BACK,
-    D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
     D3D12_DESCRIPTOR_RANGE_TYPE_SRV, D3D12_HEAP_TYPE_CUSTOM, D3D12_MEMORY_POOL_L0,
     D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
     D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON,
     D3D12_ROOT_PARAMETER_TYPE_CBV, D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE,
     D3D12_ROOT_PARAMETER_TYPE_SRV, D3D12_ROOT_PARAMETER_TYPE_UAV, D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-    D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12ComputePipelineStateDesc, D3d12DescriptorHeapDesc,
-    D3d12DescriptorRange, D3d12HeapProperties, D3d12ResourceDesc, D3d12RootDescriptor,
-    D3d12RootDescriptorTable, D3d12RootParameter, D3d12RootParameterBinding,
-    D3d12RootSignatureDesc, D3d12ShaderBytecode, DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc,
-    ID3d12CommandQueueVtbl, ID3d12DescriptorHeapVtbl, ID3d12DeviceVtbl,
-    ID3d12GraphicsCommandListVtbl, ID3d12ResourceVtbl, ID3dBlobVtbl, IID_ID3D12_DESCRIPTOR_HEAP,
-    IID_ID3D12_DEVICE, IID_ID3D12_PIPELINE_STATE, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
+    D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12ComputePipelineStateDesc, D3d12DescriptorRange,
+    D3d12HeapProperties, D3d12ResourceDesc, D3d12RootDescriptor, D3d12RootDescriptorTable,
+    D3d12RootParameter, D3d12RootParameterBinding, D3d12RootSignatureDesc, D3d12ShaderBytecode,
+    DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc, ID3d12CommandQueueVtbl, ID3d12DeviceVtbl,
+    ID3d12GraphicsCommandListVtbl, ID3d12ResourceVtbl, ID3dBlobVtbl, IID_ID3D12_DEVICE,
+    IID_ID3D12_PIPELINE_STATE, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
     SerializeRootSignature,
 };
 use acevo_sys::win32::{GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 
 use crate::dxgi::{self, Adapter, DxgiError};
-use crate::gpu_timer::com::{self, Owned, vtbl};
+use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
 
+#[cfg(feature = "software-gpu")]
+mod samples;
 #[cfg(feature = "software-gpu")]
 pub mod triangles;
 
@@ -236,8 +236,9 @@ impl Program {
     }
 
     /// A heap a shader may see, with the texture's one descriptor.
-    fn descriptor_heap(&self, texture: &Owned) -> Result<DescriptorHeap, SoftwareGpuError> {
-        let heap = descriptor_heap(&self.device, 1)?;
+    fn descriptor_heap(&self, texture: &Owned) -> Result<Heap, SoftwareGpuError> {
+        let heap = com::create_shader_heap(self.device.as_ptr(), 1)
+            .ok_or(SoftwareGpuError::Failed("CreateDescriptorHeap"))?;
         // SAFETY: the device is a live ID3D12Device.
         let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
         // SAFETY: the place is the heap's first descriptor, and no description asks for the whole texture in its own format.
@@ -284,41 +285,6 @@ fn buffer(device: &Owned, bytes: &[u8], length: usize) -> Result<Buffer, Softwar
     })
 }
 
-/// A heap for `count` descriptors a shader may see.
-fn descriptor_heap(device: &Owned, count: u32) -> Result<DescriptorHeap, SoftwareGpuError> {
-    let desc = D3d12DescriptorHeapDesc {
-        kind: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-        count,
-        flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-        node_mask: 0,
-    };
-    let mut out = ptr::null_mut();
-    // SAFETY: the device is a live ID3D12Device.
-    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
-    // SAFETY: the description, the id and the out pointer outlive the call.
-    let result = unsafe {
-        (table.create_descriptor_heap)(
-            device.as_ptr(),
-            &raw const desc,
-            &IID_ID3D12_DESCRIPTOR_HEAP,
-            &raw mut out,
-        )
-    };
-    let object = made("CreateDescriptorHeap", result, out)?;
-    // SAFETY: the heap is a live ID3D12DescriptorHeap.
-    let heap = unsafe { vtbl::<ID3d12DescriptorHeapVtbl>(object.as_ptr()) };
-    let (mut cpu_start, mut gpu_start) = (0, 0);
-    // SAFETY: the place outlives the call, which fills it through the hidden return pointer.
-    unsafe { (heap.get_cpu_start)(object.as_ptr(), &raw mut cpu_start) };
-    // SAFETY: as above.
-    unsafe { (heap.get_gpu_start)(object.as_ptr(), &raw mut gpu_start) };
-    Ok(DescriptorHeap {
-        object,
-        cpu_start,
-        gpu_start,
-    })
-}
-
 /// Runs closed lists in one call on a queue of their own kind and waits for
 /// their end.
 fn execute(device: &Owned, queue: &Owned, lists: &[*mut c_void]) -> Result<(), SoftwareGpuError> {
@@ -348,12 +314,6 @@ const ONE_SAMPLE: DxgiSampleDesc = DxgiSampleDesc {
     count: 1,
     quality: 0,
 };
-
-struct DescriptorHeap {
-    object: Owned,
-    cpu_start: usize,
-    gpu_start: u64,
-}
 
 /// A buffer the processor sees for as long as it lives.
 struct Buffer {

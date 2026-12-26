@@ -2,11 +2,14 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use acevo_hook::visible_triangles::{Rest, Totals};
+use acevo_hook::visible_triangles::{Rest, Totals, View};
 
-/// The counts of a session, which the game's own threads add to.
+/// The counts of a session, which the game's own threads add to. Each view of
+/// a frame, an eye's or a screen's, counts as a frame of its own.
 #[derive(Debug, Default)]
 pub struct Tally {
+    /// The ways a view was drawn so far, a bit each.
+    ways: AtomicU64,
     frames: AtomicU64,
     looked_at: AtomicU64,
     guessed: AtomicU64,
@@ -22,18 +25,38 @@ pub struct Tally {
     /// The draws of the main pass that found none before them to go by.
     alone: AtomicU64,
     /// The frames the check rested for, by why.
-    samples: AtomicU64,
-    two_eyes: AtomicU64,
-    other_picture: AtomicU64,
+    other_kind: AtomicU64,
+    outside: AtomicU64,
 }
 
 impl Tally {
-    /// Counts a frame the check had a part in. Answers a line for the log the
-    /// first time it rests for a reason.
-    pub fn add(&self, totals: &Totals) -> Option<&'static str> {
-        if let Some(rest) = totals.rest {
-            return self.rests(rest);
+    /// Takes note of a view the check has a part in. Answers a line for the
+    /// log the first time one is drawn this way.
+    pub fn draws(&self, view: &View) -> Option<String> {
+        let kind = view.samples.checked_ilog2()? * 2 + u32::from(view.both_eyes);
+        let number = u32::try_from(view.number).ok()?;
+        let way = 1_u64.checked_shl(kind * 4 + number)?;
+        if self.ways.fetch_or(way, Ordering::Relaxed) & way != 0 {
+            return None;
         }
+        let [wide, high] = view.size;
+        let samples = match view.samples {
+            1 => String::new(),
+            several => format!(" and {several} samples a pixel"),
+        };
+        let eyes = if view.both_eyes {
+            ", which are both eyes at once"
+        } else {
+            ""
+        };
+        Some(format!(
+            "view {} of a frame is drawn without its hidden triangles, with {wide} by {high} pixels{samples}{eyes}",
+            number + 1
+        ))
+    }
+
+    /// Counts a frame the check had a part in.
+    pub fn add(&self, totals: &Totals) {
         let add = |count: &AtomicU64, more: u32| {
             count.fetch_add(u64::from(more), Ordering::Relaxed);
         };
@@ -48,24 +71,19 @@ impl Tally {
         self.most_masks.fetch_max(totals.masks, Ordering::Relaxed);
         self.most_commands
             .fetch_max(totals.commands, Ordering::Relaxed);
-        None
     }
 
     /// Counts a frame the check stays out of. Answers a line for the log the
     /// first time for each reason.
     pub fn rests(&self, rest: Rest) -> Option<&'static str> {
         let (count, why) = match rest {
-            Rest::Samples => (
-                &self.samples,
-                "the game smooths edges with several samples a pixel, so it draws hidden triangles until that is off",
+            Rest::OtherKind => (
+                &self.other_kind,
+                "the game's depth is of a kind the check cannot read, so it draws hidden triangles too",
             ),
-            Rest::TwoEyes => (
-                &self.two_eyes,
-                "the game draws for a headset, so it draws hidden triangles too",
-            ),
-            Rest::OtherPicture => (
-                &self.other_picture,
-                "the game's depth is not of its picture's size and kind, so it draws hidden triangles too",
+            Rest::Outside => (
+                &self.outside,
+                "a view of the game's does not lie in its depth, so it draws hidden triangles too",
             ),
         };
         (count.fetch_add(1, Ordering::Relaxed) == 0).then_some(why)
@@ -75,7 +93,7 @@ impl Tally {
     pub fn summary(&self) -> String {
         let of = |count: &AtomicU64| count.load(Ordering::Relaxed);
         let frames = of(&self.frames);
-        let rested = of(&self.samples) + of(&self.two_eyes) + of(&self.other_picture);
+        let rested = of(&self.other_kind) + of(&self.outside);
         if frames == 0 {
             return format!("no frame was checked, and the check rested for {rested}");
         }
@@ -113,13 +131,63 @@ mod tests {
         masks: 32,
         commands: 192,
         undone: false,
-        rest: None,
     };
+
+    #[test]
+    fn each_way_a_view_is_drawn_is_told_once() {
+        let tally = Tally::default();
+        let screen = View {
+            size: [1443, 812],
+            fills: true,
+            samples: 1,
+            ..View::default()
+        };
+        let eyes = View {
+            number: 2,
+            size: [4000, 2000],
+            samples: 4,
+            both_eyes: true,
+            ..screen
+        };
+        assert_eq!(
+            tally.draws(&screen).unwrap(),
+            "view 1 of a frame is drawn without its hidden triangles, with 1443 by 812 pixels"
+        );
+        assert_eq!(
+            tally.draws(&eyes).unwrap(),
+            "view 3 of a frame is drawn without its hidden triangles, with 4000 by 2000 pixels and 4 samples a pixel, which are both eyes at once"
+        );
+        // another size is no other way
+        let larger = View {
+            size: [2560, 1440],
+            ..screen
+        };
+        for view in [screen, eyes, larger] {
+            assert_eq!(tally.draws(&view), None);
+        }
+        // and every other way is one of its own
+        let mut told = 2;
+        for number in 0..4 {
+            for samples in [1, 2, 4, 8] {
+                for both_eyes in [false, true] {
+                    let view = View {
+                        number,
+                        samples,
+                        both_eyes,
+                        ..screen
+                    };
+                    told += usize::from(tally.draws(&view).is_some());
+                    assert_eq!(tally.draws(&view), None);
+                }
+            }
+        }
+        assert_eq!(told, 32);
+    }
 
     #[test]
     fn the_summary_says_what_was_drawn_and_what_had_no_room() {
         let tally = Tally::default();
-        assert_eq!(tally.add(&FRAME), None);
+        tally.add(&FRAME);
         let large = Totals {
             looked_at: 3_000,
             guessed: 750,
@@ -131,8 +199,8 @@ mod tests {
             commands: 384,
             ..FRAME
         };
-        assert_eq!(tally.add(&large), None);
-        assert_eq!(tally.add(&FRAME), None);
+        tally.add(&large);
+        tally.add(&FRAME);
         assert_eq!(
             tally.summary(),
             "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners, 96 of notes and 384 commands at most, and the check rested for 0"
@@ -142,21 +210,16 @@ mod tests {
     #[test]
     fn a_rest_is_told_once_for_each_reason_and_counts_no_triangles() {
         let tally = Tally::default();
-        let rest = |rest| Totals {
-            rest: Some(rest),
-            ..FRAME
-        };
         let reasons = [
-            (Rest::Samples, "samples"),
-            (Rest::TwoEyes, "headset"),
-            (Rest::OtherPicture, "size and kind"),
+            (Rest::OtherKind, "cannot read", 2),
+            (Rest::Outside, "does not lie in", 5),
         ];
-        for (reason, word) in reasons {
-            let told = tally.add(&rest(reason)).unwrap();
-            assert!(told.contains(word), "{told}");
-            assert_eq!(tally.add(&rest(reason)), None);
-            // whether a frame was begun or not
-            assert_eq!(tally.rests(reason), None);
+        for (reason, words, again) in reasons {
+            let told = tally.rests(reason).unwrap();
+            assert!(told.contains(words), "{told}");
+            for _ in 0..again {
+                assert_eq!(tally.rests(reason), None);
+            }
         }
         assert_eq!(
             tally.summary(),
@@ -166,24 +229,6 @@ mod tests {
         let summary = tally.summary();
         assert!(summary.starts_with("in 1 frames the card looked at 1000 triangles each"));
         assert!(summary.ends_with("rested for 9"), "{summary}");
-    }
-
-    #[test]
-    fn the_rests_for_all_reasons_are_added_up() {
-        let tally = Tally::default();
-        for (reason, times) in [
-            (Rest::Samples, 3),
-            (Rest::TwoEyes, 5),
-            (Rest::OtherPicture, 7),
-        ] {
-            for _ in 0..times {
-                tally.rests(reason);
-            }
-        }
-        assert_eq!(
-            tally.summary(),
-            "no frame was checked, and the check rested for 15"
-        );
     }
 
     #[test]

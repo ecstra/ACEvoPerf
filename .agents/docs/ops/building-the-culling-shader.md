@@ -32,10 +32,23 @@ A test that passes at once proves little. Break the rule it stands for in a copy
 
 ## The check of single triangles
 
-The check that leaves hidden triangles out of the depth passes and the main one has one source, `crates/acevo-visible-triangles/src/check.hlsl`, with seven entry points that ship as seven files. In the order they run they are `start`, `prepare`, `guess`, `levels`, `look`, `settle` and `carry`, each with `Main` behind its name in the source. The compiler is the one of Windows' SDK 10.0.26100.0, `dxc.exe` 1.9.2602.17, with its `dxil.dll` beside it. From `crates/acevo-visible-triangles/src` run
+The check that leaves hidden triangles out of the depth passes and the main one has its source in `crates/acevo-visible-triangles/src/check.hlsl`, with seven entry points that ship as eight files. In the order they run they are `start`, `prepare`, `guess`, `levels`, `look`, `settle` and `carry`, each with `Main` behind its name in the source. The compiler is the one of Windows' SDK 10.0.26100.0, `dxc.exe` 1.9.2602.17, with its `dxil.dll` beside it. From `crates/acevo-visible-triangles/src` run
 
 ```powershell
-foreach ($e in 'start','prepare','guess','levels','look','settle','carry') { dxc -T cs_6_5 -E "${e}Main" -O3 -Qstrip_debug -Fo "$e.dxil" check.hlsl }
+foreach ($e in 'start','prepare','guess','levels','settle','carry') { dxc -T cs_6_5 -E "${e}Main" -O3 -Qstrip_debug -Fo "$e.dxil" check.hlsl }
+dxc -T cs_6_5 -E lookMain -O3 -Qstrip_debug -D PLAIN -Fo look.dxil check.hlsl
+dxc -T cs_6_5 -E lookMain -O3 -Qstrip_debug -Fo look_ways.dxil check.hlsl
+dxc -T cs_6_5 -E partMain -O3 -Qstrip_debug -Fo gather.dxil gather.hlsl
+dxc -T cs_6_5 -E samplesMain -O3 -Qstrip_debug -Fo gather_samples.dxil gather.hlsl
+```
+
+The second look is compiled twice. The plain one is for a view with one sample a pixel and one eye, where the questions of the other one cost 0.06 ms in the lab's forest. `gather.hlsl` reads a depth that Direct3D cannot copy, a part of one or one with several samples.
+
+The tests fill a depth with several samples through `samples.hlsl` in `crates/acevo-hook/src/software_gpu`. From there run
+
+```powershell
+dxc -T vs_6_5 -E cornersMain -O3 -Qstrip_debug -Fo samples_corners.dxil samples.hlsl
+dxc -T ps_6_5 -E depthMain -O3 -Qstrip_debug -Fo samples_depth.dxil samples.hlsl
 ```
 
 - `cargo test -p acevo-visible-triangles` runs them on the software card with the mod's own lists and recording, `software_gpu::triangles`. Where Windows has its Graphics Tools, Direct3D's own checks watch every call and a wrong one fails the test.

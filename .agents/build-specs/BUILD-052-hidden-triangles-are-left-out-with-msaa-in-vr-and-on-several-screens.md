@@ -23,7 +23,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 
 **Both eyes in one pass.** With the game's single pass stereo a triangle is kept where either eye may see it, and it is drawn for both.
 
-**Passes with few draws.** A depth pass with fewer than 512 draws is recorded into the list the game opened for it. The check takes part there too, where that list ends behind the pass.
+**Passes with few draws.** The game records a depth pass with fewer than 512 draws into the same list as the work that counts its things, so the check had no place in it. The mod has the game cut such a pass of two draws or more into two pieces with lists of their own, as it cuts a longer one, and the check takes part as always.
 
 **In every mode.** One screen without MSAA is drawn as before, by the same lists. The log says once for each way how it draws, with the samples and the views.
 
@@ -54,17 +54,19 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 - **A check for each view, and not one for all.** The game draws both depth passes of a view before the next view's, and its pass for flags in between needs that depth whole. One check for all would come too late for the first view.
 - **A shader reads the depth where a copy cannot.** Direct3D copies a depth as a whole and never one with samples. One screen without MSAA keeps the copy, so nothing changes where the fix works today.
 - **The farthest sample.** A triangle that is hidden at the farthest sample of all its pixels is hidden at each of them.
+- **A small pass is cut in two.** The guess has to go behind the count of the things and before the first draw, and the game does both in one list. Leaving the guess out there was weighed. The second look alone would draw every plant behind another. The game's own way for longer passes needs two more lists and no second way through the check. All other passes keep the game's rule.
+- **A draw with no shader for both eyes stays the game's.** Its count of things is not taken times two, which shows in the key of its pipeline and nowhere else.
 - **The weakest point** is VR, since nobody here has a headset. The game has launch options that draw as for one on a normal screen, `-stereo`, `-triple` and `-quad`, read at `0x1F152C7`, so all ways can be tried here but the headset itself.
 
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The rule for samples, views and rectangles, with tests | | agent | pending |
-| 2 | The shaders for a depth with samples or in parts and for both eyes, proven on Windows' software card | | agent | pending |
-| 3 | A check for each view, with tests | | agent | pending |
-| 4 | Depth passes with few draws, with tests | | agent | pending |
-| 5 | The log and the keys of a test build | | agent | pending |
+| 1 | The rule for samples, views and rectangles, with tests | | agent | done |
+| 2 | The shaders for a depth with samples or in parts and for both eyes, proven on Windows' software card | | agent | done |
+| 3 | A check for each view, with tests | | agent | done |
+| 4 | Depth passes with few draws, with tests | | agent | done |
+| 5 | The log and the keys of a test build | | agent | done |
 | 6 | The owner's launches with MSAA and with the options for VR and triple screens | | agent | pending |
 
 ## Proof
@@ -73,3 +75,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 - Pictures with and without the check are the same with MSAA and in the emulated VR.
 - The turns show the fps with and without it under each.
 - A headset itself is for a player to try, TODO-018.
+
+## Changes
+
+- 2026-12-26, 20:05. The draft had the check take part in the list a small pass shares with the count of its things. Read again, the guess would run before that count, so a small pass is cut in two instead.

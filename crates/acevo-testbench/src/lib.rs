@@ -3,10 +3,10 @@
 //! other modes, and one key asks for the save, since free roam has no button
 //! for it. Another key plays a replay from its start to its end and notes
 //! what `acevo-tools replay` holds against another version's, a third jumps
-//! about in one the same way each time, a fourth has the far mirrors take
-//! turns with the game's own way, a fifth holds the pictures with and
-//! without the check of single triangles against each other, and a sixth
-//! turns the sleep of the physics off and on. Only the entry crate depends
+//! about in one the same way each time, a fourth has the check of single
+//! triangles take turns with the game's own way in a drive, a fifth holds
+//! the pictures with and without it against each other, and a sixth turns
+//! the sleep of the physics off and on. Only the entry crate depends
 //! on this one, behind its `diag` feature, so a player build never carries
 //! it.
 
@@ -25,7 +25,7 @@ use std::time::Instant;
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, mirrors, physics_wait, pictures, pools, visible_triangles};
+use acevo_hook::{clock, physics_wait, pictures, pools, visible_triangles};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
@@ -38,8 +38,8 @@ use crate::turns::{Switch, Turns};
 const LOG: Feature = Feature::new("testbench");
 
 /// The keys that together save the drive, the ones that start and stop the
-/// jump test, a pass, the turns of the far mirrors and the pairs of
-/// pictures, and the ones that turn the sleep of the physics off and on.
+/// jump test, a pass, the turns in a drive and the pairs of pictures, and the
+/// ones that turn the sleep of the physics off and on.
 const SLEEP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F4];
 const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F5];
 const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
@@ -85,7 +85,7 @@ pub fn install(session: Option<PathBuf>) {
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the far mirrors take turns with the game's own way, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the check take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
             );
         }
         Err(error) => LOG.warning(&format!(
@@ -128,7 +128,11 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         visible_triangles::rest(!check);
     }
     let sounds = [
-        turned.and_then(|news| take_turn(news, "the fix under test", |on| mirrors::rest(!on))),
+        turned.and_then(|news| {
+            take_turn(news, "the fix under test", |on| {
+                visible_triangles::rest(!on);
+            })
+        }),
         slept.map(|on| {
             physics_wait::rest(!on);
             tell_of_turn("the sleep of the physics", on);
