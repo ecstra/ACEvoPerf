@@ -78,6 +78,7 @@ What was read and measured on 2026-12-25.
 **How does a 5080 do it?** The owner on 2026-12-26 at 09:16. "Also, for the memory box overhaul that we kinda put for later, we definitely have it wrong. Think of it this way, the textures look and load much faster on a 5080 while looking much sharper and at 4k. if the box size never increases, how is a 5080 doing that? considering even my card should be able to do the same if box size never increases." To be answered before anything of the box is built.
 
 - That every card stops at 1,433 MB is read from the 0.10.2 exe alone and was never seen on a card with more than 6 GB. It may be wrong. Whether the game picks another `texturePoolSize` by the card as it first starts is to be read again, and a player with 12 GB or more can show the size, in the game's own log or the mod's.
+- He asked again on 2026-12-26 at 21:38. "I hope you haven't forgotten my statement, if block doesn't increase in base game, how are people playing it on 4k VR with no issues on a 5080? Perhaps its an important clue for us".
 - A picture of 4K asks for four times the texels of one at 1080p, so a box of one size would show more blur there. That speaks against the reading, or for a box that is hardly ever what is short.
 - On the reference laptop 1.4 of the 1.7 pixels in 100 that are blurry have their room and wait for the load. So a faster disk, processor and way to the card would make a picture sharper with the same box. What a load waits for here is the question to start with.
 
