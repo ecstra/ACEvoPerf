@@ -359,18 +359,20 @@ pub struct PassDraws {
 }
 
 /// The game can draw the views of a headset or of three screens into a normal
-/// window. Its command line does not pass the switches on, so a test build
-/// sets them before the window is made.
+/// window. Its command line does not pass the switches on, and the window
+/// takes them over before the game first calls the mod. So a test build sets
+/// them in the window, as the first renderer is about to be made from it.
 pub struct ViewSwitches {
     /// Where the window takes the three over, each `movzx eax,byte ptr
     /// [rip+..]` and `mov [rsi+..],al`.
     pub run: usize,
     pub bytes: &'static [u8],
-    /// The switches, a byte each, for a headset, for three screens and for a
-    /// headset with four views.
-    pub stereo: usize,
-    pub triple: usize,
-    pub quad: usize,
+    /// The making of the first renderer, with its memory into `rcx` and what
+    /// starts with the pointer to the window into `rdx`.
+    pub make: CallSpot,
+    /// In there, `mov [rcx],rdx` and `mov rax,[rdx]`.
+    pub window: usize,
+    pub window_bytes: [u8; 6],
 }
 
 /// A pass of many draws is cut into two pieces or more, each with a list of
@@ -2783,9 +2785,19 @@ pub const V0_10_2: Build = Build {
             0x0F, 0xB6, 0x05, 0xDC, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
             0x88, 0x86, 0x8A, 0x02, 0x00, 0x00, // mov [rsi+28Ah],al
         ],
-        stereo: 0x722_AAC0,
-        triple: 0x722_AAC2,
-        quad: 0x722_AAC4,
+        make: CallSpot {
+            run: 0x8F_75F6,
+            bytes: &[
+                0x4C, 0x8B, 0xC0, // mov r8,rax
+                0x49, 0x8B, 0x16, // mov rdx,[r14]
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0xE8, 0x59, 0xE1, 0x8A, 0xFF, // call
+            ],
+            call_at: 9,
+            thunk: 0x1A_575D,
+        },
+        window: 0x1F7_E7FE,
+        window_bytes: [0x48, 0x89, 0x11, 0x48, 0x8B, 0x02],
     }),
     draw_threads: Some(DrawThreads {
         ask: CallSpot {
@@ -3226,6 +3238,10 @@ pub mod layout {
     /// draws two of them at once, a byte.
     pub const PASS_VIEW: usize = 0xACC;
     pub const PASS_BOTH_EYES: usize = 0xB25;
+
+    /// In the window, whether it draws for a headset, for three screens and
+    /// for a headset with four views, a byte each.
+    pub const WINDOW_VIEWS: [usize; 3] = [0x288, 0x289, 0x28A];
 
     /// How far before a pipeline of the renderer's the key it was made for
     /// lies, a `u64`, and the bit of one that draws each thing twice, once
@@ -4508,14 +4524,13 @@ mod tests {
             .iter()
             .filter_map(|build| build.view_switches.as_ref());
         for switches in places {
-            let own = [switches.stereo, switches.triple, switches.quad];
-            for (number, switch) in own.into_iter().enumerate() {
-                let start = number * 13;
-                assert_eq!(switches.bytes[start..start + 3], [0x0F, 0xB6, 0x05]);
-                let next = switches.run + start + 7;
-                let place = next + displacement(switches.bytes, start + 3);
-                assert_eq!(place, switch);
+            for (number, own) in layout::WINDOW_VIEWS.into_iter().enumerate() {
+                let taken = &switches.bytes[number * 13..][..13];
+                assert_eq!(taken[..3], [0x0F, 0xB6, 0x05]);
+                assert_eq!(taken[7..9], [0x88, 0x86]);
+                assert_eq!(displacement(taken, 9), own);
             }
+            assert_eq!(call_goes_to(&switches.make), switches.make.thunk);
         }
     }
 
