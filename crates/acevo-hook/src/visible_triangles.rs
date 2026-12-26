@@ -111,6 +111,8 @@ struct State {
     going: Vec<Arc<Frame>>,
     /// How many frames the check stays out of from here on.
     rests: u32,
+    /// The values of the last main pass it could have no part in.
+    rested: u64,
 }
 
 struct Check {
@@ -156,6 +158,7 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
             making: Making::NotAsked,
             going: Vec::new(),
             rests: 0,
+            rested: 0,
         }),
     };
     if CHECK.set(check).is_err() {
@@ -247,6 +250,13 @@ impl Check {
         let picture = read::picture(stretch)?;
         let depth = read::depth(stretch)?;
         let values = read::values(stretch)?;
+        if let Some(rest) = read::rests_for(&com::description(depth), picture) {
+            // the depth passes have a second texture that is none of the picture's
+            if part == Part::Main {
+                self.rests(values.pass, rest);
+            }
+            return None;
+        }
         let mut news = Vec::new();
         let frame = {
             // a panic while it was held leaves the drawing to the game
@@ -258,14 +268,11 @@ impl Check {
                 ..
             } = &mut *state;
             let taken = flow.is_taken() || RESTING.load(Ordering::Relaxed);
-            let kept = flow.stretch(part, values.pass, stretch.list, || {
+            let pass = (values.pass, depth.addr());
+            let kept = flow.stretch(part, pass, stretch.list, || {
                 let list = ptr::with_exposed_provenance_mut(stretch.list);
                 let card = self.card(making, list, &mut news)?;
                 if taken {
-                    return None;
-                }
-                if let Some(rest) = read::rests_for(&com::description(depth), picture) {
-                    news.push(News::Rests(rest));
                     return None;
                 }
                 if let Some(left) = rests.checked_sub(1) {
@@ -292,13 +299,25 @@ impl Check {
             })
         };
         self.tell(news);
-        let frame = frame.filter(|frame| frame.draws_into(depth))?;
+        let frame = frame?;
         let echo = if part.is_depth() {
             Some(frame.open_echo()?)
         } else {
             None
         };
         Some(Own { frame, echo })
+    }
+
+    /// Tells once for each main pass that the check stays out of it, however
+    /// many threads record it.
+    fn rests(&self, pass: u64, rest: Rest) {
+        let told = self.state.lock().map(|mut state| {
+            let before = std::mem::replace(&mut state.rested, pass);
+            before == pass
+        });
+        if matches!(told, Ok(false)) {
+            self.tell([News::Rests(rest)]);
+        }
     }
 
     /// The card's part, asked for the first time and taken once it is made.

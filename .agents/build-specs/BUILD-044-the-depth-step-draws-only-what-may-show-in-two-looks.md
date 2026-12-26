@@ -74,7 +74,7 @@ The depth step draws every corner of every tree in the game's lists, and shades 
 | 3 | The shaders of the two looks and their tests | | agent | done |
 | 4 | The second set of lists and the hook | | agent | done |
 | 5 | The main pass takes what the two looks drew | | agent | done |
-| 6 | The lab on and off in turns with the real shaders, and the room they need | | agent | pending |
+| 6 | The lab on and off in turns with the real shaders, and the room they need | | agent | done |
 | 7 | The owner's drive and replay, with and without | | agent | pending |
 | 8 | The docs, and the gates green | | agent | pending |
 

@@ -298,8 +298,7 @@ fn only_lists_that_draw_something_go_and_only_whole_ones() {
         let next = picture(&bench);
         bench.frame.start(next, texture);
         assert_eq!(bench.frame.second_lists().unwrap(), []);
-        assert!(bench.frame.draws_into(texture));
-        assert!(!bench.frame.draws_into(ptr::null_mut()));
+        assert_eq!(bench.frame.depth, texture);
     }
     let opened = (0..20).filter_map(|_| bench.frame.open_echo()).count();
     assert_eq!(opened, 16);

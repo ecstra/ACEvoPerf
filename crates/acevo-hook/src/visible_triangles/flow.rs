@@ -40,6 +40,8 @@ impl Part {
 /// A frame that is being recorded.
 #[derive(Debug)]
 struct Open<F> {
+    /// The texture whose depth all of its passes draw into.
+    texture: usize,
     /// Each of its passes with the card's address of the pass's values, which
     /// no other pass that is on its way has.
     passes: Vec<(Part, u64)>,
@@ -124,17 +126,19 @@ impl<F> Flow<F> {
     ///
     /// Nothing says which frame a pass is of. The game ends each frame before
     /// it records the next, so a new pass is of the frame that has none of
-    /// its kind yet.
+    /// its kind yet and draws into the same `texture`. The game has more
+    /// passes of these kinds, with a depth of their own.
     pub(super) fn stretch(
         &mut self,
         part: Part,
-        values: u64,
+        (values, texture): (u64, usize),
         list: usize,
         start: impl FnOnce() -> Option<F>,
     ) -> Option<&mut F> {
         let known = self.open.iter().position(|open| open.has(part, values));
         let own = known.or_else(|| {
-            let joins = |open: &Open<F>| open.ends == 0 && open.lacks(part);
+            let joins =
+                |open: &Open<F>| open.ends == 0 && open.lacks(part) && open.texture == texture;
             self.open.iter().position(joins)
         });
         // a list holds one recording, so an older pass that had it is gone
@@ -146,6 +150,7 @@ impl<F> Flow<F> {
         }
         let own = own.unwrap_or_else(|| {
             self.open.push(Open {
+                texture,
                 passes: Vec::new(),
                 depth: Vec::new(),
                 main: Vec::new(),
@@ -221,10 +226,14 @@ mod tests {
     ) -> Option<&'static str> {
         let mut got = None;
         for &(part, values, list) in stretches {
-            got = flow.stretch(part, values, list, || Some(name)).copied();
+            let pass = (values, TEXTURE);
+            got = flow.stretch(part, pass, list, || Some(name)).copied();
         }
         got
     }
+
+    /// The texture of the depth, where nothing else is said.
+    const TEXTURE: usize = 0x700;
 
     /// A flow that has seen one frame go.
     fn proven() -> Named {
@@ -319,7 +328,8 @@ mod tests {
             (Moving, 7, 22),
             (Main, 5, 31),
         ] {
-            let again = flow.stretch(part, values, list, || panic!("made twice"));
+            let pass = (values, TEXTURE);
+            let again = flow.stretch(part, pass, list, || panic!("made twice"));
             assert_eq!(again.copied(), Some("made"));
         }
         // whichever of its lists stands first or last, the check's have their place
@@ -333,7 +343,8 @@ mod tests {
     fn what_is_kept_for_a_frame_can_be_changed_by_a_later_pass() {
         let mut flow = proven();
         record(&mut flow, "still", &[(Still, 5, 20)]);
-        *flow.stretch(Moving, 6, 21, || None).unwrap() = "moving";
+        let moving = flow.stretch(Moving, (6, TEXTURE), 21, || None);
+        *moving.unwrap() = "moving";
         record(&mut flow, "main", &[(Main, 7, 22)]);
         let lists = [20, 21, 22];
         assert_eq!(flow.submit(&lists), [going("moving", 0, 2, 2)]);
@@ -365,7 +376,8 @@ mod tests {
     #[test]
     fn a_frame_with_nothing_kept_stays_the_game_s_own() {
         let mut flow = proven();
-        assert!(flow.stretch(Still, 5, 20, || None).is_none());
+        let own = flow.stretch(Still, (5, TEXTURE), 20, || None);
+        assert!(own.is_none());
         assert_eq!(record(&mut flow, "too late", &[(Main, 6, 21)]), None);
         assert_eq!(flow.submit(&[20, 21]), []);
     }
@@ -377,6 +389,17 @@ mod tests {
         record(&mut flow, "right", &[(Still, 7, 30), (Main, 8, 31)]);
         let both = flow.submit(&[20, 21, 30, 31]);
         assert_eq!(both, [going("left", 0, 1, 1), going("right", 2, 3, 3)]);
+    }
+
+    #[test]
+    fn a_pass_with_a_depth_of_its_own_is_of_no_other_frame() {
+        let mut flow = proven();
+        let other = flow.stretch(Moving, (5, 0x900), 20, || Some("other"));
+        assert_eq!(other.copied(), Some("other"));
+        let own = [(Still, 6, 21), (Moving, 7, 22), (Main, 8, 23)];
+        assert_eq!(record(&mut flow, "own", &own), Some("own"));
+        let both = flow.submit(&[20, 21, 22, 23]);
+        assert_eq!(both, [going("other", 0, 1, 1), going("own", 1, 3, 3)]);
     }
 
     #[test]
@@ -393,7 +416,7 @@ mod tests {
     #[test]
     fn the_check_s_lists_are_taken_until_their_frame_goes_or_ends() {
         let mut flow = proven();
-        flow.stretch(Still, 5, 20, || None);
+        flow.stretch(Still, (5, TEXTURE), 20, || None);
         assert!(!flow.is_taken());
         record(&mut flow, "made", &[(Still, 6, 30)]);
         assert!(flow.is_taken());
