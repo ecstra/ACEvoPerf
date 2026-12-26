@@ -3,7 +3,11 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use acevo_sys::d3d12::{D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, DXGI_FORMAT_R16_UINT};
+use acevo_sys::d3d12::drawing::D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+use acevo_sys::d3d12::{
+    D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3d12ResourceDesc, DXGI_FORMAT_D32_FLOAT,
+    DXGI_FORMAT_R16_UINT, DXGI_FORMAT_R32_TYPELESS,
+};
 
 use crate::pass_draws::Draw;
 
@@ -57,15 +61,17 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 42 MB beside the table of what showed. The
+    /// What the mod ships with, 48 MB beside the table of what showed. The
     /// most a frame of the long replay asked for was 3.24 million words of
-    /// corners, 170,000 of notes and 585,000 commands set aside. With less
-    /// room the fullest frames of a forest are drawn whole in part, which are
-    /// the very ones that need the check.
+    /// corners, 170,000 of notes and 585,000 commands set aside, and an eye of
+    /// a headset asked for 3.72 million words. Where leaves keep their number
+    /// a forest takes a third more. With less room the fullest frames of a
+    /// forest are drawn whole in part, which are the very ones that need the
+    /// check.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
         commands: 768 << 10,
-        words: 3_584 << 10,
+        words: 5_120 << 10,
         masks: 384 << 10,
     };
 
@@ -130,6 +136,10 @@ pub(super) fn is_checked(draw: &Draw) -> bool {
         && u32::try_from(draw.at).is_ok()
 }
 
+/// Set in the bytes between two corners where a draw's pixels take their
+/// samples by the number of a triangle, so each has to keep its own.
+const BY_NUMBER: u32 = 1 << 31;
+
 /// A draw of the depth passes as the check's shaders read it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -190,7 +200,7 @@ pub(super) fn depth_entry(draw: &Draw, place: Place) -> Option<DepthEntry> {
         indices: draw.indices.at,
         list: draw.things.at,
         command: u32::try_from(draw.at).ok()?,
-        stride: draw.model.stride,
+        stride: draw.model.stride | if draw.by_number { BY_NUMBER } else { 0 },
         first_guess: place.first,
         most_guess: place.guess,
         first_look: place.first_look(),
@@ -307,15 +317,87 @@ pub(super) fn packed([wide, high]: [u32; 2]) -> u32 {
     wide + (high << 16)
 }
 
-/// Why the check rested for a whole frame.
+/// How many views of a frame the check has a part in. The game has four at
+/// most, two for each eye of some headsets.
+pub(super) const VIEWS: usize = 4;
+
+/// One view of a frame, all of it on one screen, or an eye's or a screen's
+/// part of it, and how the game draws it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct View {
+    /// Its number in the frame, from nought on.
+    pub number: usize,
+    /// Where its part of the depth starts, and how wide and high that is.
+    pub at: [u32; 2],
+    pub size: [u32; 2],
+    /// Whether that is all of the depth.
+    pub fills: bool,
+    /// The samples of each pixel.
+    pub samples: u32,
+    /// Whether it is two views side by side, which are drawn at once.
+    pub both_eyes: bool,
+}
+
+impl View {
+    /// The view with this number that draws into this part of the depth,
+    /// left, top, right and bottom, or why the check has no part in it.
+    pub(crate) fn of(
+        depth: &D3d12ResourceDesc,
+        [left, top, right, bottom]: [i32; 4],
+        number: u32,
+        both_eyes: bool,
+    ) -> Result<View, Rest> {
+        let place = |side: i32| u32::try_from(side).ok().ok_or(Rest::Outside);
+        let (at, end) = ([place(left)?, place(top)?], [place(right)?, place(bottom)?]);
+        let size = [end[0].saturating_sub(at[0]), end[1].saturating_sub(at[1])];
+        let inside = u64::from(end[0]) <= depth.width && end[1] <= depth.height;
+        // each eye has a half, which starts at a whole pixel
+        let halves = !both_eyes || size[0].is_multiple_of(2);
+        let number = usize::try_from(number).ok().ok_or(Rest::Outside)?;
+        if !inside || !halves || size.contains(&0) || number >= VIEWS {
+            return Err(Rest::Outside);
+        }
+        let own = View {
+            number,
+            at,
+            size,
+            fills: u64::from(size[0]) == depth.width && size[1] == depth.height,
+            samples: depth.sample_desc.count,
+            both_eyes,
+        };
+        let read = depth.format == DXGI_FORMAT_R32_TYPELESS
+            && depth.flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE == 0;
+        let copied = [DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R32_TYPELESS].contains(&depth.format);
+        if read || (own.is_copied() && copied) {
+            Ok(own)
+        } else {
+            Err(Rest::OtherKind)
+        }
+    }
+
+    /// Whether Direct3D can copy its depth into a buffer. It copies a depth
+    /// as a whole, and never one with several samples.
+    pub(super) fn is_copied(&self) -> bool {
+        self.fills && self.samples == 1
+    }
+
+    /// What the shaders have to know of it, a bit each.
+    pub(super) fn ways(&self) -> u32 {
+        u32::from(self.samples > 1) + u32::from(self.both_eyes) * 2
+    }
+}
+
+/// Why the check has no part in a view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rest {
-    /// The picture has several samples a pixel.
-    Samples,
-    /// The pass draws a picture for each eye.
-    TwoEyes,
-    /// The depth has another size than the pass's picture.
-    OtherPicture,
+    /// Its depth is of a kind no shader can read.
+    OtherKind,
+    /// Its part does not lie in the depth, or it is one of more views than
+    /// there are.
+    Outside,
+    /// A depth pass has no list of its own, since it has a single draw or the
+    /// game has no more of the 48 lists it cuts a frame's passes into.
+    SharedList,
 }
 
 /// What the check did in one frame.
@@ -338,7 +420,6 @@ pub struct Totals {
     pub commands: u32,
     /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
-    pub rest: Option<Rest>,
 }
 
 impl Totals {
@@ -352,7 +433,6 @@ impl Totals {
             guessed,
             added,
             masks,
-            rest,
             asked,
             in_guess,
             in_look,
@@ -370,18 +450,14 @@ impl Totals {
             masks,
             commands,
             undone: in_guess != asked || in_look != asked,
-            rest: match rest {
-                1 => Some(Rest::Samples),
-                2 => Some(Rest::TwoEyes),
-                3 => Some(Rest::OtherPicture),
-                _ => None,
-            },
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use acevo_sys::d3d12::DxgiSampleDesc;
+
     use super::*;
     use crate::pass_draws::{Indices, Pass, Vertices};
 
@@ -408,6 +484,7 @@ mod tests {
         },
         at: 640,
         most: 1,
+        by_number: false,
     };
 
     fn with(change: impl Fn(&mut Draw)) -> bool {
@@ -473,6 +550,15 @@ mod tests {
             most_look: 50,
         };
         assert_eq!(depth_entry(&TREE, own), Some(depth));
+        let leaves = Draw {
+            by_number: true,
+            ..TREE
+        };
+        let marked = DepthEntry {
+            stride: 0x8000_002C,
+            ..depth
+        };
+        assert_eq!(depth_entry(&leaves, own), Some(marked));
         let main = MainEntry {
             indices: 0x1000,
             command: 640,
@@ -529,10 +615,10 @@ mod tests {
             + own.key_bytes()
             + own.count_bytes()
             + SHOWN_BYTES;
-        // with the depth of the picture, its levels and the tables it stays below 53 MB
-        assert!(all < 44_500_000, "{all} bytes");
-        // the largest frames measured asked for this much
-        assert!(own.commands > 585_236 && own.words > 3_243_415);
+        // with the depth of the picture, its levels and the tables it stays below 59 MB
+        assert!(all < 50_500_000, "{all} bytes");
+        // the largest frames measured asked for this much, and leaves that keep their number for a third more
+        assert!(own.commands > 585_236 && own.words > 3_722_909 / 3 * 4);
         assert!(own.masks > 2 * 170_448);
     }
 
@@ -583,6 +669,107 @@ mod tests {
         }
     }
 
+    /// A depth the way the game makes its own.
+    fn depth(size: [u32; 2], samples: u32) -> D3d12ResourceDesc {
+        D3d12ResourceDesc {
+            width: u64::from(size[0]),
+            height: size[1],
+            format: DXGI_FORMAT_R32_TYPELESS,
+            sample_desc: DxgiSampleDesc {
+                count: samples,
+                quality: 0,
+            },
+            ..D3d12ResourceDesc::default()
+        }
+    }
+
+    #[test]
+    fn a_view_is_all_of_its_depth_or_a_part_of_it() {
+        let screen = View::of(&depth([1443, 812], 1), [0, 0, 1443, 812], 0, false);
+        let own = View {
+            number: 0,
+            at: [0, 0],
+            size: [1443, 812],
+            fills: true,
+            samples: 1,
+            both_eyes: false,
+        };
+        assert_eq!(screen, Ok(own));
+        assert!(own.is_copied());
+        assert_eq!(own.ways(), 0);
+        // the right one of three screens, with edges smoothed
+        let right = View::of(&depth([5760, 1080], 4), [3840, 0, 5760, 1080], 2, false);
+        let own = View {
+            number: 2,
+            at: [3840, 0],
+            size: [1920, 1080],
+            fills: false,
+            samples: 4,
+            both_eyes: false,
+        };
+        assert_eq!(right, Ok(own));
+        assert!(!own.is_copied());
+        assert_eq!(own.ways(), 1);
+        // both eyes at once, and an upper and a lower part
+        let eyes = View::of(&depth([4000, 2000], 1), [0, 0, 4000, 2000], 0, true).unwrap();
+        assert_eq!((eyes.ways(), eyes.is_copied()), (2, true));
+        let lower = View::of(&depth([4000, 2000], 2), [0, 1000, 4000, 2000], 2, true).unwrap();
+        assert_eq!((lower.at, lower.size), ([0, 1000], [4000, 1000]));
+        assert_eq!((lower.ways(), lower.fills), (3, false));
+    }
+
+    #[test]
+    fn a_view_that_is_not_in_its_depth_is_none() {
+        let of = |part, number, both_eyes| {
+            View::of(&depth([4000, 2000], 1), part, number, both_eyes).err()
+        };
+        let all = [0, 0, 4000, 2000];
+        assert_eq!(of(all, 3, false), None);
+        for (part, number, both_eyes) in [
+            (all, 4, false),
+            ([-1, 0, 4000, 2000], 0, false),
+            ([0, -1, 4000, 2000], 0, false),
+            ([0, 0, 4001, 2000], 0, false),
+            ([0, 0, 4000, 2001], 0, false),
+            ([100, 0, 100, 2000], 0, false),
+            ([0, 200, 4000, 100], 0, false),
+            // no half of it would start at a whole pixel
+            ([0, 0, 3999, 2000], 0, true),
+        ] {
+            let rest = of(part, number, both_eyes);
+            assert_eq!(rest, Some(Rest::Outside), "{part:?} {number}");
+        }
+        assert_eq!(of([0, 0, 3999, 2000], 0, false), None);
+    }
+
+    #[test]
+    fn a_depth_is_copied_or_read_by_a_shader_or_left_alone() {
+        const HIDDEN: u32 = D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+        // whether all of it, and a part of it, can be had
+        for (format, flags, all, part) in [
+            (DXGI_FORMAT_R32_TYPELESS, 0, true, true),
+            // a copy asks for no shader
+            (DXGI_FORMAT_R32_TYPELESS, HIDDEN, true, false),
+            (DXGI_FORMAT_D32_FLOAT, 0, true, false),
+            (41, 0, false, false),
+            (55, 0, false, false),
+        ] {
+            let desc = |samples| D3d12ResourceDesc {
+                format,
+                flags,
+                ..depth([400, 200], samples)
+            };
+            let sees = |samples, right| {
+                let own = View::of(&desc(samples), [0, 0, right, 200], 0, false);
+                assert!(!matches!(own, Err(Rest::Outside)));
+                own.is_ok()
+            };
+            assert_eq!((sees(1, 400), sees(1, 399)), (all, part), "{format}");
+            // several samples are read, whatever part it is
+            assert_eq!(sees(4, 400), part, "{format}");
+        }
+    }
+
     #[test]
     fn a_picture_s_size_goes_into_one_number() {
         assert_eq!(packed([1443, 812]), 1443 + 812 * 65_536);
@@ -595,7 +782,7 @@ mod tests {
 
     #[test]
     fn the_totals_are_read_as_the_shaders_leave_them() {
-        let counted = [900, 7, 5_000, 600, 90, 80, 0, 30, 30, 30, 2, 3, 0, 0, 0, 0];
+        let counted = [900, 7, 5_000, 600, 90, 80, 30, 30, 30, 2, 3, 0, 0, 0, 0, 0];
         let own = Totals {
             looked_at: 5_000,
             guessed: 600,
@@ -606,7 +793,6 @@ mod tests {
             masks: 80,
             commands: 700,
             undone: false,
-            rest: None,
         };
         assert_eq!(Totals::read(counted, 700), own);
         let with = |place: usize, number| {
@@ -614,12 +800,9 @@ mod tests {
             counted[place] = number;
             Totals::read(counted, 0)
         };
-        assert_eq!(with(6, 1).rest, Some(Rest::Samples));
-        assert_eq!(with(6, 2).rest, Some(Rest::TwoEyes));
-        assert_eq!(with(6, 3).rest, Some(Rest::OtherPicture));
         // work left out of either look is work undone
-        assert!(with(8, 29).undone);
-        assert!(with(9, 0).undone);
+        assert!(with(7, 29).undone);
+        assert!(with(8, 0).undone);
         // and a frame with no work left nothing undone
         assert!(!Totals::read([0; 16], 0).undone);
     }

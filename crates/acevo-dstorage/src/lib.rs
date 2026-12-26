@@ -65,6 +65,11 @@ fn setup() -> Option<Core> {
     #[cfg(not(feature = "diag"))]
     let left_out = |_: &str| false;
     install_fixes(folder, &left_out);
+    // it goes in front of a fix at the making of the renderer, so it comes behind it
+    #[cfg(feature = "diag")]
+    if let Some(views) = asked.views() {
+        acevo_testbench::draw_views(views);
+    }
     #[cfg(feature = "diag")]
     install_recorders(&diag, &asked);
     #[cfg(feature = "diag")]

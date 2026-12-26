@@ -220,6 +220,7 @@ mod tests {
             },
             at: 0,
             most,
+            by_number: false,
         }
     }
 

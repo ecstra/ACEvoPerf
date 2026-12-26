@@ -10,8 +10,8 @@ use acevo_sys::d3d12::{D3D12_COMMAND_LIST_TYPE_DIRECT, D3d12IndexBufferView};
 
 use super::needs::Needs;
 use super::plan::{
-    COMMAND_BYTES, DepthEntry, Levels, MainEntry, Place, Room, Shares, depth_entry, is_checked,
-    main_entry,
+    COMMAND_BYTES, DepthEntry, Levels, MainEntry, Place, Room, Shares, View, depth_entry,
+    is_checked, main_entry,
 };
 use super::recorder::Recorder;
 use crate::gpu_timer::com::{self, Owned};
@@ -134,7 +134,9 @@ pub(crate) struct Frame {
     commands: AtomicPtr<c_void>,
     things: AtomicU64,
     pub(super) picture: Option<Picture>,
-    /// The texture the depth passes draw into, the game's own.
+    /// Which view it is of, and the texture its depth passes draw into, the
+    /// game's own.
+    pub(super) view: View,
     pub(super) depth: *mut c_void,
     echoes: Box<[Echo]>,
     /// How many of them were asked for.
@@ -170,6 +172,7 @@ impl Frame {
             commands: AtomicPtr::new(ptr::null_mut()),
             things: AtomicU64::new(0),
             picture: None,
+            view: View::default(),
             depth: ptr::null_mut(),
             echoes: (0..ECHOES)
                 .map(|_| Echo::new(device))
@@ -178,12 +181,13 @@ impl Frame {
         })
     }
 
-    /// Starts it anew for a picture whose depth lies in this live texture.
-    pub(super) fn start(&mut self, picture: Picture, depth: *mut c_void) {
+    /// Starts it anew for a view whose depth lies in this live texture.
+    pub(super) fn start(&mut self, picture: Picture, view: View, depth: *mut c_void) {
         self.shares = Shares::default();
         self.commands = AtomicPtr::new(ptr::null_mut());
         self.things = AtomicU64::new(0);
         self.picture = Some(picture);
+        self.view = view;
         self.depth = depth;
         self.echoed = AtomicUsize::new(0);
     }
@@ -236,7 +240,7 @@ impl Frame {
 
     /// Records both parts of it, the second into this other open list.
     fn record_depth(&self, draw: &Draw, call: &Call, second: *mut c_void) -> bool {
-        let Some(place) = self.take(draw, call.commands, true) else {
+        let Some(place) = self.place_of(draw, call, true) else {
             return false;
         };
         let [guessed, looked, whole] = Room::depth_counts(place.number);
@@ -258,7 +262,7 @@ impl Frame {
     /// then the whole model, which the check turns off where it had room.
     /// Answers whether it did.
     pub(super) fn draw_main(&self, draw: &Draw, call: &Call) -> bool {
-        let Some(place) = self.take(draw, call.commands, false) else {
+        let Some(place) = self.place_of(draw, call, false) else {
             return false;
         };
         let [kept, whole] = self.room.main_counts(place.number);
@@ -268,6 +272,15 @@ impl Frame {
         list.set_indices(&game_s_indices(draw));
         self.execute_whole(list, draw, call, whole);
         true
+    }
+
+    /// The place in the lists of a draw about to reach Direct3D. Where both
+    /// eyes are drawn at once the shaders count on two of each thing, so a
+    /// draw with one of each stays the game's.
+    fn place_of(&self, draw: &Draw, call: &Call, is_depth: bool) -> Option<Place> {
+        (call.each_eye == self.view.both_eyes)
+            .then(|| self.take(draw, call.commands, is_depth))
+            .flatten()
     }
 
     /// Has the check look at the triangles of this draw, whose commands lie

@@ -16,7 +16,7 @@ use crate::gpu_timer::com::{Owned, vtbl};
 /// Every resource of a barrier's.
 const ALL_OF_IT: u32 = u32::MAX;
 
-/// Where the root signature in `check.hlsl` has the constants.
+/// Where both root signatures of the check have the constants.
 pub(super) const CONSTANTS: u32 = 0;
 
 /// A live `ID3D12GraphicsCommandList` that is open for recording, the
@@ -50,10 +50,11 @@ impl Recorder {
         unsafe { (self.table.set_pipeline_state)(self.list, pipeline.as_ptr()) };
     }
 
-    /// Sets the first of the seven constants.
+    /// Sets the first of the constants, eight in `check.hlsl` and four in
+    /// `gather.hlsl`.
     pub(super) fn set_constants(self, values: &[u32]) {
         let count = u32::try_from(values.len()).unwrap_or_default();
-        // SAFETY: the parameter has room for seven constants, no less than are ever set, and they outlive the call.
+        // SAFETY: the parameter has room for that many constants, no less than are ever set, and they outlive the call.
         unsafe {
             (self.table.set_compute_root_32bit_constants)(
                 self.list,

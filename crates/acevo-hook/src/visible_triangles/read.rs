@@ -4,23 +4,12 @@
 use std::ffi::c_void;
 use std::ptr;
 
-use acevo_sys::d3d12::{D3d12ResourceDesc, DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R32_TYPELESS};
 use acevo_sys::game::layout;
 
 use super::card::Values;
-use super::plan::Rest;
 use crate::gpu_timer::com;
 use crate::pass_draws::Stretch;
 use crate::process::{read_counts, read_pointer, read_words};
-
-/// The size of the picture the pass draws into, where it draws into all of it.
-pub(super) fn picture(stretch: &Stretch) -> Option<[u32; 2]> {
-    let [left, top, right, bottom] = stretch.pass.picture;
-    if left != 0 || top != 0 {
-        return None;
-    }
-    Some([u32::try_from(right).ok()?, u32::try_from(bottom).ok()?])
-}
 
 /// The texture of Direct3D's whose depth the pass draws into, a live
 /// `ID3D12Resource`.
@@ -36,21 +25,6 @@ fn depth_address(pass: usize) -> Option<usize> {
     pointer(texture, layout::TEXTURE_DIRECT)
 }
 
-/// Why the check rests for a pass with a depth like this and a picture of
-/// this size, if it does.
-pub(super) fn rests_for(depth: &D3d12ResourceDesc, picture: [u32; 2]) -> Option<Rest> {
-    let [wide, high] = picture;
-    let same_size = depth.width == u64::from(wide) && depth.height == high;
-    let known = [DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R32_TYPELESS].contains(&depth.format);
-    if depth.sample_desc.count > 1 {
-        Some(Rest::Samples)
-    } else if !same_size || !known {
-        Some(Rest::OtherPicture)
-    } else {
-        None
-    }
-}
-
 /// The card's addresses of the pass's values and tables, or none where one of
 /// them is not there.
 pub(super) fn values(stretch: &Stretch) -> Option<Values> {
@@ -58,7 +32,7 @@ pub(super) fn values(stretch: &Stretch) -> Option<Values> {
         .map(|at| word(stretch.values, at).filter(|&address| address != 0));
     let shared = pointer(stretch.renderer, layout::RENDERER_SHARED)?;
     let things = pointer(shared, layout::SHARED_THINGS)?;
-    // the buffer names the heap its entry lies in, which is the textures' too
+    // the buffer names the heap its entry lies in
     if pointer(things, layout::THINGS_SHARED)? != shared {
         return None;
     }
@@ -67,7 +41,6 @@ pub(super) fn values(stretch: &Stretch) -> Option<Values> {
         frame: frame?,
         pass: pass?,
         things: table(heap, things, layout::THINGS_ENTRY)?,
-        textures: table(heap, shared, layout::SHARED_TEXTURES)?,
         heap: ptr::with_exposed_provenance_mut(pointer(heap, layout::HEAP_DIRECT)?),
     })
 }
@@ -129,7 +102,6 @@ mod tests {
                 things: vec![0; 0x48 / 8],
                 values: vec![0xF000, 0xF800],
             };
-            put(&mut game.shared, 0xA9C8, 606_208);
             put(&mut game.things, 0x40, 606_212);
             game.shared[(0x2D8 + 0x08) / 8] = 32;
             game.shared[(0x2D8 + 0x18) / 8] = 0x10_0000;
@@ -151,6 +123,8 @@ mod tests {
                 list: 0,
                 values: usize::try_from(address(&self.values)).unwrap(),
                 opens: true,
+                view: 0,
+                both_eyes: false,
             }
         }
     }
@@ -181,38 +155,10 @@ mod tests {
     }
 
     #[test]
-    fn the_check_rests_for_a_depth_it_cannot_copy() {
-        let own = D3d12ResourceDesc {
-            width: 1443,
-            height: 812,
-            format: 39,
-            sample_desc: acevo_sys::d3d12::DxgiSampleDesc {
-                count: 1,
-                quality: 0,
-            },
-            ..D3d12ResourceDesc::default()
-        };
-        let with = |change: fn(&mut D3d12ResourceDesc)| {
-            let mut desc = own;
-            change(&mut desc);
-            rests_for(&desc, [1443, 812])
-        };
-        let other = Some(Rest::OtherPicture);
-        assert_eq!(with(|_| {}), None);
-        assert_eq!(with(|desc| desc.format = 40), None);
-        assert_eq!(with(|desc| desc.format = 41), other);
-        assert_eq!(with(|desc| desc.width = 1444), other);
-        assert_eq!(with(|desc| desc.height = 811), other);
-        let samples = |desc: &mut D3d12ResourceDesc| desc.sample_desc.count = 2;
-        assert_eq!(with(samples), Some(Rest::Samples));
-    }
-
-    #[test]
     fn the_values_of_the_pass_are_the_ones_the_game_sets() {
         let game = Game::new();
         let values = values(&game.stretch()).unwrap();
         assert_eq!((values.frame, values.pass), (0xF000, 0xF800));
-        assert_eq!(values.textures, 0x10_0000 + 606_208 * 32);
         assert_eq!(values.things, 0x10_0000 + 606_212 * 32);
         assert_eq!(values.heap.addr(), 0x7000);
     }
@@ -221,14 +167,11 @@ mod tests {
 
     #[test]
     fn a_pass_with_something_missing_has_no_values() {
-        let cases: [(&str, Change); 9] = [
+        let cases: [(&str, Change); 8] = [
             ("no frame", |game| game.values[0] = 0),
             ("no pass", |game| game.values[1] = 0),
             ("no entry for the things", |game| {
                 put(&mut game.things, 0x40, -1);
-            }),
-            ("no entry for the textures", |game| {
-                put(&mut game.shared, 0xA9C8, -1);
             }),
             ("no buffer of things", |game| game.shared[0xD3B0 / 8] = 0),
             ("things of another heap", |game| game.things[0x20 / 8] = 8),
@@ -243,19 +186,5 @@ mod tests {
             change(&mut game);
             assert!(values(&game.stretch()).is_none(), "{name}");
         }
-    }
-
-    #[test]
-    fn a_pass_into_a_part_of_its_picture_has_none() {
-        let game = Game::new();
-        let with = |own| {
-            let mut stretch = game.stretch();
-            stretch.pass.picture = own;
-            picture(&stretch)
-        };
-        assert_eq!(with([0, 0, 1443, 812]), Some([1443, 812]));
-        assert_eq!(with([1, 0, 1443, 812]), None);
-        assert_eq!(with([0, 1, 1443, 812]), None);
-        assert_eq!(with([0, 0, -1, 812]), None);
     }
 }

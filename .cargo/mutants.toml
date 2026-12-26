@@ -4,6 +4,11 @@
 # logs/ too, whose captured frames filled the disk.
 gitignore = true
 
+# The limit is five times what the tests take alone, and several copies run
+# side by side. The shader tests draw on the processor and take all of it, so
+# seven of them at once went past 32 seconds with nothing wrong.
+minimum_test_timeout = 180
+
 # Code that only calls into Windows, the game's DirectStorage core or the
 # game itself, which no unit test can reach. a launch of the game with the
 # mod's log proves it, as the project's rules say for any change to the mod.
@@ -121,6 +126,9 @@ exclude_globs = [
   # the install at the draws of a pass and the four callbacks the game calls,
   # whose test runs them against stand ins for the game's functions
   "crates/acevo-hook/src/pass_draws.rs",
+  # the install at the making of the renderer and the callback the game calls
+  # there, whose test runs it against a stand in for the game's function
+  "crates/acevo-hook/src/views.rs",
   # the check of single triangles' install and the callbacks the game's draws
   # reach, beside visible_triangles/flow.rs and plan.rs, which its tests run
   "crates/acevo-hook/src/visible_triangles.rs",
@@ -130,6 +138,7 @@ exclude_globs = [
   "crates/acevo-hook/src/visible_triangles/card.rs",
   "crates/acevo-hook/src/visible_triangles/recorder.rs",
   "crates/acevo-hook/src/software_gpu/triangles.rs",
+  "crates/acevo-hook/src/software_gpu/samples.rs",
   # the check's install and its lines inside the game, beside tally.rs and
   # the shaders, which its tests run
   "crates/acevo-visible-triangles/src/lib.rs",

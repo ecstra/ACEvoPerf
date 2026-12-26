@@ -7,21 +7,27 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
+use acevo_sys::d3d12::drawing::{
+    D3D12_SRV_DIMENSION_TEXTURE2D, D3D12_SRV_DIMENSION_TEXTURE2DMS, D3d12TextureViewDesc,
+};
 use acevo_sys::d3d12::{
-    D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES, D3D12_HEAP_TYPE_DEFAULT,
-    D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD, D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
-    D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER,
+    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES,
+    D3D12_HEAP_TYPE_DEFAULT, D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD,
+    D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER,
     D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON,
     D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ,
     D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc, D3d12CommandSignatureDesc,
-    D3d12ComputePipelineStateDesc, D3d12HeapDesc, D3d12HeapProperties, D3d12IndirectArgumentDesc,
-    D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc, D3d12ShaderBytecode, DxgiSampleDesc,
-    ID3d12CommandAllocatorVtbl, ID3d12CommandQueueVtbl, ID3d12DeviceChildVtbl, ID3d12DeviceVtbl,
+    D3d12ComputePipelineStateDesc, D3d12DescriptorHeapDesc, D3d12HeapDesc, D3d12HeapProperties,
+    D3d12IndirectArgumentDesc, D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc,
+    D3d12ShaderBytecode, DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc, ID3d12CommandAllocatorVtbl,
+    ID3d12CommandQueueVtbl, ID3d12DescriptorHeapVtbl, ID3d12DeviceChildVtbl, ID3d12DeviceVtbl,
     ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl, ID3d12ResourceVtbl,
     IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_COMMAND_SIGNATURE,
-    IID_ID3D12_DEVICE, IID_ID3D12_FENCE, IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP,
-    IID_ID3D12_PIPELINE_STATE, IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE,
-    IID_ID3D12_ROOT_SIGNATURE, WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
+    IID_ID3D12_DESCRIPTOR_HEAP, IID_ID3D12_DEVICE, IID_ID3D12_FENCE,
+    IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP, IID_ID3D12_PIPELINE_STATE,
+    IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
+    WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
 };
 use acevo_sys::dxgi::IUnknownVtbl;
 use acevo_sys::win32::GUID;
@@ -476,6 +482,96 @@ pub(crate) fn gpu_address(buffer: *mut c_void) -> u64 {
     let vtbl = unsafe { vtbl::<ID3d12ResourceVtbl>(buffer) };
     // SAFETY: the call only reads the buffer's address.
     unsafe { (vtbl.get_gpu_virtual_address)(buffer) }
+}
+
+/// A heap of descriptors.
+pub(crate) struct Heap {
+    pub(crate) object: Owned,
+    pub(crate) cpu_start: usize,
+    /// Nought where no shader sees it.
+    pub(crate) gpu_start: u64,
+    /// The bytes from one place to the next.
+    pub(crate) step: u32,
+}
+
+/// A heap with this many places for buffers and textures that shaders read.
+pub(crate) fn create_shader_heap(device: *mut c_void, count: u32) -> Option<Heap> {
+    let kind = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+    let mut heap = create_heap(
+        device,
+        (kind, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE),
+        count,
+    )?;
+    let object = heap.object.as_ptr();
+    // SAFETY: the heap is a live ID3D12DescriptorHeap.
+    let table = unsafe { vtbl::<ID3d12DescriptorHeapVtbl>(object) };
+    // SAFETY: the place outlives the call, which fills it through the hidden return pointer.
+    unsafe { (table.get_gpu_start)(object, &raw mut heap.gpu_start) };
+    Some(heap)
+}
+
+/// One of this kind and with these flags that no shader sees yet.
+pub(crate) fn create_heap(
+    device: *mut c_void,
+    (kind, flags): (i32, i32),
+    count: u32,
+) -> Option<Heap> {
+    let desc = D3d12DescriptorHeapDesc {
+        kind,
+        count,
+        flags,
+        node_mask: 0,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the description, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (table.create_descriptor_heap)(
+            device,
+            &raw const desc,
+            &IID_ID3D12_DESCRIPTOR_HEAP,
+            &raw mut out,
+        )
+    };
+    if result < 0 {
+        return None;
+    }
+    let object = Owned::from_out(out)?;
+    // SAFETY: the heap is a live ID3D12DescriptorHeap.
+    let heap = unsafe { vtbl::<ID3d12DescriptorHeapVtbl>(object.as_ptr()) };
+    let mut cpu_start = 0;
+    // SAFETY: the place outlives the call, which fills it through the hidden return pointer.
+    unsafe { (heap.get_cpu_start)(object.as_ptr(), &raw mut cpu_start) };
+    Some(Heap {
+        object,
+        cpu_start,
+        gpu_start: 0,
+        // SAFETY: the call only answers the step between two places of a heap.
+        step: unsafe { (table.get_descriptor_size)(device, kind) },
+    })
+}
+
+/// Has shaders read the finest level of a depth, one float for each sample,
+/// through this place of a heap of theirs that no list on its way reads.
+pub(crate) fn see_depth(device: *mut c_void, depth: *mut c_void, samples: u32, place: usize) {
+    let desc = D3d12TextureViewDesc {
+        format: DXGI_FORMAT_R32_FLOAT,
+        dimension: if samples > 1 {
+            D3D12_SRV_DIMENSION_TEXTURE2DMS
+        } else {
+            D3D12_SRV_DIMENSION_TEXTURE2D
+        },
+        mapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+        levels: u32::from(samples <= 1),
+        ..D3d12TextureViewDesc::default()
+    };
+    // SAFETY: the device is a live ID3D12Device.
+    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the texture is a live depth whose kind shaders may read, the description outlives the call, and the place is one of a live heap's.
+    unsafe {
+        (table.create_shader_resource_view)(device, depth, (&raw const desc).cast(), place);
+    }
 }
 
 /// The root signature a compiled shader carries along.

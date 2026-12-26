@@ -116,6 +116,9 @@ pub struct Build {
     /// How the draws of a pass are recorded.
     pub pass_draws: Option<PassDraws>,
 
+    /// The game's own switches for more than one view.
+    pub view_switches: Option<ViewSwitches>,
+
     /// The threads the drawing is shared by.
     pub draw_threads: Option<DrawThreads>,
 
@@ -295,11 +298,7 @@ pub struct PassDraws {
     /// What it points to, the card's address of the frame's values and of the
     /// pass's, each `mov r8,[r14+..]`.
     pub values: [(usize, &'static [u8]); 2],
-    /// The table of all textures, `mov r8,[rbx+..]`, `lea rdx,[rsp+40h]`,
-    /// `lea rcx,[r8+..]` and `mov r8d,[r8+..]`, then what makes the card's
-    /// address of it.
-    pub textures: usize,
-    pub textures_bytes: [u8; 23],
+    /// What makes the card's address of a table.
     pub table: usize,
     pub table_bytes: [u8; 19],
     /// The buffer with the places of the things, `mov rcx,[rbx+..]`,
@@ -334,6 +333,89 @@ pub struct PassDraws {
     pub view_bytes: [u8; 4],
     pub texture: usize,
     pub texture_bytes: [u8; 4],
+    /// Where a frame's passes are set up, the writing of the kind at the start
+    /// of one, `mov [rbp+..],ebx`, and of the number of the view it draws,
+    /// `mov [rbp+..],esi`.
+    pub start: usize,
+    pub start_bytes: [u8; 6],
+    pub number: usize,
+    pub number_bytes: [u8; 6],
+    /// In the recording, whether the pass draws both eyes at once,
+    /// `cmp byte ptr [rsi+..],0`.
+    pub both_eyes: usize,
+    pub both_eyes_bytes: [u8; 7],
+    /// Where the recording looks a pipeline up by its key, the key in an entry
+    /// of the table, `cmp rdi,[rax+..]`, and the pipeline behind it,
+    /// `add rax,..`.
+    pub key: usize,
+    pub key_bytes: [u8; 4],
+    pub keyed: usize,
+    pub keyed_bytes: [u8; 4],
+    /// Where a key gets the bit of a pipeline that draws a thing for each eye,
+    /// `mov rax,..` and `or rdi,rax`.
+    pub each_eye: usize,
+    pub each_eye_bytes: [u8; 13],
+    /// Where a pipeline is made from its key, the taking of how it cuts a leaf
+    /// out, `mov eax,r8d`, `and eax,7` and `mov [rsp+68h],eax`, and of the
+    /// kind of pass it is for, `mov rax,r15`, `shr rax,15h` and `and eax,7Fh`.
+    pub cut: usize,
+    pub cut_bytes: [u8; 10],
+    pub pass_of: usize,
+    pub pass_of_bytes: [u8; 10],
+    /// In there, the first of the four kinds whose shader spreads the samples
+    /// of a leaf by the number of its triangle, where the leaf is cut out by
+    /// them, `cmp eax,7`, `jne`, `mov rcx,rbx`, `cmp dword ptr [rsp+68h],2`
+    /// and `jne`.
+    pub numbered: usize,
+    pub numbered_bytes: [u8; 15],
+    pub pieces: PassPieces,
+}
+
+/// The game can draw the views of a headset or of three screens into a normal
+/// window. Its command line does not pass the switches on, and the window
+/// takes them over before the game first calls the mod. So a test build sets
+/// them in the window, as a renderer is about to be made from it.
+pub struct ViewSwitches {
+    /// Where the window takes the three over, each `movzx eax,byte ptr
+    /// [rip+..]` and `mov [rsi+..],al`.
+    pub run: usize,
+    pub bytes: &'static [u8],
+    /// In the building of a renderer, `mov [rcx],rdx` and `mov rax,[rdx]`, the
+    /// holder of the renderer and the app, which starts with the pointer to
+    /// the window. Then the place of the renderer in its holder,
+    /// `lea rdi,[rbx+..]`.
+    pub window: usize,
+    pub window_bytes: [u8; 6],
+    pub holder: usize,
+    pub holder_bytes: [u8; 4],
+    /// Where the renderer works out its mode, whether the app wants one view
+    /// alone, `cmp byte ptr [rax+..],0`, and the mode for the frame and in
+    /// itself, `mov [r15+..],ebx` twice.
+    pub alone: usize,
+    pub alone_bytes: [u8; 7],
+    pub mode: usize,
+    pub mode_bytes: [u8; 14],
+}
+
+/// A pass of many draws is cut into two pieces or more, each with a list of
+/// its own. One of fewer is recorded into the list its preparing is in.
+pub struct PassPieces {
+    /// From `mov edi,1`, the number of pieces, up to where it is taken,
+    /// `mov [rbp-58h],edi`. `r14` holds the pass and `r13d` how many draws it
+    /// has.
+    pub run: usize,
+    pub bytes: &'static [u8],
+    /// In there, `cmp r13d,200h` and `jl` to the place for a pass that is not
+    /// cut, which give way.
+    pub asks_at: usize,
+    pub asks_len: usize,
+    pub uncut: usize,
+    /// In there, where the number of pieces is taken.
+    pub taken_at: usize,
+    /// Where a renderer makes the lists that all passes of a frame are cut
+    /// into, `cmp rcx,30h`, `mov edx,30h` and `cmp edi,30h`, each with where
+    /// in it their number stands, a byte.
+    pub lists: [(usize, &'static [u8], usize); 3],
 }
 
 /// A jump on the way to a function, and the function's first bytes.
@@ -1163,6 +1245,7 @@ pub const V0_10_1: Build = Build {
     old_shapes: None,
     tile_placing: None,
     pass_draws: None,
+    view_switches: None,
     draw_threads: None,
     physics_rest: None,
     frame_calls: &[],
@@ -2357,13 +2440,6 @@ pub const V0_10_2: Build = Build {
             (0x1FE_EF46, &[0x4D, 0x8B, 0x06]),
             (0x1FE_EF4E, &[0x4D, 0x8B, 0x46, 0x08]),
         ],
-        textures: 0x1FE_EF72,
-        textures_bytes: [
-            0x4C, 0x8B, 0x43, 0x28, // mov r8,[rbx+28h]
-            0x48, 0x8D, 0x54, 0x24, 0x40, // lea rdx,[rsp+40h]
-            0x49, 0x8D, 0x88, 0xD8, 0x02, 0x00, 0x00, // lea rcx,[r8+2D8h]
-            0x45, 0x8B, 0x80, 0xC8, 0xA9, 0x00, 0x00, // mov r8d,[r8+0A9C8h]
-        ],
         table: 0x207_FA30,
         table_bytes: [
             0x49, 0x63, 0xC0, // movsxd rax,r8d
@@ -2569,6 +2645,65 @@ pub const V0_10_2: Build = Build {
         view_bytes: [0x4C, 0x8B, 0x4F, 0x20],
         texture: 0x207_9A26,
         texture_bytes: [0x48, 0x8B, 0x57, 0x10],
+        start: 0x1FB_FA04,
+        start_bytes: [0x89, 0x9D, 0x10, 0x12, 0x00, 0x00],
+        number: 0x1FB_FAD4,
+        number_bytes: [0x89, 0xB5, 0xDC, 0x1C, 0x00, 0x00],
+        both_eyes: 0x1FE_ED1B,
+        both_eyes_bytes: [0x80, 0xBE, 0x25, 0x0B, 0x00, 0x00, 0x00],
+        key: 0x1FC_92E2,
+        key_bytes: [0x48, 0x3B, 0x78, 0x10],
+        keyed: 0x1FC_9307,
+        keyed_bytes: [0x48, 0x83, 0xC0, 0x18],
+        each_eye: 0x213_1673,
+        each_eye_bytes: [
+            0x48, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, // mov rax,..
+            0x48, 0x0B, 0xF8, // or rdi,rax
+        ],
+        cut: 0x1FA_BAA8,
+        cut_bytes: [0x41, 0x8B, 0xC0, 0x83, 0xE0, 0x07, 0x89, 0x44, 0x24, 0x68],
+        pass_of: 0x1FA_D021,
+        pass_of_bytes: [0x49, 0x8B, 0xC7, 0x48, 0xC1, 0xE8, 0x15, 0x83, 0xE0, 0x7F],
+        numbered: 0x1FA_D0E0,
+        numbered_bytes: [
+            0x83, 0xF8, 0x07, 0x75, 0x2E, // cmp eax,7 and jne
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0x83, 0x7C, 0x24, 0x68, 0x02, 0x75, 0x12, // cmp dword ptr [rsp+68h],2 and jne
+        ],
+        pieces: PassPieces {
+            run: 0x1FE_E07C,
+            bytes: &[
+                0xBF, 0x01, 0x00, 0x00, 0x00, // mov edi,1
+                0x45, 0x38, 0xAE, 0xD8, 0x0A, 0x00, 0x00, // cmp [r14+0AD8h],r13b
+                0x0F, 0x84, 0x06, 0x01, 0x00, 0x00, // je
+                0x41, 0x8B, 0x0E, // mov ecx,[r14]
+                0xC5, 0xF8, 0x77, // vzeroupper
+                0xE8, 0xC7, 0x6A, 0x00, 0x00, // call
+                0x4C, 0x8B, 0x6D, 0xC8, // mov r13,[rbp-38h]
+                0x84, 0xC0, // test al,al
+                0x0F, 0x84, 0xF3, 0x00, 0x00, 0x00, // je
+                0x41, 0x81, 0xFD, 0x00, 0x02, 0x00, 0x00, // cmp r13d,200h
+                0x0F, 0x8C, 0xE6, 0x00, 0x00, 0x00, // jl
+                0x41, 0x8B, 0xC5, // mov eax,r13d
+                0x99, // cdq
+                0x0F, 0xB6, 0xD2, // movzx edx,dl
+                0x03, 0xC2, // add eax,edx
+                0xC1, 0xF8, 0x08, // sar eax,8
+                0xBF, 0x04, 0x00, 0x00, 0x00, // mov edi,4
+                0x3B, 0xC7, // cmp eax,edi
+                0x0F, 0x4C, 0xF8, // cmovl edi,eax
+                0x89, 0x7D, 0xA8, // mov [rbp-58h],edi
+            ],
+            asks_at: 0x29,
+            asks_len: 13,
+            uncut: 0x1FE_E198,
+            taken_at: 0x4C,
+            lists: [
+                (0x1FD_64F3, &[0x48, 0x83, 0xF9, 0x30], 3),
+                (0x1FD_6550, &[0xBA, 0x30, 0x00, 0x00, 0x00], 1),
+                (0x1FD_692E, &[0x83, 0xFF, 0x30], 2),
+            ],
+        },
     }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
@@ -2680,6 +2815,28 @@ pub const V0_10_2: Build = Build {
             at: 41,
             len: 5,
         },
+    }),
+    view_switches: Some(ViewSwitches {
+        run: 0x1F1_52C7,
+        bytes: &[
+            0x0F, 0xB6, 0x05, 0xF2, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x88, 0x02, 0x00, 0x00, // mov [rsi+288h],al
+            0x0F, 0xB6, 0x05, 0xE7, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x89, 0x02, 0x00, 0x00, // mov [rsi+289h],al
+            0x0F, 0xB6, 0x05, 0xDC, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x8A, 0x02, 0x00, 0x00, // mov [rsi+28Ah],al
+        ],
+        window: 0x1F7_E7FE,
+        window_bytes: [0x48, 0x89, 0x11, 0x48, 0x8B, 0x02],
+        holder: 0x1F7_E84E,
+        holder_bytes: [0x48, 0x8D, 0x7B, 0x68],
+        alone: 0x1F7_4487,
+        alone_bytes: [0x80, 0xB8, 0x50, 0x07, 0x00, 0x00, 0x00],
+        mode: 0x1F7_44F6,
+        mode_bytes: [
+            0x41, 0x89, 0x9F, 0x04, 0x61, 0x1D, 0x00, // mov [r15+1D6104h],ebx
+            0x41, 0x89, 0x9F, 0x00, 0x61, 0x1D, 0x00, // mov [r15+1D6100h],ebx
+        ],
     }),
     draw_threads: Some(DrawThreads {
         ask: CallSpot {
@@ -3116,6 +3273,39 @@ pub mod layout {
     pub const PASS_KIND: usize = 0x00;
     pub const PASS_PICTURE: usize = 0xA6C;
 
+    /// In a pass, the number of the view it draws, a `u32`, and whether it
+    /// draws two of them at once, a byte.
+    pub const PASS_VIEW: usize = 0xACC;
+    pub const PASS_BOTH_EYES: usize = 0xB25;
+
+    /// In the window, whether it draws for a headset, for three screens and
+    /// for a headset with four views, a byte each.
+    pub const WINDOW_VIEWS: [usize; 3] = [0x288, 0x289, 0x28A];
+
+    /// In the app, whether it wants one view whatever the window says, a
+    /// byte. In what holds the renderer, the pointer to it, and in there which
+    /// views it was made for, an `i32`, 0 for one, then 1 to 3 as above.
+    pub const APP_ONE_VIEW: usize = 0x750;
+    pub const HOLDER_RENDERER: usize = 0x68;
+    pub const RENDERER_VIEW_MODE: usize = 0x1D_6100;
+
+    /// How far before a pipeline of the renderer's the key it was made for
+    /// lies, a `u64`, and the bit of one that draws each thing twice, once
+    /// for each eye.
+    pub const PIPELINE_KEY_BEFORE: usize = 0x08;
+    pub const KEY_EACH_EYE: u64 = 1 << 40;
+
+    /// What of a key tells how a pipeline cuts a leaf out, and the one that
+    /// does it by the samples of a pixel. Then the kind of pass it is for.
+    pub const KEY_CUT: u64 = 7;
+    pub const KEY_CUT_BY_SAMPLES: u64 = 2;
+    pub const KEY_PASS_FROM: u32 = 21;
+    pub const KEY_PASS: u64 = 0x7F;
+
+    /// The passes whose pixels spread those samples by the number of the
+    /// triangle in its draw, so a leaf looks another way once that changes.
+    pub const PASSES_BY_NUMBER: [u64; 4] = [7, 8, 9, 10];
+
     /// In a pass, the pointer to the view of the depth it draws into, in a
     /// view the one to its texture, and in there the one to Direct3D's.
     pub const PASS_DEPTH: usize = 0x58;
@@ -3133,11 +3323,10 @@ pub mod layout {
     pub const VALUES_PASS: usize = 0x08;
 
     /// In the renderer, the pointer to what its passes share, and in there
-    /// the heap of all tables, the number of the textures' first entry, an
-    /// `i32`, and the pointer to the buffer with the places of the things.
+    /// the heap of all tables and the pointer to the buffer with the places
+    /// of the things.
     pub const RENDERER_SHARED: usize = 0x28;
     pub const SHARED_HEAP: usize = 0x2D8;
-    pub const SHARED_TEXTURES: usize = 0xA9C8;
     pub const SHARED_THINGS: usize = 0xD3B0;
 
     /// In that buffer, the pointer back to what the passes share, and the
@@ -4339,10 +4528,6 @@ mod tests {
             assert_eq!(usize::from(table[13]), layout::THINGS_SHARED);
             assert_eq!(displacement(table, 17), layout::SHARED_HEAP);
 
-            let textures = &draws.textures_bytes;
-            assert_eq!(usize::from(textures[3]), layout::RENDERER_SHARED);
-            assert_eq!(displacement(textures, 12), layout::SHARED_HEAP);
-            assert_eq!(displacement(textures, 19), layout::SHARED_TEXTURES);
             assert_eq!(usize::from(draws.table_bytes[7]), layout::HEAP_STEP);
             assert_eq!(usize::from(draws.table_bytes[11]), layout::HEAP_START);
             assert_eq!(usize::from(draws.heap_bytes[3]), layout::HEAP_DIRECT);
@@ -4370,6 +4555,71 @@ mod tests {
                 (draws.texture_bytes[3], layout::TEXTURE_DIRECT),
             ] {
                 assert_eq!(usize::from(byte), own);
+            }
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_pass_s_view_name_the_places_the_mod_reads() {
+        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
+        for draws in places {
+            let start = displacement(&draws.start_bytes, 2) - layout::PASS_KIND;
+            let number = displacement(&draws.number_bytes, 2) - start;
+            assert_eq!(number, layout::PASS_VIEW);
+            let both_eyes = displacement(&draws.both_eyes_bytes, 2);
+            assert_eq!(both_eyes, layout::PASS_BOTH_EYES);
+            let [key, pipeline] = [draws.key_bytes[3], draws.keyed_bytes[3]];
+            assert_eq!(usize::from(pipeline - key), layout::PIPELINE_KEY_BEFORE);
+            let bit = u64::from_le_bytes(draws.each_eye_bytes[2..10].try_into().unwrap());
+            assert_eq!(bit, layout::KEY_EACH_EYE);
+            let [cut, pass] = [draws.cut_bytes[5], draws.pass_of_bytes[9]].map(u64::from);
+            assert_eq!([cut, pass], [layout::KEY_CUT, layout::KEY_PASS]);
+            let from = u32::from(draws.pass_of_bytes[6]);
+            assert_eq!(from, layout::KEY_PASS_FROM);
+            let [first, by_samples] = [2, 12].map(|at| u64::from(draws.numbered_bytes[at]));
+            assert_eq!(first, layout::PASSES_BY_NUMBER[0]);
+            assert_eq!(by_samples, layout::KEY_CUT_BY_SAMPLES);
+        }
+    }
+
+    #[test]
+    fn the_bytes_at_the_window_name_the_switches_for_more_views() {
+        let places = BUILDS
+            .iter()
+            .filter_map(|build| build.view_switches.as_ref());
+        for switches in places {
+            for (number, own) in layout::WINDOW_VIEWS.into_iter().enumerate() {
+                let taken = &switches.bytes[number * 13..][..13];
+                assert_eq!(taken[..3], [0x0F, 0xB6, 0x05]);
+                assert_eq!(taken[7..9], [0x88, 0x86]);
+                assert_eq!(displacement(taken, 9), own);
+            }
+            let holder = usize::from(switches.holder_bytes[3]);
+            assert_eq!(holder, layout::HOLDER_RENDERER);
+            let alone = displacement(&switches.alone_bytes, 2);
+            assert_eq!(alone, layout::APP_ONE_VIEW);
+            let mode = displacement(&switches.mode_bytes, 10);
+            assert_eq!(mode, layout::RENDERER_VIEW_MODE);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_pass_s_pieces_name_where_the_question_leads() {
+        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
+        for draws in places {
+            let pieces = &draws.pieces;
+            let end = pieces.asks_at + pieces.asks_len;
+            let asks = &pieces.bytes[pieces.asks_at..end];
+            assert_eq!(asks[..7], [0x41, 0x81, 0xFD, 0x00, 0x02, 0x00, 0x00]);
+            assert_eq!(asks[7..9], [0x0F, 0x8C]);
+            let uncut = pieces.run + end + displacement(asks, 9);
+            assert_eq!(uncut, pieces.uncut);
+            assert_eq!(pieces.bytes[pieces.taken_at..], [0x89, 0x7D, 0xA8]);
+            // the pass is still in `r14` where its kind is taken
+            assert_eq!(pieces.bytes[18..21], [0x41, 0x8B, 0x0E]);
+            // all three name the same number of lists
+            for (_, bytes, number) in pieces.lists {
+                assert_eq!(bytes[number], 48);
             }
         }
     }

@@ -37,11 +37,19 @@ impl Part {
     }
 }
 
-/// A frame that is being recorded.
+/// What all passes of one view of a frame draw into.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Target {
+    /// The number of the view.
+    pub(super) view: usize,
+    /// The texture its depth lies in, which other views may share.
+    pub(super) texture: usize,
+}
+
+/// One view of a frame that is being recorded.
 #[derive(Debug)]
 struct Open<F> {
-    /// The texture whose depth all of its passes draw into.
-    texture: usize,
+    target: Target,
     /// Each of its passes with the card's address of the pass's values, which
     /// no other pass that is on its way has.
     passes: Vec<(Part, u64)>,
@@ -126,12 +134,12 @@ impl<F> Flow<F> {
     ///
     /// Nothing says which frame a pass is of. The game ends each frame before
     /// it records the next, so a new pass is of the frame that has none of
-    /// its kind yet and draws into the same `texture`. Another view would have
-    /// a depth of its own.
+    /// its kind yet and draws into the same target. Each view of a frame is
+    /// followed as if it were a frame of its own.
     pub(super) fn stretch(
         &mut self,
         part: Part,
-        (values, texture): (u64, usize),
+        (values, target): (u64, Target),
         list: usize,
         start: impl FnOnce() -> Option<F>,
     ) -> Option<&mut F> {
@@ -141,7 +149,7 @@ impl<F> Flow<F> {
             open.position(|open| open.ends == 0 && joins(open))
         };
         let own = find(&|open| open.has(part, values))
-            .or_else(|| find(&|open| open.lacks(part) && open.texture == texture));
+            .or_else(|| find(&|open| open.lacks(part) && open.target == target));
         // a list holds one recording, so an older pass that had it is gone
         for (number, open) in self.open.iter_mut().enumerate() {
             if own != Some(number) {
@@ -151,7 +159,7 @@ impl<F> Flow<F> {
         }
         let own = own.unwrap_or_else(|| {
             self.open.push(Open {
-                texture,
+                target,
                 passes: Vec::new(),
                 depth: Vec::new(),
                 main: Vec::new(),
@@ -176,12 +184,12 @@ impl<F> Flow<F> {
     }
 
     /// Whether the frame that is being recorded draws from the check's lists
-    /// already. There is one set of them, and nothing says which of two views
-    /// would go first.
-    pub(super) fn is_taken(&self) -> bool {
+    /// for this view already. There is one set of them for each, and nothing
+    /// says which of two pictures with the same number would go first.
+    pub(super) fn is_taken(&self, view: usize) -> bool {
         self.open
             .iter()
-            .any(|open| open.ends == 0 && open.frame.is_some())
+            .any(|open| open.ends == 0 && open.target.view == view && open.frame.is_some())
     }
 
     /// These lists go to the card, in this order. Answers the frames of
@@ -233,8 +241,11 @@ mod tests {
         got
     }
 
-    /// The texture of the depth, where nothing else is said.
-    const TEXTURE: usize = 0x700;
+    /// What is drawn into, where nothing else is said.
+    const TEXTURE: Target = Target {
+        view: 0,
+        texture: 0x700,
+    };
 
     /// A flow that has seen one frame go.
     fn proven() -> Named {
@@ -393,9 +404,38 @@ mod tests {
     }
 
     #[test]
+    fn the_views_of_a_frame_share_a_texture_and_nothing_else() {
+        let mut flow = proven();
+        let of = |view| Target { view, ..TEXTURE };
+        // the depth of all views comes before the first main pass
+        for (view, name) in [(0, "left"), (1, "right")] {
+            for (part, values, list) in [(Still, 10, 20), (Moving, 12, 22)] {
+                assert!(!flow.is_taken(view) || part == Moving);
+                let pass = (values + view as u64, of(view));
+                let own = flow.stretch(part, pass, list + view, || Some(name));
+                assert_eq!(own.copied(), Some(name));
+            }
+            assert!(flow.is_taken(view));
+        }
+        assert!(!flow.is_taken(2));
+        for (view, name) in [(1, "right"), (0, "left")] {
+            let pass = (14 + view as u64, of(view));
+            let own = flow.stretch(Main, pass, 24 + view, || panic!("made twice"));
+            assert_eq!(own.copied(), Some(name));
+        }
+        let both = flow.submit(&[20, 22, 1, 21, 23, 2, 24, 25]);
+        assert_eq!(both, [going("left", 0, 2, 6), going("right", 3, 5, 7)]);
+        assert!(!flow.is_taken(0) && !flow.is_taken(1));
+    }
+
+    #[test]
     fn a_pass_with_a_depth_of_its_own_is_of_no_other_frame() {
         let mut flow = proven();
-        let other = flow.stretch(Moving, (5, 0x900), 20, || Some("other"));
+        let elsewhere = Target {
+            texture: 0x900,
+            ..TEXTURE
+        };
+        let other = flow.stretch(Moving, (5, elsewhere), 20, || Some("other"));
         assert_eq!(other.copied(), Some("other"));
         let own = [(Still, 6, 21), (Moving, 7, 22), (Main, 8, 23)];
         assert_eq!(record(&mut flow, "own", &own), Some("own"));
@@ -433,14 +473,14 @@ mod tests {
     fn the_check_s_lists_are_taken_until_their_frame_goes_or_ends() {
         let mut flow = proven();
         flow.stretch(Still, (5, TEXTURE), 20, || None);
-        assert!(!flow.is_taken());
+        assert!(!flow.is_taken(0));
         record(&mut flow, "made", &[(Still, 6, 30)]);
-        assert!(flow.is_taken());
+        assert!(flow.is_taken(0));
         flow.submit(&[30]);
-        assert!(!flow.is_taken());
+        assert!(!flow.is_taken(0));
         record(&mut flow, "made", &[(Still, 7, 30)]);
         flow.frame_ends();
-        assert!(!flow.is_taken());
+        assert!(!flow.is_taken(0));
     }
 
     #[test]

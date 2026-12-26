@@ -17,12 +17,12 @@ use acevo_sys::d3d12::{
 
 use super::frame::{Frame, Picture, Shared};
 use super::needs::{FEWEST_GUESS, FEWEST_LOOK, Needs};
-use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Totals, packed, row_bytes};
+use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Totals, View, packed, row_bytes};
 use super::recorder::{CONSTANTS, Recorder};
-use crate::gpu_timer::com::{self, Owned};
+use crate::gpu_timer::com::{self, Heap, Owned};
 
 /// How many frames' checks may be with the card or on their way at once.
-const SLOTS: usize = 4;
+const SLOTS: u32 = 4;
 
 /// The threads of a group that goes over the draws, or over the table that
 /// finds one.
@@ -42,7 +42,12 @@ const ROWS: u32 = 8;
 const MAIN_DRAWS: u32 = 9;
 const OUTPUTS: u32 = 10;
 const THINGS: u32 = 18;
-const TEXTURES: u32 = 19;
+
+/// Where the one in `gather.hlsl` has the rows it writes and the depth it
+/// reads, and the pixels one of its groups goes over on each side.
+const GATHERED: u32 = 1;
+const GATHERED_FROM: u32 = 2;
+const GATHER_GROUP: u32 = 8;
 
 /// The states the check's lists go through.
 const COMMON: i32 = D3D12_RESOURCE_STATE_COMMON;
@@ -54,10 +59,14 @@ const DRAWN: i32 = D3D12_RESOURCE_STATE_INDEX_BUFFER;
 const READ: i32 = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 const DEPTH: i32 = D3D12_RESOURCE_STATE_DEPTH_WRITE;
 
-/// The check's compiled shaders, one of them with the root signature all
-/// share.
+/// The check's compiled shaders. The first two have a root signature of their
+/// own, and all others share one.
 #[derive(Clone, Copy, Debug)]
 pub struct Shaders {
+    /// Reads the depth so far where it cannot be copied, a part of one with a
+    /// single sample a pixel, and one with several.
+    pub gather: &'static [u8],
+    pub gather_samples: &'static [u8],
     /// Empties what a frame before left.
     pub start: &'static [u8],
     /// Asks for the work of each draw of the depth passes.
@@ -66,8 +75,10 @@ pub struct Shaders {
     pub guess: &'static [u8],
     /// Makes the levels of the depth so far.
     pub levels: &'static [u8],
-    /// Looks at the triangles against those and keeps which ones show.
+    /// Looks at the triangles against those and keeps which ones show, for one
+    /// sample a pixel and one eye, and for all else.
     pub look: &'static [u8],
+    pub look_ways: &'static [u8],
     /// Sends back what had no room.
     pub settle: &'static [u8],
     /// Hands what was found on to the main pass.
@@ -85,10 +96,9 @@ pub(crate) struct Values {
     /// The card's addresses of the frame's values and of the pass's.
     pub(crate) frame: u64,
     pub(crate) pass: u64,
-    /// The tables with the places of the things and with all textures.
+    /// The table with the places of the things, and the heap it lies in, a
+    /// live `ID3D12DescriptorHeap`.
     pub(crate) things: u64,
-    pub(crate) textures: u64,
-    /// The heap both lie in, a live `ID3D12DescriptorHeap`.
     pub(crate) heap: *mut c_void,
 }
 
@@ -109,6 +119,8 @@ pub(crate) struct Lists {
 
 /// What a frame's check needs until the card is done with it.
 struct Slot {
+    /// Its place in the heap of depths.
+    number: u32,
     frame: Arc<Frame>,
     allocator: Owned,
     /// What the card leaves counted, and where the processor reads that.
@@ -125,11 +137,12 @@ struct Slot {
 unsafe impl Send for Slot {}
 
 impl Slot {
-    fn new(device: *mut c_void, room: Room, frame: Frame) -> Option<Slot> {
+    fn new(device: *mut c_void, number: u32, room: Room, frame: Frame) -> Option<Slot> {
         let counted = com::create_readback(device, room.count_bytes())?;
         let bytes = usize::try_from(room.count_bytes()).ok()?;
         let words = com::map(counted.as_ptr(), bytes)?.cast();
         Some(Slot {
+            number,
             frame: Arc::new(frame),
             allocator: com::create_allocator(device, D3D12_COMMAND_LIST_TYPE_DIRECT)?,
             counted,
@@ -161,8 +174,18 @@ struct Pipelines {
     guess: Owned,
     levels: Owned,
     look: Owned,
+    look_ways: Owned,
     settle: Owned,
     carry: Owned,
+}
+
+/// What reads the depth of a view that cannot be copied.
+struct Gather {
+    signature: Owned,
+    part: Owned,
+    samples: Owned,
+    /// A place for the depth of each frame on its way.
+    depths: Heap,
 }
 
 /// What the shaders write, each in the card's own memory.
@@ -180,12 +203,13 @@ struct Buffers {
     found: Owned,
 }
 
-/// The pipelines and lists of the check on one graphics card.
+/// The pipelines and lists of the check of one view on the graphics card.
 pub(crate) struct Card {
     device: Owned,
     room: Room,
     signature: Owned,
     pipelines: Pipelines,
+    gather: Gather,
     /// How the card reads the work of one draw.
     each: Owned,
     buffers: Buffers,
@@ -205,15 +229,34 @@ impl Card {
         let at = device.as_ptr();
         let signature = com::create_root_signature(at, shaders.guess)
             .ok_or(CardError("the check's root signature"))?;
-        let pipeline = |shader: &[u8], name| {
+        let made = |signature: &Owned, shader: &[u8], name| {
             com::create_compute_pipeline(at, signature.as_ptr(), shader).ok_or(CardError(name))
         };
+        let gathers = com::create_root_signature(at, shaders.gather)
+            .ok_or(CardError("the root signature for the depth of a view"))?;
+        let gather = Gather {
+            part: made(
+                &gathers,
+                shaders.gather,
+                "the shader for the depth of a view",
+            )?,
+            samples: made(
+                &gathers,
+                shaders.gather_samples,
+                "the shader for a depth with several samples",
+            )?,
+            signature: gathers,
+            depths: com::create_shader_heap(at, SLOTS)
+                .ok_or(CardError("the places for the depths"))?,
+        };
+        let pipeline = |shader: &[u8], name| made(&signature, shader, name);
         let pipelines = Pipelines {
             start: pipeline(shaders.start, "the shader that empties the lists")?,
             prepare: pipeline(shaders.prepare, "the shader that asks for the work")?,
             guess: pipeline(shaders.guess, "the shader that guesses")?,
             levels: pipeline(shaders.levels, "the shader for the levels of the depth")?,
             look: pipeline(shaders.look, "the shader that looks at the triangles")?,
+            look_ways: pipeline(shaders.look_ways, "the shader that looks with both eyes")?,
             settle: pipeline(shaders.settle, "the shader that sends draws back")?,
             carry: pipeline(shaders.carry, "the shader that hands them on")?,
         };
@@ -240,7 +283,7 @@ impl Card {
         };
         let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
         let slots = (0..SLOTS)
-            .map(|_| Slot::new(at, room, Frame::new(at, room, shared, &needs)?))
+            .map(|number| Slot::new(at, number, room, Frame::new(at, room, shared, &needs)?))
             .collect::<Option<Vec<Slot>>>()
             .ok_or(CardError("the memory for the draws"))?;
         let list = |name| {
@@ -263,6 +306,7 @@ impl Card {
             room,
             signature,
             pipelines,
+            gather,
             each,
             buffers,
             picture: None,
@@ -273,16 +317,15 @@ impl Card {
         })
     }
 
-    /// Starts a frame that draws into a picture of this size, whose depth is
-    /// this live texture, and answers the totals of the frame that had its
-    /// place before. None where the card is behind, so the game draws this
-    /// one itself.
+    /// Starts a frame of this view, whose depth lies in this live texture, and
+    /// answers the totals of the frame that had its place before. None where
+    /// the card is behind, so the game draws this one itself.
     pub(crate) fn open(
         &mut self,
-        size: [u32; 2],
+        view: View,
         depth: *mut c_void,
     ) -> Option<(Arc<Frame>, Option<Totals>)> {
-        let picture = self.picture_of(size)?;
+        let picture = self.picture_of(view.size)?;
         let done = com::completed(self.fence.as_ptr());
         let number = self.slots.iter_mut().position(|slot| {
             // a frame somebody still holds is on its way
@@ -290,7 +333,7 @@ impl Card {
         })?;
         let mut slot = self.slots.remove(number);
         let totals = slot.take_totals();
-        let started = Arc::get_mut(&mut slot.frame).map(|frame| frame.start(picture, depth));
+        let started = Arc::get_mut(&mut slot.frame).map(|frame| frame.start(picture, view, depth));
         let frame = Arc::clone(&slot.frame);
         self.slots.push(slot);
         started.map(|()| (frame, totals))
@@ -350,7 +393,13 @@ impl Card {
             counted: slot.counted.as_ptr(),
             depth_draws,
             main_draws,
+            place: slot.number * self.gather.depths.step,
         };
+        if !frame.view.is_copied() {
+            let place = self.gather.depths.cpu_start + work.place as usize;
+            let device = self.device.as_ptr();
+            com::see_depth(device, frame.depth, frame.view.samples, place);
+        }
         let allocator = slot.allocator.as_ptr();
         if !com::reset_allocator(allocator) {
             return Err(failed);
@@ -419,6 +468,8 @@ struct Work<'a> {
     counted: *mut c_void,
     depth_draws: u32,
     main_draws: u32,
+    /// How far into the heap of depths its own lies, in bytes.
+    place: u32,
 }
 
 impl Work<'_> {
@@ -457,7 +508,6 @@ impl Work<'_> {
             list.set_output(parameter, com::gpu_address(output.as_ptr()));
         }
         list.set_table(THINGS, values.things);
-        list.set_table(TEXTURES, values.textures);
     }
 
     fn set_constants(&self, list: Recorder) {
@@ -472,6 +522,7 @@ impl Work<'_> {
             room.masks,
             packed(self.picture.size),
             u32::from(frame_number),
+            self.frame.view.ways(),
         ]);
     }
 
@@ -530,9 +581,15 @@ impl Work<'_> {
     fn look(&self, list: Recorder) {
         let pipelines = &self.card.pipelines;
         let (rows, depth) = (self.picture.rows.as_ptr(), self.frame.depth);
-        list.change(&[(depth, (DEPTH, COPIED))]);
-        list.copy_depth(rows, depth, self.picture.size);
-        list.change(&[(depth, (COPIED, DEPTH)), (rows, (FILLED, READ))]);
+        if self.frame.view.is_copied() {
+            list.change(&[(depth, (DEPTH, COPIED))]);
+            list.copy_depth(rows, depth, self.picture.size);
+            list.change(&[(depth, (COPIED, DEPTH)), (rows, (FILLED, READ))]);
+        } else {
+            list.change(&[(depth, (DEPTH, READ)), (rows, (COMMON, WRITTEN))]);
+            self.gather(list);
+            list.change(&[(depth, (READ, DEPTH)), (rows, (WRITTEN, READ))]);
+        }
         self.hand_out(list, (DRAWN, WRITTEN), (ASKED, WRITTEN));
         self.bind(list);
         list.set_input(ROWS, com::gpu_address(rows));
@@ -542,12 +599,34 @@ impl Work<'_> {
             list.dispatch(across, down);
             list.wait_for_writes();
         }
-        self.go_over_the_work(list, &pipelines.look);
+        let look = if self.frame.view.ways() == 0 {
+            &pipelines.look
+        } else {
+            &pipelines.look_ways
+        };
+        self.go_over_the_work(list, look);
         // what the work set is gone after it, the first constant among them
         self.set_constants(list);
         list.set_pipeline(&pipelines.settle);
         list.dispatch(self.depth_draws.div_ceil(GROUP), 1);
         self.hand_out(list, (WRITTEN, DRAWN), (WRITTEN, ASKED));
+    }
+
+    /// Reads the view's part of the depth so far into its rows.
+    fn gather(&self, list: Recorder) {
+        let (view, own) = (&self.frame.view, &self.card.gather);
+        let ([left, top], [wide, high]) = (view.at, view.size);
+        list.set_heap(own.depths.object.as_ptr());
+        list.set_root(own.signature.as_ptr());
+        list.set_pipeline(if view.samples > 1 {
+            &own.samples
+        } else {
+            &own.part
+        });
+        list.set_constants(&[left, top, wide, high]);
+        list.set_output(GATHERED, com::gpu_address(self.picture.rows.as_ptr()));
+        list.set_table(GATHERED_FROM, own.depths.gpu_start + u64::from(self.place));
+        list.dispatch(wide.div_ceil(GATHER_GROUP), high.div_ceil(GATHER_GROUP));
     }
 
     /// Hands what both found on to the main pass and what was counted to the
