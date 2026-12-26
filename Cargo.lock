@@ -59,6 +59,7 @@ dependencies = [
  "acevo-decompression",
  "acevo-diag",
  "acevo-draw-threads",
+ "acevo-far-mirrors",
  "acevo-ground",
  "acevo-ground-room",
  "acevo-hook",
@@ -77,6 +78,14 @@ dependencies = [
  "acevo-tile-wait",
  "acevo-traffic-ground",
  "acevo-visible-triangles",
+]
+
+[[package]]
+name = "acevo-far-mirrors"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]

@@ -128,6 +128,47 @@ pub struct Build {
 
     /// How the game's threads run a job.
     pub jobs: Option<Jobs>,
+
+    /// How the game plans the pictures in the car's mirrors.
+    pub mirrors: Option<Mirrors>,
+}
+
+/// Once a frame the game asks its planner how many of the car's mirrors get
+/// a new picture. The planner has a slot for them with a number of times a
+/// second, which the game sets to 60 by the number of mirrors in use.
+pub struct Mirrors {
+    /// The asking, with the planner into `rcx`, the slot into `rdx`, the
+    /// seconds since the last frame into `xmm2` and all mirrors in `rbx`,
+    /// `vmovaps xmm2,xmm6`, `call`, `mov ebp,eax`.
+    pub plan: CallSpot,
+    /// The jump that stands at that call's thunk, and the planner, up to its
+    /// answer for one that plans nothing.
+    pub thunk_bytes: [u8; 5],
+    pub planner: usize,
+    pub planner_bytes: [u8; 43],
+    /// Before the asking, the slot's place in the planner and its number,
+    /// `lea rdx,[rax+30h]` and `vmovss [rdx],xmm0` at the end.
+    pub slot: usize,
+    pub slot_bytes: [u8; 44],
+    /// The function that takes the camera's place over, `rdx` into `rcx`.
+    pub eye: usize,
+    pub eye_bytes: [u8; 27],
+    /// Where the going over the mirrors starts, `mov r8,[rdi+0B0h]` and
+    /// `mov rcx,[rdi+0B8h]` with a number between them, and where it steps
+    /// on, `add rbp,358h` behind two countings.
+    pub list: usize,
+    pub list_bytes: [u8; 24],
+    pub step: usize,
+    pub step_bytes: [u8; 11],
+    /// In there, whether a mirror is in use, `cmp byte ptr [rbx+2F0h],0`,
+    /// whether it has a view, `cmp qword ptr [rbx+258h],0`, and the writing
+    /// of the first number of the view's place, `vmovss [rax+5Ch],xmm0`.
+    pub in_use: usize,
+    pub in_use_bytes: [u8; 7],
+    pub view: usize,
+    pub view_bytes: [u8; 8],
+    pub place: usize,
+    pub place_bytes: [u8; 5],
 }
 
 /// Each job of the game's groups of threads is a function object that one
@@ -1071,6 +1112,7 @@ pub const V0_10_1: Build = Build {
     physics_rest: None,
     frame_calls: &[],
     jobs: None,
+    mirrors: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -2624,6 +2666,78 @@ pub const V0_10_2: Build = Build {
         ground: 0xF_22A7,
         ground_calls: frame_calls::GROUND_0_10_2,
     }),
+    mirrors: Some(Mirrors {
+        plan: CallSpot {
+            run: 0x202_9190,
+            bytes: &[
+                0xC5, 0xF8, 0x28, 0xD6, // vmovaps xmm2,xmm6
+                0xE8, 0x3C, 0xAD, 0x03, 0xFE, // call
+                0x8B, 0xE8, // mov ebp,eax
+            ],
+            call_at: 4,
+            thunk: 0x6_3ED5,
+        },
+        thunk_bytes: [0xE9, 0xC6, 0x59, 0xF4, 0x01],
+        planner: 0x1FA_98A0,
+        planner_bytes: [
+            0xC5, 0xFA, 0x11, 0x54, 0x24, 0x18, // vmovss [rsp+18h],xmm2
+            0x48, 0x83, 0xEC, 0x18, // sub rsp,18h
+            0x44, 0x8B, 0x42, 0x08, // mov r8d,[rdx+8]
+            0x33, 0xC0, // xor eax,eax
+            0x45, 0x85, 0xC0, // test r8d,r8d
+            0xC5, 0xF8, 0x28, 0xCA, // vmovaps xmm1,xmm2
+            0x44, 0x0F, 0x48, 0xC0, // cmovs r8d,eax
+            0x38, 0x01, // cmp [rcx],al
+            0x75, 0x0C, // jne
+            0x44, 0x89, 0x42, 0x10, // mov [rdx+10h],r8d
+            0x41, 0x8B, 0xC0, // mov eax,r8d
+            0x48, 0x83, 0xC4, 0x18, // add rsp,18h
+            0xC3, // ret
+        ],
+        slot: 0x202_913A,
+        slot_bytes: [
+            0x80, 0x78, 0x01, 0x00, // cmp byte ptr [rax+1],0
+            0x48, 0x8D, 0x50, 0x30, // lea rdx,[rax+30h]
+            0x75, 0x22, // jne
+            0xC5, 0xFA, 0x10, 0x05, 0x34, 0x5F, 0x48, 0x01, // vmovss xmm0,[..], 60
+            0x3B, 0xF5, // cmp esi,ebp
+            0x89, 0x6A, 0x08, // mov [rdx+8],ebp
+            0x8B, 0xC6, // mov eax,esi
+            0x0F, 0x4C, 0xC5, // cmovl eax,ebp
+            0xC5, 0xF0, 0x57, 0xC9, // vxorps xmm1,xmm1,xmm1
+            0xC5, 0xF2, 0x2A, 0xC8, // vcvtsi2ss xmm1,xmm1,eax
+            0xC5, 0xFA, 0x5E, 0xC1, // vdivss xmm0,xmm0,xmm1
+            0xC5, 0xFA, 0x11, 0x02, // vmovss [rdx],xmm0
+        ],
+        eye: 0x202_7E30,
+        eye_bytes: [
+            0x8B, 0x02, // mov eax,[rdx]
+            0x89, 0x81, 0xF8, 0x00, 0x00, 0x00, // mov [rcx+0F8h],eax
+            0x8B, 0x42, 0x04, // mov eax,[rdx+4]
+            0x89, 0x81, 0xFC, 0x00, 0x00, 0x00, // mov [rcx+0FCh],eax
+            0x8B, 0x42, 0x08, // mov eax,[rdx+8]
+            0x89, 0x81, 0x00, 0x01, 0x00, 0x00, // mov [rcx+100h],eax
+            0xC3, // ret
+        ],
+        list: 0x202_8381,
+        list_bytes: [
+            0x4C, 0x8B, 0x87, 0xB0, 0x00, 0x00, 0x00, // mov r8,[rdi+0B0h]
+            0x49, 0xBC, 0x67, 0xBF, 0x10, 0x2B, 0x4A, 0xE3, 0x23, 0x13, // mov r12,..
+            0x48, 0x8B, 0x8F, 0xB8, 0x00, 0x00, 0x00, // mov rcx,[rdi+0B8h]
+        ],
+        step: 0x202_9116,
+        step_bytes: [
+            0xFF, 0xC6, // inc esi
+            0xFF, 0xC7, // inc edi
+            0x48, 0x81, 0xC5, 0x58, 0x03, 0x00, 0x00, // add rbp,358h
+        ],
+        in_use: 0x202_8428,
+        in_use_bytes: [0x80, 0xBB, 0xF0, 0x02, 0x00, 0x00, 0x00],
+        view: 0x202_845F,
+        view_bytes: [0x48, 0x83, 0xBB, 0x58, 0x02, 0x00, 0x00, 0x00],
+        place: 0x202_850D,
+        place_bytes: [0xC5, 0xFA, 0x11, 0x40, 0x5C],
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -2985,6 +3099,21 @@ pub mod layout {
     /// In the game's note of a texture or a buffer, how many bytes of the
     /// card's it takes, a `u64`.
     pub const CARD_MEMORY_SIZE: usize = 0x28;
+
+    /// In the game's object with the car's mirrors, where its list of them
+    /// starts and ends, two `u64`, and the camera's place, three `f32`.
+    pub const MIRRORS_LIST: usize = 0xB0;
+    pub const MIRRORS_EYE: usize = 0xF8;
+
+    /// How long a mirror in that list is, and in it whether it is in use, a
+    /// byte, and the view its picture is drawn from, or nothing.
+    pub const MIRROR_LEN: usize = 0x358;
+    pub const MIRROR_IN_USE: usize = 0x2F0;
+    pub const MIRROR_VIEW: usize = 0x258;
+
+    /// In such a view, where it stands in the world, three `f32`, the last
+    /// row of its matrix.
+    pub const VIEW_PLACE: usize = 0x5C;
 
     /// In what a square of the ground holds, its share of the file it was
     /// loaded from, a shared count of Microsoft's C++ library or nothing. In
@@ -3821,6 +3950,49 @@ mod tests {
             }
         }
         assert_eq!(V0_10_2.frame_calls.len(), 2 * 326);
+    }
+
+    #[test]
+    fn the_bytes_of_the_mirrors_plan_name_what_the_mod_reads() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.mirrors.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for mirrors in places {
+            // the call goes to the thunk and the thunk to the planner
+            let call = mirrors.plan.call_at;
+            assert_eq!(mirrors.plan.bytes[call], 0xE8);
+            let behind = mirrors.plan.run + call + 5;
+            let to = behind + displacement(mirrors.plan.bytes, call + 1);
+            assert_eq!(to - (1 << 32), mirrors.plan.thunk);
+            assert_eq!(mirrors.thunk_bytes[0], 0xE9);
+            let to = mirrors.plan.thunk + 5 + displacement(&mirrors.thunk_bytes, 1);
+            assert_eq!(to, mirrors.planner);
+            // the slot's number is written before the planner is asked
+            assert!(mirrors.slot + mirrors.slot_bytes.len() <= mirrors.plan.run);
+            assert_eq!(displacement(&mirrors.eye_bytes, 4), layout::MIRRORS_EYE);
+            assert_eq!(
+                displacement(&mirrors.eye_bytes, 13),
+                layout::MIRRORS_EYE + 4
+            );
+            assert_eq!(
+                displacement(&mirrors.eye_bytes, 22),
+                layout::MIRRORS_EYE + 8
+            );
+            assert_eq!(displacement(&mirrors.list_bytes, 3), layout::MIRRORS_LIST);
+            assert_eq!(
+                displacement(&mirrors.list_bytes, 20),
+                layout::MIRRORS_LIST + 8
+            );
+            assert_eq!(displacement(&mirrors.step_bytes, 7), layout::MIRROR_LEN);
+            assert_eq!(
+                displacement(&mirrors.in_use_bytes, 2),
+                layout::MIRROR_IN_USE
+            );
+            assert_eq!(displacement(&mirrors.view_bytes, 3), layout::MIRROR_VIEW);
+            assert_eq!(usize::from(mirrors.place_bytes[4]), layout::VIEW_PLACE);
+        }
     }
 
     #[test]
