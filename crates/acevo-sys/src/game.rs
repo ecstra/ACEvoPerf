@@ -666,6 +666,34 @@ pub struct CarPictures {
     /// Setting the count of the emptied store to none, `mov [rsi+..],rdi`.
     pub count: usize,
     pub count_bytes: [u8; 7],
+    /// Where the menu's engine says that a page has loaded. The game keeps
+    /// the page's address, with its bytes into `rdx` and how many into `r8`,
+    /// and then looks for the driving screen's name in it, nine bytes into
+    /// `r9` and the name into `r8`. A helper of the game's runs it.
+    pub page: CallSpot,
+    pub name: usize,
+    pub name_bytes: [u8; 16],
+    /// In the game's main loop, a call it makes in each frame, with the
+    /// client into `rcx`.
+    pub frame: CallSpot,
+    /// Where the menu says which of its pages it shows, with the state it
+    /// tells in `rdx`, `mov rcx,[rcx+..]` for the one the game keeps and a
+    /// jump to its copying, and the thunk that jump goes to.
+    pub state: usize,
+    pub state_bytes: [u8; 12],
+    pub state_thunk: usize,
+    /// The first name in such a state, the page's, and its length,
+    /// `mov rcx,[rcx+..]` and `mov rdx,[rcx+10h]`.
+    pub menu_name: usize,
+    pub menu_name_bytes: [u8; 11],
+    /// Where the game loads the pictures of all car models, one after the
+    /// other, with the client into `rcx` and what is to be loaded into `rdx`.
+    pub picture: CallSpot,
+}
+
+impl CarPictures {
+    /// Where in `state_bytes` the jump stands.
+    pub const STATE_JUMP: usize = 7;
 }
 
 /// A run of the game's code of which a few instructions, whole ones, give
@@ -917,6 +945,12 @@ pub struct FrameEnd {
 
 /// Where the platform object lies in the object the game's bar finds it from.
 pub const PLATFORM_IN_CLIENT: usize = 0xB0;
+
+/// What the game looks for in a page's address to tell the driving screen.
+pub const DRIVING_PAGE: &[u8] = b"/hud.html";
+
+/// The name of the menu's page with the map of free roam.
+pub const MAP_PAGE: [u8; 12] = *b"freeroam-map";
 
 /// A function of the game's that only answers yes or no.
 pub struct Answer {
@@ -1726,6 +1760,55 @@ pub const V0_10_2: Build = Build {
         interface_bytes: [0x48, 0x8B, 0x09, 0xE9, 0xE9, 0xF5, 0x2A, 0xFF],
         count: 0xE7_230C,
         count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
+        page: CallSpot {
+            run: 0xE5_C6B4,
+            bytes: &[
+                0x4C, 0x8B, 0xC0, // mov r8,rax
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0x48, 0x8B, 0xD3, // mov rdx,rbx
+                0xE8, 0x33, 0xD5, 0x25, 0xFF, // call
+            ],
+            call_at: 9,
+            thunk: 0xB_9BF5,
+        },
+        name: 0xE5_C6DA,
+        name_bytes: [
+            0x41, 0xB9, 0x09, 0x00, 0x00, 0x00, // mov r9d,9
+            0x48, 0x8B, 0xD3, // mov rdx,rbx
+            0x4C, 0x8D, 0x05, 0x86, 0x97, 0x69, 0x02, // lea r8,[..], "/hud.html"
+        ],
+        frame: CallSpot {
+            run: 0x79_E39E,
+            bytes: &[
+                0x4C, 0x8D, 0x45, 0xB0, // lea r8,[rbp-50h]
+                0x48, 0x8D, 0x54, 0x24, 0x58, // lea rdx,[rsp+58h]
+                0x49, 0x8B, 0xCE, // mov rcx,r14
+                0xE8, 0x9E, 0x43, 0x9A, 0xFF, // call
+            ],
+            call_at: 12,
+            thunk: 0x14_274D,
+        },
+        state: 0x88_1DD0,
+        state_bytes: [
+            0x48, 0x8B, 0x89, 0x70, 0x03, 0x00, 0x00, // mov rcx,[rcx+370h]
+            0xE9, 0xAA, 0x81, 0x7B, 0xFF, // jmp
+        ],
+        state_thunk: 0x3_9F86,
+        menu_name: 0x117_C37F,
+        menu_name_bytes: [
+            0x48, 0x8B, 0x89, 0x98, 0x00, 0x00, 0x00, // mov rcx,[rcx+98h]
+            0x48, 0x8B, 0x51, 0x10, // mov rdx,[rcx+10h]
+        ],
+        picture: CallSpot {
+            run: 0x7D_67A0,
+            bytes: &[
+                0x48, 0x8B, 0x13, // mov rdx,[rbx]
+                0x48, 0x8B, 0xCE, // mov rcx,rsi
+                0xE8, 0xB1, 0xCD, 0x83, 0xFF, // call
+            ],
+            call_at: 6,
+            thunk: 0x1_355C,
+        },
     }),
     drawn_things: Some(DrawnThings {
         list_thunk: 0x13_64D9,
@@ -3275,6 +3358,16 @@ pub mod layout {
     pub const PARTS_MENU: usize = 0x100;
     pub const MENU_HOLDER: usize = 0xA8;
 
+    /// In the state the menu tells of itself, the pointer to the name of the
+    /// page it shows, a string of Microsoft's C++ library.
+    pub const STATE_MENU: usize = 0x98;
+
+    /// In such a string, its length, one `u64`, with the room it has behind.
+    /// Up to fifteen bytes stand in the string itself, and it starts with the
+    /// pointer to them where the room is larger.
+    pub const STRING_LENGTH: usize = 0x10;
+    pub const STRING_OWN_ROOM: u64 = 15;
+
     /// In the interface object, how many pictures the game's store has, one
     /// for each car model since the car selection was opened.
     pub const CAR_PICTURES: usize = 0x588;
@@ -3715,6 +3808,23 @@ mod tests {
             assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
             assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
             assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
+            for spot in [&store.page, &store.frame, &store.picture] {
+                assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
+            }
+            // the state's jump goes to its thunk, which stands before it
+            let jump = CarPictures::STATE_JUMP;
+            assert_eq!(store.state_bytes[jump], 0xE9);
+            let behind = store.state + store.state_bytes.len();
+            let to = behind + displacement(&store.state_bytes, jump + 1);
+            assert_eq!(to - (1 << 32), store.state_thunk);
+            assert_eq!(displacement(&store.menu_name_bytes, 3), layout::STATE_MENU);
+            assert_eq!(
+                usize::from(store.menu_name_bytes[10]),
+                layout::STRING_LENGTH
+            );
+            // the game looks for the name in the address it just kept
+            assert!(store.page.run + store.page.bytes.len() < store.name);
+            assert_eq!(displacement(&store.name_bytes, 2), DRIVING_PAGE.len());
         }
     }
 
@@ -4006,14 +4116,16 @@ mod tests {
                 let mut sites: Vec<_> = pairs.iter().map(|[site, _]| *site).collect();
                 sites.sort_unstable();
                 assert!(sites.windows(2).all(|two| two[0] + 5 <= two[1]));
-                // the thunks stand before all code, and the asking for the drawing threads has a hook of its own
+                // the thunks stand before all code, and the calls with a hook of their own are left out
                 assert!(pairs.iter().all(|[site, thunk]| thunk < site));
-                if let Some(draw) = &build.draw_threads {
-                    assert!(!sites.contains(&(draw.ask.run + draw.ask.call_at)));
+                let asks = build.draw_threads.as_ref().map(|draw| &draw.ask);
+                let frames = build.car_pictures.as_ref().map(|store| &store.frame);
+                for spot in [asks, frames].into_iter().flatten() {
+                    assert!(!sites.contains(&(spot.run + spot.call_at)));
                 }
             }
         }
-        assert_eq!(V0_10_2.frame_calls.len(), 2 * 326);
+        assert_eq!(V0_10_2.frame_calls.len(), 2 * 325);
     }
 
     #[test]
