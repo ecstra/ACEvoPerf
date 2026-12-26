@@ -16,10 +16,17 @@ born: 2026-12-26
 
 The two looks of BUILD-044 take what the game draws in many places at once, the trees, the grass, the parked cars and the props. What it draws one by one goes to the card whole, and so do the cars that drive and the ground. This was step 7 of BUILD-043.
 
-Counted in the 50 fps forest with the looks on, the roads still run 1.42 million corners of the main pass's 6.31, though most of them are taken by the looks already, the cars that drive 0.76 and everything that stands once about 0.15. In the depth pass of what moves the cars run 1.52 of 5.07 million.
+Timed in the 50 fps forest with the looks on, at 1,387 MHz, `docs/research/where-the-corners-go.md`.
 
-- Read first why a car that drives is not taken, whether by its draw, its 32 bit indices or its corners that move with bones.
-- Then weigh each kind by what it costs with the looks on, on a frame full of traffic and on one of the village.
+- **The owner's car comes first**, since it is there in every frame. One draw of 290,000 triangles shows 1,027 pixels in the main pass, and a second one of 107,000 shows 49,000. The corners of the two cost some 0.35 ms there and are drawn twice more in the depth pass of what moves, where all of the car's costs 0.28.
+- **The ground is not worth it.** Its one draw costs 0.93 ms in the main pass, and only 0.10 of that is corners.
+- What stands once is 0.15 million corners in all, next to nothing.
+- 17 draws have 32 bit indices, and taking them changed no time the lab can tell.
+
+Read of the car on 2026-12-26. Each part is a plain draw with an index count and no command of the card's, its indices have 32 bits, and its corners are 60 bytes with four bones and their weights. The vertex shader reads the bones from a buffer of matrices and the car's place from `objectData`, so the check has to do the same. The part next to nobody sees is drawn with its front faces left out.
+
+- Read the rest of the vertex shader, what the bones hold and where the game sets both.
+- Try it in the lab first, on this frame and on the one in traffic.
 
 ## Done when
 
