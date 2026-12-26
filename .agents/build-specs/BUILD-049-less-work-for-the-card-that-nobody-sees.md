@@ -23,7 +23,7 @@ The card is the limit of a drive, 14.6 ms a frame on 2026-12-26 at 16:15 where 8
 - In the driver's seat, on the bonnet or wherever a mirror is nearer than that, the game's own number stays.
 - In a frame without a new picture the mirrors show the last one, moved along by the game's own smoothing step, as they do today above 60 fps.
 - A lower number of the game's own is never raised, and its settings for the mirrors stay what they are.
-- The log says once from how far away the mirrors are seen when it first happens. The summary says in how many frames they were far and how many of those drew them, from which distances, and in how many they were near.
+- The log says once from how far away the mirrors are seen when it first happens, and once where the distance makes no sense. The summary says in how many frames they were far and how many of those drew them, from which distances, and in how many the game had its own way and why.
 
 **Keys of a test build.** Ctrl+Shift+F6 has this fix take turns of 4 s.
 
@@ -63,6 +63,11 @@ The card is the limit of a drive, 14.6 ms a frame on 2026-12-26 at 16:15 where 8
 | 1 | The rule and its tally, with tests | | agent | done |
 | 2 | The hook at the plan, with tests | | agent | done |
 | 3 | The owner's drive with turns | | agent | pending |
+
+## Changes
+
+- **2026-12-26, 17:05, the distance.** In the owner's drive of 16:50 to 16:55, `logs/mirrors-1-20261226/`, the rule held in 278 of 17,938 frames and the mirrors were drawn in some 85 of 100 all the way, so the drive proves nothing. What the first hook read as the camera's place is a shift the game adds to it, zero as a rule, so the distance was the one to the middle of the world. And the mirror's place it read is where the mirror's own picture is drawn from, 2.5 m off the mirror. Both were read again in the exe, at `0x20288A7` to `0x20288EA`, and in a full copy of the game's memory of 2026-12-22. The camera's place comes from the view the game draws from now, with the shift on top, and a mirror's from its own place on the car and the car's matrix. For that the hook stands one call further out, at `0x202837C`.
+- **The log says why.** The summary splits the frames in which the game had its own way into those with a mirror near, those with a distance that makes no sense, those without a mirror and those of a test, since the first drive's line could not tell them apart.
 
 ## Proof
 

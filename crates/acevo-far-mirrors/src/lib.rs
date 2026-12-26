@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 use acevo_core::log::Feature;
 use acevo_hook::mirrors::{self, Policy};
 
-use crate::rule::Tally;
+use crate::rule::{News, Tally};
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("far-mirrors");
@@ -25,11 +25,14 @@ pub fn install() {
     let policy = Policy {
         rate: rule::rate,
         planned: |look, drawn| {
-            let far = tally().and_then(|mut tally| tally.frame(look, drawn));
-            if let Some(distance) = far {
-                LOG.info(&format!(
+            match tally().and_then(|mut tally| tally.frame(look, drawn)) {
+                Some(News::Far(distance)) => LOG.info(&format!(
                     "the mirrors are {distance:.1} m from the camera, so they are drawn 20 times a second while they are that far"
-                ));
+                )),
+                Some(News::Strange(distance)) => LOG.warning(&format!(
+                    "the mirrors are said to be {distance:.1} m from the camera, which makes no sense, so they are drawn as the game has them while that is so"
+                )),
+                None => {}
             }
         },
     };

@@ -28,6 +28,13 @@ pub fn rate(look: &Look) -> f32 {
     }
 }
 
+/// What a session's log says once, with the distance.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum News {
+    Far(f32),
+    Strange(f32),
+}
+
 /// The frames of a session.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tally {
@@ -37,8 +44,12 @@ pub struct Tally {
     pub drawn: u64,
     pub from: f32,
     pub to: f32,
-    /// Those the game's own number stood in.
+    /// Those the game's own number stood in, by why. A mirror was near, the
+    /// distance made no sense, there was none, or a test asked for it.
     pub near: u64,
+    pub strange: u64,
+    pub without: u64,
+    pub rested: u64,
 }
 
 impl Tally {
@@ -49,16 +60,31 @@ impl Tally {
             from: 0.0,
             to: 0.0,
             near: 0,
+            strange: 0,
+            without: 0,
+            rested: 0,
         }
     }
 
-    /// Counts a frame that drew `drawn` mirrors, and answers the distance
-    /// where they are far for the first time.
-    pub fn frame(&mut self, look: &Look, drawn: i32) -> Option<f32> {
-        let Some(distance) = far(look).filter(|_| !look.rests) else {
-            self.near += 1;
+    /// Counts a frame that drew `drawn` mirrors, and answers what there is
+    /// to say of it.
+    pub fn frame(&mut self, look: &Look, drawn: i32) -> Option<News> {
+        if look.rests {
+            self.rested += 1;
+            return None;
+        }
+        let Some(distance) = look.distance else {
+            self.without += 1;
             return None;
         };
+        if distance < FAR {
+            self.near += 1;
+            return None;
+        }
+        if far(look).is_none() {
+            self.strange += 1;
+            return (self.strange == 1).then_some(News::Strange(distance));
+        }
         let first = self.far == 0;
         self.far += 1;
         self.drawn += u64::from(drawn > 0);
@@ -68,7 +94,7 @@ impl Tally {
             self.from.min(distance)
         };
         self.to = self.to.max(distance);
-        first.then_some(distance)
+        first.then_some(News::Far(distance))
     }
 
     /// The line for the end of the log, or nothing where there were no
@@ -80,17 +106,15 @@ impl Tally {
             from,
             to,
             near,
+            strange,
+            without,
+            rested,
         } = self;
-        if *far == 0 && *near == 0 {
+        if *self == Tally::new() {
             return None;
         }
-        if *far == 0 {
-            return Some(format!(
-                "the mirrors were never far, so they were drawn as the game has them in all {near} frames"
-            ));
-        }
         Some(format!(
-            "the mirrors were {from:.1} to {to:.1} m away in {far} frames and drawn in {drawn} of them, and as the game has them in {near} more"
+            "far mirrors were drawn in {drawn} of {far} frames, {from:.1} to {to:.1} m away, and the game had its own way in {near} frames with one near, {strange} with a distance that makes no sense, {without} with none in use and {rested} of a test"
         ))
     }
 }
@@ -141,34 +165,46 @@ mod tests {
         let mut tally = Tally::new();
         assert_eq!(tally, Tally::default());
         assert_eq!(tally.summary(), None);
-        assert_eq!(tally.frame(&look(Some(0.6), 60.0), 1), None);
-        assert_eq!(tally.frame(&look(None, 60.0), 0), None);
-        assert_eq!(
-            tally.summary().unwrap(),
-            "the mirrors were never far, so they were drawn as the game has them in all 2 frames"
-        );
-        assert_eq!(tally.frame(&look(Some(5.5), 60.0), 1), Some(5.5));
+        let far = |distance| Some(News::Far(distance));
+        assert_eq!(tally.frame(&look(Some(5.5), 60.0), 1), far(5.5));
+        // it is said once
         assert_eq!(tally.frame(&look(Some(7.26), 60.0), 0), None);
+        // 3 m away is far already
+        assert_eq!(tally.frame(&look(Some(3.0), 60.0), 1), None);
         assert_eq!(tally.frame(&look(Some(4.0), 60.0), 0), None);
         assert_eq!(tally.frame(&look(Some(6.0), 60.0), 2), None);
-        let resting = Look {
-            rests: true,
-            ..look(Some(50.0), 60.0)
-        };
-        assert_eq!(tally.frame(&resting, 1), None);
         assert_eq!(
             tally.summary().unwrap(),
-            "the mirrors were 4.0 to 7.3 m away in 4 frames and drawn in 2 of them, and as the game has them in 3 more"
+            "far mirrors were drawn in 3 of 5 frames, 3.0 to 7.3 m away, and the game had its own way in 0 frames with one near, 0 with a distance that makes no sense, 0 with none in use and 0 of a test"
         );
     }
 
     #[test]
-    fn a_session_with_far_mirrors_alone_has_a_summary_too() {
+    fn the_summary_says_why_the_game_had_its_own_way() {
+        let resting = |distance| Look {
+            rests: true,
+            ..look(distance, 60.0)
+        };
         let mut tally = Tally::new();
-        tally.frame(&look(Some(5.0), 60.0), 1);
+        for (look, news) in [
+            // a test counts as one wherever the mirrors are
+            (resting(Some(50.0)), None),
+            (resting(Some(0.6)), None),
+            (resting(Some(5_000.0)), None),
+            (resting(None), None),
+            (look(Some(0.6), 60.0), None),
+            (look(Some(2.99), 60.0), None),
+            (look(Some(0.4), 60.0), None),
+            (look(None, 60.0), None),
+            // and what makes no sense is said once
+            (look(Some(5_183.2), 60.0), Some(News::Strange(5_183.2))),
+            (look(Some(100.0), 60.0), None),
+        ] {
+            assert_eq!(tally.frame(&look, 1), news, "{look:?}");
+        }
         assert_eq!(
             tally.summary().unwrap(),
-            "the mirrors were 5.0 to 5.0 m away in 1 frames and drawn in 1 of them, and as the game has them in 0 more"
+            "far mirrors were drawn in 0 of 0 frames, 0.0 to 0.0 m away, and the game had its own way in 3 frames with one near, 2 with a distance that makes no sense, 1 with none in use and 4 of a test"
         );
     }
 }

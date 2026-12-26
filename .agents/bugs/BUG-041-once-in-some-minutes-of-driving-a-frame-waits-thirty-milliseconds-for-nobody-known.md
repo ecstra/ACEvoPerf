@@ -21,6 +21,7 @@ In plain driving single frames of 41 to 49 ms come once in two to four minutes. 
 - `logs/jobs-1-20261226`, 15:41:26.26. The game's own thread stood in `0x9D4CA3` and the ground's job in `0xCA1442`, both for 28.7 ms at the same time.
 - `logs/oldground-1-20261226`, 16:13:26.26, the thread in `0x1FBBABC` for 32.7 ms, and 16:14:11.72, the ground's job at `0xCA2FC6` for 33.6 ms.
 - No texture was being placed at any of the three, and the game's log is silent.
+- `logs/mirrors-1-20261226`, 16:54:32.45, a frame of 45 ms, the only one over 33 ms in 218 s. The thread stood in `0x9D4CA3` for 29.6 ms and the ground's job in `0xCA1442` for 30.1 ms, the same two places as in the first.
 
 ## Cause
 

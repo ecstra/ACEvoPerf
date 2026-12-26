@@ -12,9 +12,11 @@ Read on 2026-12-26 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 
 ## The object with all mirrors
 
-- The renderer has one, at `+0x428`. Its list of mirrors starts at `+0xB0` and ends at `+0xB8`, 0x358 bytes each. It holds the camera's place at `+0xF8`, which `0x2027E30` takes over once a frame.
+- The renderer has one, at `+0x428`. Its list of mirrors starts at `+0xB0` and ends at `+0xB8`, 0x358 bytes each. At `+0xF8` it holds a shift, zero as a rule, which `0x2027E30` takes over from the camera's object once a frame. The game adds it to the place of the view for the camera's place, at `0x20288B8`. Taken for that place itself it leads to the middle of the world.
 - `+0x105` says that it is set up, `+0x106` that this view has the car's mirrors and `+0x107` that it has the one on the driving screen. Every step of the mirrors' work asks for these first.
-- A mirror is in use where its byte at `+0x2F0` is set. `+0x258` is the view its picture is drawn from, whose matrix starts at `+0x2C`, so its place is at `+0x5C`.
+- A mirror is in use where its byte at `+0x2F0` is set. Its matrix on the car starts at `+0x260`, so its place there is at `+0x290`. `0x2028320` puts the car's matrix behind it, which it gets in `r8`.
+- `+0x258` is the view its picture is drawn from. That one stands off the mirror by the three numbers at `+0x2A0`, 0.8 m up and 2.5 m back where the car says nothing else, so it does not say where the mirror is.
+- A view's matrix starts at `+0x2C`, and its place in the world is at `+0x5C`. The one the whole frame is drawn from is handed to `0x2028320` in `r9`. It is the app's at `+0x910` and its scene's at `+0x160`, the same in a full copy of the game's memory.
 
 ## Which views have mirrors
 
@@ -36,4 +38,4 @@ Read on 2026-12-26 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 
 ## What the mod does
 
-- Since BUILD-049 `acevo-far-mirrors`, through `mirrors` in `acevo-hook`, stands at the asking, `0x2029194`. Where the nearest mirror in use is 3 m or more from the camera it has the planner work with 20 a second in place of the slot's number, unless that is lower, and puts the number back.
+- Since BUILD-049 `acevo-far-mirrors`, through `mirrors` in `acevo-hook`, stands at two calls. At `0x202837C`, where the game starts on the mirrors of a frame, it works out how far the nearest one in use is from the camera. At the asking within, `0x2029194`, it has the planner work with 20 a second in place of the slot's number where that is 3 m or more, unless the number is lower, and puts it back.
