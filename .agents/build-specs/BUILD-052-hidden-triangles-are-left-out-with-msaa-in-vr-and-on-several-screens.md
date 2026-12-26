@@ -1,0 +1,75 @@
+---
+name: BUILD-052-hidden-triangles-are-left-out-with-msaa-in-vr-and-on-several-screens
+kind: build-spec
+description: the fix with the largest gain in fps rests with MSAA, in VR, on triple screens and in passes with few draws, so it is taught each view of a picture, several samples a pixel and both eyes in one pass
+updated: 2026-12-26
+links: [todos/TODO-029-the-check-of-single-triangles-with-msaa-a-headset-and-large-models.md, build-specs/BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md, plans/free-roam-at-80-fps.md]
+author: ecstra
+editor: ecstra
+status: acked
+branch: fix/hidden-triangles-with-msaa-and-in-vr
+born: 2026-12-26
+---
+
+## Goal
+
+The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5. It gives every draw back to the game with MSAA, in VR and on triple screens, so those players win nothing. By the owner's word of 2026-12-26 every fix works everywhere, so the check does its work under each of these, with the same picture.
+
+## Behaviour
+
+**Several samples a pixel.** With MSAA of 2, 4 or 8 samples the check reads the farthest sample of each pixel, and a triangle may show where it can cover any sample.
+
+**Several views.** In VR, on triple screens and with four views the game draws each view in passes of its own into its part of one large depth. The check does its work for each view by itself, with its own lists, up to four of them.
+
+**Both eyes in one pass.** With the game's single pass stereo a triangle is kept where either eye may see it, and it is drawn for both.
+
+**Passes with few draws.** A depth pass with fewer than 512 draws is recorded into the list the game opened for it. The check takes part there too, where that list ends behind the pass.
+
+**In every mode.** One screen without MSAA is drawn as before, by the same lists. The log says once for each way how it draws, with the samples and the views.
+
+## Edge cases
+
+- **Settings.** MSAA off, 2, 4 and 8. The lowest detail with few draws. A change of any of them in a session starts the check anew for the new picture.
+- **Upscaling.** The check goes by the size the game draws at, whatever is made of it later. Frame generation makes its pictures from finished ones.
+- **Processor and RAM.** The same work a view as before on the threads that draw.
+- **Graphics card.** Compute shaders of model 6.5 as the game's own use, and plain reads of a depth texture. A driver that leaves the work out is noticed as before.
+- **Video memory.** 44 MB a view and what its picture takes. Views beyond the first get theirs once the game draws them. Where there is no room that view is the game's.
+- **System.** Windows and Proton, no call beyond Direct3D 12's first version.
+- **Display.** Any size of a view up to 16,384, at any place in the picture.
+- **VR.** One pass an eye, both eyes in one, and four views. The game itself hides nothing by depth with more than one view, `0x1FA4CB1`, so there is more to win there than on one screen.
+- **Mode, world, time.** The passes are the same everywhere.
+- **Other mods and an update of the game.** The bytes are checked as before.
+- A depth of a format the check cannot read, or a view that is not inside of it. That view is the game's, with one line.
+
+## Out of scope
+
+- Hiding whole things by depth with more than one view, which the check covers triangle by triangle.
+- Models with 32 bit indices, 39 of 3,161 draws in the forest and most of them drawn one by one, TODO-030.
+
+## Decisions
+
+**Is this the best method?** Yes, by what was read on 2026-12-26.
+
+- **The cause.** The check was built for one picture that fills its depth texture, with one sample a pixel. Nothing in how it works needs that but the way it copies the depth.
+- **A check for each view, and not one for all.** The game draws both depth passes of a view before the next view's, and its pass for flags in between needs that depth whole. One check for all would come too late for the first view.
+- **A shader reads the depth where a copy cannot.** Direct3D copies a depth as a whole and never one with samples. One screen without MSAA keeps the copy, so nothing changes where the fix works today.
+- **The farthest sample.** A triangle that is hidden at the farthest sample of all its pixels is hidden at each of them.
+- **The weakest point** is VR, since nobody here has a headset. The game has launch options that draw as for one on a normal screen, `-stereo`, `-triple` and `-quad`, read at `0x1F152C7`, so all ways can be tried here but the headset itself.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | The rule for samples, views and rectangles, with tests | | agent | pending |
+| 2 | The shaders for a depth with samples or in parts and for both eyes, proven on Windows' software card | | agent | pending |
+| 3 | A check for each view, with tests | | agent | pending |
+| 4 | Depth passes with few draws, with tests | | agent | pending |
+| 5 | The log and the keys of a test build | | agent | pending |
+| 6 | The owner's launches with MSAA and with the options for VR and triple screens | | agent | pending |
+
+## Proof
+
+- On Windows' software card, scenes with 4 samples, with a view in a part of the picture and with both eyes in one pass lose no triangle that shows, with Direct3D's own checks on.
+- Pictures with and without the check are the same with MSAA and in the emulated VR.
+- The turns show the fps with and without it under each.
+- A headset itself is for a player to try, TODO-018.
