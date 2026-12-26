@@ -13,6 +13,10 @@ Built by the brain tool from the folder it lists.
 
 ## Open
 
+### breaks
+
+- [BUG-039](BUG-039-the-owner-s-pc-went-down-as-the-game-started.md), on 2026-12-26 at 14:53 the whole machine went down some 3 s after the game's process started, before any code of the mod had run, and Windows kept no crash code
+
 ### bug
 
 - [BUG-002](BUG-002-textures-stay-blurry-in-free-roam-with-the-texture-tile-pool-full.md), other cars and the ground under the grass stay blurry in free roam while video memory sits unused, with the fixed 1 GB tile pool full
