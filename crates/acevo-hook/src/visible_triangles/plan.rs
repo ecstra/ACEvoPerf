@@ -35,6 +35,11 @@ const ASKED_BYTES: u32 = 8;
 pub(super) const KEY_PLACES: u32 = 8_192;
 const KEY_BYTES: u32 = 32;
 
+/// The bytes of the table that keeps which triangles showed, with a place of
+/// 36 bytes for each of 65,536 pieces. The fullest frame measured looked at
+/// 20,700 pieces, and only the ones that show something take a place.
+pub(super) const SHOWN_BYTES: u64 = 65_536 * 36;
+
 /// The threads of a group that makes levels, on each side.
 const LEVEL_GROUP: u32 = 8;
 
@@ -52,14 +57,16 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 28 MB. The most measured for the main pass
-    /// alone was 1,228 draws, 5,522 commands, which take 75,000 with what is
-    /// set aside for each draw, and 1.6 million words.
+    /// What the mod ships with, 42 MB beside the table of what showed. The
+    /// most a frame of the long replay asked for was 3.24 million words of
+    /// corners, 170,000 of notes and 585,000 commands set aside. With less
+    /// room the fullest frames of a forest are drawn whole in part, which are
+    /// the very ones that need the check.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
-        commands: 512 << 10,
-        words: 2_560 << 10,
-        masks: 512 << 10,
+        commands: 768 << 10,
+        words: 3_584 << 10,
+        masks: 384 << 10,
     };
 
     pub(super) fn command_bytes(self) -> u64 {
@@ -243,6 +250,11 @@ impl Shares {
     pub(super) fn draws(&self, room: Room) -> [u32; 2] {
         [&self.depth, &self.main].map(|draws| draws.load(Ordering::Acquire).min(room.draws))
     }
+
+    /// How many commands were asked for, past the room there is too.
+    pub(super) fn commands(&self) -> u32 {
+        self.commands.load(Ordering::Acquire)
+    }
 }
 
 /// The levels made of a picture's depth, each half as wide and high as the
@@ -322,14 +334,17 @@ pub struct Totals {
     /// the guess drew.
     pub words: u32,
     pub masks: u32,
+    /// The commands set aside for all draws.
+    pub commands: u32,
     /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
     pub rest: Option<Rest>,
 }
 
 impl Totals {
-    /// Reads them as the shaders leave them.
-    pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4]) -> Totals {
+    /// Reads them as the shaders leave them, for a frame with so many
+    /// commands set aside.
+    pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4], commands: u32) -> Totals {
         let [
             words,
             _,
@@ -353,6 +368,7 @@ impl Totals {
             alone,
             words,
             masks,
+            commands,
             undone: in_guess != asked || in_look != asked,
             rest: match rest {
                 1 => Some(Rest::Samples),
@@ -484,6 +500,7 @@ mod tests {
         // the hundred are gone, for a small one too
         assert_eq!(take(true, [1, 0]), None);
         assert_eq!(shares.draws(SMALL), [2, 1]);
+        assert_eq!(shares.commands(), 101);
 
         let shares = Shares::default();
         for number in 0..3 {
@@ -503,16 +520,20 @@ mod tests {
         assert_eq!(SMALL.mask_bytes(), 160);
         assert_eq!(SMALL.key_bytes(), 32_768 + 96);
         assert_eq!(SMALL.count_bytes(), 64 + 96);
+        // the shader writes to all of its places, whatever the room
+        assert_eq!(SHOWN_BYTES, 2_359_296);
         let own = Room::SHIPPED;
         let all = own.command_bytes()
             + own.corner_bytes()
             + own.mask_bytes()
             + own.key_bytes()
-            + own.count_bytes();
-        // with the depth of the picture, its levels and the tables it stays below 40 MB
-        assert!(all < 30_000_000, "{all} bytes");
-        // the largest frame measured takes 75,000 commands and 1.6 million words for one pass
-        assert!(own.commands > 400_000 && own.words > 2_500_000);
+            + own.count_bytes()
+            + SHOWN_BYTES;
+        // with the depth of the picture, its levels and the tables it stays below 53 MB
+        assert!(all < 44_500_000, "{all} bytes");
+        // the largest frames measured asked for this much
+        assert!(own.commands > 585_236 && own.words > 3_243_415);
+        assert!(own.masks > 2 * 170_448);
     }
 
     #[test]
@@ -583,14 +604,15 @@ mod tests {
             alone: 3,
             words: 900,
             masks: 80,
+            commands: 700,
             undone: false,
             rest: None,
         };
-        assert_eq!(Totals::read(counted), own);
+        assert_eq!(Totals::read(counted, 700), own);
         let with = |place: usize, number| {
             let mut counted = counted;
             counted[place] = number;
-            Totals::read(counted)
+            Totals::read(counted, 0)
         };
         assert_eq!(with(6, 1).rest, Some(Rest::Samples));
         assert_eq!(with(6, 2).rest, Some(Rest::TwoEyes));
@@ -599,6 +621,6 @@ mod tests {
         assert!(with(8, 29).undone);
         assert!(with(9, 0).undone);
         // and a frame with no work left nothing undone
-        assert!(!Totals::read([0; 16]).undone);
+        assert!(!Totals::read([0; 16], 0).undone);
     }
 }

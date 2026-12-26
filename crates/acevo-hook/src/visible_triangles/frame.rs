@@ -188,11 +188,6 @@ impl Frame {
         self.echoed = AtomicUsize::new(0);
     }
 
-    /// Whether the frame's depth is the one a pass draws into.
-    pub(super) fn draws_into(&self, depth: *mut c_void) -> bool {
-        self.depth == depth
-    }
-
     /// Opens a list of the check's own for a stretch of a depth pass. Answers
     /// its number, or none where there is none left.
     pub(super) fn open_echo(&self) -> Option<usize> {
@@ -350,6 +345,11 @@ impl Frame {
             (call.commands, draw.at),
             (self.counts.as_ptr(), count),
         );
+    }
+
+    /// How many commands its draws had set aside or were refused.
+    pub(super) fn commands(&self) -> u32 {
+        self.shares.commands()
     }
 
     /// How many draws of the depth passes and of the main one have an entry.

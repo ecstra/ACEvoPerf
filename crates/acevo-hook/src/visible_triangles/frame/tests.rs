@@ -4,11 +4,12 @@
 
 use std::cell::RefCell;
 
-use acevo_sys::d3d12::ID3d12GraphicsCommandListVtbl;
+use acevo_sys::d3d12::{D3d12IndirectArgumentDesc, ID3d12GraphicsCommandListVtbl};
 
 use super::*;
 use crate::pass_draws::{Indices, Pass, Vertices};
 use crate::software_gpu;
+use crate::visible_triangles::needs::{FEWEST_GUESS, FEWEST_LOOK};
 
 #[derive(Debug, PartialEq)]
 enum Told {
@@ -149,7 +150,7 @@ impl Bench {
         let device = software_gpu::device().unwrap();
         let [corners, drawn, counts] = [200, 12_800, 128]
             .map(|bytes| com::create_card_buffer(device.as_ptr(), bytes).unwrap());
-        let needs = Arc::new([Needs::new(), Needs::new()]);
+        let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
         let shared = Shared {
             corners: &corners,
             drawn: &drawn,
@@ -197,9 +198,9 @@ fn a_draw_of_a_depth_pass_goes_into_both_lists() {
     };
     // the guess's part in the game's list, the rest and the whole model in the other
     let expected = |first: u64, counts: u64| {
-        let mut told = Vec::from(bench.own(&list, (48, first), counts));
+        let mut told = Vec::from(bench.own(&list, (16, first), counts));
         told.push(Bench::game_s(&list));
-        told.extend(bench.own(&second, (48, first + 48), counts + 8));
+        told.extend(bench.own(&second, (48, first + 16), counts + 8));
         told.push(Bench::game_s(&second));
         told.push(bench.whole(&second, counts + 12));
         told
@@ -219,11 +220,13 @@ fn a_draw_of_a_depth_pass_goes_into_both_lists() {
     assert_eq!(bench.frame.draws(), [1, 0]);
 
     assert!(record(&TREE, COMMANDS));
-    assert_eq!(told(), expected(96, 80));
+    assert_eq!(told(), expected(64, 80));
     // the third has no room
     assert!(!record(&TREE, COMMANDS));
     assert_eq!(told(), []);
     assert_eq!(bench.frame.draws(), [2, 0]);
+    // three times 16 and 48, the refused one among them
+    assert_eq!(bench.frame.commands(), 192);
 }
 
 #[test]
@@ -270,6 +273,56 @@ fn a_model_s_need_is_learned_for_each_look_by_itself() {
 }
 
 #[test]
+fn a_draw_goes_into_the_list_its_stretch_has() {
+    let bench = Bench::new();
+    let frame = &bench.frame;
+    let device = software_gpu::device().unwrap();
+    // a command of nothing but a draw needs no root signature
+    let draws = [D3d12IndirectArgumentDesc {
+        kind: 1,
+        ..D3d12IndirectArgumentDesc::default()
+    }];
+    let signature = com::create_command_signature(device.as_ptr(), ptr::null_mut(), 32, &draws);
+    let signature = signature.unwrap();
+    let list = List::new();
+    let call = Call {
+        list: list.as_ptr(),
+        signature: signature.as_ptr(),
+        commands: frame.drawn.as_ptr(),
+    };
+    let two = Draw { most: 2, ..TREE };
+    let [none, one] = [(); 2].map(|()| frame.open_echo().unwrap());
+    assert!(!frame.draw_depth(&two, &call, none));
+    assert!(
+        !frame.draw_depth(&TREE, &call, 16),
+        "a list that is not there"
+    );
+    assert_eq!(told(), []);
+    assert!(frame.draw_depth(&TREE, &call, one));
+    // two corners and a command of its own, the rest went into the other list
+    assert_eq!(told().len(), 3);
+    assert_eq!(frame.buffers(), (frame.drawn.as_ptr(), 0x3000));
+    frame.close_echo(none);
+    frame.close_echo(one);
+    let own = frame.echoes[one].list.as_ptr();
+    assert_eq!(frame.second_lists().unwrap(), [own]);
+}
+
+#[test]
+fn a_table_takes_its_entries_and_nothing_past_them() {
+    let device = software_gpu::device().unwrap();
+    let table = Table::<u32>::new(device.as_ptr(), 3).unwrap();
+    for number in 0..4 {
+        table.write(number, 70 + number);
+    }
+    // the memory of a buffer goes on for 64 KB, whatever was asked for
+    // SAFETY: the mapping holds more than four words, and nobody writes them now.
+    let words = unsafe { table.entries.cast::<[u32; 4]>().read() };
+    assert_eq!(words, [70, 71, 72, 0]);
+    assert_eq!(table.address(), com::gpu_address(table.object.as_ptr()));
+}
+
+#[test]
 fn only_lists_that_draw_something_go_and_only_whole_ones() {
     let mut bench = Bench::new();
     let picture = |bench: &Bench| Picture {
@@ -298,8 +351,7 @@ fn only_lists_that_draw_something_go_and_only_whole_ones() {
         let next = picture(&bench);
         bench.frame.start(next, texture);
         assert_eq!(bench.frame.second_lists().unwrap(), []);
-        assert!(bench.frame.draws_into(texture));
-        assert!(!bench.frame.draws_into(ptr::null_mut()));
+        assert_eq!(bench.frame.depth, texture);
     }
     let opened = (0..20).filter_map(|_| bench.frame.open_echo()).count();
     assert_eq!(opened, 16);

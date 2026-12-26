@@ -3,13 +3,15 @@
 //! other modes, and one key asks for the save, since free roam has no button
 //! for it. Another key plays a replay from its start to its end and notes
 //! what `acevo-tools replay` holds against another version's, a third jumps
-//! about in one the same way each time, and a fourth has the check of single
-//! triangles take turns with the game's own drawing. Only the entry crate depends
-//! on this one, behind its `diag` feature, so a player build never carries
-//! it.
+//! about in one the same way each time, a fourth has the check of single
+//! triangles take turns with the game's own drawing, and a fifth holds the
+//! pictures with and without it against each other. Only the entry crate
+//! depends on this one, behind its `diag` feature, so a player build never
+//! carries it.
 
 pub mod jump_test;
 mod loads;
+pub mod pairs;
 pub mod pass;
 pub mod record;
 pub mod save_key;
@@ -25,6 +27,7 @@ use acevo_hook::window::{self, Key, Sound};
 use acevo_hook::{clock, pictures, pools, visible_triangles};
 
 use crate::jump_test::JumpTest;
+use crate::pairs::Pairs;
 use crate::pass::{Pass, Run};
 use crate::record::{Recorder, Shown};
 use crate::save_key::SaveKey;
@@ -34,7 +37,8 @@ use crate::turns::Turns;
 const LOG: Feature = Feature::new("testbench");
 
 /// The keys that together save the drive, the ones that start and stop the
-/// jump test, a pass and the turns of the check.
+/// jump test, a pass, the turns of the check and the pairs of pictures.
+const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F5];
 const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 const TURN_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
 const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
@@ -45,7 +49,8 @@ struct Bench {
     jumps: JumpTest,
     pass: Pass,
     turns: Turns,
-    /// The writing of the pass under way.
+    pairs: Pairs,
+    /// The writing of the pass or the pairs under way.
     recorder: Option<Recorder>,
 }
 
@@ -56,6 +61,7 @@ static BENCH: Mutex<Bench> = Mutex::new(Bench {
     jumps: JumpTest::new(),
     pass: Pass::new(),
     turns: Turns::new(),
+    pairs: Pairs::new(),
     recorder: None,
 });
 
@@ -74,7 +80,7 @@ pub fn install(session: Option<PathBuf>) {
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass and Ctrl+Shift+F8 the jump test, and Ctrl+Shift+F6 has the check of single triangles take turns",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, and Ctrl+Shift+F6 has the check of single triangles take turns",
             );
         }
         Err(error) => LOG.warning(&format!(
@@ -106,10 +112,19 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         frame.seconds,
     );
     note(&mut bench.recorder, &answer, playing, frame);
+    let pair = bench
+        .pairs
+        .step(now, window::keys_held(&PAIR_KEYS), playing, open_loads());
+    note_pair(&mut bench.recorder, &pair, playing, frame);
     let turned = bench.turns.step(now, window::keys_held(&TURN_KEYS));
     drop(bench);
+    if let Some(check) = pair.check {
+        visible_triangles::rest(!check);
+    }
     let sounds = [
         turned.and_then(take_turn),
+        pair.turn.and_then(take_turn),
+        pair.news.map(tell_of_pair),
         saved.and_then(|news| {
             tell_of_save(news);
             sound_of_save(news)
@@ -127,7 +142,7 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         window::play(sound);
     }
     let jump = jump.map_or(Wish::Nothing, |to| Wish::JumpTo(seconds(to)));
-    [saving, answer.wish, jump]
+    [saving, answer.wish, pair.wish, jump]
         .into_iter()
         .find(|&wish| wish != Wish::Nothing)
         .unwrap_or(Wish::Nothing)
@@ -163,43 +178,104 @@ fn note(
     frame: &Frame,
 ) {
     if let Some(pass::News::Started { .. }) = answer.news {
-        *recorder =
-            SESSION.get().and_then(
-                |session| match Recorder::start(session, pictures::collect) {
-                    Ok(recorder) => Some(recorder),
-                    Err(error) => {
-                        LOG.warning(&format!("the pass has no thread to write it, {error}"));
-                        None
-                    }
-                },
-            );
+        *recorder = start_writing();
     }
-    if let Some(writing) = recorder {
-        if let Some(((run, playing), counter)) =
-            answer.note.zip(playing).zip(clock::performance_counter())
-        {
-            writing.shown(
-                run,
-                Shown {
-                    counter,
-                    at: playing.at,
-                    camera: frame.camera,
-                },
-            );
-        }
-        if let Some(number) = answer.picture {
-            pictures::ask(number);
-            writing.picture(number);
-        }
-    }
+    write(recorder, answer.note, answer.picture, playing, frame);
     if let Some(pass::News::Played { run: Run::Pictures } | pass::News::Stopped { .. }) =
         answer.news
     {
-        let lost = recorder.take().map_or(0, |recorder| recorder.lost());
-        if lost > 0 {
-            LOG.warning(&format!(
-                "{lost} frames or pictures of the pass found no room and are not written"
+        end_writing(recorder);
+    }
+}
+
+/// The same for the pairs of pictures.
+fn note_pair(
+    recorder: &mut Option<Recorder>,
+    answer: &pairs::Answer,
+    playing: Option<Playing>,
+    frame: &Frame,
+) {
+    if let Some(pairs::News::Started { .. }) = answer.news {
+        *recorder = start_writing();
+    }
+    write(recorder, answer.note, answer.picture, playing, frame);
+    if let Some(pairs::News::Done | pairs::News::Stopped) = answer.news {
+        end_writing(recorder);
+    }
+}
+
+fn start_writing() -> Option<Recorder> {
+    match Recorder::start(SESSION.get()?, pictures::collect) {
+        Ok(recorder) => Some(recorder),
+        Err(error) => {
+            LOG.warning(&format!("the pass has no thread to write it, {error}"));
+            None
+        }
+    }
+}
+
+/// Hands on what the frame before showed and asks for this one's picture.
+fn write(
+    recorder: &mut Option<Recorder>,
+    note: Option<Run>,
+    picture: Option<u32>,
+    playing: Option<Playing>,
+    frame: &Frame,
+) {
+    let Some(writing) = recorder else {
+        return;
+    };
+    if let Some(((run, playing), counter)) = note.zip(playing).zip(clock::performance_counter()) {
+        writing.shown(
+            run,
+            Shown {
+                counter,
+                at: playing.at,
+                camera: frame.camera,
+            },
+        );
+    }
+    if let Some(number) = picture {
+        pictures::ask(number);
+        writing.picture(number);
+    }
+}
+
+fn end_writing(recorder: &mut Option<Recorder>) {
+    let lost = recorder.take().map_or(0, |recorder| recorder.lost());
+    if lost > 0 {
+        LOG.warning(&format!(
+            "{lost} frames or pictures of the pass found no room and are not written"
+        ));
+    }
+}
+
+/// What the log and the driver hear of the pairs of pictures.
+fn tell_of_pair(news: pairs::News) -> Sound {
+    match news {
+        pairs::News::NoReplay => {
+            LOG.warning(
+                "no replay is playing, so there are no pictures to hold against each other",
+            );
+            Sound::Refused
+        }
+        pairs::News::Started { moments } => {
+            LOG.info(&format!(
+                "the replay stands still at {moments} moments, each kept twice with the check of single triangles and twice without"
             ));
+            Sound::Done
+        }
+        pairs::News::Kept => {
+            LOG.info("all moments are kept, and the replay plays once more for the speed");
+            Sound::Done
+        }
+        pairs::News::Done => {
+            LOG.info("the pictures and the speed are both done");
+            Sound::Done
+        }
+        pairs::News::Stopped => {
+            LOG.warning("the pairs of pictures were stopped");
+            Sound::Refused
         }
     }
 }

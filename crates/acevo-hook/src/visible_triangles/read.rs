@@ -169,6 +169,15 @@ mod tests {
         let mut stretch = Game::new().stretch();
         stretch.at = usize::try_from(address(&pass)).unwrap();
         assert_eq!(depth(&stretch), None);
+        // where one that is comes back
+        let device = crate::software_gpu::device().unwrap();
+        let object = device.as_ptr();
+        let texture = [0, 0, object.expose_provenance() as u64];
+        let view = [0, 0, 0, 0, address(&texture)];
+        let mut pass = [0; 0x60 / 8];
+        pass[0x58 / 8] = address(&view);
+        stretch.at = usize::try_from(address(&pass)).unwrap();
+        assert_eq!(depth(&stretch), Some(object));
     }
 
     #[test]

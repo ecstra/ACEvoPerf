@@ -128,6 +128,7 @@ exclude_globs = [
   # shaders run on Windows' software graphics card with Direct3D's own checks
   # on, and the harness they run it in
   "crates/acevo-hook/src/visible_triangles/card.rs",
+  "crates/acevo-hook/src/visible_triangles/recorder.rs",
   "crates/acevo-hook/src/software_gpu/triangles.rs",
   # the check's install and its lines inside the game, beside tally.rs and
   # the shaders, which its tests run

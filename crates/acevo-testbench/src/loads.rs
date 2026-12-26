@@ -25,6 +25,42 @@ impl Quiet {
     }
 }
 
+/// The least and the most the world gets to load at a replay's start, and
+/// how long it gets where nobody can say how many loads are open.
+const SHORTEST_WAIT: Duration = Duration::from_secs(2);
+pub(crate) const LONGEST_WAIT: Duration = Duration::from_secs(60);
+const BLIND_WAIT: Duration = Duration::from_secs(15);
+
+/// The wait for the world while a replay stands at its start.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Wait {
+    since: Instant,
+    quiet: Quiet,
+}
+
+impl Wait {
+    pub(crate) fn since(since: Instant) -> Wait {
+        Wait {
+            since,
+            quiet: Quiet::NOT_YET,
+        }
+    }
+
+    pub(crate) fn so_far(&self, now: Instant) -> Duration {
+        now.saturating_duration_since(self.since)
+    }
+
+    /// Whether the world is there, or was waited for as long as it gets.
+    pub(crate) fn is_over(&mut self, now: Instant, open: Option<u32>) -> bool {
+        let waited = self.so_far(now);
+        let is_loaded = match open {
+            Some(open) => self.quiet.is_loaded(now, open) && waited >= SHORTEST_WAIT,
+            None => waited >= BLIND_WAIT,
+        };
+        is_loaded || waited >= LONGEST_WAIT
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

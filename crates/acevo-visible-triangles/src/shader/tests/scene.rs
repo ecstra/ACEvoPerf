@@ -125,18 +125,17 @@ impl Shape {
 /// A frame of the game's.
 #[derive(Clone)]
 pub(super) struct World {
-    /// The depth of the frame before, and of this one so far.
-    pub(super) before: Depth,
+    /// The depth so far.
     pub(super) depth: Depth,
-    /// How far the camera has moved since the frame before.
-    pub(super) moved: Point,
     pub(super) shapes: Vec<Shape>,
     pub(super) wind: f32,
     pub(super) gusts: f32,
     pub(super) samples: f32,
     pub(super) two_eyes: u32,
-    /// The size of the depth of the frame before.
-    pub(super) size_before: [u32; 2],
+    /// The size of the depth the game's own values name.
+    pub(super) size_named: [u32; 2],
+    /// The number of its first thing on the card.
+    pub(super) first_thing: usize,
 }
 
 /// The commands carry two constants of the game's, which have to come back,
@@ -157,23 +156,37 @@ struct Shared {
 }
 
 impl World {
-    /// One whose frame before looked the same.
+    /// One on a calm day.
     pub(super) fn new(depth: Depth, shapes: Vec<Shape>) -> World {
         World {
-            before: depth.clone(),
             depth,
-            moved: [0.0; 3],
             shapes,
             wind: 0.0,
             gusts: 0.0,
             samples: 1.0,
             two_eyes: 0,
-            size_before: PICTURE,
+            size_named: PICTURE,
+            first_thing: 0,
         }
     }
 
+    /// The frame before it, when this was the depth and the camera had yet to
+    /// move this far.
+    pub(super) fn before(&self, depth: Depth, moved: Point) -> World {
+        let mut world = World {
+            depth,
+            ..self.clone()
+        };
+        for thing in world.shapes.iter_mut().flat_map(|shape| &mut shape.things) {
+            for (own, moved) in thing.at.iter_mut().zip(moved) {
+                *own += moved;
+            }
+        }
+        world
+    }
+
     /// Runs the check of it with plenty of room and answers, for each shape,
-    /// what is drawn. The guess goes by levels a frame before has made, so it
+    /// what is drawn. The guess goes by what a frame before has shown, so it
     /// is run twice.
     pub(super) fn check(&self) -> Vec<Drawn> {
         let mut checker = checker(PLENTY);
@@ -182,28 +195,22 @@ impl World {
     }
 
     pub(super) fn run(&self, checker: &mut Checker) -> (Vec<Drawn>, Option<Totals>) {
-        let mut shared = Shared::default();
+        let mut shared = Shared {
+            things: vec![0; self.first_thing * 32],
+            ..Shared::default()
+        };
         let models: Vec<(Model, [u32; 2])> = self
             .shapes
             .iter()
             .map(|shape| model(shape, &mut shared))
             .collect();
         let (models, firsts): (Vec<_>, Vec<_>) = models.into_iter().unzip();
-        let texels = [self.size_before[0] * self.size_before[1]].map(|count| count as usize);
-        let before: Vec<f32> = self
-            .before
-            .0
-            .iter()
-            .copied()
-            .cycle()
-            .take(texels[0])
-            .collect();
         let (left, totals) = checker
             .run(&Scene {
                 frame: &self.frame(),
                 pass: &self.pass(),
                 picture: PICTURE,
-                before: (self.size_before, &before),
+                size_named: self.size_named,
                 so_far: &self.depth.0,
                 things: &shared.things,
                 list: &shared.list,
@@ -230,25 +237,20 @@ impl World {
     fn pass(&self) -> Vec<u8> {
         let mut values = vec![0; 2_048];
         // each matrix lies there column by column
-        let view = |[x, y, z]: Point| {
-            [
-                [1.0, 0.0, 0.0, x],
-                [0.0, 1.0, 0.0, y],
-                [0.0, 0.0, 1.0, z],
-                [0.0, 0.0, 0.0, 1.0],
-            ]
-        };
+        let view = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
         let projection = [
             [1.08, 0.0, 0.0, 0.0],
             [0.0, 1.92, 0.0, 0.0],
             [0.0, 0.0, 1e-5, 0.1],
             [0.0, 0.0, -1.0, 0.0],
         ];
-        // what stands still was elsewhere from a camera that has moved
-        put(&mut values, 80, view([0.0; 3]).as_flattened());
-        put(&mut values, 144, view(self.moved).as_flattened());
+        put(&mut values, 80, view.as_flattened());
         put(&mut values, 208, projection.as_flattened());
-        put(&mut values, 336, projection.as_flattened());
         put(&mut values, 528, &CAMERA);
         put(&mut values, 620, &[self.samples]);
         values[2_032..2_036].copy_from_slice(&self.two_eyes.to_le_bytes());
