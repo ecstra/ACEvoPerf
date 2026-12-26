@@ -44,6 +44,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-030](TODO-030-the-check-of-single-triangles-for-cars-that-drive-things-that-stand-once-and-the-ground.md), the check that leaves hidden triangles out takes only things drawn in many places, so the cars that drive, single houses and the ground still go to the card whole
 - [TODO-031](TODO-031-what-the-processor-does-while-it-waits-and-the-heat-it-makes-for-the-card.md), in more than half of a drive the owner's card is held back by heat and loses 6 to 8 percent of its clock, so processor work that wins nothing costs frames too
 - [TODO-032](TODO-032-lighter-trees-for-the-sun-s-shadows.md), the sun's shadows draw up to 1.2 million triangles of trees into a picture of 1,024 by 1,024, so a form with fewer and larger leaves would save about half a millisecond in the forests
+- [TODO-037](TODO-037-whole-things-behind-others-are-hidden-in-vr-and-on-three-screens-too.md), with more than one view the game hides nothing by the depth of the frame before, so the mod's own culling rests there and each view draws more than a single screen does
 
 ### stability
 

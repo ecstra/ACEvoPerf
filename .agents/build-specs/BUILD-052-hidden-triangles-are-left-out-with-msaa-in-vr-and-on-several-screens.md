@@ -83,3 +83,8 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
   - With MSAA 4x 56.1 fps without the fix and 63.3 with it, 1 percent low 43 and 49. A turn is 1.57 ms shorter than the ones beside it, nine in ten chances between 1.02 and 2.13, in 14 of 16 turns less of the card.
   - With DLSS and no MSAA on the same drive 69.8 and 72.8, 0.49 ms, between 0.08 and 0.93.
   - Not held against each other yet are pictures of the game with and without the fix at 4 samples.
+- 2026-12-26, 21:07 to 21:23. **The view of a headset on his screen works**, `logs/vr-1-20261226`, test build 834c03b, no crash, one check for each eye. Two launches before it showed one picture, since the test build set the game's switch too late and then in a function nothing calls.
+  - In the drive 31.0 fps without the fix and 34.8 with it, 1 percent low 24 and 26, 3.96 ms a frame, nine in ten chances between 3.57 and 4.37, in 20 of 20 turns less.
+  - In the replay 32.7 and 37.2, 1 percent low 26 and 29, 3.68 ms, between 3.10 and 4.21, in 37 of 39 turns.
+  - 82 moments of the replay kept twice with and twice without the fix, 0 squares that differ more than by themselves.
+  - The card holds every frame, at full clock, with 4.2 of 5.1 GB in use. The frame's 48 lists were used up to number 34, so the mod has the game make 96 from here on, for three and four views.

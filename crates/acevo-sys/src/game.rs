@@ -399,6 +399,10 @@ pub struct PassPieces {
     pub uncut: usize,
     /// In there, where the number of pieces is taken.
     pub taken_at: usize,
+    /// Where a renderer makes the lists that all passes of a frame are cut
+    /// into, `cmp rcx,30h`, `mov edx,30h` and `cmp edi,30h`, each with where
+    /// in it their number stands, a byte.
+    pub lists: [(usize, &'static [u8], usize); 3],
 }
 
 /// A jump on the way to a function, and the function's first bytes.
@@ -2671,6 +2675,11 @@ pub const V0_10_2: Build = Build {
             asks_len: 13,
             uncut: 0x1FE_E198,
             taken_at: 0x4C,
+            lists: [
+                (0x1FD_64F3, &[0x48, 0x83, 0xF9, 0x30], 3),
+                (0x1FD_6550, &[0xBA, 0x30, 0x00, 0x00, 0x00], 1),
+                (0x1FD_692E, &[0x83, 0xFF, 0x30], 2),
+            ],
         },
     }),
     skeletons: Some(Skeletons {
@@ -4567,6 +4576,10 @@ mod tests {
             assert_eq!(pieces.bytes[pieces.taken_at..], [0x89, 0x7D, 0xA8]);
             // the pass is still in `r14` where its kind is taken
             assert_eq!(pieces.bytes[18..21], [0x41, 0x8B, 0x0E]);
+            // all three name the same number of lists
+            for (_, bytes, number) in pieces.lists {
+                assert_eq!(bytes[number], 48);
+            }
         }
     }
 

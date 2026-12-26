@@ -49,6 +49,11 @@ use frame::Frame;
 use pieces::{Exits, JUMP, STUB_LEN, stub};
 use plan::VIEWS;
 
+/// How many lists a frame has for the pieces of its passes, where the game
+/// makes 48. Both eyes of a headset took up to 34 of those on 2026-12-26, and
+/// four views have twice as many passes of their own.
+const LISTS: u8 = 96;
+
 /// Why the game draws every triangle again.
 #[derive(Debug, thiserror::Error)]
 pub enum Stopped {
@@ -179,6 +184,7 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
         .and_then(game::build)
         .and_then(|build| build.pass_draws.as_ref())
         .ok_or(InstallError::NotOnThisBuild)?;
+    make_more_lists(image, &draws.pieces)?;
     cut_small_passes(image, &draws.pieces)?;
     frame_end::listen(|_| {
         if let Some(check) = CHECK.get() {
@@ -215,6 +221,20 @@ fn cut_small_passes(image: Image, pieces: &PassPieces) -> Result<(), PatchError>
     let mut with = vec![JUMP, d0, d1, d2, d3];
     with.resize(asks.len(), code::NOP);
     overwrite(image, pieces.run + pieces.asks_at, asks, &with)
+}
+
+/// Checks every byte, then has each renderer from here on make as many lists
+/// for the pieces of a frame's passes. Once they are gone the game leaves a
+/// pass in one piece, and the check has no part in it.
+fn make_more_lists(image: Image, pieces: &PassPieces) -> Result<(), PatchError> {
+    let places = pieces.lists.map(|(run, bytes, _)| (run, bytes));
+    image.check(&places)?;
+    for (run, bytes, number) in pieces.lists {
+        let mut with = bytes.to_vec();
+        *with.get_mut(number).ok_or(PatchError::OutOfReach)? = LISTS;
+        overwrite(image, run, bytes, &with)?;
+    }
+    Ok(())
 }
 
 fn enter(stretch: &Stretch) -> Option<usize> {

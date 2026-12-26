@@ -8,7 +8,7 @@ author: ecstra
 editor: ecstra
 ---
 
-Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames. None of the ways with more than one view was seen running yet.
+Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames. The view of a headset was seen running on 2026-12-26 at 21:07, two pictures of 721 and 722 by 812 pixels side by side in one depth of 1443 by 812, `logs/vr-1-20261226`. The others were not yet.
 
 ## The views
 
@@ -37,5 +37,5 @@ Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames.
 ## A pass of few draws
 
 - `0x1FEC930` records a pass. First the card works out what it draws and how many of each, in the list the pass is given. One of 512 draws or more is then cut into two to four pieces, each with a list of its own. One of fewer goes into the same list right behind that work, which `0x1FEE0A5` decides.
-- A frame has 48 lists for the pieces, made at `0x1FD692E`. Once they are gone a pass is not cut, however long it is. The depth, main, shadow and mirror passes of one view have 16 to 28 lists in the captured frames, the ones of uncut passes among them, so three or four views may run out. The mod's log counts the depth passes with no list of their own.
+- A frame has 48 lists for the pieces, made at `0x1FD692E`. Once they are gone a pass is not cut, however long it is. The depth, main, shadow and mirror passes of one view have 16 to 28 lists in the captured frames, the ones of uncut passes among them, so three or four views may run out. Both eyes of a headset took up to 34 for the pieces alone in the owner's run of 2026-12-26, so the mod has each renderer make 96. The mod's log counts the depth passes with no list of their own.
 - So nothing of the mod's can go between that work and the draws of a small pass. On low settings the depth passes are small ones.
