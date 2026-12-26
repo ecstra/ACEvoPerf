@@ -56,9 +56,21 @@ Both ways of keeping gave the game's own three pictures back bit for bit in both
 
 The lab's scripts are `still.py`, `recv.py`, `keep.py`, `keep2.py`, `keepone.sh`, `keepcmp.py`, `shadowms.py`, `widepic.sh` and `widecmp.py` in `logs/lab`. The first plays of a frame cull by an older grid, so a picture is kept from the tenth play on.
 
-## What the mod does
+## Keeping them, built and dropped
 
-Since BUILD-051, `acevo-still-shadows` with the rule and the shaders, and `still_shadows` in `acevo-hook`.
+BUILD-051 kept the shadows of what stands still for three to six frames. The owner drove it once, on 2026-12-26 from 19:35 to 19:39, `logs/shadows-1-20261226`, with the fix in turns of 4 s.
+
+| | Without | With |
+|---|---|---|
+| Frames a second | 70.8 | 72.3 |
+| Slowest hundredth | 52 | 53 |
+| Time of a frame | 14.12 ms | 13.83 ms |
+
+- Turn against turn it won 0.29 ms, somewhere between 0.17 and 0.41, `logs/tools/turnsure.py`. The estimate from the lab had been 0.4 to 0.6. The card held every frame of that drive, and the game's own thread alone would have given 85 fps.
+- Of 39,876 pictures 30,543 were kept, 8,866 drawn anew in their turn and 354 for the camera. No crash, and the owner named no fault.
+- He had set one test and a large gain as the mark, so it was taken out again. The code lies as patches in `logs/dropped/still-shadows`, on top of 889ce57, with all gates green.
+
+How it worked, for whoever takes it up again.
 
 - At the placing it lets the game's function answer first, and so knows where the picture would lie. A feature then says whether the kept one is used, the picture is drawn anew or the game has its own way.
 - For a kept picture it hands back the old matrices and corners with numbers for the lighting in this frame's space. For one drawn anew it calls the game's function once more for 1.04 times the distance, which lays a box 4 percent larger, and puts the distance the picture serves back.

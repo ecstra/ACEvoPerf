@@ -30,8 +30,6 @@ use crate::dxgi::{self, Adapter, DxgiError};
 use crate::gpu_timer::com::{self, Owned, vtbl};
 
 #[cfg(feature = "software-gpu")]
-pub mod shadows;
-#[cfg(feature = "software-gpu")]
 pub mod triangles;
 
 /// How long one run may take before it counts as hung.
@@ -323,11 +321,7 @@ fn descriptor_heap(device: &Owned, count: u32) -> Result<DescriptorHeap, Softwar
 
 /// Runs closed lists in one call on a queue of their own kind and waits for
 /// their end.
-pub(crate) fn execute(
-    device: &Owned,
-    queue: &Owned,
-    lists: &[*mut c_void],
-) -> Result<(), SoftwareGpuError> {
+fn execute(device: &Owned, queue: &Owned, lists: &[*mut c_void]) -> Result<(), SoftwareGpuError> {
     let fence =
         com::create_fence(device.as_ptr()).ok_or(SoftwareGpuError::Failed("CreateFence"))?;
     let Ok(count) = u32::try_from(lists.len()) else {

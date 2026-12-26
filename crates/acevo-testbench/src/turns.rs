@@ -1,6 +1,5 @@
-//! Turns the fix under test off and on again every few seconds. It was made
-//! for the check of single triangles (BUILD-043), so the fix is called the
-//! check here. Two drives never go through the same, and within one drive
+//! Turns the check of single triangles off and on again every few seconds
+//! (BUILD-043). Two drives never go through the same, and within one drive
 //! the seconds next to each other do. So the frames of each turn, held
 //! against those of the turns beside it, say what the check wins, and the
 //! driver sees at once whether anything in the picture changes with it.

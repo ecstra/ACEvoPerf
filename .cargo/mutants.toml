@@ -185,18 +185,6 @@ exclude_globs = [
   # the install of the mirrors' plan and its answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-far-mirrors/src/lib.rs",
-  # the install at the placing and culling of the sun's shadows and the calls
-  # the game makes there, beside still_shadows/place.rs and part.rs, which its
-  # tests run, and the calls into Direct3D 12. The tests of the crate with the
-  # shaders play whole frames through all of it on Windows' software graphics
-  # card, in the two harnesses named last
-  "crates/acevo-hook/src/still_shadows.rs",
-  "crates/acevo-hook/src/still_shadows/card.rs",
-  "crates/acevo-hook/src/still_shadows/rehearsal.rs",
-  "crates/acevo-hook/src/software_gpu/shadows.rs",
-  # the install of the kept shadows and their lines inside the game, beside
-  # rule.rs and the shaders, which its tests run
-  "crates/acevo-still-shadows/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",

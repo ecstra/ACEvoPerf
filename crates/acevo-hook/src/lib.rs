@@ -47,7 +47,6 @@ pub mod replays;
 pub mod shader_handover;
 #[cfg(any(test, feature = "software-gpu"))]
 pub mod software_gpu;
-pub mod still_shadows;
 pub mod system;
 pub mod texture_entries;
 pub mod texture_loads;

@@ -37,7 +37,6 @@ acevo-own-moment.workspace = true
 acevo-physics-rest.workspace = true
 acevo-pool-sizing.workspace = true
 acevo-testbench = { workspace = true, optional = true }
-acevo-still-shadows.workspace = true
 acevo-texture-entries.workspace = true
 acevo-texture-loads.workspace = true
 acevo-texture-order.workspace = true

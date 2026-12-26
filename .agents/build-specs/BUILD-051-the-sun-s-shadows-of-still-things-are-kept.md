@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, todos/TODO-036-keep-the-sun-s-shadows-of-things-that-stand-still.md, docs/systems/how-the-sun-s-shadows-are-drawn.md, docs/research/what-is-left-after-the-hidden-triangles.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: dropped
 branch: feat/still-shadows-are-kept
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -80,6 +81,7 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 
 ## Changes
 
+- **2026-12-26, 19:41, dropped.** The one drive showed 70.8 fps without the fix and 72.3 with it, 0.29 ms a frame and somewhere between 0.17 and 0.41. That is no large gain, so by the owner's word of 19:28 it was taken out of the branch and never reached 0.5. The code lies as patches in `logs/dropped/still-shadows`, on top of 889ce57.
 - **2026-12-26, 19:04, every quality.** The game's tables have no picture above 2,048 texels a side, so the fix works at every setting of the shadows and not only up to the second highest, as the owner had been told.
 - **2026-12-26, 19:16, fewer frames a second.** The turns get shorter as a whole and not by each picture's age, since two pictures of one age would come in one frame.
 - **2026-12-26, 19:28, one test decides.** The owner wrote "Lets try this only once. Cuz I do not like a patch that affects only a few certain settings in the game. if this saves a boatload of FPS well keep it. Otherwise we'll remove it." So there is one launch, a drive with turns, and the replay's pairs of pictures are left out. He was told that it works at every setting of the shadows and that the estimate is 2 to 3 fps.

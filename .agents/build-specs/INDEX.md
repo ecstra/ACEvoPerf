@@ -17,10 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-051](BUILD-051-the-sun-s-shadows-of-still-things-are-kept.md), the game draws the shadows of roads, houses and plants anew in every frame, 1.0 to 1.3 ms of the card, so the mod keeps them for three to six frames and draws only what moves in each, which the lab gave back bit for bit
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -73,3 +69,4 @@ Built by the brain tool from the folder it lists.
 - [BUILD-041](BUILD-041-a-house-fades-into-its-far-picture-instead-of-swapping-in-one-frame.md), everything solid that stands around a track fades between the steps of its detail and where it appears, as trees do, so nothing of it changes in one frame
 - [BUILD-042](BUILD-042-every-change-of-detail-takes-the-same-half-second-for-everything-the-game-draws.md), one fade by time in the two places where the game picks what version of a thing it draws, in place of a rule for each kind of model
 - [BUILD-046](BUILD-046-the-ground-is-drawn-coarser-where-its-picture-is-small.md), mirrors, shadows, reflections and the texture step get the whole ground at full detail, 1.3 to 1.5 million triangles for a few thousand pixels in the mirrors alone, so the mod gives these passes a coarser grid of the same tiles
+- [BUILD-051](BUILD-051-the-sun-s-shadows-of-still-things-are-kept.md), the game draws the shadows of roads, houses and plants anew in every frame, 1.0 to 1.3 ms of the card, so the mod keeps them for three to six frames and draws only what moves in each, which the lab gave back bit for bit

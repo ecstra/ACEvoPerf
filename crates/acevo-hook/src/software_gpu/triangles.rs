@@ -332,8 +332,23 @@ impl Checker {
         &self,
         record: impl FnOnce(*mut c_void, &ID3d12GraphicsCommandListVtbl),
     ) -> Result<(), SoftwareGpuError> {
-        let recorded = recorded(&self.device, record)?;
-        execute(&self.device, &self.queue, &[recorded.list.as_ptr()])
+        let failed = SoftwareGpuError::Failed;
+        let kind = D3D12_COMMAND_LIST_TYPE_DIRECT;
+        let allocator = com::create_allocator(self.device.as_ptr(), kind)
+            .ok_or(failed("CreateCommandAllocator"))?;
+        let list = com::create_list(self.device.as_ptr(), kind, allocator.as_ptr())
+            .ok_or(failed("CreateCommandList"))?;
+        if !com::reopen(list.as_ptr(), allocator.as_ptr()) {
+            return Err(failed("Reset"));
+        }
+        // SAFETY: the list is a live ID3D12GraphicsCommandList.
+        record(list.as_ptr(), unsafe {
+            vtbl::<ID3d12GraphicsCommandListVtbl>(list.as_ptr())
+        });
+        if !com::close(list.as_ptr()) {
+            return Err(failed("Close"));
+        }
+        execute(&self.device, &self.queue, &[list.as_ptr()])
     }
 
     /// A heap with the things' places first and the depth behind them.
@@ -437,76 +452,40 @@ impl Checker {
             .ok_or(SoftwareGpuError::Failed("reading a draw's commands"))
     }
 
+    /// The first wrong call Direct3D's own checks found, where they run.
     fn complaint(&self) -> Option<String> {
-        complaint(&self.device)
+        let queue = com::query(self.device.as_ptr(), &IID_ID3D12_INFO_QUEUE)?;
+        // SAFETY: the object is a live ID3D12InfoQueue.
+        let table = unsafe { vtbl::<ID3d12InfoQueueVtbl>(queue.as_ptr()) };
+        // SAFETY: the call only counts the messages.
+        let count = unsafe { (table.get_count)(queue.as_ptr()) };
+        (0..count).find_map(|index| {
+            let mut length = 0;
+            // SAFETY: with no place for the message the call only answers its length.
+            let result = unsafe {
+                (table.get_message)(queue.as_ptr(), index, ptr::null_mut(), &raw mut length)
+            };
+            if result < 0 || length < size_of::<D3d12Message>() {
+                return None;
+            }
+            let mut room = vec![0_u64; length.div_ceil(8)];
+            let message = room.as_mut_ptr().cast::<D3d12Message>();
+            // SAFETY: the room is as long as the call asked for, and lies as the message has to.
+            let result =
+                unsafe { (table.get_message)(queue.as_ptr(), index, message, &raw mut length) };
+            if result < 0 {
+                return None;
+            }
+            // SAFETY: the call filled the message.
+            let message = unsafe { message.read() };
+            if message.severity > D3D12_MESSAGE_SEVERITY_ERROR {
+                return None;
+            }
+            // SAFETY: the text ends in a NUL and lies in the room above.
+            let text = unsafe { CStr::from_ptr(message.text) };
+            Some(text.to_string_lossy().into_owned())
+        })
     }
-}
-
-/// A list that is closed, with the memory it was recorded into.
-pub(crate) struct Recorded {
-    pub(crate) list: Owned,
-    _allocator: Owned,
-}
-
-/// Records a list and closes it.
-pub(crate) fn recorded(
-    device: &Owned,
-    record: impl FnOnce(*mut c_void, &ID3d12GraphicsCommandListVtbl),
-) -> Result<Recorded, SoftwareGpuError> {
-    let failed = SoftwareGpuError::Failed;
-    let kind = D3D12_COMMAND_LIST_TYPE_DIRECT;
-    let allocator =
-        com::create_allocator(device.as_ptr(), kind).ok_or(failed("CreateCommandAllocator"))?;
-    let list = com::create_list(device.as_ptr(), kind, allocator.as_ptr())
-        .ok_or(failed("CreateCommandList"))?;
-    if !com::reopen(list.as_ptr(), allocator.as_ptr()) {
-        return Err(failed("Reset"));
-    }
-    // SAFETY: the list is a live ID3D12GraphicsCommandList.
-    record(list.as_ptr(), unsafe {
-        vtbl::<ID3d12GraphicsCommandListVtbl>(list.as_ptr())
-    });
-    if !com::close(list.as_ptr()) {
-        return Err(failed("Close"));
-    }
-    Ok(Recorded {
-        list,
-        _allocator: allocator,
-    })
-}
-
-/// The first wrong call Direct3D's own checks found, where they run.
-pub(crate) fn complaint(device: &Owned) -> Option<String> {
-    let queue = com::query(device.as_ptr(), &IID_ID3D12_INFO_QUEUE)?;
-    // SAFETY: the object is a live ID3D12InfoQueue.
-    let table = unsafe { vtbl::<ID3d12InfoQueueVtbl>(queue.as_ptr()) };
-    // SAFETY: the call only counts the messages.
-    let count = unsafe { (table.get_count)(queue.as_ptr()) };
-    (0..count).find_map(|index| {
-        let mut length = 0;
-        // SAFETY: with no place for the message the call only answers its length.
-        let result =
-            unsafe { (table.get_message)(queue.as_ptr(), index, ptr::null_mut(), &raw mut length) };
-        if result < 0 || length < size_of::<D3d12Message>() {
-            return None;
-        }
-        let mut room = vec![0_u64; length.div_ceil(8)];
-        let message = room.as_mut_ptr().cast::<D3d12Message>();
-        // SAFETY: the room is as long as the call asked for, and lies as the message has to.
-        let result =
-            unsafe { (table.get_message)(queue.as_ptr(), index, message, &raw mut length) };
-        if result < 0 {
-            return None;
-        }
-        // SAFETY: the call filled the message.
-        let message = unsafe { message.read() };
-        if message.severity > D3D12_MESSAGE_SEVERITY_ERROR {
-            return None;
-        }
-        // SAFETY: the text ends in a NUL and lies in the room above.
-        let text = unsafe { CStr::from_ptr(message.text) };
-        Some(text.to_string_lossy().into_owned())
-    })
 }
 
 /// The check's lists as the processor reads them.
@@ -568,7 +547,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 
 /// Has Direct3D check every call of the devices made from here on, where
 /// Windows has its optional part for that.
-pub(crate) fn check_calls() {
+fn check_calls() {
     let Some(entry) = d3d12_entry(c"D3D12GetDebugInterface") else {
         return;
     };

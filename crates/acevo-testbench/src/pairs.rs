@@ -1,6 +1,5 @@
-//! Holds the picture with the fix under test against the one without it. It
-//! was made for the check of single triangles (BUILD-044), so the fix is
-//! called the check here. A replay plays, and every two seconds it stands
+//! Holds the picture with the check of single triangles against the one
+//! without it (BUILD-044). A replay plays, and every two seconds it stands
 //! still. Then the same moment is kept four times, with the check, without
 //! it and both again, so what differs between with and without can be held
 //! against what differs between two of a kind. After the last moment the

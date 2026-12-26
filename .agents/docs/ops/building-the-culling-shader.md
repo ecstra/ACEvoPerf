@@ -42,19 +42,6 @@ foreach ($e in 'start','prepare','guess','levels','look','settle','carry') { dxc
 - The lines of the digests go into `check.digests`.
 - The root signature is in the source, and `card.rs` in `acevo-hook` names its parameters by number, so the two change together.
 
-## The kept shadows
-
-What puts a kept picture of the sun's shadows into the game's has one source, `crates/acevo-still-shadows/src/together.hlsl`, and its tests have one more, `shader/tests/plate.hlsl`, which draws a plate for them. The compiler is the one above. From `crates/acevo-still-shadows/src` run
-
-```powershell
-dxc -T vs_6_0 -E cornersMain -O3 -Qstrip_debug -Fo corners.dxil together.hlsl
-dxc -T ps_6_0 -E depthMain -O3 -Qstrip_debug -Fo depth.dxil together.hlsl
-dxc -T vs_6_0 -E plateMain -O3 -Qstrip_debug -Fo shader/tests/plate.dxil shader/tests/plate.hlsl
-```
-
-- `cargo test -p acevo-still-shadows` draws whole passes with them on the software card, `software_gpu::shadows`, and plays whole frames with a stand in for the game, `still_shadows::rehearsal`. Direct3D's own checks watch both, as above.
-- The lines of the digests go into `together.digests`.
-
 ## What the software card is
 
 `acevo-hook` holds it as `software_gpu`, behind a feature of the same name that only a crate's tests turn on. It makes a Direct3D 12 device on Windows' own software adapter, binds buffers and one texture, runs the shader and hands back what it wrote. A later shader of our own is tested the same way.

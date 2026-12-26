@@ -131,9 +131,6 @@ pub struct Build {
 
     /// How the game plans the pictures in the car's mirrors.
     pub mirrors: Option<Mirrors>,
-
-    /// How the game places and culls the pictures of the sun's shadows.
-    pub sun_shadows: Option<SunShadows>,
 }
 
 /// Once a frame the game goes over the car's mirrors and asks its planner
@@ -337,60 +334,6 @@ pub struct PassDraws {
     pub view_bytes: [u8; 4],
     pub texture: usize,
     pub texture_bytes: [u8; 4],
-    /// A draw of one model whose number the game knows itself. It takes the
-    /// list into `rcx` and five values behind it, and goes on into
-    /// Direct3D's own through `r10`.
-    pub single: Thunk,
-    /// The end of a list, which takes it into `rcx`. A recording that opened
-    /// its list calls it last.
-    pub close: Thunk,
-    /// In the recording, the taking of the number of its first draw,
-    /// `movsxd rdx,[rbp+..]`.
-    pub first: usize,
-    pub first_bytes: [u8; 7],
-    /// Where a pass that is not cut hands over whether the stretch is its
-    /// last, `mov [rsp+48h],dil`, and where a job with a piece of one does,
-    /// `mov byte ptr [rsp+50h],1`, `mov [rsp+48h],al`.
-    pub whole: usize,
-    pub whole_bytes: [u8; 5],
-    pub piece: usize,
-    pub piece_bytes: [u8; 9],
-    /// Behind a pass that is not cut, whether its list ends there,
-    /// `cmp byte ptr [r14+..],0`, `je`, `mov rcx,[r14+68h]`.
-    pub ends: usize,
-    pub ends_bytes: [u8; 14],
-}
-
-/// Once a frame the game lays each picture of the sun's shadows over the
-/// part of the view it serves, and makes its pass, its culling and the
-/// lighting's numbers for it from what one function answers.
-pub struct SunShadows {
-    /// The call, with the picture's number in `edi`, how many eyes there are
-    /// in `edx` and 21 values in all, `mov r8,rbx`, `mov edx,[rbp+..]`,
-    /// `lea rcx,[rbp+..]`, `call`, `test edi,edi`.
-    pub place: CallSpot,
-    /// The jump that stands at that call's thunk, and the function.
-    pub place_thunk_bytes: [u8; 5],
-    pub placing: usize,
-    pub placing_bytes: [u8; 34],
-    /// In there, the taking of the picture's size in texels, how much of the
-    /// distance it serves, the lighting's matrix, the four matrices and the
-    /// two corners it answers, the distance, the scale and the offset. Each
-    /// names its place on the stack in its last four bytes.
-    pub values: [(usize, &'static [u8]); 12],
-    /// Where the pass gets the picture's number, `mov [rbp+..],edi`, and its
-    /// kind, `mov dword ptr [rbp+..],6`, or 7 for the farthest one.
-    pub number: usize,
-    pub number_bytes: [u8; 6],
-    pub kinds: [(usize, [u8; 10]); 2],
-    /// The filling of the numbers the card culls a pass by. It takes the
-    /// renderer into `rcx`, the pass into `rdx`, one more into `r8` and
-    /// where the numbers go into `r9`.
-    pub cull: Thunk,
-    /// In there, whether things are left out whose shadow the camera did not
-    /// see, for the two kinds above, `mov [rdi+..],eax` at the end.
-    pub unseen: usize,
-    pub unseen_bytes: [u8; 37],
 }
 
 /// A jump on the way to a function, and the function's first bytes.
@@ -1225,7 +1168,6 @@ pub const V0_10_1: Build = Build {
     frame_calls: &[],
     jobs: None,
     mirrors: None,
-    sun_shadows: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -2627,46 +2569,6 @@ pub const V0_10_2: Build = Build {
         view_bytes: [0x4C, 0x8B, 0x4F, 0x20],
         texture: 0x207_9A26,
         texture_bytes: [0x48, 0x8B, 0x57, 0x10],
-        single: Thunk {
-            at: 0x14_E354,
-            jump: [0xE9, 0xA7, 0xE4, 0xF2, 0x01],
-            function: 0x207_C800,
-            bytes: &[
-                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
-                0x48, 0x8B, 0x01, // mov rax,[rcx]
-                0x4C, 0x8B, 0x50, 0x68, // mov r10,[rax+68h]
-                0x49, 0xFF, 0xE2, // jmp r10
-            ],
-        },
-        close: Thunk {
-            at: 0x1_D8EF,
-            jump: [0xE9, 0xFC, 0x9A, 0x05, 0x02],
-            function: 0x207_73F0,
-            bytes: &[
-                0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00, // sub rsp,88h
-                0x48, 0x8B, 0x05, 0xC2, 0xAE, 0x70, 0x04, // mov rax,[..]
-                0x48, 0x33, 0xC4, // xor rax,rsp
-                0x48, 0x89, 0x44, 0x24, 0x78, // mov [rsp+78h],rax
-                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
-                0x48, 0x8B, 0x01, // mov rax,[rcx]
-                0xFF, 0x50, 0x48, // call [rax+48h]
-            ],
-        },
-        first: 0x1FE_F18B,
-        first_bytes: [0x48, 0x63, 0x95, 0xB0, 0x02, 0x00, 0x00],
-        whole: 0x1FE_E220,
-        whole_bytes: [0x40, 0x88, 0x7C, 0x24, 0x48],
-        piece: 0x1F6_140A,
-        piece_bytes: [
-            0xC6, 0x44, 0x24, 0x50, 0x01, // mov byte ptr [rsp+50h],1
-            0x88, 0x44, 0x24, 0x48, // mov [rsp+48h],al
-        ],
-        ends: 0x1FE_E3BD,
-        ends_bytes: [
-            0x41, 0x80, 0xBE, 0xD8, 0x0A, 0x00, 0x00, 0x00, // cmp byte ptr [r14+0AD8h],0
-            0x74, 0x0A, // je
-            0x49, 0x8B, 0x4E, 0x68, // mov rcx,[r14+68h]
-        ],
     }),
     skeletons: Some(Skeletons {
         ask: CallSpot {
@@ -2979,99 +2881,6 @@ pub const V0_10_2: Build = Build {
             0x49, 0x8B, 0xD7, // mov rdx,r15
         ],
     }),
-    sun_shadows: Some(SunShadows {
-        place: CallSpot {
-            run: 0x1FB_1DF3,
-            bytes: &[
-                0x4C, 0x8B, 0xC3, // mov r8,rbx
-                0x8B, 0x95, 0xD8, 0x00, 0x00, 0x00, // mov edx,[rbp+0D8h]
-                0x48, 0x8D, 0x8D, 0x30, 0x31, 0x00, 0x00, // lea rcx,[rbp+3130h]
-                0xE8, 0x53, 0x12, 0x1B, 0xFE, // call
-                0x85, 0xFF, // test edi,edi
-                0x75, 0x1A, // jne
-            ],
-            call_at: 16,
-            thunk: 0x16_305B,
-        },
-        place_thunk_bytes: [0xE9, 0xF0, 0x2A, 0xE5, 0x01],
-        placing: 0x1FB_5B50,
-        placing_bytes: [
-            0x4C, 0x8B, 0xDC, // mov r11,rsp
-            0x49, 0x89, 0x73, 0x10, // mov [r11+10h],rsi
-            0x49, 0x89, 0x7B, 0x18, // mov [r11+18h],rdi
-            0x55, // push rbp
-            0x41, 0x54, 0x41, 0x55, // push r12, push r13
-            0x41, 0x56, 0x41, 0x57, // push r14, push r15
-            0x49, 0x8D, 0xAB, 0xA8, 0xFA, 0xFF, 0xFF, // lea rbp,[r11-558h]
-            0x48, 0x81, 0xEC, 0x30, 0x06, 0x00, 0x00, // sub rsp,630h
-        ],
-        values: [
-            // vmovss xmm9,[rbp+580h], the size
-            (
-                0x1FB_6666,
-                &[0xC5, 0x7A, 0x10, 0x8D, 0x80, 0x05, 0x00, 0x00],
-            ),
-            // vmovss xmm11,[rbp+588h], how much of the distance
-            (
-                0x1FB_5CF1,
-                &[0xC5, 0x7A, 0x10, 0x9D, 0x88, 0x05, 0x00, 0x00],
-            ),
-            // mov r12,[rbp+5B0h], the lighting's matrix
-            (0x1FB_5BC1, &[0x4C, 0x8B, 0xA5, 0xB0, 0x05, 0x00, 0x00]),
-            // mov rax,[rbp+5C0h], the view, and two more matrices
-            (0x1FB_5BE2, &[0x48, 0x8B, 0x85, 0xC0, 0x05, 0x00, 0x00]),
-            (0x1FB_5BD4, &[0x48, 0x8B, 0x85, 0xC8, 0x05, 0x00, 0x00]),
-            (0x1FB_5BA1, &[0x48, 0x8B, 0x85, 0xD0, 0x05, 0x00, 0x00]),
-            // mov r13,[rbp+5D8h], the view and what the picture takes in
-            (0x1FB_5BB7, &[0x4C, 0x8B, 0xAD, 0xD8, 0x05, 0x00, 0x00]),
-            // mov rax,[rbp+5E0h], the least corner, and the greatest
-            (0x1FB_5BFE, &[0x48, 0x8B, 0x85, 0xE0, 0x05, 0x00, 0x00]),
-            (0x1FB_5BF0, &[0x48, 0x8B, 0x85, 0xE8, 0x05, 0x00, 0x00]),
-            // mov rax,[rbp+5F0h], the distance it serves
-            (0x1FB_5C0C, &[0x48, 0x8B, 0x85, 0xF0, 0x05, 0x00, 0x00]),
-            // mov rax,[rbp+5F8h], the scale, and the offset
-            (0x1FB_5C23, &[0x48, 0x8B, 0x85, 0xF8, 0x05, 0x00, 0x00]),
-            (0x1FB_5C4A, &[0x48, 0x8B, 0x85, 0x00, 0x06, 0x00, 0x00]),
-        ],
-        number: 0x1FB_2272,
-        number_bytes: [0x89, 0xBD, 0x24, 0x1E, 0x00, 0x00],
-        kinds: [
-            (
-                0x1FB_20E7,
-                [0xC7, 0x85, 0x50, 0x13, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00],
-            ),
-            (
-                0x1FB_22AB,
-                [0xC7, 0x85, 0x50, 0x13, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00],
-            ),
-        ],
-        cull: Thunk {
-            at: 0x3_EA22,
-            jump: [0xE9, 0x29, 0x5B, 0xF8, 0x01],
-            function: 0x1FC_4550,
-            bytes: &[
-                0x48, 0x89, 0x5C, 0x24, 0x10, // mov [rsp+10h],rbx
-                0x55, 0x56, 0x57, // push rbp, push rsi, push rdi
-                0x41, 0x56, 0x41, 0x57, // push r14, push r15
-                0x48, 0x8D, 0x6C, 0x24, 0x90, // lea rbp,[rsp-70h]
-                0x48, 0x81, 0xEC, 0x70, 0x01, 0x00, 0x00, // sub rsp,170h
-            ],
-        },
-        unseen: 0x1FC_4856,
-        unseen_bytes: [
-            0x45, 0x38, 0xBE, 0x60, 0x82, 0x00, 0x00, // cmp [r14+8260h],r15b
-            0x74, 0x13, // je
-            0x8B, 0x06, // mov eax,[rsi]
-            0x83, 0xF8, 0x06, // cmp eax,6
-            0x74, 0x05, // je
-            0x83, 0xF8, 0x07, // cmp eax,7
-            0x75, 0x07, // jne
-            0xB8, 0x01, 0x00, 0x00, 0x00, // mov eax,1
-            0xEB, 0x03, // jmp
-            0x41, 0x8B, 0xC7, // mov eax,r15d
-            0x89, 0x87, 0xBC, 0x00, 0x00, 0x00, // mov [rdi+0BCh],eax
-        ],
-    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -3306,17 +3115,6 @@ pub mod layout {
     /// into, left, top, right and bottom, an `i32` each.
     pub const PASS_KIND: usize = 0x00;
     pub const PASS_PICTURE: usize = 0xA6C;
-
-    /// The two kinds a pass of the sun's shadows has, the second for the
-    /// farthest picture. In such a pass, which picture it draws, an `i32`,
-    /// and in any whether its list ends behind it, a byte.
-    pub const PASS_KINDS_OF_SHADOWS: [u32; 2] = [6, 7];
-    pub const PASS_SHADOW: usize = 0xAD4;
-    pub const PASS_ENDS_LIST: usize = 0xAD8;
-
-    /// In the numbers the card culls a pass by, whether things are left out
-    /// whose shadow the camera did not see, a `u32`.
-    pub const CULL_UNSEEN: usize = 0xBC;
 
     /// In a pass, the pointer to the view of the depth it draws into, in a
     /// view the one to its texture, and in there the one to Direct3D's.
@@ -4573,68 +4371,6 @@ mod tests {
             ] {
                 assert_eq!(usize::from(byte), own);
             }
-        }
-    }
-
-    #[test]
-    fn the_bytes_of_a_stretch_s_ends_name_the_places_the_mod_reads() {
-        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
-        for draws in places {
-            for thunk in [&draws.single, &draws.close] {
-                assert_eq!(thunk.jump[0], 0xE9, "at {:#X}", thunk.at);
-                let function = thunk.at + 5 + displacement(&thunk.jump, 1);
-                assert_eq!(function, thunk.function, "at {:#X}", thunk.at);
-            }
-            for (thunk, list) in [(&draws.single, 3), (&draws.close, 25)] {
-                assert_eq!(usize::from(thunk.bytes[list]), layout::LIST_DIRECT);
-            }
-            // the frame of the recording as above, whose first draw is its fifth value and its last stretch's sign its tenth
-            let frame = 0x250 + 7 * 8;
-            assert_eq!(displacement(&draws.first_bytes, 3), frame + 5 * 8);
-            assert_eq!(usize::from(draws.whole_bytes[4]), 9 * 8);
-            assert_eq!(usize::from(draws.piece_bytes[8]), 9 * 8);
-            assert_eq!(usize::from(draws.piece_bytes[3]), 10 * 8);
-            assert_eq!(displacement(&draws.ends_bytes, 3), layout::PASS_ENDS_LIST);
-        }
-    }
-
-    #[test]
-    fn the_bytes_of_the_sun_s_shadows_name_the_places_the_mod_reads() {
-        let places: Vec<_> = BUILDS
-            .iter()
-            .filter_map(|build| build.sun_shadows.as_ref())
-            .collect();
-        assert_eq!(places.len(), 1);
-        for shadows in places {
-            assert_eq!(call_goes_to(&shadows.place), shadows.place.thunk);
-            let jump = &shadows.place_thunk_bytes;
-            assert_eq!(jump[0], 0xE9);
-            let function = shadows.place.thunk + 5 + displacement(jump, 1);
-            assert_eq!(function, shadows.placing);
-            // its frame lies this far below the return address, and value by value eight bytes above that
-            let below = displacement(&shadows.placing_bytes, 23);
-            assert_eq!(below + 0x558, 1 << 32);
-            let named = shadows.values.map(|(_, bytes)| {
-                let at = displacement(bytes, bytes.len() - 4) - 0x558;
-                at / 8
-            });
-            assert_eq!(named, [5, 6, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
-
-            let kinds = shadows.kinds.map(|(_, bytes)| {
-                let pass = displacement(&bytes, 2);
-                let number = displacement(&shadows.number_bytes, 2) - pass;
-                assert_eq!(number, layout::PASS_SHADOW);
-                u32::from(bytes[6])
-            });
-            assert_eq!(kinds, layout::PASS_KINDS_OF_SHADOWS);
-
-            let cull = &shadows.cull;
-            assert_eq!(cull.jump[0], 0xE9);
-            assert_eq!(cull.at + 5 + displacement(&cull.jump, 1), cull.function);
-            let unseen = &shadows.unseen_bytes;
-            let kinds = [unseen[13], unseen[18]].map(u32::from);
-            assert_eq!(kinds, layout::PASS_KINDS_OF_SHADOWS);
-            assert_eq!(displacement(unseen, 33), layout::CULL_UNSEEN);
         }
     }
 
