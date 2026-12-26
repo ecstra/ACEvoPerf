@@ -20,6 +20,7 @@ In the vehicle picker of a free roam garage the page of the car makers stays wit
 
 - `logs/garage-1-20261226`, `acevo_menu_pictures.csv`. At 17:45:20.2 27 pictures begin to wait and the last comes at 17:45:23.5, 3.3 s. The page opened again at 17:45:26.3 takes 2.8 s, and in another garage at 17:49:54.0 it takes 4.3 s.
 - The pool is full all that time, 19,584 of 19,584 tiles, and the loads find no tile in 141,000 to 331,000 passes.
+- `logs/garage-3-20261226`, 18:20:58.2 to 18:21:01.6, 3.4 s, and the owner at 18:22, "the car loading still takes time (icons)".
 - The first of the three came before the mod had emptied the store of car pictures at all in that drive, so BUILD-050 is not the reason.
 
 ## Cause

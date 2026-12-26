@@ -28,7 +28,7 @@ The owner's words on 2026-12-22, "Map doesnt load full? it goes away after i mov
 
 ## Cause
 
-For the seconds after the map opens, known since 2026-12-26. The map asks for all car models, which has the game load 278 car pictures it never shows, 278 MB into a full pool, and the pieces of the map wait behind them. BUILD-050 leaves them out for the map.
+For the seconds after the map opens, known since 2026-12-26. The map asks for all car models, which has the game load 278 car pictures it never shows, 278 MB into a full pool, and the pieces of the map wait behind them. BUILD-050 leaves them out for the map. In `garage-3-20261226` its pieces came within 0.3 s of opening it, twice, where it was 2.4 to 2.7 s, and the owner wrote at 18:22 "Map is instant now."
 
 For a map that stays empty however long the player waits, as on 2026-12-22, still a guess. A load that waits for room in the texture pool goes back on the queue of the same three loading threads that bring in everything else, as BUG-001 found. With hundreds waiting, the map's pieces may never get their turn. The road surfaces and the traffic of BUG-004 may wait behind the same queue.
 

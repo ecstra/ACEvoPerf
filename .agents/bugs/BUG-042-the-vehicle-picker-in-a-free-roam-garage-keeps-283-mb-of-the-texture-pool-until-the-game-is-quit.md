@@ -6,7 +6,7 @@ updated: 2026-12-26
 links: [bugs/BUG-022-the-car-selection-page-keeps-280-mb-of-texture-memory-for-the-rest-of-the-session.md, docs/systems/ui-engine.md]
 author: ecstra
 editor: ecstra
-status: open
+status: fixed
 severity: bug
 area: memory
 reported: 2026-12-26
@@ -30,10 +30,14 @@ In free roam a player can open the vehicle picker in a garage. From that moment 
 
 The store of thumbnails of `docs/systems/ui-engine.md`, filled as the picker asks for all models. The game empties it only as a session starts, and the mod only before a world loads. Neither happens between the garage and the drive. That it is the same store follows from the size and the moment and is not read in the garage's own code yet.
 
+## Fix
+
+BUILD-050, commits 16a8fc4 and d32f30c. The game empties its store of car pictures in the first frame after the driving screen has loaded, and the map gets none of them. In `logs/garage-3-20261226` the 283 MB went as the garage was left, and the two openings of the map loaded none.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | Find where the garage's page hands back to the drive in the exe, and whether the picker's page asks for the pictures again at each opening | | agent | pending |
-| 2 | Have the game empty its store there too, with the same function on the same thread | | agent | pending |
+| 1 | Find where the garage's page hands back to the drive in the exe, and whether the picker's page asks for the pictures again at each opening | | agent | done |
+| 2 | Have the game empty its store there too, with the same function on the same thread | | agent | done |
 

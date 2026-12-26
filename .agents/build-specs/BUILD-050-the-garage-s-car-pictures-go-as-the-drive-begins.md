@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [bugs/BUG-042-the-vehicle-picker-in-a-free-roam-garage-keeps-283-mb-of-the-texture-pool-until-the-game-is-quit.md, build-specs/BUILD-030-pictures-of-the-menu-leave-the-texture-pool-once-the-drive-begins.md, docs/systems/ui-engine.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: closed
 branch: fix/the-garage-s-car-pictures
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -60,7 +61,7 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 |---|---|---|---|---|
 | 1 | The places in the exe, the hook at the text and the rule for it, with tests | | agent | done |
 | 2 | The log's lines and the summary for both occasions, with tests | | agent | done |
-| 3 | The owner's launch, the picker in a garage, then a short drive, the picker again and a second drive | | agent | pending |
+| 3 | The owner's launch, the picker in a garage, then a short drive, the picker again and a second drive | | agent | done |
 
 ## Changes
 
@@ -73,3 +74,4 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 - The bytes of every place checked against the exe.
 - `brain gates` green.
 - The launch's `acevo_streamer.csv`. `kept_out` falls by some 4,450 tiles as each garage is left, and the picker shows all its pictures the second time.
+- **Proven in the owner's launch of 2026-12-26, 18:19 to 18:21**, `logs/garage-3-20261226/`, build `d32f30c`, no crash. The map was opened twice and had its pieces within 0.3 s, 558 car pictures were left out, and the room for the world's textures did not move. The garage took 279 MB and gave them back as it was left, with the car pictures loaded again for it after the main menu's were let go of. The longest frame on the way back is 153 to 169 ms, as in drives before this change, BUG-046. The owner wrote "Map is instant now" and named no missing picture in the picker.
