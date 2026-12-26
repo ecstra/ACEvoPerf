@@ -55,6 +55,11 @@ The two looks of BUILD-044 win far more than they cost, and still cost 0.74 to 1
 - The owner's replay or drive with the summary's numbers.
 - `brain gates` green.
 
+## Changes
+
+- 2026-12-26, 12:05. **Things keep their number.** In the owner's long replay, `logs/memory-1-20261226`, the first look drew 20 of 100 triangles and the second one added 16, the same shares as before, so the weakest point holds. The replay ran at 68.2 fps without the check and 73.0 with it, 1 percent low 46 and 49, the card 1.04 ms less in 71 of 85 turns. The check itself went from 0.74 to 0.62 ms in the quick quarter of the frames and from 1.26 to 0.94 in the slow one. The guess alone takes 0.18 ms.
+- 2026-12-26, 12:20. **The room was still short** in that replay. The fullest frame wanted 572,346 commands of 524,288 and 3.24 million words of 3.15, 5,040 draws in 14,703 frames were drawn whole and 5.6 draws of the main pass a frame found none before them. So the room grows by 10 MB, to 786,432 commands and 3.67 million words. All lists together stay below 53 MB at the owner's picture. The next launch has to show both numbers go down.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -63,6 +68,6 @@ The two looks of BUILD-044 win far more than they cost, and still cost 0.74 to 1
 | 2 | The shaders and their tests | | agent | done |
 | 3 | The memory and the number of the frame in the mod | | agent | done |
 | 4 | The lab on four frames, time and pictures | | agent | done |
-| 5 | The owner's replay, with the share of the first look | | agent | pending |
+| 5 | The owner's replay, with the share of the first look | | agent | done |
 | 6 | The docs, and the gates green | | agent | pending |
 

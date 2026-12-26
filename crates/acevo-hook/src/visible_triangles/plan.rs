@@ -57,14 +57,15 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 30 MB and the table of what showed. The most a frame of five minutes in a
-    /// forest asked for was 2.9 million words of corners and 166,000 of
-    /// notes, and a captured one of 1,448 draws had 351,000 commands set
-    /// aside.
+    /// What the mod ships with, 42 MB beside the table of what showed. The
+    /// most a frame of the long replay asked for was 3.24 million words of
+    /// corners, 170,000 of notes and 585,000 commands set aside. With less
+    /// room the fullest frames of a forest are drawn whole in part, which are
+    /// the very ones that need the check.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
-        commands: 512 << 10,
-        words: 3 << 20,
+        commands: 768 << 10,
+        words: 3_584 << 10,
         masks: 384 << 10,
     };
 
@@ -528,11 +529,11 @@ mod tests {
             + own.key_bytes()
             + own.count_bytes()
             + SHOWN_BYTES;
-        // with the depth of the owner's picture, its levels and the tables it stays below 42 MB
-        assert!(all < 34_000_000, "{all} bytes");
+        // with the depth of the owner's picture, its levels and the tables it stays below 53 MB
+        assert!(all < 44_500_000, "{all} bytes");
         // the largest frames measured asked for this much
-        assert!(own.commands > 351_242 && own.words > 2_867_542);
-        assert!(own.masks > 2 * 165_672);
+        assert!(own.commands > 585_236 && own.words > 3_243_415);
+        assert!(own.masks > 2 * 170_448);
     }
 
     #[test]
