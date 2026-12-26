@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, build-specs/BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md, docs/research/where-the-corners-go.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/a-cheaper-check
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -69,5 +70,5 @@ The two looks of BUILD-044 win far more than they cost, and still cost 0.74 to 1
 | 3 | The memory and the number of the frame in the mod | | agent | done |
 | 4 | The lab on four frames, time and pictures | | agent | done |
 | 5 | The owner's replay, with the share of the first look | | agent | done |
-| 6 | The docs, and the gates green | | agent | pending |
+| 6 | The docs, and the gates green | | agent | done |
 

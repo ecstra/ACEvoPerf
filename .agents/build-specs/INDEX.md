@@ -17,10 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-045](BUILD-045-the-first-look-goes-by-what-showed-and-tests-nothing.md), the check of single triangles remembers on the card which triangles showed in the frame before, so its first look no longer reads a corner and the check costs a third less
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -62,6 +58,7 @@ Built by the brain tool from the folder it lists.
 - [BUILD-040](BUILD-040-a-loading-texture-no-longer-holds-the-driver-up-for-a-frame.md), the game's loading threads hand a texture's tiles to the graphics driver a small part at a time, so the frame gets its turn in between, and test builds write down how long each takes
 - [BUILD-043](BUILD-043-only-triangles-that-can-show-go-through-the-main-drawing-step.md), a check on the graphics card between the depth pass and the main pass that leaves out every triangle this frame's own depth hides, so trees, grass and houses cost only what is seen of them
 - [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
+- [BUILD-045](BUILD-045-the-first-look-goes-by-what-showed-and-tests-nothing.md), the check of single triangles remembers on the card which triangles showed in the frame before, so its first look no longer reads a corner and the check costs a third less
 
 ## Dropped
 
