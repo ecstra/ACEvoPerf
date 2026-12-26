@@ -20,6 +20,7 @@ acevo-draw-threads = { path = "crates/acevo-draw-threads" }
 acevo-ground = { path = "crates/acevo-ground" }
 acevo-ground-room = { path = "crates/acevo-ground-room" }
 acevo-model-pieces = { path = "crates/acevo-model-pieces" }
+acevo-old-ground = { path = "crates/acevo-old-ground" }
 acevo-old-memory = { path = "crates/acevo-old-memory" }
 acevo-old-shapes = { path = "crates/acevo-old-shapes" }
 acevo-own-moment = { path = "crates/acevo-own-moment" }

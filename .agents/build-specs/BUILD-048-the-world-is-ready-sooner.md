@@ -25,15 +25,24 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 - The job of the ground, `0x9E37F0`, gets stamps of its own in front of 183 of its calls. `acevo_ground_steps.csv` has a row for each time it ran.
 - The two recorders that work on every draw and every thing, `passes` and `places`, are left out of a test build unless `acevo_leave_out.txt` asks for them, since they slow the threads a test is to measure.
 
-**The mending** is chosen once the recorder has spoken, under Decisions.
+**Old ground goes aside**, crate `acevo-old-ground`, in every build.
+
+- When the ground's job drops a piece of ground, the file it was loaded from, a plain block of memory, is given back by a thread of the mod's own. The job goes on at once and so does the frame that waits for it.
+- Everything else of the piece, what belongs to the card among it, the game still deletes itself, where and when it always did.
+- Where more than 64 wait for the thread, the job gives the block back itself as the game does.
+- The log says once that old ground is given back beside the frame, or why not. The summary says how many pieces went, the longest and how many the job kept.
 
 ## Edge cases
 
 - A job that waits and goes on on another thread. Its row has both threads.
 - A job that runs others while it waits. The others lie within its time.
 - More jobs than there is room for between two frames, 8,192. The row says that some are missing.
-- A build of the game whose bytes differ. The recorder stands down with one line.
-- Player builds have none of this.
+- A build of the game whose bytes differ. The recorder and the fix stand down with one line each.
+- Player builds have none of the recorder.
+- Something else of the game's still holds the file, such as a load that is under way. The mod only lets go of the piece's share, and whoever lets go last gives the block back, as always.
+- A piece with no file, or one that never finished loading. There is nothing to hand over.
+- A panic in the mod's part. The block is given back right there.
+- An AMD, Intel or NVIDIA card, any memory and any resolution, and Proton. Nothing here is the card's, and the fix is a thread and a plain free.
 
 ## Out of scope
 
@@ -42,6 +51,15 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 ## Decisions
 
 **Is this the best method?** For the recorder, yes. Looks at the threads from outside, `logs/tools/spin.py`, name a function but not the job it belongs to or when it ran, and the call stacks of long frames say nothing about a usual one. One hook at the one place all jobs go through covers them all. Its weakest point is its own cost, two readings of the clock and some 60 ns a job.
+
+**And for old ground?** Yes, by what was read and measured on 2026-12-26.
+
+- **The cause.** A piece holds the file it came from, a `FileBuffer`, through a shared count at `+0xA0`. The first thing its deleting at `0xC82FB0` does is let go of it, and in 6 of 7 recorded moments the job stood right there in Windows' giving back of the memory. The seventh stood in a texture's own small parts, which stay with the game.
+- **How long it takes.** 72 MB, a square's heights by their tiles, go back in 3 ms in a quiet process and in up to 17 in one as busy as the game, with ten threads at work and three that load, a test in the scratchpad, `bigfree`. The game showed 7 to 24.
+- **Not in small pieces.** Taking the pages out bit by bit before the free took 35 to 160 ms and held other threads up more than one free does, 14 to 25 ms at worst against 1 to 2.
+- **Not kept for the next piece.** A block kept back would save the free and the filling both, but it holds that memory for good, and the loading that would take it is code of the game's in another place.
+- **Not the whole piece.** The textures in it belong to the renderer, whose lists are the drawing threads' own.
+- **The weakest point** is that Windows locks the process's list of memory as it takes a block back, so another thread that asks for memory in that moment waits. In the test others waited no longer than without it. The drive has to show it, by the ground's job and the long frames.
 
 ## Changes
 
@@ -62,7 +80,7 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 | 1 | The recorder of jobs and the stamps, with tests | | agent | done |
 | 2 | The two old recorders rest unless asked for | | agent | done |
 | 3 | A drive that says which job ends last | | agent | done |
-| 4 | The mending | | agent | pending |
+| 4 | The mending | | agent | done |
 | 5 | The owner's drive with the mending in turns | | agent | pending |
 
 ## Proof

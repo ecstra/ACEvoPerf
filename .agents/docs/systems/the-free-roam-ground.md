@@ -48,6 +48,12 @@ From BUILD-021, in `acevo-ground` and `ground_detail` of `acevo-hook`, under the
 - After three failures in a row, or where the game's texture is not laid out as known, the mod steps aside for the session. It answers no first, waits until the card is done with its last blocks, and only then lets the game load whole levels.
 - What it needs does not change with the resolution or the card, 7.6 MB on average and 164 blocks at most.
 
+## How a square goes
+
+- `0xC9E900` is a job of its own, `0x9E37F0`, that a helper runs once a frame for 1.7 ms, and the game's own thread waits for it at `0x9D7839` before it hands out the passes.
+- Between `0xCA1C83` and `0xCA1D31` it drops a square that is no longer near. It takes the square out of its tree of all and calls `0xC82FB0` to delete what the square holds, which lets go of ten shared things one after the other.
+- The first of them, at `+0xA0`, is the `FileBuffer` of the file the square came from, a plain block of memory. Giving it back to Windows took 7 to 24 ms while driving, some twice a minute, and the frame waited. Since BUILD-048 `acevo-old-ground`, through `old_ground` in `acevo-hook`, takes that share out at `0xCA1D1F` and gives it up on a thread of its own.
+
 ## Why it is never hidden
 
 - `0x212A650` fills the entry the culling shader reads. At `0x212A9D0` it compares the mesh's kind with 5, which the constructor gives the terrain alone, and writes zero for may be hidden. Every other mesh takes a flag of its own there, which the terrain's constructor sets too.

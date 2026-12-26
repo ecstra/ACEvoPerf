@@ -18,6 +18,17 @@ struct Counts {
     at_once: AtomicU64,
 }
 
+/// How many were dropped, for the summary at the end of the log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    /// Those the thread dropped, and the longest one took there.
+    pub aside: u64,
+    pub longest: Duration,
+    /// Those that the one who handed them over dropped itself, since too
+    /// many waited.
+    pub at_once: u64,
+}
+
 /// The way to the thread, which runs until the process ends.
 #[derive(Debug)]
 pub struct Aside<T> {
@@ -51,18 +62,14 @@ impl<T: Send + 'static> Aside<T> {
         }
     }
 
-    /// The line for the end of the log.
-    pub fn summary(&self) -> String {
+    /// What was dropped so far.
+    pub fn totals(&self) -> Totals {
         let of = |count: &AtomicU64| count.load(Ordering::Relaxed);
-        let (aside, at_once) = (of(&self.counts.aside), of(&self.counts.at_once));
-        if aside == 0 && at_once == 0 {
-            return "the physics was done with no solid shapes".to_owned();
+        Totals {
+            aside: of(&self.counts.aside),
+            longest: Duration::from_micros(of(&self.counts.longest)),
+            at_once: of(&self.counts.at_once),
         }
-        let longest = Duration::from_micros(of(&self.counts.longest));
-        format!(
-            "{aside} groups of solid shapes were deleted beside the physics, the longest in {:.1} ms, and {at_once} by the physics itself",
-            longest.as_secs_f64() * 1_000.0
-        )
     }
 }
 
@@ -114,7 +121,7 @@ mod tests {
             tell: tell.clone(),
         };
         let aside = Aside::start("aside", 2).unwrap();
-        assert_eq!(aside.summary(), "the physics was done with no solid shapes");
+        assert_eq!(aside.totals(), Totals::default());
         // the first holds the thread up while two wait
         aside.take(told(0, Some((there, may))));
         is_there.recv().unwrap();
@@ -139,19 +146,12 @@ mod tests {
         assert!(aside.counts.longest.load(Ordering::Relaxed) >= 3_000);
         aside.counts.longest.store(14_250, Ordering::Relaxed);
         assert_eq!(
-            aside.summary(),
-            "3 groups of solid shapes were deleted beside the physics, the longest in 14.2 ms, and 1 by the physics itself"
+            aside.totals(),
+            Totals {
+                aside: 3,
+                longest: Duration::from_micros(14_250),
+                at_once: 1,
+            }
         );
-    }
-
-    #[test]
-    fn one_that_the_thread_had_no_room_for_is_in_the_summary() {
-        let aside = Aside::start("aside", 0).unwrap();
-        aside.counts.at_once.store(2, Ordering::Relaxed);
-        assert_eq!(
-            aside.summary(),
-            "0 groups of solid shapes were deleted beside the physics, the longest in 0.0 ms, and 2 by the physics itself"
-        );
-        aside.take(());
     }
 }

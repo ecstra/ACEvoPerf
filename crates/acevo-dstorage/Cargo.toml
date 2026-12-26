@@ -29,6 +29,7 @@ acevo-ground.workspace = true
 acevo-ground-room.workspace = true
 acevo-hook.workspace = true
 acevo-model-pieces.workspace = true
+acevo-old-ground.workspace = true
 acevo-old-memory.workspace = true
 acevo-old-shapes.workspace = true
 acevo-own-moment.workspace = true

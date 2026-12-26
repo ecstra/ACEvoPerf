@@ -3,14 +3,15 @@
 //! deleted the thousands in there within one step of 3 ms, which took 14 to
 //! 22. Here a thread of the mod's own deletes them.
 
-pub mod aside;
+pub mod summary;
 
 use std::sync::OnceLock;
 
+use acevo_core::aside::Aside;
 use acevo_core::log::Feature;
 use acevo_hook::old_shapes::{self, Group};
 
-use crate::aside::Aside;
+use crate::summary::summary;
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("old-shapes");
@@ -58,6 +59,6 @@ fn take(group: Group) {
 /// Writes the session's totals, for the summary at the end of the log.
 pub fn write_summary() {
     if let Some(aside) = ASIDE.get() {
-        LOG.info(&aside.summary());
+        LOG.info(&summary(&aside.totals()));
     }
 }
