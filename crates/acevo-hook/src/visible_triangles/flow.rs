@@ -458,7 +458,7 @@ mod tests {
         flow.frame_ends();
         record(&mut flow, "newer", &[(Still, 7, 20), (Main, 8, 21)]);
         assert_eq!(flow.submit(&[20, 21]), [going("newer", 0, 1, 1)]);
-        assert_eq!(flow.submit(&[25, 26]), [going("older", 0, 1, 1)]);
+        assert_eq!(flow.submit(&[25, 3, 26]), [going("older", 0, 1, 2)]);
     }
 
     #[test]

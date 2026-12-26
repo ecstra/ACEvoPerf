@@ -225,6 +225,8 @@ fn a_draw_of_a_depth_pass_goes_into_both_lists() {
     assert!(!record(&TREE, COMMANDS));
     assert_eq!(told(), []);
     assert_eq!(bench.frame.draws(), [2, 0]);
+    // three times 16 and 48, the refused one among them
+    assert_eq!(bench.frame.commands(), 192);
 }
 
 #[test]

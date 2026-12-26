@@ -61,7 +61,7 @@ pub enum News {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Answer {
     pub wish: Wish,
-    /// Whether the check is to be on from this frame on, where that changes.
+    /// Whether the check is to be on from this frame on, where that is said.
     pub check: Option<bool>,
     /// The same, for a turn that goes into the log.
     pub turn: Option<turns::News>,
@@ -105,11 +105,9 @@ pub struct Pairs {
 
 /// The last moment of a replay this long.
 fn last_moment(length: f64) -> u32 {
-    let mut moment = 0;
-    while f64::from(moment + BETWEEN) <= length - BEFORE_THE_END {
-        moment += BETWEEN;
-    }
-    moment
+    let moments = (1..).map(|number: u32| number * BETWEEN);
+    let there = moments.take_while(|&moment| f64::from(moment) <= length - BEFORE_THE_END);
+    there.last().unwrap_or_default()
 }
 
 impl Pairs {
@@ -178,6 +176,11 @@ impl Stage {
     }
 }
 
+/// Whether somebody moved the replay since it stood at `last`.
+fn is_moved(replay: Playing, last: f64) -> bool {
+    (replay.at - last).abs() > MOVED
+}
+
 /// Leaves the replay playing, if there is one, and the check on.
 fn stopped(playing: Option<Playing>) -> Answer {
     Answer {
@@ -208,8 +211,8 @@ fn load(run: Run, mut wait: Wait, now: Instant, open: Option<u32>) -> (Option<St
             (Stage::Turning { turns, last: 0.0 }, turn)
         }
     };
+    // the stage has the replay go on from the next frame
     let answer = Answer {
-        wish: Wish::Pace(1.0),
         turn,
         ..Answer::NOTHING
     };
@@ -217,7 +220,7 @@ fn load(run: Run, mut wait: Wait, now: Instant, open: Option<u32>) -> (Option<St
 }
 
 fn play(moment: u32, last: f64, now: Instant, replay: Playing) -> (Option<Stage>, Answer) {
-    if (replay.at - last).abs() > MOVED {
+    if is_moved(replay, last) {
         return (None, stopped(Some(replay)));
     }
     if moment > last_moment(replay.length) {
@@ -255,7 +258,6 @@ fn stand(moment: u32, frame: u32) -> (Option<Stage>, Answer) {
         let last = f64::from(moment);
         let moment = moment + BETWEEN;
         let answer = Answer {
-            wish: Wish::Pace(1.0),
             check: Some(true),
             ..Answer::NOTHING
         };
@@ -263,7 +265,7 @@ fn stand(moment: u32, frame: u32) -> (Option<Stage>, Answer) {
     };
     let answer = Answer {
         wish: Wish::LastFor(STILL),
-        check: (of_it == 0).then_some(check),
+        check: Some(check),
         picture: (of_it + 1 == SETTLE).then_some(moment * 10 + number + 1),
         ..Answer::NOTHING
     };
@@ -272,7 +274,7 @@ fn stand(moment: u32, frame: u32) -> (Option<Stage>, Answer) {
 }
 
 fn turn(mut turns: Turns, last: f64, now: Instant, replay: Playing) -> (Option<Stage>, Answer) {
-    if (replay.at - last).abs() > MOVED {
+    if is_moved(replay, last) {
         return (None, stopped(Some(replay)));
     }
     let is_over = replay.at >= replay.length - BEFORE_THE_END;
@@ -308,8 +310,13 @@ mod tests {
         pace: f64,
         length: f64,
         check: bool,
+        /// The loads the game has open.
+        open: u32,
         /// Each picture with whether the check was on and the moment it shows.
         pictures: Vec<(u32, bool, f64)>,
+        /// How long the wind blew by now, and by each picture.
+        blew: f64,
+        winds: Vec<f64>,
         news: Vec<News>,
         turns: Vec<(turns::News, f64)>,
         notes: [u32; 2],
@@ -324,7 +331,10 @@ mod tests {
                 pace: 1.0,
                 length,
                 check: true,
+                open: 0,
                 pictures: Vec::new(),
+                blew: 0.0,
+                winds: Vec::new(),
                 news: Vec::new(),
                 turns: Vec::new(),
                 notes: [0; 2],
@@ -336,7 +346,7 @@ mod tests {
                 at: self.at,
                 length: self.length,
             });
-            let answer = self.pairs.step(self.now, held, playing, Some(0));
+            let answer = self.pairs.step(self.now, held, playing, Some(self.open));
             let mut took = 1.0 / 60.0;
             match answer.wish {
                 Wish::Pace(pace) => self.pace = f64::from(pace),
@@ -347,9 +357,15 @@ mod tests {
             }
             self.check = answer.check.unwrap_or(self.check);
             self.at += took * self.pace;
+            self.blew += took;
+            // past its end a replay starts over
+            if self.at >= self.length {
+                self.at -= self.length;
+            }
             self.now += Duration::from_secs_f64(1.0 / 60.0);
             if let Some(number) = answer.picture {
                 self.pictures.push((number, self.check, self.at));
+                self.winds.push(self.blew);
             }
             self.news.extend(answer.news);
             self.turns.extend(answer.turn.map(|turn| (turn, self.at)));
@@ -394,7 +410,13 @@ mod tests {
             assert!((moment..moment + 0.02).contains(&first), "{first}");
             assert!(own.iter().all(|&(.., at)| at.total_cmp(&first).is_eq()));
         }
+        // a hundredth of a second of wind goes by from the first to the last of a moment
+        let winds = game.winds.chunks(4).map(|own| own[3] - own[0]);
+        assert!(winds.clone().all(|blew| blew < 0.01), "{winds:?}");
+        // and the camera gets a second and a half of it to come to rest before them
+        assert!(game.winds[4] - game.winds[3] > 3.4);
         assert!(game.check);
+        assert!(game.pace.abs() < 0.1, "it stands at its end");
         assert!(
             game.notes[0] > 480 && game.notes[1] > 480,
             "{:?}",
@@ -443,8 +465,8 @@ mod tests {
             ("left", false, false, 0.0),
             ("moved", true, false, 5.0),
         ] {
-            // in the middle of a moment, on the way to one and in the turns
-            for frames in [300, 160, 1_500] {
+            // before a moment, in it with the check and without, and in the turns
+            for frames in [160, 300, 365, 1_700] {
                 let mut game = Game::new(9.0);
                 game.frame(true, true);
                 for _ in 0..frames {
@@ -459,7 +481,41 @@ mod tests {
                 }
                 assert_eq!(game.news.last(), Some(&News::Stopped), "{name} {frames}");
                 assert!(game.check && game.pairs.stage.is_none(), "{name} {frames}");
+                // one that still plays goes on
+                assert!(!plays || game.pace > 0.9, "{name} {frames}");
             }
+        }
+    }
+
+    #[test]
+    fn it_starts_with_the_check_on_once_the_world_is_there() {
+        let mut game = Game::new(9.0);
+        // somebody left it off
+        game.check = false;
+        game.open = 3_000;
+        game.frame(true, true);
+        assert!(game.check);
+        for _ in 0..600 {
+            game.frame(false, true);
+        }
+        assert!(game.at < 0.02 && game.pictures.is_empty(), "{}", game.at);
+        game.open = 0;
+        for _ in 0..90 {
+            game.frame(false, true);
+        }
+        assert!(game.at > 0.2, "{}", game.at);
+    }
+
+    #[test]
+    fn a_replay_was_moved_once_it_went_more_than_a_second() {
+        let at = |at| Playing { at, length: 9.0 };
+        for (now, last, moved) in [
+            (3.0, 2.0, false),
+            (3.1, 2.0, true),
+            (2.0, 3.0, false),
+            (2.0, 3.1, true),
+        ] {
+            assert_eq!(is_moved(at(now), last), moved, "{last} to {now}");
         }
     }
 
