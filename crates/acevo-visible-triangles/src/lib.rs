@@ -1,8 +1,10 @@
-//! Leaves the triangles nobody can see out of the game's main drawing step
-//! (BUILD-043). A tree with one leaf in view was drawn whole, all of its
-//! corners placed and thrown away. Between the depth pass and the main one a
-//! check of our own on the graphics card holds each triangle against the depth
-//! this very frame has drawn, and the main pass draws the ones that may show.
+//! Leaves the triangles nobody can see out of the game's depth passes
+//! (BUILD-044) and of its main one (BUILD-043). A tree with one leaf in view
+//! was drawn whole in both, all of its corners placed and thrown away. A
+//! check of our own on the graphics card draws first what showed in the frame
+//! before, then holds every other triangle against the depth this very frame
+//! has so far, and draws the ones that may show. The main pass draws the same
+//! ones again.
 
 pub mod shader;
 pub mod tally;
@@ -24,7 +26,7 @@ static TALLY: LazyLock<Tally> = LazyLock::new(Tally::default);
 pub fn install() {
     match visible_triangles::install(shader::CHECK, hear) {
         Ok(()) => LOG.info(
-            "the game's main drawing step is to leave out the triangles hidden in the same frame",
+            "the game's depth and main drawing steps are to leave out the triangles hidden in the same frame",
         ),
         Err(error) => LOG.warning(&format!("{error}, so the game draws hidden triangles too")),
     }
@@ -37,14 +39,17 @@ fn hear(news: News) {
             "the check of single triangles is ready and holds {} MB on the card",
             bytes >> 20
         )),
-        News::Did(totals) => {
-            if let Some(line) = TALLY.add(&totals) {
-                LOG.info(line);
-            }
-        }
+        News::Did(totals) => say(TALLY.add(&totals)),
+        News::Rests(rest) => say(TALLY.rests(rest)),
         News::Stopped(why) => LOG.warning(&format!(
             "{why}, so the game draws hidden triangles too from here on"
         )),
+    }
+}
+
+fn say(line: Option<&str>) {
+    if let Some(line) = line {
+        LOG.info(line);
     }
 }
 

@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use acevo_sys::d3d12::DXGI_FORMAT_R16_UINT;
+use acevo_sys::d3d12::{D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, DXGI_FORMAT_R16_UINT};
 
 use crate::pass_draws::Draw;
 
@@ -21,12 +21,19 @@ const FEWEST_TRIANGLES: u32 = 64;
 /// The ground, whose corners the game's shader lifts to their height itself.
 const GROUND_TRIANGLES: u32 = 8_192;
 
-/// The bytes of one command, of the totals, of each draw's counts behind
-/// them, and of what each draw asked for behind those.
+/// The bytes of one command and of the totals. Behind those stand the counts
+/// of each draw of the depth passes, then of each one of the main pass, then
+/// what each of the depth passes' asked for.
 pub(super) const COMMAND_BYTES: u32 = 32;
-pub(super) const TOTALS_BYTES: u32 = 32;
-pub(super) const COUNT_BYTES: u32 = 8;
-const ASKED_BYTES: u32 = 4;
+pub(super) const TOTALS_BYTES: u32 = 64;
+const DEPTH_BYTES: u32 = 16;
+const MAIN_BYTES: u32 = 8;
+const ASKED_BYTES: u32 = 8;
+
+/// The places of the table that finds a draw by what it draws, a word each,
+/// and the bytes of a draw's key behind them.
+pub(super) const KEY_PLACES: u32 = 8_192;
+const KEY_BYTES: u32 = 32;
 
 /// The threads of a group that makes levels, on each side.
 const LEVEL_GROUP: u32 = 8;
@@ -34,21 +41,25 @@ const LEVEL_GROUP: u32 = 8;
 /// How much the check has room for. A draw past it stays the game's own.
 #[derive(Clone, Copy, Debug)]
 pub struct Room {
+    /// The draws of the depth passes, and as many of the main one.
     pub draws: u32,
     /// The commands of all draws.
     pub commands: u32,
     /// The words of the list of corners, with two corners each.
     pub words: u32,
+    /// The words that note what the guess drew, eight for each 256 triangles.
+    pub masks: u32,
 }
 
 impl Room {
-    /// What the mod ships with, 16 MB. The most measured in four frames is
-    /// 1,228 draws, 5,522 commands, which take 75,000 with what is set aside
-    /// for each draw, and 1.2 million words.
+    /// What the mod ships with, 28 MB. The most measured for the main pass
+    /// alone was 1,228 draws, 5,522 commands, which take 75,000 with what is
+    /// set aside for each draw, and 1.6 million words.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
-        commands: 256 << 10,
-        words: 2 << 20,
+        commands: 512 << 10,
+        words: 2_560 << 10,
+        masks: 512 << 10,
     };
 
     pub(super) fn command_bytes(self) -> u64 {
@@ -59,21 +70,44 @@ impl Room {
         u64::from(self.words) * 4
     }
 
-    pub(super) fn count_bytes(self) -> u64 {
-        count_bytes(self.draws)
+    pub(super) fn mask_bytes(self) -> u64 {
+        u64::from(self.masks) * 4
     }
-}
 
-/// The bytes of the totals and of all that is counted of so many draws.
-pub(super) fn count_bytes(draws: u32) -> u64 {
-    u64::from(TOTALS_BYTES) + u64::from(draws) * u64::from(COUNT_BYTES + ASKED_BYTES)
-}
+    pub(super) fn key_bytes(self) -> u64 {
+        u64::from(KEY_PLACES) * 4 + u64::from(self.draws) * u64::from(KEY_BYTES)
+    }
 
-/// The commands each of these draws asked for, out of what was counted.
-pub(super) fn asked(counted: &[u32], draws: u32) -> &[u32] {
-    let first = (TOTALS_BYTES + draws * COUNT_BYTES) / 4;
-    let own = first as usize..(first + draws) as usize;
-    counted.get(own).unwrap_or_default()
+    pub(super) fn count_bytes(self) -> u64 {
+        let each = DEPTH_BYTES + MAIN_BYTES + ASKED_BYTES;
+        u64::from(TOTALS_BYTES) + u64::from(self.draws) * u64::from(each)
+    }
+
+    /// Where the counts of a draw of the depth passes stand. The commands of
+    /// the guess, then those of the second look, then whether the whole model
+    /// comes after them.
+    pub(crate) fn depth_counts(number: u32) -> [u64; 3] {
+        let own = u64::from(TOTALS_BYTES) + u64::from(number) * u64::from(DEPTH_BYTES);
+        [own, own + 8, own + 12]
+    }
+
+    /// Where the ones of a draw of the main pass stand, its commands and
+    /// whether the whole model comes after them.
+    pub(crate) fn main_counts(self, number: u32) -> [u64; 2] {
+        let [behind, ..] = Room::depth_counts(self.draws);
+        let own = behind + u64::from(number) * u64::from(MAIN_BYTES);
+        [own, own + 4]
+    }
+
+    /// What each draw of the depth passes asked for in the guess and in the
+    /// second look, out of all that was counted.
+    pub(super) fn asked(self, counted: &[u32], draws: u32) -> &[[u32; 2]] {
+        let [first, _] = self.main_counts(self.draws);
+        let own = usize::try_from(first / 4).ok();
+        own.and_then(|first| counted.get(first..))
+            .and_then(|behind| behind.as_chunks().0.get(..draws as usize))
+            .unwrap_or_default()
+    }
 }
 
 /// Whether the check looks at a draw's triangles.
@@ -89,75 +123,125 @@ pub(super) fn is_checked(draw: &Draw) -> bool {
         && u32::try_from(draw.at).is_ok()
 }
 
-/// A draw as the check's shaders read it.
+/// A draw of the depth passes as the check's shaders read it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Entry {
+pub(super) struct DepthEntry {
     pub(super) vertices: u64,
     pub(super) indices: u64,
     pub(super) list: u64,
     pub(super) command: u32,
     pub(super) stride: u32,
-    pub(super) first_command: u32,
-    pub(super) most_commands: u32,
-    pub(super) unused: [u32; 2],
+    pub(super) first_guess: u32,
+    pub(super) most_guess: u32,
+    pub(super) first_look: u32,
+    pub(super) most_look: u32,
 }
 
-const _: () = assert!(size_of::<Entry>() == 48);
+const _: () = assert!(size_of::<DepthEntry>() == 48);
+
+/// A draw of the main pass as they read it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct MainEntry {
+    pub(super) indices: u64,
+    pub(super) command: u32,
+    pub(super) first: u32,
+    pub(super) most: u32,
+    pub(super) unused: [u32; 3],
+}
+
+const _: () = assert!(size_of::<MainEntry>() == 32);
 
 /// Where a draw has its counts and its commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Place {
     pub(crate) number: u32,
     pub(crate) first: u32,
-    pub(crate) commands: u32,
+    /// The commands of the guess, and behind them those of the second look.
+    /// The main pass has the ones of both in a row.
+    pub(crate) guess: u32,
+    pub(crate) look: u32,
 }
 
-/// The entry of a draw the check takes, or none where its command lies too
-/// far for it.
-pub(super) fn entry(draw: &Draw, place: Place) -> Option<Entry> {
-    Some(Entry {
+impl Place {
+    /// All commands it has room for.
+    pub(crate) fn commands(self) -> u32 {
+        self.guess + self.look
+    }
+
+    pub(crate) fn first_look(self) -> u32 {
+        self.first + self.guess
+    }
+}
+
+/// The entry of a draw of the depth passes the check takes, or none where its
+/// command lies too far for it.
+pub(super) fn depth_entry(draw: &Draw, place: Place) -> Option<DepthEntry> {
+    Some(DepthEntry {
         vertices: draw.model.at,
         indices: draw.indices.at,
         list: draw.things.at,
         command: u32::try_from(draw.at).ok()?,
         stride: draw.model.stride,
-        first_command: place.first,
-        most_commands: place.commands,
-        unused: [0; 2],
+        first_guess: place.first,
+        most_guess: place.guess,
+        first_look: place.first_look(),
+        most_look: place.look,
+    })
+}
+
+/// The entry of one of the main pass.
+pub(super) fn main_entry(draw: &Draw, place: Place) -> Option<MainEntry> {
+    Some(MainEntry {
+        indices: draw.indices.at,
+        command: u32::try_from(draw.at).ok()?,
+        first: place.first,
+        most: place.commands(),
+        unused: [0; 3],
     })
 }
 
 /// Gives out the room of one frame, on several threads at once.
 #[derive(Debug, Default)]
 pub(super) struct Shares {
-    /// How many draws and commands were asked for, which goes on past the
-    /// room there is.
-    draws: AtomicU32,
+    /// How many draws of the depth passes and of the main one were asked for,
+    /// and how many commands, which goes on past the room there is.
+    depth: AtomicU32,
+    main: AtomicU32,
     commands: AtomicU32,
 }
 
 impl Shares {
-    /// A place with so many commands, or none where the room is out.
-    pub(super) fn take(&self, commands: u32, room: Room) -> Option<Place> {
-        let first = self.commands.fetch_add(commands, Ordering::Relaxed);
+    /// A place for a draw of the depth passes or of the main one, with so
+    /// many commands for the guess and for the second look, or none where the
+    /// room is out.
+    pub(super) fn take(
+        &self,
+        is_depth: bool,
+        [guess, look]: [u32; 2],
+        room: Room,
+    ) -> Option<Place> {
+        let first = self.commands.fetch_add(guess + look, Ordering::Relaxed);
         let fits = first
-            .checked_add(commands)
+            .checked_add(guess + look)
             .is_some_and(|end| end <= room.commands);
         if !fits {
             return None;
         }
-        let number = self.draws.fetch_add(1, Ordering::Relaxed);
+        let draws = if is_depth { &self.depth } else { &self.main };
+        let number = draws.fetch_add(1, Ordering::Relaxed);
         (number < room.draws).then_some(Place {
             number,
             first,
-            commands,
+            guess,
+            look,
         })
     }
 
-    /// How many draws have a place.
-    pub(super) fn draws(&self, room: Room) -> u32 {
-        self.draws.load(Ordering::Acquire).min(room.draws)
+    /// How many draws of the depth passes and of the main one have a place.
+    pub(super) fn draws(&self, room: Room) -> [u32; 2] {
+        [&self.depth, &self.main].map(|draws| draws.load(Ordering::Acquire).min(room.draws))
     }
 }
 
@@ -201,12 +285,17 @@ impl Levels {
     }
 }
 
+/// The bytes of a row of a picture's depth where it lies in a buffer.
+pub(super) fn row_bytes(wide: u32) -> u32 {
+    (wide * 4).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT)
+}
+
 /// A picture's size in one number, as the shaders hold it against the depth's.
 pub(super) fn packed([wide, high]: [u32; 2]) -> u32 {
     wide + (high << 16)
 }
 
-/// Why the check rested for a whole pass.
+/// Why the check rested for a whole frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rest {
     /// The picture has several samples a pixel.
@@ -218,16 +307,22 @@ pub enum Rest {
 }
 
 /// What the check did in one frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Totals {
-    /// The triangles looked at and the ones of them that were drawn.
+    /// The triangles looked at, the ones the guess drew and the ones the
+    /// second look added.
     pub looked_at: u32,
-    pub kept: u32,
-    /// The draws that went back to the game's own, and the words of the list
-    /// of corners asked for.
+    pub guessed: u32,
+    pub added: u32,
+    /// The draws of the depth passes that were drawn whole, and the ones of
+    /// the main pass that found none of the depth passes to go by.
     pub sent_back: u32,
+    pub alone: u32,
+    /// The words asked for of the list of corners and of the notes on what
+    /// the guess drew.
     pub words: u32,
-    /// Whether there was work and the graphics driver did none of it.
+    pub masks: u32,
+    /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
     pub rest: Option<Rest>,
 }
@@ -235,13 +330,30 @@ pub struct Totals {
 impl Totals {
     /// Reads them as the shaders leave them.
     pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4]) -> Totals {
-        let [taken, work, looked_at, kept, sent_back, rest, ..] = words;
+        let [
+            words,
+            _,
+            looked_at,
+            guessed,
+            added,
+            masks,
+            rest,
+            asked,
+            in_guess,
+            in_look,
+            sent_back,
+            alone,
+            ..,
+        ] = words;
         Totals {
             looked_at,
-            kept,
+            guessed,
+            added,
             sent_back,
-            words: taken,
-            undone: work != 0 && looked_at == 0,
+            alone,
+            words,
+            masks,
+            undone: in_guess != asked || in_look != asked,
             rest: match rest {
                 1 => Some(Rest::Samples),
                 2 => Some(Rest::TwoEyes),
@@ -318,75 +430,109 @@ mod tests {
         draws: 3,
         commands: 100,
         words: 50,
+        masks: 40,
     };
 
-    fn place(number: u32, first: u32, commands: u32) -> Place {
+    fn place(number: u32, first: u32, [guess, look]: [u32; 2]) -> Place {
         Place {
             number,
             first,
-            commands,
+            guess,
+            look,
         }
     }
 
     #[test]
     fn an_entry_says_where_the_draw_s_parts_lie() {
-        let third = Entry {
+        let own = place(2, 200, [70, 50]);
+        let depth = DepthEntry {
             vertices: 0x2000,
             indices: 0x1000,
             list: 0x3000,
             command: 640,
             stride: 44,
-            first_command: 200,
-            most_commands: 70,
-            unused: [0; 2],
+            first_guess: 200,
+            most_guess: 70,
+            first_look: 270,
+            most_look: 50,
         };
-        assert_eq!(entry(&TREE, place(2, 200, 70)), Some(third));
+        assert_eq!(depth_entry(&TREE, own), Some(depth));
+        let main = MainEntry {
+            indices: 0x1000,
+            command: 640,
+            first: 200,
+            most: 120,
+            unused: [0; 3],
+        };
+        assert_eq!(main_entry(&TREE, own), Some(main));
         let far = Draw {
             at: 1 << 32,
             ..TREE
         };
-        assert_eq!(entry(&far, place(2, 200, 70)), None);
+        assert_eq!(depth_entry(&far, own), None);
+        assert_eq!(main_entry(&far, own), None);
     }
 
     #[test]
     fn each_draw_has_commands_of_its_own_until_the_room_is_out() {
         let shares = Shares::default();
-        assert_eq!(shares.draws(SMALL), 0);
-        assert_eq!(shares.take(48, SMALL), Some(place(0, 0, 48)));
-        assert_eq!(shares.take(52, SMALL), Some(place(1, 48, 52)));
+        assert_eq!(shares.draws(SMALL), [0, 0]);
+        let take = |is_depth, commands| shares.take(is_depth, commands, SMALL);
+        assert_eq!(take(true, [20, 28]), Some(place(0, 0, [20, 28])));
+        assert_eq!(take(false, [20, 28]), Some(place(0, 48, [20, 28])));
+        assert_eq!(take(true, [1, 3]), Some(place(1, 96, [1, 3])));
         // the hundred are gone, for a small one too
-        assert_eq!(shares.take(1, SMALL), None);
-        assert_eq!(shares.draws(SMALL), 2);
+        assert_eq!(take(true, [1, 0]), None);
+        assert_eq!(shares.draws(SMALL), [2, 1]);
 
         let shares = Shares::default();
         for number in 0..3 {
-            assert_eq!(shares.take(1, SMALL), Some(place(number, number, 1)));
+            let own = shares.take(true, [1, 1], SMALL);
+            assert_eq!(own, Some(place(number, number * 2, [1, 1])));
         }
-        // and three draws are all it has room for
-        assert_eq!(shares.take(1, SMALL), None);
-        assert_eq!(shares.draws(SMALL), 3);
+        // three draws are all it has room for, and three of the main pass
+        assert_eq!(shares.take(true, [1, 1], SMALL), None);
+        assert_eq!(shares.draws(SMALL), [3, 0]);
+        assert_eq!(shares.take(false, [1, 1], SMALL), Some(place(0, 8, [1, 1])));
     }
 
     #[test]
     fn the_room_in_bytes() {
         assert_eq!(SMALL.command_bytes(), 3_200);
         assert_eq!(SMALL.corner_bytes(), 200);
-        assert_eq!(SMALL.count_bytes(), 68);
+        assert_eq!(SMALL.mask_bytes(), 160);
+        assert_eq!(SMALL.key_bytes(), 32_768 + 96);
+        assert_eq!(SMALL.count_bytes(), 64 + 96);
         let own = Room::SHIPPED;
-        let all = own.command_bytes() + own.corner_bytes() + own.count_bytes();
-        assert!(all < 17_000_000, "{all} bytes");
-        // the largest frame measured takes 75,000 commands and 1.2 million words
-        assert!(own.commands > 150_000 && own.words > 1_800_000);
+        let all = own.command_bytes()
+            + own.corner_bytes()
+            + own.mask_bytes()
+            + own.key_bytes()
+            + own.count_bytes();
+        // with the depth of the owner's picture, its levels and the tables it stays below 40 MB
+        assert!(all < 30_000_000, "{all} bytes");
+        // the largest frame measured takes 75,000 commands and 1.6 million words for one pass
+        assert!(own.commands > 400_000 && own.words > 2_500_000);
+    }
+
+    #[test]
+    fn each_draw_has_its_counts_behind_the_totals() {
+        assert_eq!(Room::depth_counts(0), [64, 72, 76]);
+        assert_eq!(Room::depth_counts(2), [96, 104, 108]);
+        // three draws of 16 bytes come first
+        assert_eq!(SMALL.main_counts(0), [112, 116]);
+        assert_eq!(SMALL.main_counts(2), [128, 132]);
     }
 
     #[test]
     fn what_each_draw_asked_for_stands_behind_the_counts() {
-        // the totals, two counts for each of three draws, then the three
-        let counted: Vec<u32> = (0..17).collect();
-        assert_eq!(asked(&counted, 3), [14, 15, 16]);
-        assert_eq!(asked(&counted, 2), [12, 13]);
-        assert_eq!(asked(&counted, 0), []);
-        assert_eq!(asked(&counted, 4), []);
+        // the totals take 16 words, three draws 12 more and the main pass's three 6
+        let counted: Vec<u32> = (0..40).collect();
+        assert_eq!(SMALL.asked(&counted, 3), [[34, 35], [36, 37], [38, 39]]);
+        assert_eq!(SMALL.asked(&counted, 1), [[34, 35]]);
+        assert_eq!(SMALL.asked(&counted, 0), [] as [[u32; 2]; 0]);
+        assert_eq!(SMALL.asked(&counted, 4), [] as [[u32; 2]; 0]);
+        assert_eq!(SMALL.asked(&counted[..20], 1), [] as [[u32; 2]; 0]);
     }
 
     #[test]
@@ -422,23 +568,37 @@ mod tests {
     }
 
     #[test]
+    fn a_row_of_the_depth_ends_at_a_step_of_256_bytes() {
+        assert_eq!([1, 64, 65, 1443].map(row_bytes), [256, 256, 512, 5_888]);
+    }
+
+    #[test]
     fn the_totals_are_read_as_the_shaders_leave_them() {
-        let read = Totals::read([900, 7, 5_000, 600, 2, 0, 0, 0]);
+        let counted = [900, 7, 5_000, 600, 90, 80, 0, 30, 30, 30, 2, 3, 0, 0, 0, 0];
         let own = Totals {
             looked_at: 5_000,
-            kept: 600,
+            guessed: 600,
+            added: 90,
             sent_back: 2,
+            alone: 3,
             words: 900,
+            masks: 80,
             undone: false,
             rest: None,
         };
-        assert_eq!(read, own);
-        let rest = |number| Totals::read([0, 0, 0, 0, 9, number, 0, 0]);
-        assert_eq!(rest(1).rest, Some(Rest::Samples));
-        assert_eq!(rest(2).rest, Some(Rest::TwoEyes));
-        assert_eq!(rest(3).rest, Some(Rest::OtherPicture));
-        // a pass with no work left nothing undone
-        assert!(!rest(0).undone);
-        assert!(Totals::read([0, 7, 0, 0, 9, 0, 0, 0]).undone);
+        assert_eq!(Totals::read(counted), own);
+        let with = |place: usize, number| {
+            let mut counted = counted;
+            counted[place] = number;
+            Totals::read(counted)
+        };
+        assert_eq!(with(6, 1).rest, Some(Rest::Samples));
+        assert_eq!(with(6, 2).rest, Some(Rest::TwoEyes));
+        assert_eq!(with(6, 3).rest, Some(Rest::OtherPicture));
+        // work left out of either look is work undone
+        assert!(with(8, 29).undone);
+        assert!(with(9, 0).undone);
+        // and a frame with no work left nothing undone
+        assert!(!Totals::read([0; 16]).undone);
     }
 }

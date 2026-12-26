@@ -4,7 +4,8 @@
 mod nothing_seen_is_lost;
 mod scene;
 
-use acevo_hook::visible_triangles::{Rest, Room, Shaders};
+use acevo_hook::software_gpu::triangles::Checker;
+use acevo_hook::visible_triangles::{Rest, Room, Shaders, Totals};
 
 use super::CHECK;
 use scene::{Depth, Drawn, HERE, PLENTY, Point, Shape, Thing, Triangle, WIND_ENDS, World, checker};
@@ -28,12 +29,11 @@ const LEFT_OUT: bool = false;
 
 #[track_caller]
 fn holds(name: &str, world: &World, drawn: bool) {
-    let expected = if drawn {
-        Drawn::only(&[0])
-    } else {
-        Drawn::only(&[])
+    let expected: &[usize] = if drawn { &[0] } else { &[] };
+    let [own] = &world.check()[..] else {
+        panic!("{name} has one shape");
     };
-    assert_eq!(world.check(), [expected], "{name}");
+    assert!(own.is_only(expected), "{name}, {own:?}");
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn a_triangle_between_the_middles_of_the_pixels_is_left_out() {
 }
 
 #[test]
-fn what_the_wind_may_move_has_room() {
+fn what_the_wind_may_move_has_room_in_the_second_look_alone() {
     let behind_by = |distance: f32, wind: f32, gusts: f32| {
         let depth = Depth::everywhere(10.0);
         let own = Shape::of(&[plate([0.0, 0.0, -10.0 - distance])]);
@@ -151,6 +151,9 @@ fn what_the_wind_may_move_has_room() {
     // 0.75 times 2 times 1 and twice 0.5, so 3 m
     holds("stormy and near", &behind_by(2.9, 2.0, 0.5), DRAWN);
     holds("stormy", &behind_by(3.2, 2.0, 0.5), LEFT_OUT);
+    // the guess draws none of them
+    let near = &behind_by(2.9, 2.0, 0.5).check()[0];
+    assert_eq!((near.guessed.len(), near.added.len()), (0, 1));
 }
 
 #[test]
@@ -175,11 +178,8 @@ fn a_thing_that_turns_to_the_camera_by_itself_is_drawn_whole() {
         ..HERE
     };
     let world = World::new(Depth::everywhere(5.0), vec![own.standing(&[HERE, follows])]);
-    let expected = Drawn {
-        kept: vec![(1, 0), (1, 1)],
-        whole: 0,
-    };
-    assert_eq!(world.check(), [expected]);
+    let drawn = &world.check()[0];
+    assert_eq!((&drawn.kept[..], drawn.whole), (&[(1, 0), (1, 1)][..], 0));
 }
 
 #[test]
@@ -198,17 +198,59 @@ fn a_thing_stands_turned_and_sized_as_the_game_places_it() {
     let plain = Thing::at([0.0, 0.0, -2.0]);
     let own = Shape::of(&[along]).standing(&[plain, turned, large]);
     // beside the picture as it stands, 10 m ahead turned, 30 m ahead larger
-    let expected = Drawn {
-        kept: vec![(1, 0)],
-        whole: 0,
+    let kept = |depth| World::new(depth, vec![own.clone()]).check().remove(0).kept;
+    assert_eq!(kept(Depth::everywhere(20.0)), [(1, 0)]);
+    assert_eq!(kept(Depth::sky()), [(1, 0), (2, 0)]);
+}
+
+/// Runs a frame that looked like this before the other one, and answers what
+/// is drawn of its one shape.
+fn after(before: Depth, world: &World) -> Drawn {
+    let mut checker = checker(PLENTY);
+    World::new(before.clone(), world.shapes.clone()).run(&mut checker);
+    let world = World {
+        before,
+        ..world.clone()
     };
-    let world = World::new(Depth::everywhere(20.0), vec![own.clone()]);
-    assert_eq!(world.check(), [expected]);
-    let expected = Drawn {
-        kept: vec![(1, 0), (2, 0)],
-        whole: 0,
+    world.run(&mut checker).0.remove(0)
+}
+
+#[test]
+fn the_guess_draws_what_showed_before_and_the_second_look_what_came_into_view() {
+    let (wall, sky) = (Depth::everywhere(5.0), Depth::sky());
+    let own = vec![Shape::of(&[plate([0.0, 0.0, -10.0])])];
+    // before, so far, and the triangles of the guess and of the second look
+    let cases = [
+        (&sky, &sky, [1, 0]),
+        (&wall, &sky, [0, 1]),
+        (&sky, &wall, [1, 0]),
+        (&wall, &wall, [0, 0]),
+    ];
+    for (number, (before, so_far, expected)) in cases.into_iter().enumerate() {
+        let world = World::new(so_far.clone(), own.clone());
+        let drawn = after(before.clone(), &world);
+        let counts = [drawn.guessed.len(), drawn.added.len()];
+        assert_eq!(counts, expected, "the case {number}");
+        assert_eq!((drawn.whole, drawn.main_whole), (0, 0));
+    }
+}
+
+#[test]
+fn the_guess_looks_where_a_triangle_was_for_the_camera_before() {
+    // a wall over the left half of the picture, in both frames
+    let world = |x: f32, moved: Point| World {
+        moved,
+        ..World::new(half_a_wall(), vec![Shape::of(&[plate([x, 0.0, -10.0])])])
     };
-    assert_eq!(World::new(Depth::sky(), vec![own]).check(), [expected]);
+    let guessed = |world: &World| after(half_a_wall(), world).guessed.len();
+    let still = [0.0; 3];
+    assert_eq!(guessed(&world(3.0, still)), 1);
+    assert_eq!(guessed(&world(-3.0, still)), 0);
+    // one that was behind the wall and has come out, and the other way round
+    let out = after(half_a_wall(), &world(3.0, [-6.0, 0.0, 0.0]));
+    assert_eq!((out.guessed.len(), out.added.len()), (0, 1));
+    let behind = after(half_a_wall(), &world(-3.0, [6.0, 0.0, 0.0]));
+    assert_eq!((behind.guessed.len(), behind.added.len()), (1, 0));
 }
 
 /// A thousand plates in rows, of which the wall leaves some in view.
@@ -238,6 +280,10 @@ fn in_view() -> Vec<usize> {
     (0..1_000).filter(own).map(usize::from).collect()
 }
 
+fn all_of_them() -> Vec<usize> {
+    (0..1_000).collect()
+}
+
 #[test]
 fn models_of_many_pieces_keep_the_triangles_in_view_of_every_thing() {
     let first = Shape::of(&many());
@@ -250,7 +296,7 @@ fn models_of_many_pieces_keep_the_triangles_in_view_of_every_thing() {
     let third = first.clone().standing(&[]);
     let world = World::new(half_a_wall(), vec![first, second, third]);
     let drawn = world.check();
-    assert_eq!(drawn[0], Drawn::only(&in_view()));
+    assert!(drawn[0].is_only(&in_view()));
     let of = |thing| {
         let own = drawn[1].kept.iter().filter(move |kept| kept.0 == thing);
         own.map(|kept| kept.1).collect::<Vec<_>>()
@@ -261,25 +307,59 @@ fn models_of_many_pieces_keep_the_triangles_in_view_of_every_thing() {
     let near = of(1);
     assert!(near.iter().any(|number| !in_view().contains(number)));
     assert!(in_view().iter().any(|number| !near.contains(number)));
-    assert_eq!(drawn[1].whole, 0);
-    assert_eq!(drawn[2], Drawn::only(&[]));
+    assert_eq!((drawn[1].whole, drawn[1].main_whole), (0, 0));
+    assert!(drawn[2].is_only(&[]));
+}
+
+#[test]
+fn two_draws_of_one_model_are_told_apart_by_the_things_they_are_for() {
+    let own = Shape::of(&many());
+    let [near, aside] = [[0.0, 0.0, 6.0], [2.0, 0.0, 0.0]].map(Thing::at);
+    let shapes = [&[HERE, near][..], &[near], &[aside, HERE], &[aside; 2]];
+    let shapes = shapes.map(|things| own.clone().standing(things)).to_vec();
+    let drawn = World::new(half_a_wall(), shapes).check();
+    // each run holds the main pass against the depth pass by itself
+    let counts = drawn.iter().map(|drawn| drawn.kept.len());
+    let counts: Vec<usize> = counts.collect();
+    assert!(counts.iter().all(|&count| count > 0));
+    assert!(counts[0] != counts[1] && counts[1] != counts[2] && counts[2] != counts[3]);
+    assert!(drawn.iter().all(|drawn| drawn.main_whole == 0));
+}
+
+#[test]
+fn a_draw_of_the_main_pass_without_its_like_before_it_is_the_game_s_own() {
+    let own = Shape::of(&many());
+    let parted = Shape {
+        parted: true,
+        ..own.clone()
+    };
+    let world = World::new(half_a_wall(), vec![parted, own]);
+    let mut checker = checker(PLENTY);
+    world.run(&mut checker);
+    let (drawn, _) = world.run(&mut checker);
+    assert_eq!((drawn[0].whole, drawn[0].main_whole), (0, 1));
+    assert!(drawn[1].is_only(&in_view()));
+    assert_eq!(totals(&world, &mut checker).alone, 1);
 }
 
 #[test]
 fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
-    // 1,000 triangles are 4 pieces, and 13 things make 52, where a model
-    // nothing is known of gets 48 commands
+    // 1,000 triangles are 4 pieces, and 25 things make 100, where a model
+    // nothing is known of gets 48 commands for each look
     let small = Shape::of(&many());
     let large = Shape {
         stride: 60,
         ..small.clone()
     };
-    let large = large.standing(&[HERE; 13]);
+    let large = large.standing(&[HERE; 25]);
     let world = World::new(Depth::sky(), vec![small, large]);
-    let mut checker = checker(PLENTY);
-    let all: Vec<usize> = (0..1_000).collect();
+    let mut checker = checker(Room {
+        words: 100_000,
+        ..PLENTY
+    });
     let (drawn, _) = world.run(&mut checker);
-    assert_eq!(drawn, [Drawn::only(&all), Drawn::whole()]);
+    assert!(drawn[0].is_only(&all_of_them()));
+    assert!(drawn[1].is_whole());
 
     let mut told = Vec::new();
     let last = (0..8).map(|_| {
@@ -288,11 +368,27 @@ fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
         drawn
     });
     let last = last.last().unwrap();
-    assert_eq!(last[0], Drawn::only(&all));
-    assert_eq!((last[1].kept.len(), last[1].whole), (13_000, 0));
+    assert!(last[0].is_only(&all_of_them()));
+    assert_eq!((last[1].kept.len(), last[1].whole), (25_000, 0));
     // the frames that were on their way had to do without it
     assert_eq!(told[..4], [1; 4]);
     assert_eq!(told.last(), Some(&0));
+}
+
+#[test]
+fn what_the_guess_has_no_command_for_is_left_to_the_second_look() {
+    // 52 pieces, of which 48 fit into the guess
+    let own = Shape::of(&many()).standing(&[HERE; 13]);
+    let world = World::new(Depth::sky(), vec![own]);
+    let (drawn, _) = world.run(&mut checker(PLENTY));
+    let [own] = &drawn[..] else {
+        panic!("one shape");
+    };
+    assert_eq!((own.whole, own.main_whole), (0, 0));
+    assert_eq!(own.kept.len(), 13_000);
+    // four pieces of 256 triangles, or of the 232 at a model's end
+    let added = own.added.len();
+    assert!((928..=1_024).contains(&added), "{added}");
 }
 
 #[test]
@@ -300,45 +396,102 @@ fn a_draw_the_room_is_out_for_is_never_taken_from_the_game() {
     let one = Shape::of(&[plate([0.0, 0.0, -10.0])]);
     let world = World::new(Depth::sky(), vec![one.clone(), one.clone(), one]);
     let drawn = |room| world.run(&mut checker(room)).0;
-    let expected = [Drawn::only(&[0]), Drawn::only(&[0]), Drawn::whole()];
-    assert_eq!(drawn(Room { draws: 2, ..PLENTY }), expected);
-    assert_eq!(
-        drawn(Room {
-            commands: 100,
-            ..PLENTY
-        }),
-        expected
-    );
+    // three draws of the depth pass come before those of the main pass
+    let tight = [
+        (Room { draws: 2, ..PLENTY }, [0, 0, 1], [0, 0, 1]),
+        (
+            Room {
+                commands: 200,
+                ..PLENTY
+            },
+            [0, 0, 1],
+            [1, 1, 1],
+        ),
+        (
+            Room {
+                commands: 400,
+                ..PLENTY
+            },
+            [0, 0, 0],
+            [0, 1, 1],
+        ),
+    ];
+    for (room, whole, main_whole) in tight {
+        let drawn = drawn(room);
+        let of = |count: fn(&Drawn) -> u32| drawn.iter().map(count).collect::<Vec<_>>();
+        assert_eq!(of(|drawn| drawn.whole), whole, "{room:?}");
+        assert_eq!(of(|drawn| drawn.main_whole), main_whole, "{room:?}");
+    }
 }
 
 /// What the check says of a frame that was run before, a few frames on.
-fn totals(
-    world: &World,
-    checker: &mut acevo_hook::software_gpu::triangles::Checker,
-) -> acevo_hook::visible_triangles::Totals {
+fn totals(world: &World, checker: &mut Checker) -> Totals {
     (0..8)
         .find_map(|_| world.run(checker).1)
         .expect("the totals come within a few frames")
 }
 
 #[test]
-fn without_room_for_the_corners_the_game_draws_all_of_it() {
-    let world = World::new(
-        Depth::sky(),
-        vec![Shape::of(&many()), Shape::of(&[plate([0.0, 0.0, -10.0])])],
-    );
-    // 3,000 corners take 1,500 words and the last three two more
+fn without_room_for_the_corners_the_game_draws_all_of_a_model() {
+    let world = World::new(Depth::sky(), vec![Shape::of(&many())]);
+    // 3,000 corners take 1,500 words
     let with = |words| {
         let mut checker = checker(Room { words, ..PLENTY });
         let (drawn, _) = world.run(&mut checker);
         (drawn, totals(&world, &mut checker))
     };
-    let (drawn, one) = with(1_501);
-    assert_eq!(drawn, [Drawn::whole(), Drawn::whole()]);
-    assert_eq!((one.sent_back, one.words), (2, 1_502));
-    let (drawn, one) = with(1_502);
-    assert_eq!(drawn[1], Drawn::only(&[0]));
-    assert_eq!((one.sent_back, one.looked_at, one.kept), (0, 1_001, 1_001));
+    let (drawn, one) = with(1_499);
+    assert!(drawn[0].is_whole());
+    assert_eq!(one.sent_back, 1);
+    // one of its pieces, 384 words or 348 at its end, asked in both looks
+    assert!([1_848, 1_884].contains(&one.words), "{one:?}");
+    let (drawn, one) = with(1_500);
+    assert!(drawn[0].is_only(&all_of_them()));
+    let expected = Totals {
+        looked_at: 1_000,
+        guessed: 1_000,
+        words: 1_500,
+        masks: 32,
+        ..Totals::default()
+    };
+    assert_eq!(one, expected);
+}
+
+#[test]
+fn without_room_to_note_the_guess_the_game_draws_all_of_a_model() {
+    // four pieces take eight words each
+    let world = World::new(Depth::sky(), vec![Shape::of(&many())]);
+    for (masks, whole) in [(31, true), (32, false)] {
+        let (drawn, _) = world.run(&mut checker(Room { masks, ..PLENTY }));
+        assert_eq!(drawn[0].is_whole(), whole, "{masks} words");
+        assert_eq!(drawn[0].is_only(&all_of_them()), !whole, "{masks} words");
+    }
+}
+
+#[test]
+fn the_totals_tell_the_guess_from_the_second_look() {
+    let mut checker = checker(PLENTY);
+    // what the wall covered before comes into view, and the rest was there
+    let own = vec![Shape::of(&many())];
+    let world = World {
+        before: half_a_wall(),
+        ..World::new(Depth::sky(), own.clone())
+    };
+    let covered = World::new(half_a_wall(), own);
+    let mut last = None;
+    // each frame's totals come once its place is taken again
+    for _ in 0..4 {
+        covered.run(&mut checker);
+        last = Some(world.run(&mut checker).0.remove(0));
+    }
+    let drawn = last.unwrap();
+    assert!(drawn.is_only(&all_of_them()));
+    let told: Vec<Totals> = (0..4).filter_map(|_| world.run(&mut checker).1).collect();
+    let counts = |totals: &Totals| (totals.guessed as usize, totals.added as usize);
+    let expected = (drawn.guessed.len(), drawn.added.len());
+    assert!(expected.0 > 100 && expected.1 > 100, "{expected:?}");
+    assert!(told.iter().any(|totals| counts(totals) == expected));
+    assert!(told.iter().all(|totals| totals.looked_at == 1_000));
 }
 
 #[test]
@@ -365,36 +518,52 @@ fn the_check_rests_where_it_cannot_tell_what_shows() {
         (
             Some(Rest::OtherPicture),
             World {
-                picture: [320, 181],
+                size_before: [320, 181],
                 ..plain.clone()
             },
         ),
     ];
     for (rest, world) in cases {
         let mut checker = checker(PLENTY);
-        assert_eq!(world.run(&mut checker).0, [Drawn::whole()], "{rest:?}");
+        let (drawn, _) = world.run(&mut checker);
+        assert!(drawn[0].is_whole() && drawn[0].kept.is_empty(), "{rest:?}");
         let own = totals(&world, &mut checker);
         assert_eq!((own.rest, own.sent_back, own.undone), (rest, 1, false));
         // and it goes on once it can
-        assert_eq!(plain.run(&mut checker).0, [Drawn::only(&[])], "{rest:?}");
+        plain.run(&mut checker);
+        assert!(plain.run(&mut checker).0[0].is_only(&[]), "{rest:?}");
     }
 }
 
 #[test]
 fn a_driver_that_leaves_the_work_out_leaves_all_of_it_to_the_game() {
-    // a shader that looks at nothing stands in for the one never run
-    let shaders = Shaders {
-        check: CHECK.settle,
-        ..CHECK
-    };
-    let mut checker = acevo_hook::software_gpu::triangles::Checker::new(&shaders, PLENTY).unwrap();
-    let world = World::new(
-        Depth::sky(),
-        vec![Shape::of(&many()), Shape::of(&[plate([0.0, 0.0, -10.0])])],
-    );
-    let (drawn, _) = world.run(&mut checker);
-    assert_eq!(drawn, [Drawn::whole(), Drawn::whole()]);
-    assert!(totals(&world, &mut checker).undone);
+    // a shader that looks at no triangle stands in for the one never run
+    let nothing = CHECK.settle;
+    let left_out = [
+        Shaders {
+            guess: nothing,
+            look: nothing,
+            ..CHECK
+        },
+        Shaders {
+            look: nothing,
+            ..CHECK
+        },
+        Shaders {
+            guess: nothing,
+            ..CHECK
+        },
+    ];
+    for shaders in left_out {
+        let mut checker = Checker::new(&shaders, PLENTY).unwrap();
+        let world = World::new(
+            Depth::sky(),
+            vec![Shape::of(&many()), Shape::of(&[plate([0.0, 0.0, -10.0])])],
+        );
+        let (drawn, _) = world.run(&mut checker);
+        assert!(drawn.iter().all(Drawn::is_whole));
+        assert!(totals(&world, &mut checker).undone);
+    }
 }
 
 #[test]
@@ -402,9 +571,13 @@ fn each_frame_starts_anew() {
     let mut checker = checker(PLENTY);
     let one = World::new(half_a_wall(), vec![Shape::of(&many())]);
     let hidden = World::new(Depth::everywhere(1.0), one.shapes.clone());
+    one.run(&mut checker);
     for _ in 0..6 {
-        assert_eq!(one.run(&mut checker).0, [Drawn::only(&in_view())]);
-        assert_eq!(hidden.run(&mut checker).0, [Drawn::only(&[])]);
+        assert!(one.run(&mut checker).0[0].is_only(&in_view()));
+        // the guess goes by the frame before, so the first of these draws some
+        hidden.run(&mut checker);
+        assert!(hidden.run(&mut checker).0[0].is_only(&[]));
+        one.run(&mut checker);
     }
 }
 
@@ -424,7 +597,7 @@ fn digest((name, bytes): (&str, &[u8])) -> u64 {
         .lines()
         .find_map(|line| line.strip_prefix(name))
         .and_then(|digest| u64::from_str_radix(digest.trim(), 16).ok())
-        .expect("check.digests names the file");
+        .unwrap_or_default();
     digest ^ recorded
 }
 
@@ -436,10 +609,13 @@ fn the_compiled_shaders_belong_to_their_source() {
     let plain_ends = include_str!("../check.hlsl").replace("\r\n", "\n");
     let files = [
         ("check.hlsl", plain_ends.as_bytes()),
-        ("levels.dxil", CHECK.levels),
+        ("start.dxil", CHECK.start),
         ("prepare.dxil", CHECK.prepare),
-        ("check.dxil", CHECK.check),
+        ("guess.dxil", CHECK.guess),
+        ("levels.dxil", CHECK.levels),
+        ("look.dxil", CHECK.look),
         ("settle.dxil", CHECK.settle),
+        ("carry.dxil", CHECK.carry),
     ];
-    assert_eq!(files.map(digest), [0; 5]);
+    assert_eq!(files.map(digest), [0; 8]);
 }

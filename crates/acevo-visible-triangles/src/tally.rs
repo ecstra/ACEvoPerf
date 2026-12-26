@@ -9,12 +9,17 @@ use acevo_hook::visible_triangles::{Rest, Totals};
 pub struct Tally {
     frames: AtomicU64,
     looked_at: AtomicU64,
-    kept: AtomicU64,
+    guessed: AtomicU64,
+    added: AtomicU64,
     /// The frames of which some draws went back to the game for want of room,
-    /// how many draws did, and the most words of corners a frame asked for.
+    /// how many draws did, and the most words of corners and of notes a frame
+    /// asked for.
     short: AtomicU64,
     sent_back: AtomicU64,
     most_words: AtomicU32,
+    most_masks: AtomicU32,
+    /// The draws of the main pass that found none before them to go by.
+    alone: AtomicU64,
     /// The frames the check rested for, by why.
     samples: AtomicU64,
     two_eyes: AtomicU64,
@@ -22,36 +27,45 @@ pub struct Tally {
 }
 
 impl Tally {
-    /// Counts a frame. Answers a line for the log the first time the check
-    /// rests for a reason.
+    /// Counts a frame the check had a part in. Answers a line for the log the
+    /// first time it rests for a reason.
     pub fn add(&self, totals: &Totals) -> Option<&'static str> {
+        if let Some(rest) = totals.rest {
+            return self.rests(rest);
+        }
         let add = |count: &AtomicU64, more: u32| {
             count.fetch_add(u64::from(more), Ordering::Relaxed);
         };
-        if let Some(rest) = totals.rest {
-            let (count, why) = match rest {
-                Rest::Samples => (
-                    &self.samples,
-                    "the game smooths edges with several samples a pixel, so it draws hidden triangles until that is off",
-                ),
-                Rest::TwoEyes => (
-                    &self.two_eyes,
-                    "the game draws for a headset, so it draws hidden triangles too",
-                ),
-                Rest::OtherPicture => (
-                    &self.other_picture,
-                    "the game's depth has another size than its picture, so it draws hidden triangles too",
-                ),
-            };
-            return (count.fetch_add(1, Ordering::Relaxed) == 0).then_some(why);
-        }
         add(&self.frames, 1);
         add(&self.looked_at, totals.looked_at);
-        add(&self.kept, totals.kept);
+        add(&self.guessed, totals.guessed);
+        add(&self.added, totals.added);
         add(&self.short, u32::from(totals.sent_back > 0));
         add(&self.sent_back, totals.sent_back);
+        add(&self.alone, totals.alone);
         self.most_words.fetch_max(totals.words, Ordering::Relaxed);
+        self.most_masks.fetch_max(totals.masks, Ordering::Relaxed);
         None
+    }
+
+    /// Counts a frame the check stays out of. Answers a line for the log the
+    /// first time for each reason.
+    pub fn rests(&self, rest: Rest) -> Option<&'static str> {
+        let (count, why) = match rest {
+            Rest::Samples => (
+                &self.samples,
+                "the game smooths edges with several samples a pixel, so it draws hidden triangles until that is off",
+            ),
+            Rest::TwoEyes => (
+                &self.two_eyes,
+                "the game draws for a headset, so it draws hidden triangles too",
+            ),
+            Rest::OtherPicture => (
+                &self.other_picture,
+                "the game's depth is not of its picture's size and kind, so it draws hidden triangles too",
+            ),
+        };
+        (count.fetch_add(1, Ordering::Relaxed) == 0).then_some(why)
     }
 
     /// The line for the end of the log.
@@ -62,15 +76,21 @@ impl Tally {
         if frames == 0 {
             return format!("no frame was checked, and the check rested for {rested}");
         }
-        let (looked_at, kept) = (of(&self.looked_at), of(&self.kept));
-        let left_out = looked_at.saturating_sub(kept);
+        let looked_at = of(&self.looked_at);
+        let in_100 = |count: u64| (count * 100).checked_div(looked_at).unwrap_or_default();
+        let (guessed, added) = (of(&self.guessed), of(&self.added));
+        let left_out = looked_at.saturating_sub(guessed + added);
         format!(
-            "in {frames} frames the card looked at {} triangles each and left out {} in 100, {} draws in {} frames had no room and were drawn whole, a frame asked for {} words of corners at most, and the check rested for {rested}",
+            "in {frames} frames the card looked at {} triangles each, of which the guess drew {} in 100, the second look added {} and {} were never drawn, {} draws in {} frames had no room and were drawn whole, {} of the main pass had none before them to go by, a frame asked for {} words of corners and {} of notes at most, and the check rested for {rested}",
             looked_at / frames,
-            (left_out * 100).checked_div(looked_at).unwrap_or_default(),
+            in_100(guessed),
+            in_100(added),
+            in_100(left_out),
             of(&self.sent_back),
             of(&self.short),
+            of(&self.alone),
             self.most_words.load(Ordering::Relaxed),
+            self.most_masks.load(Ordering::Relaxed),
         )
     }
 }
@@ -81,29 +101,35 @@ mod tests {
 
     const FRAME: Totals = Totals {
         looked_at: 1_000,
-        kept: 250,
+        guessed: 250,
+        added: 50,
         sent_back: 0,
+        alone: 0,
         words: 400,
+        masks: 32,
         undone: false,
         rest: None,
     };
 
     #[test]
-    fn the_summary_says_what_was_left_out_and_what_had_no_room() {
+    fn the_summary_says_what_was_drawn_and_what_had_no_room() {
         let tally = Tally::default();
         assert_eq!(tally.add(&FRAME), None);
         let large = Totals {
             looked_at: 3_000,
-            kept: 750,
+            guessed: 750,
+            added: 150,
             sent_back: 5,
+            alone: 7,
             words: 900,
+            masks: 96,
             ..FRAME
         };
         assert_eq!(tally.add(&large), None);
         assert_eq!(tally.add(&FRAME), None);
         assert_eq!(
             tally.summary(),
-            "in 3 frames the card looked at 1666 triangles each and left out 75 in 100, 5 draws in 1 frames had no room and were drawn whole, a frame asked for 900 words of corners at most, and the check rested for 0"
+            "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners and 96 of notes at most, and the check rested for 0"
         );
     }
 
@@ -117,21 +143,23 @@ mod tests {
         let reasons = [
             (Rest::Samples, "samples"),
             (Rest::TwoEyes, "headset"),
-            (Rest::OtherPicture, "another size"),
+            (Rest::OtherPicture, "size and kind"),
         ];
         for (reason, word) in reasons {
             let told = tally.add(&rest(reason)).unwrap();
             assert!(told.contains(word), "{told}");
             assert_eq!(tally.add(&rest(reason)), None);
+            // whether a frame was begun or not
+            assert_eq!(tally.rests(reason), None);
         }
         assert_eq!(
             tally.summary(),
-            "no frame was checked, and the check rested for 6"
+            "no frame was checked, and the check rested for 9"
         );
         tally.add(&FRAME);
         let summary = tally.summary();
         assert!(summary.starts_with("in 1 frames the card looked at 1000 triangles each"));
-        assert!(summary.ends_with("rested for 6"), "{summary}");
+        assert!(summary.ends_with("rested for 9"), "{summary}");
     }
 
     #[test]
@@ -143,10 +171,7 @@ mod tests {
             (Rest::OtherPicture, 7),
         ] {
             for _ in 0..times {
-                tally.add(&Totals {
-                    rest: Some(reason),
-                    ..FRAME
-                });
+                tally.rests(reason);
             }
         }
         assert_eq!(
@@ -158,11 +183,7 @@ mod tests {
     #[test]
     fn a_frame_with_nothing_to_look_at_is_no_division_by_nought() {
         let tally = Tally::default();
-        tally.add(&Totals {
-            looked_at: 0,
-            kept: 0,
-            ..FRAME
-        });
-        assert!(tally.summary().contains("left out 0 in 100"));
+        tally.add(&Totals::default());
+        assert!(tally.summary().contains("the guess drew 0 in 100"));
     }
 }

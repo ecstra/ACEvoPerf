@@ -1,16 +1,20 @@
-//! Puts a check of single triangles between the game's depth pass and its
-//! main one. While the game records its main pass, each draw the check takes
-//! is recorded from the check's own lists. As the frame's lists go to the
-//! card, the check itself goes right before the first of them.
+//! Puts a check of single triangles around the game's depth passes. A guess
+//! goes before them, by what showed in the frame before, and a second look
+//! behind them, against the depth so far. While the game records those
+//! passes, each draw the check takes is recorded from the check's own lists,
+//! the guess's part into the game's list and the second look's into one that
+//! is told all the game tells its own. The main pass draws what both found.
 //!
 //! What the check needs is made by a thread of its own, so the game draws its
 //! first frames as before.
 
 mod card;
 mod flow;
+mod frame;
 mod needs;
 mod plan;
 mod read;
+mod recorder;
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -33,11 +37,13 @@ pub(crate) use plan::Place;
 use crate::frame_end;
 use crate::gpu_timer::com;
 use crate::pass_draws::{self, Call, Draw, StandIn, Stretch};
-use card::Frame;
-use flow::Flow;
+use card::Lists;
+use flow::{Flow, Part, Places};
+use frame::Frame;
 
-/// The game's number for its main pass.
-const MAIN: u32 = 10;
+/// How many frames the check stays out of once the card said it cannot tell
+/// what shows, before it tries again.
+const REST_FRAMES: u32 = 300;
 
 /// Why the game draws every triangle again.
 #[derive(Debug, thiserror::Error)]
@@ -50,17 +56,21 @@ pub enum Stopped {
     BrokeOff,
     #[error("the graphics driver leaves out the check's work")]
     Undone,
+    #[error("the lists of a frame went to the graphics card in parts")]
+    Torn,
 }
 
 /// What became of the check, told on the game's own threads, so whoever
 /// hears of it answers at once.
 #[derive(Debug)]
 pub enum News {
-    /// It is in place and holds this many bytes on the card, without the
-    /// levels of the depth.
+    /// It is in place and holds this many bytes on the card, without what the
+    /// picture takes.
     Ready(u64),
     /// What it did in a frame, some frames later.
     Did(Totals),
+    /// It stays out of a frame.
+    Rests(Rest),
     Stopped(Stopped),
 }
 
@@ -89,7 +99,6 @@ enum Making {
 }
 
 /// What is kept for one frame.
-#[derive(Clone)]
 struct Kept {
     frame: Arc<Frame>,
     values: Values,
@@ -98,8 +107,10 @@ struct Kept {
 struct State {
     flow: Flow<Kept>,
     making: Making,
-    /// The frame whose check goes to the card right now.
-    going: Option<Arc<Frame>>,
+    /// The frames whose checks go to the card right now.
+    going: Vec<Arc<Frame>>,
+    /// How many frames the check stays out of from here on.
+    rests: u32,
 }
 
 struct Check {
@@ -123,9 +134,16 @@ pub fn rest(resting: bool) {
     RESTING.store(resting, Ordering::Relaxed);
 }
 
+/// The stretch a thread records.
+struct Own {
+    frame: Arc<Frame>,
+    /// The number of the check's own list that hears what the game's does, in
+    /// a depth pass.
+    echo: Option<usize>,
+}
+
 thread_local! {
-    /// The frame whose main pass this thread records.
-    static OWN: RefCell<Option<Arc<Frame>>> = const { RefCell::new(None) };
+    static OWN: RefCell<Option<Own>> = const { RefCell::new(None) };
 }
 
 /// Checks the build and every byte, then puts the check in place.
@@ -136,7 +154,8 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
         state: Mutex::new(State {
             flow: Flow::new(),
             making: Making::NotAsked,
-            going: None,
+            going: Vec::new(),
+            rests: 0,
         }),
     };
     if CHECK.set(check).is_err() {
@@ -157,27 +176,56 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
     Ok(())
 }
 
-fn enter(stretch: &Stretch) {
+fn enter(stretch: &Stretch) -> Option<usize> {
     let own = CHECK.get().and_then(|check| check.stretch(stretch));
+    let holder = own
+        .as_ref()
+        .and_then(|own| own.frame.echo_holder(own.echo?));
     OWN.set(own);
+    holder
 }
 
 fn leave() {
-    OWN.set(None);
+    if let Some(Own {
+        frame,
+        echo: Some(echo),
+    }) = OWN.take()
+    {
+        frame.close_echo(echo);
+    }
 }
 
 fn draw(draw: &Draw, call: &Call) -> bool {
-    OWN.with_borrow(|own| own.as_ref().is_some_and(|frame| frame.draw(draw, call)))
+    OWN.with_borrow(|own| {
+        own.as_ref().is_some_and(|own| match own.echo {
+            Some(echo) => own.frame.draw_depth(draw, call, echo),
+            None => own.frame.draw_main(draw, call),
+        })
+    })
 }
 
-fn submit(lists: &[usize]) -> Option<(usize, *mut c_void)> {
-    CHECK.get()?.submit(lists)
+fn submit(lists: &[usize]) -> Vec<(usize, *mut c_void)> {
+    CHECK
+        .get()
+        .map_or_else(Vec::new, |check| check.submit(lists))
 }
 
 fn submitted(queue: *mut c_void) {
     if let Some(check) = CHECK.get() {
         check.submitted(queue);
     }
+}
+
+/// The lists of the check's own in the order they go, each with the one of
+/// the game's it goes before.
+fn placed(lists: Lists, places: Places) -> Vec<(usize, *mut c_void)> {
+    let Lists { guess, look, carry } = lists;
+    let look = look.into_iter().map(|list| (places.behind_depth, list));
+    [(places.first, guess)]
+        .into_iter()
+        .chain(look)
+        .chain([(places.main, carry)])
+        .collect()
 }
 
 impl Check {
@@ -188,34 +236,69 @@ impl Check {
         }
     }
 
-    /// A thread starts a stretch of a pass. Answers the frame whose lists its
-    /// draws go into, or none where the game draws them itself.
-    fn stretch(&self, stretch: &Stretch) -> Option<Arc<Frame>> {
-        if stretch.pass.kind != MAIN {
+    /// A thread starts a stretch of a pass. Answers what its draws go into,
+    /// or none where the game draws them itself.
+    fn stretch(&self, stretch: &Stretch) -> Option<Own> {
+        let part = Part::of(stretch.pass.kind)?;
+        // what else goes into the list of a depth pass would be missing in the check's own
+        if part.is_depth() && !stretch.opens {
             return None;
         }
         let picture = read::picture(stretch)?;
+        let depth = read::depth(stretch)?;
         let values = read::values(stretch)?;
         let mut news = Vec::new();
-        let kept = {
+        let frame = {
             // a panic while it was held leaves the drawing to the game
             let mut state = self.state.lock().ok()?;
-            let State { flow, making, .. } = &mut *state;
+            let State {
+                flow,
+                making,
+                rests,
+                ..
+            } = &mut *state;
             let taken = flow.is_taken() || RESTING.load(Ordering::Relaxed);
-            flow.stretch(values.pass, stretch.list, || {
+            let kept = flow.stretch(part, values.pass, stretch.list, || {
                 let list = ptr::with_exposed_provenance_mut(stretch.list);
                 let card = self.card(making, list, &mut news)?;
-                let (frame, totals) = if taken { None } else { card.open(picture) }?;
+                if taken {
+                    return None;
+                }
+                if let Some(rest) = read::rests_for(&com::description(depth), picture) {
+                    news.push(News::Rests(rest));
+                    return None;
+                }
+                if let Some(left) = rests.checked_sub(1) {
+                    *rests = left;
+                    return None;
+                }
+                let (frame, totals) = card.open(picture, depth)?;
                 if totals.is_some_and(|totals| totals.undone) {
                     stop(making, Stopped::Undone, &mut news);
                     return None;
                 }
+                if totals.is_some_and(|totals| totals.rest.is_some()) {
+                    *rests = REST_FRAMES;
+                }
                 news.extend(totals.map(News::Did));
                 Some(Kept { frame, values })
+            });
+            kept.map(|kept| {
+                // only the pass of what moves knows where the camera was a frame ago
+                if part == Part::Moving {
+                    kept.values = values;
+                }
+                Arc::clone(&kept.frame)
             })
         };
         self.tell(news);
-        kept.map(|kept| kept.frame)
+        let frame = frame.filter(|frame| frame.draws_into(depth))?;
+        let echo = if part.is_depth() {
+            Some(frame.open_echo()?)
+        } else {
+            None
+        };
+        Some(Own { frame, echo })
     }
 
     /// The card's part, asked for the first time and taken once it is made.
@@ -259,37 +342,39 @@ impl Check {
         }
     }
 
-    /// Lists go to the card. Answers the check's own and which of them it has
-    /// to go before.
-    fn submit(&self, lists: &[usize]) -> Option<(usize, *mut c_void)> {
+    /// Lists go to the card. Answers the check's own among them.
+    fn submit(&self, lists: &[usize]) -> Vec<(usize, *mut c_void)> {
         let mut news = Vec::new();
-        let own = {
-            let mut state = self.state.lock().ok()?;
+        let mut own = Vec::new();
+        if let Ok(mut state) = self.state.lock() {
             let State {
                 flow,
                 making,
                 going,
+                ..
             } = &mut *state;
-            let mut first = None;
-            while let Some(one) = flow.submit(lists) {
-                first = first.or(one.frame.map(|kept| (one.first, kept)));
-            }
-            let (place, kept) = first?;
-            // lists recorded before the check stopped still need it
-            let (Making::Made(card) | Making::Stopped(Some(card))) = making else {
-                return None;
-            };
-            match card.record(&kept.frame, &kept.values) {
-                Ok(list) => list.map(|list| {
-                    *going = Some(kept.frame);
-                    (place, list)
-                }),
-                Err(error) => {
-                    stop(making, error.into(), &mut news);
-                    None
+            for one in flow.submit(lists) {
+                // lists recorded before the check stopped still need it
+                let (Making::Made(card) | Making::Stopped(Some(card))) = making else {
+                    break;
+                };
+                let recorded = match one.places {
+                    Some(places) => card
+                        .record(&one.frame.frame, &one.frame.values)
+                        .map(|lists| lists.map(|lists| placed(lists, places)))
+                        .map_err(Stopped::from),
+                    None => Err(Stopped::Torn),
+                };
+                match recorded {
+                    Ok(Some(lists)) => {
+                        own.extend(lists);
+                        going.push(one.frame.frame);
+                    }
+                    Ok(None) => {}
+                    Err(why) => stop(making, why, &mut news),
                 }
             }
-        };
+        }
         self.tell(news);
         own
     }
@@ -298,11 +383,12 @@ impl Check {
         let mut news = Vec::new();
         if let Ok(mut state) = self.state.lock() {
             let State { making, going, .. } = &mut *state;
-            if let (Some(frame), Making::Made(card) | Making::Stopped(Some(card))) =
-                (going.take(), &mut *making)
-                && let Err(error) = card.sent(&frame, queue)
-            {
-                stop(making, error.into(), &mut news);
+            for frame in going.drain(..) {
+                if let Making::Made(card) | Making::Stopped(Some(card)) = &mut *making
+                    && let Err(error) = card.sent(&frame, queue)
+                {
+                    stop(making, error.into(), &mut news);
+                }
             }
         }
         self.tell(news);
@@ -310,7 +396,7 @@ impl Check {
 
     fn frame_ends(&self) {
         if let Ok(mut state) = self.state.lock() {
-            // whatever was kept for passes that never went is free again
+            // whatever was kept for frames that never went is free again
             drop(state.flow.frame_ends());
         }
     }
@@ -325,4 +411,29 @@ fn stop(making: &mut Making, why: Stopped, news: &mut Vec<News>) {
     };
     *making = Making::Stopped(card);
     news.push(News::Stopped(why));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_check_s_lists_go_around_the_game_s_passes() {
+        let list = ptr::without_provenance_mut;
+        let lists = Lists {
+            guess: list(1),
+            look: vec![list(2), list(3), list(4)],
+            carry: list(5),
+        };
+        let places = Places {
+            first: 10,
+            behind_depth: 14,
+            main: 20,
+        };
+        let expected = [(10, 1), (14, 2), (14, 3), (14, 4), (20, 5)];
+        assert_eq!(
+            placed(lists, places),
+            expected.map(|(before, own)| (before, list(own)))
+        );
+    }
 }

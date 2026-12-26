@@ -1,23 +1,29 @@
 //! Runs the check of single triangles as the mod does, with its own lists and
-//! its own recording, on a main pass a test makes up. Where Windows has
+//! its own recording, on a frame a test makes up. Where Windows has
 //! Direct3D's own checks, a wrong call fails the run.
 
-use std::ffi::CStr;
+use std::ffi::{CStr, c_void};
 use std::ptr;
+use std::rc::Rc;
 
 use acevo_sys::d3d12::{
     D3D12_BUFFER_SRV_FLAG_RAW, D3D12_COMMAND_LIST_TYPE_DIRECT,
     D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-    D3D12_MESSAGE_SEVERITY_ERROR, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_SRV_DIMENSION_BUFFER,
-    D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12BufferViewDesc, D3d12Message, D3d12ResourceDesc,
-    DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_TYPELESS, GetDebugInterface, ID3d12DebugVtbl,
-    ID3d12DeviceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl, IID_ID3D12_DEBUG,
-    IID_ID3D12_INFO_QUEUE,
+    D3D12_HEAP_TYPE_DEFAULT, D3D12_MESSAGE_SEVERITY_ERROR, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+    D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_STATE_COPY_DEST,
+    D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_SRV_DIMENSION_BUFFER,
+    D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+    D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12BufferViewDesc,
+    D3d12CopyPlace, D3d12HeapProperties, D3d12Message, D3d12PlacedFootprint, D3d12ResourceDesc,
+    D3d12TextureCopyLocation, D3d12TransitionBarrier, DXGI_FORMAT_R32_FLOAT,
+    DXGI_FORMAT_R32_TYPELESS, GetDebugInterface, ID3d12DebugVtbl, ID3d12DeviceVtbl,
+    ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl, IID_ID3D12_DEBUG, IID_ID3D12_INFO_QUEUE,
+    IID_ID3D12_RESOURCE,
 };
 
 use super::{
     Buffer, DescriptorHeap, ONE_SAMPLE, RawEntry, SoftwareGpuError, buffer, d3d12_entry,
-    descriptor_heap, device, execute, resource, write_level,
+    descriptor_heap, device, execute, made, resource, write_level,
 };
 use crate::gpu_timer::com::{self, Owned, vtbl};
 use crate::pass_draws::{Draw, Indices, Pass, Vertices};
@@ -29,36 +35,49 @@ pub const DEPTH_TEXTURE: u32 = 1;
 /// The bytes of one of the game's commands.
 const COMMAND: usize = 32;
 
-/// A main pass, each part in the bytes the game has it in.
+/// A frame, each part in the bytes the game has it in.
 #[derive(Clone, Debug)]
 pub struct Scene<'a> {
     pub frame: &'a [u8],
     pub pass: &'a [u8],
-    /// The picture the pass draws into, and the depth's size and texels, row
-    /// by row.
+    /// The picture the passes draw into.
     pub picture: [u32; 2],
-    pub depth: ([u32; 2], &'a [f32]),
+    /// The depth of the frame before, its size and its texels, row by row.
+    pub before: ([u32; 2], &'a [f32]),
+    /// What the depth passes have drawn once the second look is taken, as
+    /// large as the picture.
+    pub so_far: &'a [f32],
     pub things: &'a [u8],
+    /// The list all draws take their things from.
+    pub list: &'a [u8],
     pub models: &'a [Model],
 }
 
-/// A model, the command that draws it, and the list its things stand in.
+/// A model and the commands that draw it in a depth pass and in the main one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {
     pub vertices: Vec<u8>,
     pub stride: u32,
     pub indices: Vec<u16>,
-    pub list: Vec<u8>,
-    pub command: [u32; 8],
+    pub in_depth: [u32; 8],
+    pub in_main: [u32; 8],
 }
 
-/// What the check leaves of a draw.
+/// A command of the check's own, with the corners it draws.
+pub type OwnCommand = ([u32; 8], Vec<u16>);
+
+/// What the check leaves of a model's draws.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Left {
-    /// The commands of its own, each with the corners it draws.
-    pub commands: Vec<([u32; 8], Vec<u16>)>,
+    /// What the guess has the depth pass draw, and what the second look adds.
+    pub guessed: Vec<OwnCommand>,
+    pub added: Vec<OwnCommand>,
     /// How many times the game's own draw comes after them.
     pub whole: u32,
+    /// What the main pass draws, and how many times the game's own comes
+    /// after that.
+    pub main: Vec<OwnCommand>,
+    pub main_whole: u32,
 }
 
 /// The check on the software graphics card.
@@ -66,9 +85,57 @@ pub struct Checker {
     device: Owned,
     queue: Owned,
     card: Card,
+    room: Room,
     /// The models of the frame before. One that comes again lies where it
     /// did, as in the game.
-    models: Vec<(Model, [Buffer; 3])>,
+    models: Vec<Held>,
+}
+
+/// A model that lies on the card, its corners and its indices.
+#[derive(Clone)]
+struct Held {
+    model: Model,
+    buffers: Rc<[Buffer; 2]>,
+}
+
+impl Held {
+    /// Whether it is this one, whatever draws it.
+    fn is(&self, other: &Model) -> bool {
+        let parts = |model: &Model| (model.stride, model.vertices.len());
+        parts(&self.model) == parts(other)
+            && self.model.vertices == other.vertices
+            && self.model.indices == other.indices
+    }
+
+    /// The draw of it whose command stands at this number and whose things
+    /// stand in the list at this address. It says it has as many triangles as
+    /// the check asks for, whatever the model has.
+    fn draw(&self, list: u64, number: usize) -> Draw {
+        let [vertices, indices] = &*self.buffers;
+        Draw {
+            pass: Pass {
+                kind: 10,
+                picture: [0; 4],
+            },
+            indices: Indices {
+                at: indices.address,
+                bytes: 600,
+                format: 57,
+            },
+            model: Vertices {
+                at: vertices.address,
+                bytes: 0,
+                stride: self.model.stride,
+            },
+            things: Vertices {
+                at: list,
+                bytes: 0,
+                stride: 8,
+            },
+            at: (number * COMMAND) as u64,
+            most: 1,
+        }
+    }
 }
 
 impl Checker {
@@ -83,48 +150,54 @@ impl Checker {
             device,
             queue,
             card,
+            room,
             models: Vec::new(),
         })
     }
 
     /// Runs the check of one frame. Answers what it leaves of each model's
-    /// draw, and the totals of an earlier frame, once they are there.
+    /// draws, and the totals of an earlier frame, once they are there.
     pub fn run(&mut self, scene: &Scene) -> Result<(Vec<Left>, Option<Totals>), SoftwareGpuError> {
         let failed = SoftwareGpuError::Failed;
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
         let (frame_values, pass_values) = (buffer(scene.frame)?, buffer(scene.pass)?);
-        let things = buffer(scene.things)?;
-        let depth = self.depth(scene.depth)?;
-        let heap = self.heap(&things, &depth)?;
+        let (things, list) = (buffer(scene.things)?, buffer(scene.list)?);
+        let before = self.texture(scene.before)?;
+        let so_far = self.depth(scene.picture, scene.so_far)?;
+        let heap = self.heap(&things, &before)?;
         let commands: Vec<u8> = scene
             .models
             .iter()
-            .flat_map(|model| model.command)
+            .map(|model| model.in_depth)
+            .chain(scene.models.iter().map(|model| model.in_main))
+            .flatten()
             .flat_map(u32::to_le_bytes)
             .collect();
         let commands = buffer(&commands)?;
         let (frame, totals) = self
             .card
-            .open(scene.picture)
+            .open(scene.picture, so_far.as_ptr())
             .ok_or(failed("opening a frame"))?;
 
-        let mut models = Vec::new();
-        let mut before = std::mem::take(&mut self.models).into_iter();
+        let mut models: Vec<Held> = Vec::new();
         for model in scene.models {
-            let held = before.next().filter(|(held, _)| held == model);
-            models.push(match held {
-                Some(held) => held,
-                None => (model.clone(), self.hold(model)?),
-            });
+            let mut held = models.iter().chain(&self.models);
+            let own = match held.find(|held| held.is(model)) {
+                Some(held) => held.clone(),
+                None => self.hold(model)?,
+            };
+            models.push(own);
         }
-        let places: Vec<Option<Place>> = models
-            .iter()
-            .enumerate()
-            .map(|(number, (model, own))| {
-                let draw = draw(own, model.stride, number);
-                frame.take(&draw, commands.object.as_ptr())
+        let take = |is_depth: bool| {
+            let first = if is_depth { 0 } else { models.len() };
+            let own = models.iter().zip(first..);
+            own.map(|(held, number)| {
+                let draw = held.draw(list.address, number);
+                frame.take(&draw, commands.object.as_ptr(), is_depth)
             })
-            .collect();
+            .collect::<Vec<Option<Place>>>()
+        };
+        let places: Vec<_> = take(true).into_iter().zip(take(false)).collect();
         let values = Values {
             frame: frame_values.address,
             pass: pass_values.address,
@@ -133,11 +206,15 @@ impl Checker {
             heap: heap.object.as_ptr(),
         };
         let recorded = self.card.record(&frame, &values);
-        let list = recorded.map_err(|error| {
+        let lists = recorded.map_err(|error| {
             SoftwareGpuError::Wrong(self.complaint().unwrap_or_else(|| error.to_string()))
         })?;
-        if let Some(list) = list {
-            execute(&self.device, &self.queue, list)?;
+        if let Some(lists) = lists {
+            // in one call, as the game's own go with them
+            let mut all = vec![lists.guess];
+            all.extend(lists.look);
+            all.push(lists.carry);
+            execute(&self.device, &self.queue, &all)?;
             self.card
                 .sent(&frame, self.queue.as_ptr())
                 .map_err(|error| SoftwareGpuError::Wrong(error.to_string()))?;
@@ -150,43 +227,138 @@ impl Checker {
         }
     }
 
-    /// The corners, the indices and the list of a model on the card.
-    fn hold(&self, model: &Model) -> Result<[Buffer; 3], SoftwareGpuError> {
+    /// The corners and the indices of a model on the card.
+    fn hold(&self, model: &Model) -> Result<Held, SoftwareGpuError> {
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
         let indices: Vec<u8> = model
             .indices
             .iter()
             .flat_map(|index| index.to_le_bytes())
             .collect();
-        Ok([
-            buffer(&model.vertices)?,
-            buffer(&indices)?,
-            buffer(&model.list)?,
-        ])
+        let buffers = [buffer(&model.vertices)?, buffer(&indices)?];
+        Ok(Held {
+            model: model.clone(),
+            buffers: Rc::new(buffers),
+        })
     }
 
-    fn depth(&self, (size, texels): ([u32; 2], &[f32])) -> Result<Owned, SoftwareGpuError> {
+    /// A depth a shader reads.
+    fn texture(&self, (size, texels): ([u32; 2], &[f32])) -> Result<Owned, SoftwareGpuError> {
         let [width, height] = size;
-        let object = resource(
-            &self.device,
-            &D3d12ResourceDesc {
-                dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-                width: u64::from(width),
-                height,
-                depth_or_array_size: 1,
-                mip_levels: 1,
-                format: DXGI_FORMAT_R32_FLOAT,
-                sample_desc: ONE_SAMPLE,
-                layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
-                ..D3d12ResourceDesc::default()
-            },
-        )?;
+        let object = resource(&self.device, &described(size, DXGI_FORMAT_R32_FLOAT, 0))?;
         let bytes: Vec<u8> = texels
             .iter()
             .flat_map(|texel| texel.to_le_bytes())
             .collect();
         write_level(&object, 0, (width, height), &bytes)?;
         Ok(object)
+    }
+
+    /// A depth a pass draws into, filled and in the state such a pass leaves
+    /// it in.
+    fn depth(&self, size: [u32; 2], texels: &[f32]) -> Result<Owned, SoftwareGpuError> {
+        let [width, height] = size;
+        let heap = D3d12HeapProperties {
+            kind: D3D12_HEAP_TYPE_DEFAULT,
+            ..D3d12HeapProperties::default()
+        };
+        let desc = described(
+            size,
+            DXGI_FORMAT_R32_TYPELESS,
+            D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
+        );
+        let mut out = ptr::null_mut();
+        // SAFETY: the device is a live ID3D12Device.
+        let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
+        // SAFETY: the heap properties, the description, the id and the out pointer outlive the call, and no clear value is given.
+        let result = unsafe {
+            (table.create_committed_resource)(
+                self.device.as_ptr(),
+                &raw const heap,
+                0,
+                &raw const desc,
+                D3D12_RESOURCE_STATE_COPY_DEST,
+                ptr::null(),
+                &IID_ID3D12_RESOURCE,
+                &raw mut out,
+            )
+        };
+        let object = made("CreateCommittedResource", result, out)?;
+        let pitch = (width * 4).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
+        let mut rows = Vec::new();
+        for row in texels.chunks(width as usize) {
+            rows.extend(row.iter().flat_map(|texel| texel.to_le_bytes()));
+            rows.resize(rows.len().next_multiple_of(pitch as usize), 0);
+        }
+        let rows = buffer(&self.device, &rows, rows.len())?;
+        let from = D3d12TextureCopyLocation {
+            resource: rows.object.as_ptr(),
+            kind: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+            place: D3d12CopyPlace {
+                footprint: D3d12PlacedFootprint {
+                    offset: 0,
+                    format: DXGI_FORMAT_R32_FLOAT,
+                    width,
+                    height,
+                    depth: 1,
+                    row_pitch: pitch,
+                },
+            },
+        };
+        let to = D3d12TextureCopyLocation {
+            resource: object.as_ptr(),
+            kind: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+            place: D3d12CopyPlace { subresource: 0 },
+        };
+        let written = D3d12TransitionBarrier {
+            kind: 0,
+            flags: 0,
+            resource: object.as_ptr(),
+            subresource: 0,
+            before: D3D12_RESOURCE_STATE_COPY_DEST,
+            after: D3D12_RESOURCE_STATE_DEPTH_WRITE,
+        };
+        self.run_once(|list, table| {
+            // SAFETY: both places outlive the call, and the buffer holds every row of the texture.
+            unsafe {
+                (table.copy_texture_region)(
+                    list,
+                    &raw const to,
+                    0,
+                    0,
+                    0,
+                    &raw const from,
+                    ptr::null(),
+                );
+            }
+            // SAFETY: a plain transition of a live texture out of the state it is in.
+            unsafe { (table.resource_barrier)(list, 1, &raw const written) };
+        })?;
+        Ok(object)
+    }
+
+    /// Records a list, runs it and waits for its end.
+    fn run_once(
+        &self,
+        record: impl FnOnce(*mut c_void, &ID3d12GraphicsCommandListVtbl),
+    ) -> Result<(), SoftwareGpuError> {
+        let failed = SoftwareGpuError::Failed;
+        let kind = D3D12_COMMAND_LIST_TYPE_DIRECT;
+        let allocator = com::create_allocator(self.device.as_ptr(), kind)
+            .ok_or(failed("CreateCommandAllocator"))?;
+        let list = com::create_list(self.device.as_ptr(), kind, allocator.as_ptr())
+            .ok_or(failed("CreateCommandList"))?;
+        if !com::reopen(list.as_ptr(), allocator.as_ptr()) {
+            return Err(failed("Reset"));
+        }
+        // SAFETY: the list is a live ID3D12GraphicsCommandList.
+        record(list.as_ptr(), unsafe {
+            vtbl::<ID3d12GraphicsCommandListVtbl>(list.as_ptr())
+        });
+        if !com::close(list.as_ptr()) {
+            return Err(failed("Close"));
+        }
+        execute(&self.device, &self.queue, &[list.as_ptr()])
     }
 
     /// A heap with the things' places first and the depth behind them.
@@ -232,75 +404,62 @@ impl Checker {
     }
 
     /// Copies the check's lists to where the processor reads them.
-    fn read(&self, places: &[Option<Place>]) -> Result<Vec<Left>, SoftwareGpuError> {
-        let failed = SoftwareGpuError::Failed;
-        let allocator = com::create_allocator(self.device.as_ptr(), D3D12_COMMAND_LIST_TYPE_DIRECT)
-            .ok_or(failed("CreateCommandAllocator"))?;
-        let list = com::create_list(
-            self.device.as_ptr(),
-            D3D12_COMMAND_LIST_TYPE_DIRECT,
-            allocator.as_ptr(),
-        )
-        .ok_or(failed("CreateCommandList"))?;
-        if !com::reopen(list.as_ptr(), allocator.as_ptr()) {
-            return Err(failed("Reset"));
-        }
+    fn read(
+        &self,
+        places: &[(Option<Place>, Option<Place>)],
+    ) -> Result<Vec<Left>, SoftwareGpuError> {
         let mut copies = Vec::new();
         for (from, bytes) in self.card.lists() {
             let length = usize::try_from(bytes).unwrap_or(usize::MAX);
-            let to = buffer(&self.device, &[], length)?;
-            // SAFETY: the list is a live ID3D12GraphicsCommandList.
-            let table = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list.as_ptr()) };
-            // SAFETY: both buffers are live and hold this many bytes.
-            unsafe {
-                (table.copy_buffer_region)(list.as_ptr(), to.object.as_ptr(), 0, from, 0, bytes);
+            copies.push((from, bytes, buffer(&self.device, &[], length)?));
+        }
+        self.run_once(|list, table| {
+            for (from, bytes, to) in &copies {
+                // SAFETY: both buffers are live and hold this many bytes.
+                unsafe {
+                    (table.copy_buffer_region)(list, to.object.as_ptr(), 0, *from, 0, *bytes);
+                }
             }
-            copies.push(to);
-        }
-        if !com::close(list.as_ptr()) {
-            return Err(failed("Close"));
-        }
-        execute(&self.device, &self.queue, list.as_ptr())?;
-        let lists: Vec<Vec<u8>> = copies.iter().map(Buffer::bytes).collect();
+        })?;
+        let lists: Vec<Vec<u8>> = copies.iter().map(|(_, _, copy)| copy.bytes()).collect();
         let [corners, drawn, counts] = lists.as_slice() else {
-            return Err(failed("reading the lists"));
+            return Err(SoftwareGpuError::Failed("reading the lists"));
         };
-        let corners: Vec<u16> = corners
-            .as_chunks()
-            .0
-            .iter()
-            .map(|&bytes| u16::from_le_bytes(bytes))
-            .collect();
-        let (drawn, counts) = (words(drawn), words(counts));
-        let left = places.iter().map(|place| {
-            let Some(place) = place else {
-                // the game's own draw was never replaced
-                return Some(Left {
-                    commands: Vec::new(),
-                    whole: 1,
-                });
-            };
-            // the totals stand before the counts of the draws
-            let number = place.number as usize;
-            let [count, whole] = [8, 9].map(|at| counts.get(at + number * 2).copied());
-            let commands = drawn
-                .get(place.first as usize * COMMAND / 4..)?
-                .as_chunks::<8>()
+        let lists = ReadLists {
+            corners: corners
+                .as_chunks()
                 .0
                 .iter()
-                .take(count? as usize)
-                .map(|command| {
-                    let [_, _, count, _, first, ..] = command.map(|word| word as usize);
-                    Some((*command, corners.get(first..first + count)?.to_vec()))
-                })
-                .collect::<Option<Vec<_>>>()?;
+                .map(|&bytes| u16::from_le_bytes(bytes))
+                .collect(),
+            drawn: words(drawn),
+            counts: words(counts),
+        };
+        let left = places.iter().map(|(depth, main)| {
+            // where the check took no draw the game's own was never replaced
+            let (mut guessed, mut added, mut whole) = (Vec::new(), Vec::new(), 1);
+            if let Some(place) = depth {
+                let [first, second, own] = Room::depth_counts(place.number);
+                guessed = lists.commands(place.first, first)?;
+                added = lists.commands(place.first_look(), second)?;
+                whole = lists.count(own)?;
+            }
+            let (mut in_main, mut main_whole) = (Vec::new(), 1);
+            if let Some(place) = main {
+                let [first, own] = self.room.main_counts(place.number);
+                in_main = lists.commands(place.first, first)?;
+                main_whole = lists.count(own)?;
+            }
             Some(Left {
-                commands,
-                whole: whole?,
+                guessed,
+                added,
+                whole,
+                main: in_main,
+                main_whole,
             })
         });
         left.collect::<Option<Vec<_>>>()
-            .ok_or(failed("reading a draw's commands"))
+            .ok_or(SoftwareGpuError::Failed("reading a draw's commands"))
     }
 
     /// The first wrong call Direct3D's own checks found, where they run.
@@ -339,38 +498,61 @@ impl Checker {
     }
 }
 
+/// The check's lists as the processor reads them.
+struct ReadLists {
+    corners: Vec<u16>,
+    drawn: Vec<u32>,
+    counts: Vec<u32>,
+}
+
+impl ReadLists {
+    /// The count that stands so many bytes into the counts.
+    fn count(&self, at: u64) -> Option<u32> {
+        self.counts.get(usize::try_from(at / 4).ok()?).copied()
+    }
+
+    /// The commands from this one on, as many as are counted at that place.
+    fn commands(&self, first: u32, count_at: u64) -> Option<Vec<OwnCommand>> {
+        let count = self.count(count_at)? as usize;
+        let own = self.drawn.get(first as usize * COMMAND / 4..)?;
+        own.as_chunks::<8>()
+            .0
+            .iter()
+            .take(count)
+            .map(|command| {
+                let [_, _, count, _, first, ..] = command.map(|word| word as usize);
+                let corners = if count == 0 {
+                    // one that had no room draws nothing from wherever it says
+                    Vec::new()
+                } else {
+                    self.corners.get(first..first + count)?.to_vec()
+                };
+                Some((*command, corners))
+            })
+            .collect()
+    }
+}
+
+/// A texture of one level, of this size and format.
+fn described([width, height]: [u32; 2], format: u32, flags: u32) -> D3d12ResourceDesc {
+    D3d12ResourceDesc {
+        dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+        width: u64::from(width),
+        height,
+        depth_or_array_size: 1,
+        mip_levels: 1,
+        format,
+        sample_desc: ONE_SAMPLE,
+        layout: D3D12_TEXTURE_LAYOUT_UNKNOWN,
+        flags,
+        ..D3d12ResourceDesc::default()
+    }
+}
+
 /// The words of a list.
 fn words(bytes: &[u8]) -> Vec<u32> {
     let chunks = bytes.as_chunks().0.iter();
     chunks.map(|&bytes| u32::from_le_bytes(bytes)).collect()
-}
-
-/// The draw of a model whose command stands at this number. It says it has as
-/// many triangles as the check asks for, whatever the model has.
-fn draw([vertices, indices, list]: &[Buffer; 3], stride: u32, number: usize) -> Draw {
-    Draw {
-        pass: Pass {
-            kind: 10,
-            picture: [0; 4],
-        },
-        indices: Indices {
-            at: indices.address,
-            bytes: 600,
-            format: 57,
-        },
-        model: Vertices {
-            at: vertices.address,
-            bytes: 0,
-            stride,
-        },
-        things: Vertices {
-            at: list.address,
-            bytes: 0,
-            stride: 8,
-        },
-        at: (number * COMMAND) as u64,
-        most: 1,
-    }
 }
 
 /// Has Direct3D check every call of the devices made from here on, where

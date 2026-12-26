@@ -1,44 +1,116 @@
-//! Follows a frame from the first list its main pass is recorded into until
-//! those lists go to the card, where the check has to go right before them.
+//! Follows a frame from the first list its passes are recorded into until all
+//! of its lists go to the card together, where the check's own go among them.
 //!
 //! Nothing is drawn from the check's lists before one frame was followed the
 //! whole way. A frame whose lists went past the mod would draw what a frame
 //! before left there.
 
 /// How many ends of a frame one may see before its lists count as thrown
-/// away. The game may record a frame while the one before still ends.
+/// away.
 const LONGEST: u32 = 3;
 
-/// A main pass that is being recorded.
+/// The passes of a frame the check has a part in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Part {
+    /// The depth of what stands still, and of what moves.
+    Still,
+    Moving,
+    Main,
+}
+
+impl Part {
+    /// The pass of the game's own kind, if it is one of them.
+    pub(super) fn of(kind: u32) -> Option<Part> {
+        match kind {
+            0 => Some(Part::Still),
+            1 => Some(Part::Moving),
+            10 => Some(Part::Main),
+            _ => None,
+        }
+    }
+
+    pub(super) fn is_depth(self) -> bool {
+        match self {
+            Part::Still | Part::Moving => true,
+            Part::Main => false,
+        }
+    }
+}
+
+/// A frame that is being recorded.
 #[derive(Debug)]
 struct Open<F> {
-    /// The card's address of the pass's values, which no other pass that is
-    /// on its way has.
-    pass: u64,
-    /// The lists it is recorded into.
-    lists: Vec<usize>,
+    /// Each of its passes with the card's address of the pass's values, which
+    /// no other pass that is on its way has.
+    passes: Vec<(Part, u64)>,
+    /// The lists of its depth passes and of its main one.
+    depth: Vec<usize>,
+    main: Vec<usize>,
     /// What the check keeps for it, or none where the game draws all of it.
     frame: Option<F>,
     ends: u32,
 }
 
-/// The passes on their way.
+impl<F> Open<F> {
+    fn has(&self, part: Part, values: u64) -> bool {
+        self.passes.contains(&(part, values))
+    }
+
+    fn lacks(&self, part: Part) -> bool {
+        self.passes.iter().all(|(own, _)| *own != part)
+    }
+
+    fn lists(&self) -> impl Iterator<Item = &usize> {
+        self.depth.iter().chain(&self.main)
+    }
+
+    /// Where the frame's lists stand among the ones that go, or none where
+    /// one of them is missing or the main pass goes before the depth.
+    fn places(&self, lists: &[usize]) -> Option<Places> {
+        let place = |own: &usize| lists.iter().position(|list| list == own);
+        let all = |own: &[usize]| own.iter().map(place).collect::<Option<Vec<_>>>();
+        let (depth, main) = (all(&self.depth)?, all(&self.main)?);
+        let behind_depth = depth.iter().max().map(|last| last + 1);
+        let main = main.into_iter().min().or(behind_depth)?;
+        let behind_depth = behind_depth.unwrap_or(main);
+        let first = depth.into_iter().min().unwrap_or(main);
+        (behind_depth <= main).then_some(Places {
+            first,
+            behind_depth,
+            main,
+        })
+    }
+}
+
+/// The frames on their way.
 #[derive(Debug)]
 pub(super) struct Flow<F> {
     open: Vec<Open<F>>,
-    /// Whether the lists of a frame were seen going to the card.
+    /// Whether all lists of a frame were seen going to the card.
     proven: bool,
+}
+
+/// Before which of the lists that go the check's own have a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Places {
+    /// The first list of the frame's.
+    pub(super) first: usize,
+    /// The one behind the last of its depth passes.
+    pub(super) behind_depth: usize,
+    /// The first one of its main pass.
+    pub(super) main: usize,
 }
 
 /// A frame whose lists go to the card.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Going<F> {
-    /// The first list of the main pass among those that go.
-    pub(super) first: usize,
-    pub(super) frame: Option<F>,
+    pub(super) frame: F,
+    /// None where its lists do not all go at once and in order, which the
+    /// check has no answer for.
+    pub(super) places: Option<Places>,
 }
 
-impl<F: Clone> Flow<F> {
+impl<F> Flow<F> {
     pub(super) const fn new() -> Flow<F> {
         Flow {
             open: Vec::new(),
@@ -46,59 +118,82 @@ impl<F: Clone> Flow<F> {
         }
     }
 
-    /// A stretch of the pass is recorded into `list`. The first one has
-    /// `start` make what the check keeps for the pass, and all of them get it.
+    /// A stretch of the pass is recorded into `list`. The first one of a
+    /// frame has `start` make what the check keeps for the frame, and all of
+    /// them get it.
+    ///
+    /// Nothing says which frame a pass is of. The game ends each frame before
+    /// it records the next, so a new pass is of the frame that has none of
+    /// its kind yet.
     pub(super) fn stretch(
         &mut self,
-        pass: u64,
+        part: Part,
+        values: u64,
         list: usize,
         start: impl FnOnce() -> Option<F>,
-    ) -> Option<F> {
-        // a list holds one recording, so an older pass that had it is gone
-        for open in self.open.iter_mut().filter(|open| open.pass != pass) {
-            open.lists.retain(|own| *own != list);
-        }
-        if let Some(open) = self.open.iter_mut().find(|open| open.pass == pass) {
-            if !open.lists.contains(&list) {
-                open.lists.push(list);
-            }
-            return open.frame.clone();
-        }
-        let frame = if self.proven { start() } else { None };
-        self.open.push(Open {
-            pass,
-            lists: vec![list],
-            frame: frame.clone(),
-            ends: 0,
+    ) -> Option<&mut F> {
+        let known = self.open.iter().position(|open| open.has(part, values));
+        let own = known.or_else(|| {
+            let joins = |open: &Open<F>| open.ends == 0 && open.lacks(part);
+            self.open.iter().position(joins)
         });
-        frame
+        // a list holds one recording, so an older pass that had it is gone
+        for (number, open) in self.open.iter_mut().enumerate() {
+            if own != Some(number) {
+                open.depth.retain(|own| *own != list);
+                open.main.retain(|own| *own != list);
+            }
+        }
+        let own = own.unwrap_or_else(|| {
+            self.open.push(Open {
+                passes: Vec::new(),
+                depth: Vec::new(),
+                main: Vec::new(),
+                frame: if self.proven { start() } else { None },
+                ends: 0,
+            });
+            self.open.len() - 1
+        });
+        let open = self.open.get_mut(own)?;
+        if !open.has(part, values) {
+            open.passes.push((part, values));
+        }
+        if !open.lists().any(|own| *own == list) {
+            let lists = if part.is_depth() {
+                &mut open.depth
+            } else {
+                &mut open.main
+            };
+            lists.push(list);
+        }
+        open.frame.as_mut()
     }
 
-    /// Whether a pass of the frame that is being recorded draws from the
-    /// check's lists. There is one set of them, and nothing says which of two
-    /// passes would go first.
+    /// Whether the frame that is being recorded draws from the check's lists
+    /// already. There is one set of them, and nothing says which of two views
+    /// would go first.
     pub(super) fn is_taken(&self) -> bool {
         self.open
             .iter()
             .any(|open| open.ends == 0 && open.frame.is_some())
     }
 
-    /// These lists go to the card, in this order. Answers one pass of theirs
-    /// at a time.
-    pub(super) fn submit(&mut self, lists: &[usize]) -> Option<Going<F>> {
-        let (first, number) = lists.iter().enumerate().find_map(|(first, list)| {
-            let own = |open: &Open<F>| open.lists.contains(list);
-            self.open.iter().position(own).map(|number| (first, number))
-        })?;
-        self.proven = true;
-        let open = self.open.remove(number);
-        Some(Going {
-            first,
-            frame: open.frame,
-        })
+    /// These lists go to the card, in this order. Answers the frames of
+    /// theirs that draw from the check's lists.
+    pub(super) fn submit(&mut self, lists: &[usize]) -> Vec<Going<F>> {
+        let goes = |open: &mut Open<F>| open.lists().any(|own| lists.contains(own));
+        let gone: Vec<Open<F>> = self.open.extract_if(.., goes).collect();
+        let mut going = Vec::new();
+        for open in gone {
+            let places = open.places(lists);
+            let whole = !open.depth.is_empty() && !open.main.is_empty();
+            self.proven |= whole && places.is_some();
+            going.extend(open.frame.map(|frame| Going { frame, places }));
+        }
+        going
     }
 
-    /// A frame ends. Answers what was kept for passes that never went.
+    /// A frame ends. Answers what was kept for frames that never went.
     pub(super) fn frame_ends(&mut self) -> Vec<F> {
         for open in &mut self.open {
             open.ends += 1;
@@ -112,121 +207,220 @@ impl<F: Clone> Flow<F> {
 
 #[cfg(test)]
 mod tests {
+    use super::Part::{Main, Moving, Still};
     use super::*;
 
+    type Named = Flow<&'static str>;
+
+    /// Records a frame with its passes' values and lists, and answers what
+    /// the last stretch got.
+    fn record(
+        flow: &mut Named,
+        name: &'static str,
+        stretches: &[(Part, u64, usize)],
+    ) -> Option<&'static str> {
+        let mut got = None;
+        for &(part, values, list) in stretches {
+            got = flow.stretch(part, values, list, || Some(name)).copied();
+        }
+        got
+    }
+
     /// A flow that has seen one frame go.
-    fn proven() -> Flow<&'static str> {
+    fn proven() -> Named {
         let mut flow = Flow::new();
-        flow.stretch(1, 10, || Some("never made"));
-        flow.submit(&[10]);
+        record(&mut flow, "never made", &[(Still, 1, 10), (Main, 2, 11)]);
+        assert_eq!(flow.submit(&[10, 11]), []);
         flow
+    }
+
+    fn going(
+        frame: &'static str,
+        first: usize,
+        behind_depth: usize,
+        main: usize,
+    ) -> Going<&'static str> {
+        let places = Some(Places {
+            first,
+            behind_depth,
+            main,
+        });
+        Going { frame, places }
+    }
+
+    #[test]
+    fn the_passes_the_check_has_a_part_in() {
+        let own = [0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 17].map(Part::of);
+        let none = None;
+        let expected = [
+            Some(Still),
+            Some(Moving),
+            none,
+            none,
+            none,
+            none,
+            none,
+            none,
+            Some(Main),
+            none,
+            none,
+        ];
+        assert_eq!(own, expected);
+        assert_eq!(
+            [Still, Moving, Main].map(Part::is_depth),
+            [true, true, false]
+        );
     }
 
     #[test]
     fn the_first_frame_is_only_followed() {
         let mut flow = Flow::new();
-        assert_eq!(flow.stretch(1, 10, || Some("first")), None);
-        assert_eq!(flow.stretch(1, 11, || Some("first")), None);
-        let going = flow.submit(&[8, 9, 10, 11]);
-        let expected = Going {
-            first: 2,
-            frame: None,
-        };
-        assert_eq!(going, Some(expected));
-        assert_eq!(flow.stretch(2, 10, || Some("second")), Some("second"));
+        let stretches = [(Still, 1, 20), (Moving, 2, 21), (Main, 3, 22)];
+        assert_eq!(record(&mut flow, "first", &stretches), None);
+        assert_eq!(flow.submit(&[8, 20, 9, 21, 22]), []);
+        assert_eq!(
+            record(&mut flow, "second", &[(Still, 4, 20)]),
+            Some("second")
+        );
     }
 
     #[test]
-    fn lists_that_go_past_the_mod_keep_the_check_off() {
-        let mut flow = Flow::new();
-        for pass in 1..20 {
-            assert_eq!(flow.stretch(pass, 10, || Some("made")), None);
-            assert_eq!(flow.submit(&[77, 78]), None);
-            flow.frame_ends();
+    fn lists_that_go_past_the_mod_or_apart_keep_the_check_off() {
+        for calls in [&[&[77][..]][..], &[&[20], &[21]], &[&[21, 20]], &[&[20]]] {
+            let mut flow = Flow::new();
+            for pass in 1..20 {
+                let stretches = [(Still, pass, 20), (Main, 100 + pass, 21)];
+                assert_eq!(record(&mut flow, "made", &stretches), None, "{calls:?}");
+                for lists in calls {
+                    assert_eq!(flow.submit(lists), []);
+                }
+                flow.frame_ends();
+            }
         }
     }
 
     #[test]
-    fn all_stretches_of_a_pass_share_what_the_first_one_made() {
+    fn a_frame_with_one_kind_of_pass_proves_nothing() {
+        for part in [Still, Moving, Main] {
+            let mut flow = Flow::new();
+            record(&mut flow, "made", &[(part, 1, 20)]);
+            assert_eq!(flow.submit(&[20]), []);
+            assert_eq!(record(&mut flow, "made", &[(part, 2, 20)]), None);
+        }
+    }
+
+    #[test]
+    fn all_stretches_of_a_frame_share_what_the_first_one_made() {
         let mut flow = proven();
-        assert_eq!(flow.stretch(5, 20, || Some("made")), Some("made"));
-        let again = flow.stretch(5, 21, || panic!("made twice"));
-        assert_eq!(again, Some("made"));
-        flow.stretch(5, 21, || None);
-        // whichever of its lists goes first, the check goes before it
-        let going = flow.submit(&[3, 21, 20]).unwrap();
-        assert_eq!((going.first, going.frame), (1, Some("made")));
+        assert_eq!(record(&mut flow, "made", &[(Main, 5, 30)]), Some("made"));
+        for (part, values, list) in [
+            (Still, 6, 20),
+            (Still, 6, 21),
+            (Moving, 7, 22),
+            (Main, 5, 31),
+        ] {
+            let again = flow.stretch(part, values, list, || panic!("made twice"));
+            assert_eq!(again.copied(), Some("made"));
+        }
+        // whichever of its lists stands first or last, the check's have their place
+        let lists = [3, 21, 4, 20, 22, 5, 31, 30, 6];
+        assert_eq!(flow.submit(&lists), [going("made", 1, 5, 6)]);
         // and once is enough
-        assert_eq!(flow.submit(&[20]), None);
+        assert_eq!(flow.submit(&lists), []);
     }
 
     #[test]
-    fn a_pass_with_no_place_stays_the_game_s_own() {
+    fn what_is_kept_for_a_frame_can_be_changed_by_a_later_pass() {
         let mut flow = proven();
-        assert_eq!(flow.stretch(5, 20, || None), None);
-        assert_eq!(flow.stretch(5, 21, || Some("too late")), None);
-        assert_eq!(flow.submit(&[20, 21]).unwrap().frame, None);
+        record(&mut flow, "still", &[(Still, 5, 20)]);
+        *flow.stretch(Moving, 6, 21, || None).unwrap() = "moving";
+        record(&mut flow, "main", &[(Main, 7, 22)]);
+        let lists = [20, 21, 22];
+        assert_eq!(flow.submit(&lists), [going("moving", 0, 2, 2)]);
     }
 
     #[test]
-    fn two_passes_of_one_frame_go_each_with_its_own() {
+    fn a_frame_without_one_of_its_passes_has_its_places_still() {
         let mut flow = proven();
-        flow.stretch(5, 20, || Some("left"));
-        flow.stretch(6, 30, || Some("right"));
-        let going = flow.submit(&[30, 31]).unwrap();
-        assert_eq!((going.first, going.frame), (0, Some("right")));
-        let going = flow.submit(&[2, 20]).unwrap();
-        assert_eq!((going.first, going.frame), (1, Some("left")));
+        record(&mut flow, "no main", &[(Still, 5, 20), (Moving, 6, 21)]);
+        assert_eq!(flow.submit(&[1, 20, 21, 2]), [going("no main", 1, 3, 3)]);
+        record(&mut flow, "no depth", &[(Main, 7, 22)]);
+        assert_eq!(flow.submit(&[1, 2, 22]), [going("no depth", 2, 2, 2)]);
     }
 
     #[test]
-    fn the_check_s_lists_are_taken_until_their_pass_goes_or_its_frame_ends() {
+    fn a_frame_whose_lists_go_apart_or_out_of_order_has_no_places() {
+        for lists in [&[20, 21][..], &[22], &[22, 20, 21], &[20, 22, 21]] {
+            let mut flow = proven();
+            let stretches = [(Still, 5, 20), (Moving, 6, 21), (Main, 7, 22)];
+            record(&mut flow, "torn", &stretches);
+            let torn = Going {
+                frame: "torn",
+                places: None,
+            };
+            assert_eq!(flow.submit(lists), [torn], "{lists:?}");
+        }
+    }
+
+    #[test]
+    fn a_frame_with_nothing_kept_stays_the_game_s_own() {
         let mut flow = proven();
-        flow.stretch(5, 20, || None);
+        assert!(flow.stretch(Still, 5, 20, || None).is_none());
+        assert_eq!(record(&mut flow, "too late", &[(Main, 6, 21)]), None);
+        assert_eq!(flow.submit(&[20, 21]), []);
+    }
+
+    #[test]
+    fn a_second_view_in_a_frame_is_another_one() {
+        let mut flow = proven();
+        record(&mut flow, "left", &[(Still, 5, 20), (Main, 6, 21)]);
+        record(&mut flow, "right", &[(Still, 7, 30), (Main, 8, 31)]);
+        let both = flow.submit(&[20, 21, 30, 31]);
+        assert_eq!(both, [going("left", 0, 1, 1), going("right", 2, 3, 3)]);
+    }
+
+    #[test]
+    fn a_pass_of_the_next_frame_never_joins_one_that_has_ended() {
+        let mut flow = proven();
+        record(&mut flow, "ended", &[(Still, 5, 20)]);
+        flow.frame_ends();
+        let next = record(&mut flow, "next", &[(Main, 6, 21)]);
+        assert_eq!(next, Some("next"));
+        // but one more stretch of a pass it has is still its own
+        assert_eq!(record(&mut flow, "new", &[(Still, 5, 22)]), Some("ended"));
+    }
+
+    #[test]
+    fn the_check_s_lists_are_taken_until_their_frame_goes_or_ends() {
+        let mut flow = proven();
+        flow.stretch(Still, 5, 20, || None);
         assert!(!flow.is_taken());
-        flow.stretch(6, 30, || Some("made"));
+        record(&mut flow, "made", &[(Still, 6, 30)]);
         assert!(flow.is_taken());
         flow.submit(&[30]);
         assert!(!flow.is_taken());
-        flow.stretch(7, 30, || Some("made"));
+        record(&mut flow, "made", &[(Still, 7, 30)]);
         flow.frame_ends();
         assert!(!flow.is_taken());
     }
 
     #[test]
-    fn two_passes_whose_lists_go_together_are_answered_one_by_one() {
+    fn a_list_recorded_again_is_no_longer_the_older_frame_s() {
         let mut flow = proven();
-        flow.stretch(5, 20, || None);
-        flow.stretch(6, 30, || Some("made"));
-        let going = flow.submit(&[20, 30]).unwrap();
-        assert_eq!((going.first, going.frame), (0, None));
-        let going = flow.submit(&[20, 30]).unwrap();
-        assert_eq!((going.first, going.frame), (1, Some("made")));
-        assert_eq!(flow.submit(&[20, 30]), None);
-    }
-
-    #[test]
-    fn a_list_recorded_again_is_no_longer_the_older_pass_s() {
-        let mut flow = proven();
-        flow.stretch(5, 20, || Some("lost"));
-        flow.stretch(5, 21, || None);
+        record(&mut flow, "lost", &[(Still, 5, 20), (Main, 6, 21)]);
         flow.frame_ends();
-        flow.stretch(6, 20, || None);
-        flow.stretch(6, 21, || None);
-        assert_eq!(flow.submit(&[20, 21]).unwrap().frame, None);
-        assert_eq!(flow.submit(&[20, 21]), None);
+        record(&mut flow, "next", &[(Still, 7, 21), (Main, 8, 20)]);
+        assert_eq!(flow.submit(&[21, 20]), [going("next", 0, 1, 1)]);
+        assert_eq!(flow.submit(&[20, 21]), []);
     }
 
     #[test]
-    fn a_pass_that_never_goes_is_given_back_after_three_ends() {
+    fn a_frame_that_never_goes_is_given_back_after_three_ends() {
         let mut flow = proven();
-        flow.stretch(5, 20, || Some("lost"));
+        record(&mut flow, "lost", &[(Still, 5, 20)]);
         assert_eq!(flow.frame_ends(), [] as [&str; 0]);
-        flow.stretch(6, 20, || Some("next"));
         assert_eq!(flow.frame_ends(), [] as [&str; 0]);
-        // the list both were recorded into holds the newer one
-        assert_eq!(flow.submit(&[20]).unwrap().frame, Some("next"));
         assert_eq!(flow.frame_ends(), ["lost"]);
-        assert_eq!(flow.submit(&[20]), None);
+        assert_eq!(flow.submit(&[20]), []);
     }
 }

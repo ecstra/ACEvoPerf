@@ -6,14 +6,16 @@
 //! Only draws whose number the card works out itself are told of. They are
 //! what stands in many places, trees, grass and most props.
 //!
-//! One part of the mod may stand in for the game at such draws, and put a
-//! list of its own among those the game hands the card for a frame.
+//! One part of the mod may stand in for the game at such draws, and put lists
+//! of its own among those the game hands the card for a frame. All else the
+//! game tells its list while it records a stretch may go into one of those
+//! too, so what is drawn there has the same settings and materials.
 
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use acevo_sys::game::{self, PassDraws, Thunk, layout};
 
@@ -52,6 +54,13 @@ type SetIndices = unsafe extern "system-unwind" fn(list: usize, view: *const Ind
 
 type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const Views);
 
+/// Anything else the recording tells its list, with no more than three values
+/// behind it, all of them whole numbers or pointers.
+type State = unsafe extern "system-unwind" fn(list: usize, a: usize, b: usize, c: usize) -> usize;
+
+/// How many kinds of it there are.
+const STATES: usize = 12;
+
 /// What it answers is not known to be nothing, so the mod hands it back.
 type Submit = unsafe extern "system-unwind" fn(queue: usize, lists: *const Lists) -> usize;
 
@@ -69,15 +78,43 @@ struct Lists {
     end: *const usize,
 }
 
-/// A holder of a list, as far as the game looks into it on the way to the
-/// card.
+/// What the game holds a list in, as far as it looks into it while it records
+/// into one and on the way to the card.
 #[repr(C)]
-struct Holder {
-    unused: usize,
+#[derive(Debug)]
+pub(crate) struct Holder {
+    /// The allocator, which only the opening of the list takes, and the mod
+    /// opens its own by itself.
+    allocator: usize,
     list: usize,
+    /// Whether the list has a picture of shading rates, which the game writes
+    /// and reads again.
+    rated: AtomicU8,
 }
 
 const _: () = assert!(std::mem::offset_of!(Holder, list) == layout::LIST_DIRECT);
+const _: () = assert!(std::mem::offset_of!(Holder, rated) == 0x10);
+
+impl Holder {
+    /// One of a list of Direct3D's.
+    pub(crate) fn of(list: *mut c_void) -> Holder {
+        Holder {
+            allocator: 0,
+            list: list.expose_provenance(),
+            rated: AtomicU8::new(0),
+        }
+    }
+
+    /// Its list is opened anew and has no picture of shading rates.
+    pub(crate) fn opened(&self) {
+        self.rated.store(0, Ordering::Relaxed);
+    }
+
+    /// Where it lies, for the game's own functions.
+    pub(crate) fn address(&self) -> usize {
+        (&raw const *self).expose_provenance()
+    }
+}
 
 /// Where the indices of a model lie on the card, as Direct3D takes it.
 #[repr(C)]
@@ -133,11 +170,16 @@ pub struct Listener {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Stretch {
     pub(crate) pass: Pass,
+    /// Where the game has the pass.
+    pub(crate) at: usize,
     pub(crate) renderer: usize,
     /// Direct3D's list.
     pub(crate) list: usize,
     /// Where the card's addresses of the pass's own values stand.
     pub(crate) values: usize,
+    /// Whether the list is opened and closed for this stretch, so nothing
+    /// else is recorded into it.
+    pub(crate) opens: bool,
 }
 
 /// One of the draws as it is about to reach Direct3D, each a live object of
@@ -152,15 +194,18 @@ pub(crate) struct Call {
 /// Who stands in for the game at some draws, on the game's own threads.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct StandIn {
-    /// A thread starts a stretch and is done with it.
-    pub(crate) enter: fn(&Stretch),
+    /// A thread starts a stretch. Answers where the holder of a list of its
+    /// own lies, open and alive until the thread is done with the stretch,
+    /// that is told all the game tells its list but the draws.
+    pub(crate) enter: fn(&Stretch) -> Option<usize>,
+    /// The thread is done with it.
     pub(crate) leave: fn(),
     /// Records something in a draw's place, or answers no and the game draws.
     pub(crate) draw: fn(&Draw, &Call) -> bool,
-    /// These lists of Direct3D's go to the card. Answers before which of them
-    /// a list of its own goes, and that list.
-    pub(crate) submit: fn(&[usize]) -> Option<(usize, *mut c_void)>,
-    /// They went, that list among them, on this queue of Direct3D's.
+    /// These lists of Direct3D's go to the card. Answers the lists of its own
+    /// in the order they go, each with the one of these it goes before.
+    pub(crate) submit: fn(&[usize]) -> Vec<(usize, *mut c_void)>,
+    /// They went, those lists among them, on this queue of Direct3D's.
     pub(crate) submitted: fn(*mut c_void),
 }
 
@@ -169,6 +214,7 @@ struct Installed {
     draw: DrawMany,
     indices: SetIndices,
     vertices: SetVertices,
+    states: [State; STATES],
     submit: Submit,
     listener: OnceLock<Listener>,
 }
@@ -186,6 +232,15 @@ thread_local! {
     static INDICES: Cell<Indices> = const { Cell::new(Indices { at: 0, bytes: 0, format: 0 }) };
     static VERTICES: Cell<[Vertices; 2]> =
         const { Cell::new([Vertices { at: 0, bytes: 0, stride: 0 }; 2]) };
+    /// The game's holder of the list this thread records into, and the one
+    /// that is told the same.
+    static ECHO: Cell<Option<[usize; 2]>> = const { Cell::new(None) };
+}
+
+/// The holder that is told what the game tells this one, if there is one.
+fn echo_of(list: usize) -> Option<usize> {
+    let [game_s, own] = ECHO.get()?;
+    (game_s == list).then_some(own)
 }
 
 /// Why nothing is heard of the draws.
@@ -248,6 +303,11 @@ fn patch() -> Result<(), InstallError> {
         .ok_or(InstallError::NotOnThisBuild(build.name))?;
     check(image, draws)?;
     let address = |thunk: &Thunk| image.address(thunk.function).ok_or(PatchError::OutOfReach);
+    let mut states = [on_state::<0> as State; STATES];
+    for (state, thunk) in states.iter_mut().zip(&draws.states) {
+        // SAFETY: the start of the game's function, whose bytes are checked above, and which takes the list and no more than three values behind it.
+        *state = unsafe { std::mem::transmute::<usize, State>(address(thunk)?) };
+    }
     let installed = Installed {
         // SAFETY: the start of the game's function, whose bytes are checked above, and whose three callers hand it these twelve values.
         record: unsafe { std::mem::transmute::<usize, Record>(address(&draws.record)?) },
@@ -257,6 +317,7 @@ fn patch() -> Result<(), InstallError> {
         indices: unsafe { std::mem::transmute::<usize, SetIndices>(address(&draws.indices)?) },
         // SAFETY: as above, with the list and the pointers' start and end.
         vertices: unsafe { std::mem::transmute::<usize, SetVertices>(address(&draws.vertices)?) },
+        states,
         // SAFETY: the start of the game's function, whose bytes checked above take the queue and the lists' start and end alone.
         submit: unsafe { std::mem::transmute::<usize, Submit>(address(&draws.submit)?) },
         listener: OnceLock::new(),
@@ -267,6 +328,9 @@ fn patch() -> Result<(), InstallError> {
     let (record, draw): (Record, DrawMany) = (on_record, on_draw);
     let (indices, vertices): (SetIndices, SetVertices) = (on_indices, on_vertices);
     let submit: Submit = on_submit;
+    for (thunk, ours) in draws.states.iter().zip(ON_STATES) {
+        take_over(image, thunk, ours as usize)?;
+    }
     // the pass comes last, since the others do nothing outside of one
     for (thunk, ours) in [
         (&draws.submit, submit as usize),
@@ -288,7 +352,7 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         &draws.vertices,
         &draws.submit,
     ];
-    for thunk in thunks {
+    for thunk in thunks.into_iter().chain(&draws.states) {
         image.check(&[(thunk.at, &thunk.jump), (thunk.function, thunk.bytes)])?;
     }
     image.check(&draws.ninth)?;
@@ -303,6 +367,10 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.things, &draws.things_bytes),
         (draws.things_table, &draws.things_table_bytes),
         (draws.heap, &draws.heap_bytes),
+        (draws.opens, &draws.opens_bytes),
+        (draws.depth, &draws.depth_bytes),
+        (draws.view, &draws.view_bytes),
+        (draws.texture, &draws.texture_bytes),
     ])
 }
 
@@ -335,7 +403,7 @@ unsafe extern "system-unwind" fn on_record(
     let Some(installed) = INSTALLED.get() else {
         return;
     };
-    let before = PASS.get();
+    let before = (PASS.get(), ECHO.get());
     // SAFETY: the pass is the game's, which its own function is about to read at the same places.
     let own = unsafe { read_pass(pass) };
     PASS.set(Some(own));
@@ -346,12 +414,16 @@ unsafe extern "system-unwind" fn on_record(
     if let Some(stand_in) = stand_in {
         let stretch = Stretch {
             pass: own,
+            at: pass.expose_provenance(),
             renderer,
             // SAFETY: the list is the game's, which it is about to record into through the same pointer.
             list: unsafe { held(list, layout::LIST_DIRECT) },
             values: a9,
+            // the game looks at the lowest byte alone
+            opens: a11 & 0xFF != 0,
         };
-        guard((), || (stand_in.enter)(&stretch));
+        let echo = guard(None, || (stand_in.enter)(&stretch));
+        ECHO.set(echo.map(|own| [list, own]));
     }
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe {
@@ -359,10 +431,50 @@ unsafe extern "system-unwind" fn on_record(
             renderer, pass, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
         );
     };
+    let (pass, echo) = before;
+    ECHO.set(echo);
     if let Some(stand_in) = stand_in {
         guard((), || (stand_in.leave)());
     }
-    PASS.set(before);
+    PASS.set(pass);
+}
+
+/// The mod's functions for all else a list is told, in the order the build
+/// names the game's.
+const ON_STATES: [State; STATES] = [
+    on_state::<0>,
+    on_state::<1>,
+    on_state::<2>,
+    on_state::<3>,
+    on_state::<4>,
+    on_state::<5>,
+    on_state::<6>,
+    on_state::<7>,
+    on_state::<8>,
+    on_state::<9>,
+    on_state::<10>,
+    on_state::<11>,
+];
+
+unsafe extern "system-unwind" fn on_state<const KIND: usize>(
+    list: usize,
+    a: usize,
+    b: usize,
+    c: usize,
+) -> usize {
+    let Some(state) = INSTALLED
+        .get()
+        .and_then(|installed| installed.states.get(KIND))
+    else {
+        return 0;
+    };
+    // SAFETY: the game's own function with the arguments the game passed.
+    let answer = unsafe { state(list, a, b, c) };
+    if let Some(own) = echo_of(list) {
+        // SAFETY: as above, with a holder of the mod's own that is alive and whose list is open.
+        unsafe { state(own, a, b, c) };
+    }
+    answer
 }
 
 /// The pointer that stands `at` bytes into one of the game's objects.
@@ -398,6 +510,10 @@ unsafe extern "system-unwind" fn on_indices(list: usize, view: *const Indices) {
     }
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.indices)(list, view) };
+    if let Some(own) = echo_of(list) {
+        // SAFETY: as above, with a holder of the mod's own that is alive and whose list is open.
+        unsafe { (installed.indices)(own, view) };
+    }
 }
 
 unsafe extern "system-unwind" fn on_vertices(list: usize, views: *const Views) {
@@ -410,6 +526,10 @@ unsafe extern "system-unwind" fn on_vertices(list: usize, views: *const Views) {
     }
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.vertices)(list, views) };
+    if let Some(own) = echo_of(list) {
+        // SAFETY: as above, with a holder of the mod's own that is alive and whose list is open.
+        unsafe { (installed.vertices)(own, views) };
+    }
 }
 
 /// The first two views, with nothing for one that is not there.
@@ -482,25 +602,24 @@ unsafe extern "system-unwind" fn on_submit(queue: usize, lists: *const Lists) ->
     let own = STAND_IN.get().and_then(|stand_in| {
         // SAFETY: the holders are the game's, which its own function reads at the same places next.
         let (holders, direct) = unsafe { read_lists(lists) };
-        let (before, list) = guard(None, || (stand_in.submit)(&direct))?;
-        Some((stand_in, holders, before, list))
+        let own = guard(Vec::new(), || (stand_in.submit)(&direct));
+        (!own.is_empty()).then_some((stand_in, holders, own))
     });
-    let Some((stand_in, mut holders, before, list)) = own else {
+    let Some((stand_in, holders, own)) = own else {
         // SAFETY: the game's own function with the arguments the game passed.
         return unsafe { (installed.submit)(queue, lists) };
     };
-    let holder = Holder {
-        unused: 0,
-        list: list.expose_provenance(),
-    };
-    let place = before.min(holders.len());
-    holders.insert(place, (&raw const holder).expose_provenance());
+    let own: Vec<(usize, Holder)> = own
+        .into_iter()
+        .map(|(before, list)| (before, Holder::of(list)))
+        .collect();
+    let holders = among(&holders, &own);
     let range = holders.as_ptr_range();
     let all = Lists {
         start: range.start,
         end: range.end,
     };
-    // SAFETY: the game's own function with its queue and its lists, and one more whose holder has the only thing it reads and outlives the call.
+    // SAFETY: the game's own function with its queue and its lists, and more whose holders have the only thing it reads and outlive the call.
     let answer = unsafe { (installed.submit)(queue, &raw const all) };
     let [first, second] = layout::QUEUE_HOLDER;
     // SAFETY: the holder of the queue is the game's, which its own function read at the same places.
@@ -510,6 +629,23 @@ unsafe extern "system-unwind" fn on_submit(queue: usize, lists: *const Lists) ->
         guard((), || (stand_in.submitted)(direct));
     }
     answer
+}
+
+/// The game's holders with the mod's own among them, each before the one it
+/// names, or behind all of them.
+fn among(game_s: &[usize], own: &[(usize, Holder)]) -> Vec<usize> {
+    let before = |place: usize| {
+        let here = own.iter().filter(move |(at, _)| *at == place);
+        here.map(|(_, holder)| holder.address())
+    };
+    let mut all: Vec<usize> = game_s
+        .iter()
+        .enumerate()
+        .flat_map(|(place, &holder)| before(place).chain([holder]))
+        .collect();
+    let behind = own.iter().filter(|(at, _)| *at >= game_s.len());
+    all.extend(behind.map(|(_, holder)| holder.address()));
+    all
 }
 
 /// The game's holders of the lists, and the lists of Direct3D's in them.
@@ -534,6 +670,7 @@ unsafe fn read_lists(lists: *const Lists) -> (Vec<usize>, Vec<usize>) {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicUsize;
 
     use super::*;
 
@@ -545,6 +682,8 @@ mod tests {
         GameDraws(usize, usize, usize, u64, u32),
         GameSetsIndices(usize),
         GameSetsVertices(usize),
+        /// Anything else, by its kind, with the list and its values.
+        GameTells(usize, [usize; 4]),
         GameSubmits(usize, Vec<usize>),
         Enter(Stretch),
         Leave,
@@ -594,8 +733,57 @@ mod tests {
         tell(Told::GameRecords([
             renderer, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
         ]));
+        for (kind, state) in ON_STATES.iter().enumerate() {
+            // SAFETY: the stand in looks at nothing.
+            let answer = unsafe { state(list, 31, 32, 33) };
+            assert_eq!(answer, kind + 100, "the game's own answer");
+        }
         draw_one(list);
     }
+
+    unsafe extern "system-unwind" fn state<const KIND: usize>(
+        list: usize,
+        a: usize,
+        b: usize,
+        c: usize,
+    ) -> usize {
+        tell(Told::GameTells(KIND, [list, a, b, c]));
+        // the echo's answer is nobody's
+        if list == ECHO_OF_IT.load(Ordering::Relaxed) {
+            999
+        } else {
+            KIND + 100
+        }
+    }
+
+    const STATES_OF_IT: [State; STATES] = [
+        state::<0>,
+        state::<1>,
+        state::<2>,
+        state::<3>,
+        state::<4>,
+        state::<5>,
+        state::<6>,
+        state::<7>,
+        state::<8>,
+        state::<9>,
+        state::<10>,
+        state::<11>,
+    ];
+
+    /// What a stretch tells these lists, each of them in turn, up to its draw.
+    fn told_to(lists: &[usize]) -> Vec<Told> {
+        let states = (0..STATES).flat_map(|kind| {
+            let each = lists.iter();
+            each.map(move |&list| Told::GameTells(kind, [list, 31, 32, 33]))
+        });
+        let vertices = lists.iter().copied().map(Told::GameSetsVertices);
+        let indices = lists.iter().copied().map(Told::GameSetsIndices);
+        states.chain(vertices).chain(indices).collect()
+    }
+
+    /// The holder that is told the same as the game's, nought for none.
+    static ECHO_OF_IT: AtomicUsize = AtomicUsize::new(0);
 
     /// Where a draw says its signature and its commands are held.
     static HELD: Mutex<[usize; 2]> = Mutex::new([21, 22]);
@@ -645,7 +833,10 @@ mod tests {
     static TAKES: AtomicBool = AtomicBool::new(true);
 
     const STANDS_IN: StandIn = StandIn {
-        enter: |stretch| tell(Told::Enter(*stretch)),
+        enter: |stretch| {
+            tell(Told::Enter(*stretch));
+            Some(ECHO_OF_IT.load(Ordering::Relaxed)).filter(|&echo| echo != 0)
+        },
         leave: || tell(Told::Leave),
         draw: |_, call| {
             let objects = [call.list, call.signature, call.commands];
@@ -654,8 +845,12 @@ mod tests {
         },
         submit: |lists| {
             tell(Told::Submit(lists.to_vec()));
-            let own = (1, ptr::without_provenance_mut(0x99));
-            TAKES.load(Ordering::Relaxed).then_some(own)
+            if !TAKES.load(Ordering::Relaxed) {
+                return Vec::new();
+            }
+            [(0, 0x97), (1, 0x98), (1, 0x99), (2, 0x9A)]
+                .map(|(before, list)| (before, ptr::without_provenance_mut(list)))
+                .to_vec()
         },
         submitted: |queue| tell(Told::Submitted(queue.addr())),
     };
@@ -674,31 +869,32 @@ mod tests {
     /// The game's functions are taken over once a process, so this runs at the
     /// end of the test that does it.
     fn who_stands_in_draws_and_submits_in_the_game_s_place(raw: *const u32, pass: Pass) {
-        let list = Holder {
-            unused: 1,
-            list: 0x71,
-        };
+        let held_by = |list| Holder::of(ptr::without_provenance_mut(list));
+        let (list, echo) = (held_by(0x71), held_by(0x75));
         let (signature, commands) = ([0x72_usize], [1, 2, 0x73_usize]);
-        let (held_list, held) = (expose(&list), [expose(&signature), expose(&commands)]);
+        let (held_list, held) = (list.address(), [expose(&signature), expose(&commands)]);
         *HELD.lock().unwrap() = held;
         assert!(STAND_IN.set(STANDS_IN).is_ok());
-        let record = || {
+        let record_with = |eleventh| {
             // SAFETY: the pass and the holders above have all that is looked at.
-            unsafe { on_record(1, raw, 3, held_list, 5, 6, 7, 8, 9, 10, 11, 12) };
+            unsafe { on_record(1, raw, 3, held_list, 5, 6, 7, 8, 9, 10, eleventh, 12) };
         };
-        let stretch = Stretch {
-            pass,
-            renderer: 1,
-            list: 0x71,
-            values: 9,
-        };
-        let offered = || {
-            vec![
+        let record = || record_with(11);
+        let offered = |eleventh: usize, lists: &[usize]| {
+            let mut told = vec![
                 Told::Stretch(pass),
-                Told::Enter(stretch),
-                Told::GameRecords([1, 3, held_list, 5, 6, 7, 8, 9, 10, 11, 12]),
-                Told::GameSetsVertices(held_list),
-                Told::GameSetsIndices(held_list),
+                Told::Enter(Stretch {
+                    pass,
+                    at: raw.addr(),
+                    renderer: 1,
+                    list: 0x71,
+                    values: 9,
+                    opens: eleventh == 11,
+                }),
+                Told::GameRecords([1, 3, held_list, 5, 6, 7, 8, 9, 10, eleventh, 12]),
+            ];
+            told.extend(told_to(lists));
+            told.extend([
                 Told::Draw(Draw {
                     pass,
                     indices: INDICES_OF_IT,
@@ -708,17 +904,32 @@ mod tests {
                     most: 3,
                 }),
                 Told::Offered([0x71, 0x72, 0x73]),
-            ]
+            ]);
+            told
         };
-        let mut taken = offered();
-        taken.push(Told::Leave);
-        assert_eq!(told_by(record), taken);
+        // the eleventh value is a single byte, and the rest of it means nothing
+        for eleventh in [11, 0x100] {
+            let mut taken = offered(eleventh, &[held_list]);
+            taken.push(Told::Leave);
+            assert_eq!(told_by(|| record_with(eleventh)), taken);
+        }
 
-        let other = Holder {
-            unused: 1,
-            list: 0x74,
-        };
-        let holders = [held_list, expose(&other)];
+        // what the game tells its list a second one hears too, all but the draw
+        ECHO_OF_IT.store(echo.address(), Ordering::Relaxed);
+        let mut both = offered(11, &[held_list, echo.address()]);
+        both.push(Told::Leave);
+        assert_eq!(told_by(record), both);
+        ECHO_OF_IT.store(0, Ordering::Relaxed);
+        // and once the stretch is over it hears nothing
+        let after = [
+            Told::GameSetsVertices(held_list),
+            Told::GameSetsIndices(held_list),
+            Told::GameDraws(held_list, held[0], held[1], 64, 3),
+        ];
+        assert_eq!(told_by(|| draw_one(held_list)), after);
+
+        let other = held_by(0x74);
+        let holders = [held_list, other.address()];
         let range = holders.as_ptr_range();
         let lists = Lists {
             start: range.start,
@@ -732,7 +943,7 @@ mod tests {
         for (queue, direct) in [([0x81, 0x82], 0x82), ([0x81, 0], 0x81)] {
             let expected = [
                 Told::Submit(vec![0x71, 0x74]),
-                Told::GameSubmits(expose(&queue), vec![0x71, 0x99, 0x74]),
+                Told::GameSubmits(expose(&queue), vec![0x97, 0x71, 0x98, 0x99, 0x74, 0x9A]),
                 Told::Submitted(direct),
             ];
             assert_eq!(told_by(|| submit(&queue)), expected);
@@ -740,7 +951,7 @@ mod tests {
 
         // what it does not take stays the game's
         TAKES.store(false, Ordering::Relaxed);
-        let mut left = offered();
+        let mut left = offered(11, &[held_list]);
         let [signature, commands] = held;
         left.push(Told::GameDraws(held_list, signature, commands, 64, 3));
         left.push(Told::Leave);
@@ -764,6 +975,7 @@ mod tests {
             draw,
             indices,
             vertices,
+            states: STATES_OF_IT,
             submit,
             listener: OnceLock::from(listener),
         };
@@ -795,7 +1007,7 @@ mod tests {
             kind: 7,
             picture: [1, 2, 1920, 1080],
         };
-        let [set_vertices, set_indices, draws] = game_s();
+        let [_, _, draws] = game_s();
         let told = Draw {
             pass,
             indices: INDICES_OF_IT,
@@ -804,17 +1016,13 @@ mod tests {
             at: 64,
             most: 3,
         };
-        assert_eq!(
-            *TOLD.lock().unwrap(),
-            [
-                Told::Stretch(pass),
-                Told::GameRecords([1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
-                set_vertices,
-                set_indices,
-                Told::Draw(told),
-                draws,
-            ]
-        );
+        let mut expected = vec![
+            Told::Stretch(pass),
+            Told::GameRecords([1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+        ];
+        expected.extend(told_to(&[4]));
+        expected.extend([Told::Draw(told), draws]);
+        assert_eq!(*TOLD.lock().unwrap(), expected);
         TOLD.lock().unwrap().clear();
 
         // the pass is over once its recording is

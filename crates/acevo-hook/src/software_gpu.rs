@@ -197,7 +197,7 @@ impl Program {
 
     /// Runs the list and waits for its end.
     fn execute(&self, list: *mut c_void) -> Result<(), SoftwareGpuError> {
-        execute(&self.device, &self.queue, list)
+        execute(&self.device, &self.queue, &[list])
     }
 
     fn buffer(&self, bytes: &[u8], length: usize) -> Result<Buffer, SoftwareGpuError> {
@@ -319,14 +319,18 @@ fn descriptor_heap(device: &Owned, count: u32) -> Result<DescriptorHeap, Softwar
     })
 }
 
-/// Runs one closed list on a queue of its own kind and waits for its end.
-fn execute(device: &Owned, queue: &Owned, list: *mut c_void) -> Result<(), SoftwareGpuError> {
+/// Runs closed lists in one call on a queue of their own kind and waits for
+/// their end.
+fn execute(device: &Owned, queue: &Owned, lists: &[*mut c_void]) -> Result<(), SoftwareGpuError> {
     let fence =
         com::create_fence(device.as_ptr()).ok_or(SoftwareGpuError::Failed("CreateFence"))?;
+    let Ok(count) = u32::try_from(lists.len()) else {
+        return Err(SoftwareGpuError::Failed("counting the lists"));
+    };
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let table = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue.as_ptr()) };
-    // SAFETY: one closed list of the queue's own device and kind.
-    unsafe { (table.execute_command_lists)(queue.as_ptr(), 1, &raw const list) };
+    // SAFETY: closed lists of the queue's own device and kind, in an array that outlives the call.
+    unsafe { (table.execute_command_lists)(queue.as_ptr(), count, lists.as_ptr()) };
     if !com::signal(queue.as_ptr(), fence.as_ptr(), 1) {
         return Err(SoftwareGpuError::Failed("Signal"));
     }

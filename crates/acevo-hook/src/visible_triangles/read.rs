@@ -1,11 +1,15 @@
-//! What the game is about to hand the card for its main pass, read where the
-//! pass's recording reads it.
+//! What the game is about to hand the card for a pass, read where the pass's
+//! recording reads it.
 
+use std::ffi::c_void;
 use std::ptr;
 
+use acevo_sys::d3d12::{D3d12ResourceDesc, DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R32_TYPELESS};
 use acevo_sys::game::layout;
 
 use super::card::Values;
+use super::plan::Rest;
+use crate::gpu_timer::com;
 use crate::pass_draws::Stretch;
 use crate::process::{read_counts, read_pointer, read_words};
 
@@ -16,6 +20,35 @@ pub(super) fn picture(stretch: &Stretch) -> Option<[u32; 2]> {
         return None;
     }
     Some([u32::try_from(right).ok()?, u32::try_from(bottom).ok()?])
+}
+
+/// The texture of Direct3D's whose depth the pass draws into, a live
+/// `ID3D12Resource`.
+pub(super) fn depth(stretch: &Stretch) -> Option<*mut c_void> {
+    let direct = depth_address(stretch.at)?;
+    let direct = ptr::with_exposed_provenance_mut(direct);
+    com::plausible(direct).then_some(direct)
+}
+
+fn depth_address(pass: usize) -> Option<usize> {
+    let view = pointer(pass, layout::PASS_DEPTH)?;
+    let texture = pointer(view, layout::VIEW_TEXTURE)?;
+    pointer(texture, layout::TEXTURE_DIRECT)
+}
+
+/// Why the check rests for a pass with a depth like this and a picture of
+/// this size, if it does.
+pub(super) fn rests_for(depth: &D3d12ResourceDesc, picture: [u32; 2]) -> Option<Rest> {
+    let [wide, high] = picture;
+    let same_size = depth.width == u64::from(wide) && depth.height == high;
+    let known = [DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R32_TYPELESS].contains(&depth.format);
+    if depth.sample_desc.count > 1 {
+        Some(Rest::Samples)
+    } else if !same_size || !known {
+        Some(Rest::OtherPicture)
+    } else {
+        None
+    }
 }
 
 /// The card's addresses of the pass's values and tables, or none where one of
@@ -113,11 +146,56 @@ mod tests {
                     kind: 10,
                     picture: [0, 0, 1443, 812],
                 },
+                at: 0,
                 renderer: usize::try_from(address(&self.renderer)).unwrap(),
                 list: 0,
                 values: usize::try_from(address(&self.values)).unwrap(),
+                opens: true,
             }
         }
+    }
+
+    #[test]
+    fn the_depth_of_a_pass_is_two_objects_away() {
+        let texture = [0, 0, 0xD000];
+        let view = [0, 0, 0, 0, address(&texture)];
+        let mut pass = [0; 0x60 / 8];
+        pass[0x58 / 8] = address(&view);
+        let at = |pass: &[u64]| depth_address(usize::try_from(address(pass)).unwrap());
+        assert_eq!(at(&pass), Some(0xD000));
+        // a pass with no depth
+        assert_eq!(at(&[0; 0x60 / 8]), None);
+        // and an address that is no object of Direct3D's is none
+        let mut stretch = Game::new().stretch();
+        stretch.at = usize::try_from(address(&pass)).unwrap();
+        assert_eq!(depth(&stretch), None);
+    }
+
+    #[test]
+    fn the_check_rests_for_a_depth_it_cannot_copy() {
+        let own = D3d12ResourceDesc {
+            width: 1443,
+            height: 812,
+            format: 39,
+            sample_desc: acevo_sys::d3d12::DxgiSampleDesc {
+                count: 1,
+                quality: 0,
+            },
+            ..D3d12ResourceDesc::default()
+        };
+        let with = |change: fn(&mut D3d12ResourceDesc)| {
+            let mut desc = own;
+            change(&mut desc);
+            rests_for(&desc, [1443, 812])
+        };
+        let other = Some(Rest::OtherPicture);
+        assert_eq!(with(|_| {}), None);
+        assert_eq!(with(|desc| desc.format = 40), None);
+        assert_eq!(with(|desc| desc.format = 41), other);
+        assert_eq!(with(|desc| desc.width = 1444), other);
+        assert_eq!(with(|desc| desc.height = 811), other);
+        let samples = |desc: &mut D3d12ResourceDesc| desc.sample_desc.count = 2;
+        assert_eq!(with(samples), Some(Rest::Samples));
     }
 
     #[test]

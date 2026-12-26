@@ -1,6 +1,7 @@
 //! The one thing the check must never do. A thousand random triangles are
 //! drawn pixel by pixel here, and every one with a pixel in view has to be
-//! among those the check keeps, wherever the wind has moved it.
+//! among those the check keeps, wherever the wind has moved it and whatever
+//! the frame before looked like.
 
 use super::scene::{Depth, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel};
 use acevo_hook::visible_triangles::Room;
@@ -82,8 +83,8 @@ fn is_seen(corners: Triangle, depth: &Depth) -> bool {
     })
 }
 
-/// A world of walls with triangles of all sizes around them.
-fn world(dice: &mut Dice) -> World {
+/// Walls of all sizes in front of the sky.
+fn walls(dice: &mut Dice) -> Depth {
     let mut depth = Depth::sky();
     for _ in 0..25 {
         let (across, down) = (dice.below(300), dice.below(170));
@@ -92,6 +93,12 @@ fn world(dice: &mut Dice) -> World {
         let distance = dice.between(2.0, 60.0);
         depth = depth.wall([across, ends[0]], [down, ends[1]], distance);
     }
+    depth
+}
+
+/// A world of walls with triangles of all sizes around them.
+fn world(dice: &mut Dice) -> World {
+    let depth = walls(dice);
     let triangles: Vec<Triangle> = (0..1_000)
         .map(|_| {
             let away = dice.between(0.5, 80.0);
@@ -117,14 +124,23 @@ fn every_triangle_in_view_is_drawn() {
     let mut dice = Dice(20_251_225);
     let mut checker = checker(Room {
         draws: 1,
-        commands: 64,
-        words: 2_000,
+        commands: 192,
+        words: 3_000,
+        masks: 32,
     });
     let (mut seen, mut left_out) = (0, 0);
+    let (mut guessed, mut added) = (0, 0);
     for round in 0..20 {
         let mut world = world(&mut dice);
-        // the thing stands beyond the wind in every other round, so it does not sway
-        let still = round % 2 == 1;
+        // the frame before had other walls, none, or one that hides all, and another camera
+        world.before = match round % 4 {
+            0 => Depth::sky(),
+            1 => Depth::everywhere(0.2),
+            _ => walls(&mut dice),
+        };
+        world.moved = dice.offset(3.0);
+        // the thing stands beyond the wind in half of the rounds, so it does not sway
+        let still = round % 8 >= 4;
         if still {
             let away = [0.0, 0.0, -WIND_ENDS - 1.0];
             world.shapes[0].things[0].at = away;
@@ -134,8 +150,10 @@ fn every_triangle_in_view_is_drawn() {
         }
         let sway = (0.75 * world.wind * (1.0 + 2.0 * world.gusts)).max(0.3);
         let drawn = world.run(&mut checker).0.remove(0);
-        assert_eq!(drawn.whole, 0);
+        assert_eq!((drawn.whole, drawn.main_whole), (0, 0));
         left_out += 1_000 - drawn.kept.len();
+        guessed += drawn.guessed.len();
+        added += drawn.added.len();
         let at = world.shapes[0].things[0].at;
         for (number, own) in world.shapes[0].triangles.iter().enumerate() {
             // the length of a sway this far each way stays below the room
@@ -153,4 +171,6 @@ fn every_triangle_in_view_is_drawn() {
     // a check that keeps everything or sees nothing would prove nothing
     assert!(seen > 3_000, "{seen} in view");
     assert!(left_out > 5_000, "{left_out} left out");
+    assert!(guessed > 2_000, "{guessed} by the guess");
+    assert!(added > 2_000, "{added} by the second look");
 }
