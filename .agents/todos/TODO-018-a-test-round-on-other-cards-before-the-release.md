@@ -16,7 +16,7 @@ born: 2026-12-24
 
 The owner on 2026-12-24 at 13:04. "We must ensure that this works on all cards (nvidia, amd) at all VRAM levels (6, 8, 12, 16, 24) and at all resolution right? My card cant handle more than 1080p at 6gb vram, but just saying. So no one downloads it and complains \"not working\" like 0.4?"
 
-On 2026-12-26 at 19:41 he wrote the whole list. "all our fixes must work across: 1. All Settings 2. All PCs (CPU, GPU) 3. All Sizes of GPUs 4. All sizes of RAM 5. Windows, Linux 6. Normal, VR 7. All Resolution 8. With or without DLSS or DLAA or any upscalers. lmk if im missing any more." It stands in the project's rules.
+On 2026-12-26 at 19:41 he wrote the whole list of what "all our fixes must work across", which is "All Settings", "All PCs (CPU, GPU)", "All Sizes of GPUs", "All sizes of RAM", "Windows, Linux", "Normal, VR", "All Resolution" and "With or without DLSS or DLAA or any upscalers", and added "lmk if im missing any more". It stands in the project's rules.
 
 A release candidate goes to a few players first, picked so each line has at least one.
 
@@ -31,7 +31,7 @@ A release candidate goes to a few players first, picked so each line has at leas
 | Upscaling | DLSS, DLAA, FSR, XeSS where the game has it, none, and MSAA |
 | Settings | the lowest and the highest of each, once each |
 
-Named to him as missing from the list, for his word: multiplayer, races, replays and the garage beside free roam, night, rain and every track, frame generation, HDR and capped frames, overlays and other mods beside ours, slow disks, sessions of hours, and an update of the game.
+These were named to him as missing from the list, for his word. Multiplayer, races, replays and the garage beside free roam, night, rain and every track, frame generation, HDR and capped frames, overlays and other mods beside ours, slow disks, sessions of hours, and an update of the game.
 
 Each plays free roam for ten minutes over many roads, a car reset, a race with a full grid, a graphics change and a clean exit, and sends the mod's log. The log has to name the card, its driver, the video memory and its budget, the resolution, and for each fix whether it is on, stood down or was left out and why.
 
