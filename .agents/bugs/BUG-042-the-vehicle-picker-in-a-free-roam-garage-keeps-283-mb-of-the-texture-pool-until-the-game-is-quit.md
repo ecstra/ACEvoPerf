@@ -23,6 +23,7 @@ In free roam a player can open the vehicle picker in a garage. From that moment 
 - The garage's picker opened at 17:29:19 and `kept_out` in `acevo_streamer.csv` rose by 4,534 tiles, 283 MB, within a quarter second. It never fell back. From 17:30:30 to 17:34:30 the textures outside the world's care held 544 MB, against 263 to 267 MB in the three drives of that day before it.
 - Of the finer levels the world's textures asked for 69 of 100 were granted, against 78, 79 and 85 in those drives. The car and the road were not the same, so this is a hint and no measure.
 - The second opening at 17:29:57 took nothing more, so it is one store that fills once.
+- **The map does it too.** `logs/garage-1-20261226`, 17:46:14.9, the owner opens the map from the pause menu, the page asks for all car models, and 278 MB go within a quarter second. They stay as he drives on at 17:46:22. In `logs/ground-snap-1-20261225` the same happened at 12:13:53. The pause menu alone takes next to nothing, at most 17 MB within three seconds in the 88 other pauses of 38 sessions.
 - The frame rate did not suffer, 73.5 fps over the drive.
 
 ## Cause

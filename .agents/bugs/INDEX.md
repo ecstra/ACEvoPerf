@@ -48,6 +48,7 @@ Built by the brain tool from the folder it lists.
 - [BUG-038](BUG-038-the-card-waits-longer-for-the-processor-in-a-drive-than-it-did-a-day-ago.md), a drive on 2026-12-26 ran 1 ms a frame slower than two of the day before at the same places, the card did 1 ms less work and stood idle 1 ms more, and what the processor does more is not known
 - [BUG-041](BUG-041-once-in-some-minutes-of-driving-a-frame-waits-thirty-milliseconds-for-nobody-known.md), three single frames of 41 to 49 ms in seven minutes of driving on 2026-12-26 stood for 28.7 to 33.6 ms in three different places, with nothing loading beside them, and what they waited for is not known
 - [BUG-042](BUG-042-the-vehicle-picker-in-a-free-roam-garage-keeps-283-mb-of-the-texture-pool-until-the-game-is-quit.md), opening the vehicle picker in a garage of free roam leaves the world 680 MB of textures in place of some 958 for the rest of the drive, since the game and the mod let go of the car pictures only before a world loads
+- [BUG-043](BUG-043-the-logos-of-the-car-makers-take-three-to-four-seconds-to-show-in-a-garage.md), opening the vehicle picker in a garage of free roam shows the makers' logos three to four seconds late, since they wait for room in a texture pool that is full
 
 ### nit
 

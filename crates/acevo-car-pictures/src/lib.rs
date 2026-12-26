@@ -1,10 +1,10 @@
 //! Gives the texture memory of the car selection back (BUG-022, BUG-042).
 //! The game loads a picture for each of its car models as that page opens
 //! and keeps them in a store, 278 MB. It empties the store before a race and
-//! forgets it before free roam and after a visit to a garage there, so the
-//! world went without that memory until the game was quit. Here the game
-//! empties it before every world and as every drive begins, with its own
-//! function for it.
+//! forgets it before free roam, and there the vehicle picker of a garage and
+//! the map fill it again, so the world went without that memory until the
+//! game was quit. Here the game empties it before every world and as every
+//! drive begins or goes on, with its own function for it.
 
 pub mod tally;
 

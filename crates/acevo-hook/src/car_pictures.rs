@@ -1,17 +1,20 @@
 //! The game's store of car pictures, at each known build's own spots. The car
 //! selection fills it with one picture for each car model, and the game
-//! empties it before a race and not before free roam (BUG-022), nor as a
-//! garage of free roam is left, which has a car selection too (BUG-042). Here
-//! a feature has the game empty it as any world begins to load and as the
-//! driving screen opens. The game's own emptying runs in the same loop on the
-//! same thread as both.
+//! empties it before a race and not before free roam (BUG-022). A garage and
+//! the map of free roam fill it too, and nothing empties it as the drive goes
+//! on (BUG-042). Here a feature has the game empty it as any world begins to
+//! load and once the driving screen has opened. A helper of the game's says
+//! that it has, and the main loop empties the store in its next frame, on the
+//! thread the game's own emptying runs on.
 
-mod screen;
+mod page;
 mod store;
 
+use std::ptr;
+use std::slice;
 use std::sync::OnceLock;
 
-use acevo_sys::game::{self, CarPictures, layout};
+use acevo_sys::game::{self, CarPictures};
 
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, redirect_call};
@@ -21,9 +24,14 @@ use crate::patch::{Cave, Image, PatchError, code, redirect_call};
 /// exception of its own passes through the mod's frame to the game's handler.
 type Load = unsafe extern "system-unwind" fn(platform: usize, world: usize, asked: usize);
 
-/// The game's making of a text of the screen it was told to open, with room
-/// for a string, which it answers. It may throw as the call above.
-type Tell = unsafe extern "system-unwind" fn(screen: usize, text: usize) -> usize;
+/// The game's keeping of the address of a page that has loaded, `length`
+/// bytes at `address`, in a string of its own, which it answers. It may throw
+/// as the call above.
+type Keep = unsafe extern "system-unwind" fn(string: usize, address: usize, length: usize) -> usize;
+
+/// A step of the game's main loop, with the client and two of the loop's
+/// times. It may throw as the calls above.
+type Frame = unsafe extern "system-unwind" fn(client: usize, passed: usize, now: usize);
 
 /// The game's own emptying of the store, which looks at nothing of the
 /// command it is handed. It may throw as the calls above.
@@ -41,7 +49,8 @@ pub struct Policy {
 pub enum Occasion {
     /// A world begins to load.
     World,
-    /// The driving screen opens, as a garage is left.
+    /// The driving screen has opened, as a garage, the map or the pause is
+    /// left.
     Drive,
 }
 
@@ -57,7 +66,8 @@ pub struct Emptied {
 
 struct Installed {
     load: Load,
-    tell: Tell,
+    keep: Keep,
+    frame: Frame,
     empty: Empty,
     /// The table of the menu's object, which tells it from another.
     table: usize,
@@ -85,7 +95,7 @@ pub enum InstallError {
 }
 
 /// Checks the build and every byte, then has the game empty the store as
-/// each world begins to load and as the driving screen opens.
+/// each world begins to load and once the driving screen has opened.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
     // the first install changed the bytes checked below
     if INSTALLED.get().is_some() {
@@ -101,13 +111,16 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     check(image, places)?;
     let address = |rva: usize| image.address(rva).ok_or(PatchError::OutOfReach);
     let load = address(places.load.thunk)?;
-    let tell = address(places.text.thunk)?;
+    let keep = address(places.page.thunk)?;
+    let frame = address(places.frame.thunk)?;
     let empty = address(places.empty)?;
     let installed = Installed {
         // SAFETY: the thunk goes to the first call of a world's load, and the bytes checked before it show its arguments.
         load: unsafe { std::mem::transmute::<usize, Load>(load) },
-        // SAFETY: the thunk goes to the maker of the text, and the bytes checked at the call and in it show the screen, the room for the string and the answer.
-        tell: unsafe { std::mem::transmute::<usize, Tell>(tell) },
+        // SAFETY: the thunk goes to the string's own taking over of bytes, and the bytes checked at the call show the string, the bytes and how many.
+        keep: unsafe { std::mem::transmute::<usize, Keep>(keep) },
+        // SAFETY: the thunk goes to a step of the main loop, and the bytes checked at the call show its three arguments and that nothing reads an answer.
+        frame: unsafe { std::mem::transmute::<usize, Frame>(frame) },
         // SAFETY: the thunk goes to the game's handler that empties the store, whose bytes checked above take the client alone.
         empty: unsafe { std::mem::transmute::<usize, Empty>(empty) },
         table: address(places.table)?,
@@ -116,8 +129,12 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let (load, tell): (Load, Tell) = (on_load, on_tell);
-    for (spot, ours) in [(&places.load, load as usize), (&places.text, tell as usize)] {
+    let (load, keep, frame): (Load, Keep, Frame) = (on_load, on_keep, on_frame);
+    for (spot, ours) in [
+        (&places.load, load as usize),
+        (&places.frame, frame as usize),
+        (&places.page, keep as usize),
+    ] {
         let cave = Cave::reserve(image, code::JUMP_LEN)?;
         cave.fill(&code::jump(ours))?;
         let call = spot
@@ -139,10 +156,9 @@ fn check(image: Image, places: &CarPictures) -> Result<(), PatchError> {
         (places.entry, &places.entry_bytes),
         (places.interface, &places.interface_bytes),
         (places.count, &places.count_bytes),
-        (places.screen, &places.screen_bytes),
-        (places.text.run, places.text.bytes),
-        (places.text.thunk, &places.text_thunk_bytes),
-        (places.string, &places.string_bytes),
+        (places.page.run, places.page.bytes),
+        (places.name, &places.name_bytes),
+        (places.frame.run, places.frame.bytes),
     ])
 }
 
@@ -158,17 +174,30 @@ unsafe extern "system-unwind" fn on_load(platform: usize, world: usize, asked: u
     unsafe { (installed.load)(platform, world, asked) };
 }
 
-unsafe extern "system-unwind" fn on_tell(screen: usize, text: usize) -> usize {
+/// On the game's helper that runs the menu's engine, so it only takes note.
+unsafe extern "system-unwind" fn on_keep(string: usize, address: usize, length: usize) -> usize {
     let Some(installed) = INSTALLED.get() else {
-        return text;
+        return string;
     };
-    // SAFETY: the game's own function with the arguments the game passed.
-    let made = unsafe { (installed.tell)(screen, text) };
-    // SAFETY: the game's function just made the string it answers, and the game reads it next.
-    if unsafe { screen::is_the_drive(made) } {
-        installed.empty_store(screen.checked_sub(layout::CLIENT_SCREEN), Occasion::Drive);
+    if address != 0 {
+        // SAFETY: the game just counted these bytes and is about to copy them.
+        let bytes =
+            unsafe { slice::from_raw_parts(ptr::with_exposed_provenance::<u8>(address), length) };
+        page::loaded(bytes);
     }
-    made
+    // SAFETY: the game's own function with the arguments the game passed.
+    unsafe { (installed.keep)(string, address, length) }
+}
+
+unsafe extern "system-unwind" fn on_frame(client: usize, passed: usize, now: usize) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    if page::opened() {
+        installed.empty_store(Some(client), Occasion::Drive);
+    }
+    // SAFETY: the game's own function with the arguments the game passed.
+    unsafe { (installed.frame)(client, passed, now) };
 }
 
 impl Installed {
@@ -198,6 +227,8 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    use acevo_sys::game::layout;
+
     use super::*;
 
     /// What the stand ins for the game's functions and the feature were told,
@@ -207,7 +238,8 @@ mod tests {
         Empty(usize),
         Feature(Emptied),
         Load(usize, usize, usize),
-        Text(usize),
+        Keep(usize, String),
+        Frame(usize, usize, usize),
     }
 
     static TOLD: Mutex<Vec<Told>> = Mutex::new(Vec::new());
@@ -223,15 +255,22 @@ mod tests {
         tell(Told::Load(platform, world, asked));
     }
 
-    /// What the game says of the screen it opens.
-    static SCREEN: Mutex<&str> = Mutex::new("");
+    unsafe extern "system-unwind" fn keep(string: usize, address: usize, length: usize) -> usize {
+        let bytes = if address == 0 {
+            &[]
+        } else {
+            // SAFETY: the test hands over an address of this length.
+            unsafe { slice::from_raw_parts(ptr::with_exposed_provenance(address), length) }
+        };
+        tell(Told::Keep(
+            string,
+            String::from_utf8(bytes.to_vec()).unwrap(),
+        ));
+        string
+    }
 
-    unsafe extern "system-unwind" fn text(screen: usize, room: usize) -> usize {
-        let string = screen::tests::string(*SCREEN.lock().unwrap());
-        // SAFETY: the test hands over room for a string.
-        unsafe { std::ptr::with_exposed_provenance_mut::<[usize; 4]>(room).write(string) };
-        tell(Told::Text(screen));
-        room
+    unsafe extern "system-unwind" fn frame(client: usize, passed: usize, now: usize) {
+        tell(Told::Frame(client, passed, now));
     }
 
     unsafe extern "system-unwind" fn empty(client: usize, _command: usize) {
@@ -253,7 +292,8 @@ mod tests {
     fn the_store_is_emptied_where_it_has_pictures_as_a_world_loads_and_as_a_drive_begins() {
         let installed = Installed {
             load,
-            tell: text,
+            keep,
+            frame,
             empty,
             table: TABLE,
             policy: Policy { emptied },
@@ -312,34 +352,55 @@ mod tests {
             [Told::Empty(client), gone(FAILS), loaded(platform)]
         );
 
-        let ours: Tell = on_tell;
-        let screen = client + layout::CLIENT_SCREEN;
-        let open = |screen: usize, said: &'static str, pictures: usize| {
+        // a page loads, which the game keeps the address of, and nothing goes yet
+        let (on_page, on_frame): (Keep, Frame) = (on_keep, on_frame);
+        let page = |address: &str| {
+            PICTURES.store(278, Ordering::SeqCst);
+            let at = address.as_ptr().expose_provenance();
+            // SAFETY: the address outlives the call.
+            assert_eq!(unsafe { on_page(5, at, address.len()) }, 5);
+            let told = std::mem::take(&mut *TOLD.lock().unwrap());
+            assert_eq!(told, [Told::Keep(5, address.to_owned())]);
+        };
+        let next_frame = |client: usize, pictures: usize| {
             PICTURES.store(pictures, Ordering::SeqCst);
-            *SCREEN.lock().unwrap() = said;
-            let mut room = [0_usize; 4];
-            let at = room.as_mut_ptr().expose_provenance();
-            // SAFETY: the objects above live past the call and are laid out as the game's, and there is room for the string.
-            assert_eq!(unsafe { ours(screen, at) }, at);
-            // the game still gets its text
-            assert_eq!(room[2], said.len());
+            // SAFETY: the objects above live past the call and are laid out as the game's.
+            unsafe { on_frame(client, 6, 7) };
             std::mem::take(&mut *TOLD.lock().unwrap())
         };
-        let drive = r#"command: "goto" parameters: "hud.html" parameters: "main/main""#;
+        let went_on = |client: usize| Told::Frame(client, 6, 7);
         let began = |before: u64| went(Occasion::Drive, before);
-        assert_eq!(
-            open(screen, drive, 278),
-            [Told::Text(screen), Told::Empty(client), began(278)]
-        );
-        assert_eq!(open(screen, drive, 0), [Told::Text(screen)]);
-        let garage = r#"command: "GotoGarage""#;
-        assert_eq!(open(screen, garage, 278), [Told::Text(screen)]);
-        for nowhere in [0, 8, layout::CLIENT_SCREEN] {
-            assert_eq!(open(nowhere, drive, 278), [Told::Text(nowhere)]);
+        // as the game's own log has them
+        for (address, drives) in [
+            ("coui://uiresources/hud.html", true),
+            ("coui://uiresources/ingame.html", false),
+            ("coui://uiresources/menu.html", false),
+            ("coui://uiresources/custom/hud/display", false),
+            ("/hud.htm", false),
+            ("", false),
+        ] {
+            page(address);
+            if drives {
+                let wanted = [Told::Empty(client), began(278), went_on(client)];
+                assert_eq!(next_frame(client, 278), wanted);
+            }
+            // once for each opening
+            assert_eq!(next_frame(client, 278), [went_on(client)], "{address}");
         }
+        // SAFETY: nothing is read where there is no address.
+        assert_eq!(unsafe { on_page(5, 0, 27) }, 5);
         assert_eq!(
-            open(screen, drive, 13),
-            [Told::Text(screen), Told::Empty(client), began(FAILS)]
+            next_frame(client, 278),
+            [Told::Keep(5, String::new()), went_on(client)]
+        );
+        page("coui://uiresources/hud.html");
+        assert_eq!(next_frame(client, 0), [went_on(client)]);
+        page("coui://uiresources/hud.html");
+        assert_eq!(next_frame(0, 278), [went_on(0)]);
+        page("coui://uiresources/hud.html");
+        assert_eq!(
+            next_frame(client, 13),
+            [Told::Empty(client), began(FAILS), went_on(client)]
         );
     }
 
