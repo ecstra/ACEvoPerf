@@ -13,11 +13,12 @@ use crate::LOG;
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 20] = [
+const FIXES: [&str; 21] = [
     "draw-threads",
     "physics-rest",
     "visible-triangles",
     "tile-parts",
+    "old-ground",
     "old-memory",
     "old-shapes",
     "traffic-ground",
@@ -163,6 +164,7 @@ mod tests {
             "draw-threads",
             "physics-rest",
             "tile-parts",
+            "old-ground",
             "old-memory",
             "old-shapes",
             "traffic-ground",

@@ -30,6 +30,7 @@ pub mod imports;
 pub mod jobs;
 pub mod menu_pictures;
 pub mod model_pieces;
+pub mod old_ground;
 pub mod old_memory;
 pub mod old_shapes;
 pub mod pass_draws;

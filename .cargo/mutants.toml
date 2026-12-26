@@ -153,8 +153,10 @@ exclude_globs = [
   # beside shares.rs, which its tests run
   "crates/acevo-old-memory/src/lib.rs",
   # the install of the old shapes' deleting and its answer inside the game,
-  # beside aside.rs, which its tests run
+  # beside summary.rs, which its test runs
   "crates/acevo-old-shapes/src/lib.rs",
+  # the same of the old ground's
+  "crates/acevo-old-ground/src/lib.rs",
   # the install of the textures' placing in parts and its answers inside the
   # game, beside parts.rs, which its tests run
   "crates/acevo-tile-parts/src/lib.rs",

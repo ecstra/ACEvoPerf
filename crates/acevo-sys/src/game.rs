@@ -104,6 +104,9 @@ pub struct Build {
     /// How the game gives back textures and buffers the card is done with.
     pub old_memory: Option<OldMemory>,
 
+    /// How the game drops ground that is no longer near.
+    pub old_ground: Option<OldGround>,
+
     /// How the physics deletes solid shapes it is done with.
     pub old_shapes: Option<OldShapes>,
 
@@ -334,6 +337,20 @@ pub struct OldMemory {
     pub given_back: usize,
     pub size: usize,
     pub size_bytes: [u8; 4],
+}
+
+/// Once a frame a job lays out the free roam ground, and drops each square
+/// that is no longer near.
+pub struct OldGround {
+    /// The deleting of what a square holds, which goes into `rcx`, right
+    /// after the square left the list of all.
+    pub drop: CallSpot,
+    /// The jump that stands at that call's thunk, and the function. It gives
+    /// up the square's share of its file first, `mov rdi,[rcx+0A0h]`, and
+    /// passes over a square with none.
+    pub thunk_bytes: [u8; 5],
+    pub delete: usize,
+    pub delete_bytes: [u8; 76],
 }
 
 /// The physics takes a group of solid shapes out of its world and then
@@ -1046,6 +1063,7 @@ pub const V0_10_1: Build = Build {
     frame_moment: None,
     traffic_ground: None,
     old_memory: None,
+    old_ground: None,
     old_shapes: None,
     tile_placing: None,
     pass_draws: None,
@@ -1997,6 +2015,46 @@ pub const V0_10_2: Build = Build {
         size: 0x206_D025,
         size_bytes: [0x48, 0x8B, 0x7B, 0x28],
     }),
+    old_ground: Some(OldGround {
+        drop: CallSpot {
+            run: 0xCA_1D18,
+            bytes: &[
+                0x48, 0x8B, 0xD8, // mov rbx,rax
+                0x48, 0x8D, 0x48, 0x28, // lea rcx,[rax+28h]
+                0xE8, 0xC7, 0x00, 0x3D, 0xFF, // call
+                0xBA, 0xD0, 0x00, 0x00, 0x00, // mov edx,0D0h, the size of what is freed next
+            ],
+            call_at: 7,
+            thunk: 0x7_1DEB,
+        },
+        thunk_bytes: [0xE9, 0xC0, 0x11, 0xC1, 0x00],
+        delete: 0xC8_2FB0,
+        delete_bytes: [
+            0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+            0x48, 0x89, 0x74, 0x24, 0x10, // mov [rsp+10h],rsi
+            0x57, // push rdi
+            0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
+            0x48, 0x8B, 0xB9, 0xA0, 0x00, 0x00, 0x00, // mov rdi,[rcx+0A0h]
+            0x48, 0x8B, 0xF1, // mov rsi,rcx
+            0xBB, 0xFF, 0xFF, 0xFF, 0xFF, // mov ebx,-1
+            0x48, 0x85, 0xFF, // test rdi,rdi
+            0x74, 0x29, // je
+            0x8B, 0xC3, // mov eax,ebx
+            0xF0, 0x0F, 0xC1, 0x47, 0x08, // lock xadd [rdi+8],eax
+            0x83, 0xF8, 0x01, // cmp eax,1
+            0x75, 0x1D, // jne
+            0x48, 0x8B, 0x07, // mov rax,[rdi]
+            0x48, 0x8B, 0xCF, // mov rcx,rdi
+            0xFF, 0x10, // call [rax]
+            0x8B, 0xC3, // mov eax,ebx
+            0xF0, 0x0F, 0xC1, 0x47, 0x0C, // lock xadd [rdi+0Ch],eax
+            0x83, 0xF8, 0x01, // cmp eax,1
+            0x75, 0x09, // jne
+            0x48, 0x8B, 0x07, // mov rax,[rdi]
+            0x48, 0x8B, 0xCF, // mov rcx,rdi
+            0xFF, 0x50, 0x08, // call [rax+8]
+        ],
+    }),
     old_shapes: Some(OldShapes {
         group: 0x12A_E26B,
         group_bytes: [
@@ -2928,6 +2986,14 @@ pub mod layout {
     /// card's it takes, a `u64`.
     pub const CARD_MEMORY_SIZE: usize = 0x28;
 
+    /// In what a square of the ground holds, its share of the file it was
+    /// loaded from, a shared count of Microsoft's C++ library or nothing. In
+    /// such a count, how many shares there are and how many hold on to the
+    /// count itself, a `u32` each.
+    pub const SQUARE_FILE: usize = 0xA0;
+    pub const COUNT_SHARES: usize = 0x08;
+    pub const COUNT_ITSELF: usize = 0x0C;
+
     /// In a group of solid shapes, whether it is in the physics' world, a
     /// byte.
     pub const SHAPE_IN_WORLD: usize = 0x40;
@@ -3772,6 +3838,35 @@ mod tests {
             let (pairs, _) = jobs.ground_calls.as_chunks::<2>();
             let own = 0xC9_E900..0xCA_3200;
             assert!(pairs.iter().all(|[site, _]| own.contains(site)));
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_old_ground_s_deleting_name_its_file_and_the_count() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.old_ground.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for old in places {
+            // the call goes to the thunk and the thunk to the deleting
+            let call = old.drop.call_at;
+            assert_eq!(old.drop.bytes[call], 0xE8);
+            let behind = old.drop.run + call + 5;
+            let to = behind + displacement(old.drop.bytes, call + 1);
+            assert_eq!(to - (1 << 32), old.drop.thunk);
+            assert_eq!(old.thunk_bytes[0], 0xE9);
+            let to = old.drop.thunk + 5 + displacement(&old.thunk_bytes, 1);
+            assert_eq!(to, old.delete);
+            assert_eq!(displacement(&old.delete_bytes, 18), layout::SQUARE_FILE);
+            assert_eq!(usize::from(old.delete_bytes[41]), layout::COUNT_SHARES);
+            assert_eq!(usize::from(old.delete_bytes[61]), layout::COUNT_ITSELF);
+            // a square with no file goes on right behind these bytes, as one whose file others hold does
+            let end = old.delete_bytes.len();
+            for (jump, over) in [(33, 0x74), (45, 0x75), (65, 0x75)] {
+                assert_eq!(old.delete_bytes[jump], over);
+                assert_eq!(jump + 2 + usize::from(old.delete_bytes[jump + 1]), end);
+            }
         }
     }
 

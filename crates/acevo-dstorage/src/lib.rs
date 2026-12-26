@@ -145,6 +145,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     if !left_out("traffic-ground") {
         acevo_traffic_ground::install();
     }
+    if !left_out("old-ground") {
+        acevo_old_ground::install();
+    }
     if !left_out("old-memory") {
         acevo_old_memory::install();
     }
@@ -257,6 +260,7 @@ fn write_summary() {
     acevo_car_pictures::write_summary();
     acevo_own_moment::write_summary();
     acevo_traffic_ground::write_summary();
+    acevo_old_ground::write_summary();
     acevo_old_memory::write_summary();
     acevo_old_shapes::write_summary();
     acevo_tile_parts::write_summary();
