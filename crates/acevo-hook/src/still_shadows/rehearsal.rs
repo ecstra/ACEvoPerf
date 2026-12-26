@@ -349,9 +349,19 @@ fn placed(
         scale: three(scale),
         offset: three(offset),
     };
-    let middle = Space::of(space)
-        .and_then(|space| space.middle(&lies))
-        .ok_or(SoftwareGpuError::Failed("a place for the lighting"))?;
+    let (Some(space), Some(corners)) = (Space::of(space), lies.corners()) else {
+        return Err(SoftwareGpuError::Failed("a place for the lighting"));
+    };
+    let [near, far] = corners.map(|corner| space.in_world(corner));
+    let mut middle = [0.0; 3];
+    for (own, (near, far)) in middle.iter_mut().zip(near.into_iter().zip(far)) {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the camera's own place has no more digits"
+        )]
+        let half = f64::midpoint(near, far) as f32;
+        *own = half;
+    }
     Ok(Seen {
         drawn_from: [x, y, z],
         reaches,

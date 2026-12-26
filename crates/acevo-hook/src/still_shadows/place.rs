@@ -6,7 +6,7 @@
 /// How far three directions may be from standing upright on each other before
 /// the space is taken for something the mod does not know. The world is some
 /// thousands of metres wide, so this is a few centimetres at its edge.
-const CROOKED: f64 = 1e-5;
+const CROOKED: f64 = 1.0 / 131_072.0;
 
 type Point = [f64; 3];
 
@@ -72,20 +72,8 @@ impl Space {
         own
     }
 
-    /// Where the middle of a picture lies in the world, for a test that plays
-    /// the lighting.
-    #[cfg(feature = "software-gpu")]
-    pub(super) fn middle(&self, lies: &Lies) -> Option<[f32; 3]> {
-        let [near, far] = lies.corners()?.map(|corner| self.in_world(corner));
-        let mut middle = [0.0; 3];
-        for (own, (near, far)) in middle.iter_mut().zip(near.into_iter().zip(far)) {
-            *own = narrow(f64::midpoint(near, far));
-        }
-        Some(middle)
-    }
-
     /// Where a place in the space lies in the world.
-    fn in_world(&self, place: Point) -> Point {
+    pub(super) fn in_world(&self, place: Point) -> Point {
         let from_middle = less(place, self.shift);
         self.along.map(|along| dot(along, from_middle))
     }
@@ -94,7 +82,7 @@ impl Space {
 impl Lies {
     /// The two corners of the box in the space, or nothing where it has no
     /// size.
-    fn corners(&self) -> Option<[Point; 2]> {
+    pub(super) fn corners(&self) -> Option<[Point; 2]> {
         let [near, far] = [0.0, 1.0].map(|at| {
             let mut corner = self.offset.map(|offset| -f64::from(offset));
             for (own, scale) in corner.iter_mut().zip(self.scale) {
@@ -337,5 +325,9 @@ mod tests {
             assert_eq!(with(at, number), None, "{number} at {at}");
         }
         assert!(with(14, 5000.0).is_some());
+        // the last number may be a little off, and no more than that
+        let off = |by: f32| with(15, 1.0 + by / 131_072.0);
+        assert!(off(0.5).is_some() && off(-0.5).is_some());
+        assert_eq!([off(1.0), off(-1.0)], [None, None]);
     }
 }

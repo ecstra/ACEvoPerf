@@ -34,14 +34,14 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 - A pass recorded by several threads in parts. The first draw's part clears the mod's picture, and every part that drew into it puts it together at its end, which gives the same picture in any order.
 - A part whose list goes on with other passes. The mod leaves that picture to the game, since it would leave its own settings in the list.
 - Lists of a frame that never reach the card. The pictures drawn in it do not count as kept.
-- Pictures of 1,024 and 2,048 texels a side are kept. At 4,096 putting them back costs half a millisecond each, more than it saves, so the game has its own way, with one line in the log.
-- The mod's pictures take 6 MB at 1,024 and up to 32 MB at 2,048. Where the card has no room for them the game has its own way, with one line.
+- Every quality of the shadows in the game's menu has pictures of 512 to 2,048 texels a side, one to four of them, and all are kept. At 4,096 putting one back costs half a millisecond, more than it saves, so there the game would have its own way, with one line in the log.
+- The mod's pictures take 6 MB at the owner's quality and 32 MB at the highest. Where the card has no room for them the game has its own way, with one line.
 - A headset, which nobody here can test. The game has its own way, with one line.
 - MSAA and any resolution. The pictures do not know either, so nothing changes.
 - The game's stable options for the shadows. The mod uses whatever place the game's function gives, so they work the same.
 - Plants in the wind and the crowd. Their shadows move 20 times a second near the camera and 10 times farther off at 60 fps, and the detail there is 0.4 m and coarser.
-- Fewer frames a second. A picture is also drawn anew once it is 100 ms old, so at 30 fps they take shorter turns.
-- A thing that falls over, or a house or a piece of the world that loads. Its shadow follows 100 ms later at most.
+- Fewer frames a second. Where six frames take longer than 100 ms, all pictures take turns one after another, and one that is 200 ms old is drawn anew whoever's turn it is.
+- A thing that falls over, or a house or a piece of the world that loads. Its shadow follows 200 ms later at most, and 100 at 60 fps.
 - Cars of a race and of other players. They are drawn one by one like traffic by what the exe says, which a race has to show before the release, TODO-024.
 - An AMD, Intel or NVIDIA card and Proton. All of it is plain Direct3D 12 at the lowest level the game needs.
 - A build of the game whose bytes differ. It stands down with one line.
@@ -57,7 +57,7 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 **Is this the best method?** Yes, by what was read and measured on 2026-12-26.
 
 - **The cause.** The game has no notion of a shadow picture that lasts. It clears and draws all three each frame, though the three always have the same width and move in whole texels.
-- **The place.** One call hands out all of a picture's place, and the pass, the culling and the lighting follow from it. So an old picture needs one hook there, and the offset is worked out by the game's own function.
+- **The place.** One call hands out all of a picture's place, and the pass, the culling and the lighting follow from it. So an old picture needs one hook there. Its offset is worked out from its two corners in the world, as the game's own function does it.
 - **What was measured.** In the lab the kept pictures came back bit for bit in both frames, 6 of 6, at 0.15 ms for all three. Taking turns by three, six and six frames costs 0.54 ms in the forest and 0.48 in traffic, with every thing drawn, against 1.28 and 1.00.
 - **Not one of the three in each frame with the game's own culling.** It wins the same, but the game leaves out things whose shadow the camera does not see yet, so shadows would be missing for a moment behind every corner. Drawn whole, a picture is right for longer, and the mirrors get shadows the game leaves out today.
 - **Not kept until the camera leaves the box, with new strips at the edges.** The middle of a picture runs with every turn of the camera, the game culls whole pictures and not strips, and the frame that draws anew would stand out.
@@ -77,6 +77,12 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 | 5 | The log, the summary and the keys of a test build | | agent | done |
 | 6 | The replay's pairs of pictures | | agent | pending |
 | 7 | The owner's drive with turns | | agent | pending |
+
+## Changes
+
+- **2026-12-26, 19:04, every quality.** The game's tables have no picture above 2,048 texels a side, so the fix works at every setting of the shadows and not only up to the second highest, as the owner had been told.
+- **2026-12-26, 19:16, fewer frames a second.** The turns get shorter as a whole and not by each picture's age, since two pictures of one age would come in one frame.
+- **2026-12-26, 19:18, a view for each picture.** Direct3D's own checks refused one view over all pictures, since the card may write one while it reads another.
 
 ## Proof
 

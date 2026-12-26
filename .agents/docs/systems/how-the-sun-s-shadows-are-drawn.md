@@ -13,15 +13,17 @@ Read from the exe of 0.10.2, stamp 6b22c5e3, and from two captured frames, a for
 ## The pictures
 
 - The sun's shadows are slices of one texture, D16_UNORM, cleared to 0 and drawn with the greater depth winning. On the owner's quality, Medium, there are three of 1,024 by 1,024, which cover 152, 398 and 1,458 m. A fourth slice belongs to the player's own car.
-- The qualities are tables filled at `0x1FD99C0`, each with the distance, the blend, the bias and the size of its slices. They go from 1,024 over 2,048 to 4,096 texels a side.
-- All of them are drawn anew in every frame. Each is a pass of its own of kind 6 in the list of passes, first its clear and then its draws, which several threads may record in parts through `0x1FEEB00`. The fifth and sixth value of that function are the first draw of a part and the one behind its last.
+- The texture is made at `0x1FCFEE1` with its format and its four slices written into the code, as large as the largest picture of the quality.
+- The qualities are tables filled at `0x1FD99C0`, each with the distance, the blend, the bias and the size of its pictures. The lowest has 512 texels a side, the second 512 and 1,024, Medium three of 1,024, the next 1,024 and 2,048, and the highest four of 2,048. A fifth table with 4,096 lends its distances alone, where the byte at `+0x1D5B40` of the renderer is set, `0x1FCB300`.
+- All of them are drawn anew in every frame. Each is a pass of its own in the list of passes, kind 6, or 7 for the farthest one, with its number at `+0xAD4` of the pass. First comes its clear and then its draws, through `0x1FEEB00`.
+- `0x1FEC930` records a pass. One with fewer than 512 draws goes into the list it is given, which ends behind it where the byte at `+0xAD8` of the pass is set. A longer one is cut into up to four pieces, each a job with a list of its own that opens and ends it. The fifth value of `0x1FEEB00` is the first draw of a piece, the sixth the one behind its last, the tenth says whether it is the last piece and the eleventh whether the list is its own.
 
 ## Where a picture lies
 
 - `0x1FB07E0` sets the pictures up once a frame, in a loop from `0x1FB1A90` to `0x1FB30CC`.
 - One call in it, at `0x1FB1E03` through the thunk `0x16305B` to `0x1FB5B50`, works out all of one picture's place. It takes the corners of the part of the view the picture serves, lays a ball around them, rounds the ball's size up to a sixteenth of a metre and moves its middle in whole texels. So a picture never changes its width, and its middle runs ahead of the camera and swings with it.
 - The call hands back the view, two matrices, the corners of the box, the distance up to which the picture serves, and a scale and an offset. The pass, the culling and the values for the lighting are all made from these.
-- The lighting finds a picture by its scale and offset against one matrix all pictures share, `ShadowMatrix` in `frameData`, which is made anew each frame. The function at `0x1FA7280` turns a picture's matrix and the shared one into scale and offset, so an old picture gets its right offset from the same function.
+- The lighting finds a picture by its scale and offset against one matrix all pictures share, `ShadowMatrix` in `frameData`, which is made anew each frame. The function at `0x1FA7280` takes two corners of a picture's box into the shared space. The offset is the first one with its sign turned, and the scale one over the way to the second. So an old picture's two corners in the world give its right numbers in any frame. The shared matrix lies in memory with its shift in the last row and goes to the card turned over, `0x955C60`.
 - With a headset or the game's stable option a picture lies around the camera instead, through the third value of the same call.
 
 ## How the lighting reads them
@@ -53,3 +55,13 @@ The program picks a picture by the distance of a pixel from the camera alone. Wh
 Both ways of keeping gave the game's own three pictures back bit for bit in both frames, 6 of 6. Putting a kept picture back costs 0.04 ms at 1,024 texels a side, 0.14 at 2,048 and 0.53 at 4,096, and a copy 0.03, 0.10 and 0.37.
 
 The lab's scripts are `still.py`, `recv.py`, `keep.py`, `keep2.py`, `keepone.sh`, `keepcmp.py`, `shadowms.py`, `widepic.sh` and `widecmp.py` in `logs/lab`. The first plays of a frame cull by an older grid, so a picture is kept from the tenth play on.
+
+## What the mod does
+
+Since BUILD-051, `acevo-still-shadows` with the rule and the shaders, and `still_shadows` in `acevo-hook`.
+
+- At the placing it lets the game's function answer first, and so knows where the picture would lie. A feature then says whether the kept one is used, the picture is drawn anew or the game has its own way.
+- For a kept picture it hands back the old matrices and corners with numbers for the lighting in this frame's space. For one drawn anew it calls the game's function once more for 1.04 times the distance, which lays a box 4 percent larger, and puts the distance the picture serves back.
+- Behind `0x1FC4550` it turns the switch at `+0xBC` off for the pictures it looks after.
+- In the recording, `pass_draws` tells it of the targets, of each draw by its way and of the end of a list. What stands still goes into the mod's texture, which has the game's size and format, and is left out where the picture is kept. Behind the last draw one triangle draws the mod's depth into the game's picture where it is greater.
+- Whatever goes wrong on the way leaves the draws to the game, from whichever place its pass was given, so the picture is whole.
