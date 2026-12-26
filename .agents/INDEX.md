@@ -24,7 +24,7 @@ rather than this one.
 
 ## The rules
 
-- [rules/INDEX.md](rules/INDEX.md), the project's own rules, each a system instruction: 3 rules
+- [rules/INDEX.md](rules/INDEX.md), the project's own rules, each a system instruction: 4 rules
 
 ## The knowledge
 

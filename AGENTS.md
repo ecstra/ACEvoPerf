@@ -17,3 +17,4 @@ reloaded, and rules are written sparingly.
 @.agents/rules/project.md
 @.agents/rules/code-inside-the-game.md
 @.agents/rules/rust.md
+@.agents/rules/where-every-fix-works.md
