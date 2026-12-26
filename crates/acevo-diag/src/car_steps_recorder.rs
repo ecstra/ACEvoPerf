@@ -17,7 +17,7 @@ use acevo_hook::physics_steps::{self, Frame, Listener, Step};
 
 use crate::LOG;
 use crate::car_steps::{CARS, CLOCKS, Clocks, Totals, fits, step_bytes};
-use crate::stalls_recorder;
+use crate::{stalls_recorder, steps_recorder};
 
 /// How often the files are written out to disk.
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
@@ -87,6 +87,7 @@ pub fn install(folder: &Path) {
         frame: |frame| {
             let now = now();
             stalls_recorder::frame_started(now);
+            steps_recorder::frame_started(now);
             hand_over(Heard::Frame(now, frame));
         },
         taken: |end| hand_over(Heard::Taken(now(), end)),

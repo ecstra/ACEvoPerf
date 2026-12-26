@@ -12,8 +12,8 @@ pub mod ntdll;
 /// The parts of Microsoft's Win32 bindings the mod uses.
 pub mod win32 {
     pub use windows_sys::Win32::Foundation::{
-        CloseHandle, E_FAIL, FARPROC, GetLastError, HANDLE, HMODULE, HWND, INVALID_HANDLE_VALUE,
-        LPARAM, LocalFree, STATUS_STACK_OVERFLOW, SYSTEMTIME,
+        CloseHandle, E_FAIL, FARPROC, FILETIME, GetLastError, HANDLE, HMODULE, HWND,
+        INVALID_HANDLE_VALUE, LPARAM, LocalFree, STATUS_STACK_OVERFLOW, SYSTEMTIME, WAIT_OBJECT_0,
     };
     pub use windows_sys::Win32::System::Diagnostics::Debug::{
         AddVectoredExceptionHandler, CONTEXT, CONTEXT_FULL_AMD64, EXCEPTION_CONTINUE_SEARCH,
@@ -41,14 +41,17 @@ pub mod win32 {
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
-        CRITICAL_SECTION, EnterCriticalSection, GetCurrentProcess, GetCurrentProcessId,
-        GetCurrentThreadId, GetProcessId, GetProcessIdOfThread, GetThreadDescription,
-        InitializeCriticalSection, LeaveCriticalSection, OpenThread, ResumeThread, SuspendThread,
-        THREAD_GET_CONTEXT, THREAD_QUERY_INFORMATION, THREAD_QUERY_LIMITED_INFORMATION,
-        THREAD_SUSPEND_RESUME,
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CRITICAL_SECTION, CreateWaitableTimerExW,
+        EnterCriticalSection, GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId,
+        GetProcessAffinityMask, GetProcessId, GetProcessIdOfThread, GetThreadDescription,
+        GetThreadTimes, InitializeCriticalSection, LeaveCriticalSection, OpenThread, ResumeThread,
+        SetWaitableTimer, SuspendThread, THREAD_GET_CONTEXT, THREAD_QUERY_INFORMATION,
+        THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME, TIMER_ALL_ACCESS,
+        WaitForSingleObject,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
+        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9,
+        VK_SHIFT,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONERROR,
