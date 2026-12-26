@@ -31,7 +31,7 @@ A release candidate goes to a few players first, picked so each line has at leas
 | Upscaling | DLSS, DLAA, FSR, XeSS where the game has it, none, and MSAA |
 | Settings | the lowest and the highest of each, once each |
 
-These were named to him as missing from the list, for his word. Multiplayer, races, replays and the garage beside free roam, night, rain and every track, frame generation, HDR and capped frames, overlays and other mods beside ours, slow disks, sessions of hours, and an update of the game.
+These were named to him as missing from the list, and at 19:48 he wrote "Yeah add those too." Multiplayer, races, replays and the garage beside free roam, night, rain and every track, frame generation, HDR and capped frames, overlays and other mods beside ours, slow disks, sessions of hours, and an update of the game.
 
 Each plays free roam for ten minutes over many roads, a car reset, a race with a full grid, a graphics change and a clean exit, and sends the mod's log. The log has to name the card, its driver, the video memory and its budget, the resolution, and for each fix whether it is on, stood down or was left out and why.
 
