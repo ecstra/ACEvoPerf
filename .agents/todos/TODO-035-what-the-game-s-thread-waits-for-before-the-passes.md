@@ -6,10 +6,11 @@ updated: 2026-12-26
 links: [build-specs/BUILD-047-the-game-s-own-thread-no-longer-caps-a-drive.md, docs/systems/the-game-s-threads.md]
 author: ecstra
 editor: ecstra
-status: open
+status: done
 by: agent
 area: performance
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## What

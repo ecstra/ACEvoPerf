@@ -16,7 +16,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
-- [BUILD-048](BUILD-048-the-world-is-ready-sooner.md), the game's own thread waits 2.5 to 3 ms a frame before it hands out the passes, so a test build times every job of every helper thread first, and the one that ends last is made shorter or starts sooner
 
 ## Closed
 
@@ -61,6 +60,7 @@ Built by the brain tool from the folder it lists.
 - [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
 - [BUILD-045](BUILD-045-the-first-look-goes-by-what-showed-and-tests-nothing.md), the check of single triangles remembers on the card which triangles showed in the frame before, so its first look no longer reads a corner and the check costs a third less
 - [BUILD-047](BUILD-047-the-game-s-own-thread-no-longer-caps-a-drive.md), more threads share the drawing, the physics sleeps while it waits, and a test build times every step of the game's thread in every frame, so a slow drive explains itself
+- [BUILD-048](BUILD-048-the-world-is-ready-sooner.md), the game's own thread waits 2.5 to 3 ms a frame before it hands out the passes, so a test build times every job of every helper thread first, and the one that ends last is made shorter or starts sooner
 
 ## Dropped
 

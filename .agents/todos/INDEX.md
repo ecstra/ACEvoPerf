@@ -27,10 +27,6 @@ Built by the brain tool from the folder it lists.
 - [TODO-021](TODO-021-choose-what-windows-moves-off-the-graphics-card-first-when-memory-runs-short.md), where another program takes video memory while the game runs, Windows moves some of the game's off the card, and nothing says what should go last
 - [TODO-023](TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back.md), the texture pool as many blocks of 64 MB behind the game's own tile numbers could give some back for a graphics change or another program without loading everything again
 
-### performance
-
-- [TODO-035](TODO-035-what-the-game-s-thread-waits-for-before-the-passes.md), with more threads that draw the longest thing left on the game's own thread is a wait of 2.5 to 3 ms a frame for the update of the world, and which job it waits for is not known
-
 ### release
 
 - [TODO-004](TODO-004-the-0-5-readme.md), the readme rewritten for 0.10 and 0.5, in the agreed outline, written at the release from what is proven
@@ -66,7 +62,7 @@ Built by the brain tool from the folder it lists.
 
 - foundation: 1 done, 0 dropped
 - logging: 1 done, 0 dropped
-- performance: 1 done, 0 dropped
+- performance: 2 done, 0 dropped
 - project: 1 done, 0 dropped
 - render: 2 done, 0 dropped
 - stability: 1 done, 0 dropped

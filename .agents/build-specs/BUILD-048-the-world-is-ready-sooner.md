@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [todos/TODO-035-what-the-game-s-thread-waits-for-before-the-passes.md, plans/free-roam-at-80-fps.md, docs/systems/the-game-s-threads.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: closed
 branch: fix/the-world-is-ready-sooner
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -73,6 +74,13 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 - The two old recorders cost the thread 0.2 ms a frame, held against the drive before at 94 places. So they are a part of what BUG-038 could not explain, and not all of it.
 - So the mending is for the stutters first. The wait of each frame goes with savings on the card, plan step 15.
 
+2026-12-26, the owner's drive of 16:12:40 to 16:17:55 with 2388be7, `logs/oldground-1-20261226`, up to 295 km/h, no crash. It took no turns, since a square goes too seldom for that.
+
+- **Dropping a square takes 0.12 to 0.30 ms, five times out of five.** It was 7.3 to 23.9 in six out of six the drive before, `logs/tools/hitches.py`. No long frame stands there any more, and the ground's job was over 10 ms once in 21,367 and not four times in 7,488.
+- The thread gave 88 files back over the session, the longest in 3.5 ms, so nothing else was held up for longer. None had to go within a frame.
+- Two long frames of driving are left, 49 ms at 16:13:26 in `0x1FBBABC` for 32.7 and 47 ms at 16:14:11 in the ground's job at `0xCA2FC6` for 33.6. No texture was being placed at either. With the 28.7 of 15:41:26, before the fix, that makes three of about two turns of Windows' clock for a thread, 31.2 ms. So one idea is that Windows took the processor from a thread the others wait for. Not checked.
+- 67.8 fps, the card 14.6 ms a frame and the thread 11.2. The last two minutes ran 62 fps with the card alone the limit.
+
 ## Steps
 
 | # | Step | Points at | By | Status |
@@ -81,7 +89,7 @@ Before the game's own thread hands out the passes it stands 2.5 to 3 ms a frame 
 | 2 | The two old recorders rest unless asked for | | agent | done |
 | 3 | A drive that says which job ends last | | agent | done |
 | 4 | The mending | | agent | done |
-| 5 | The owner's drive with the mending in turns | | agent | pending |
+| 5 | The owner's drive with the mending in turns | | agent | done |
 
 ## Proof
 

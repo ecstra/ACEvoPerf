@@ -33,9 +33,9 @@ rather than this one.
 ## The trackers
 
 - [plans/INDEX.md](plans/INDEX.md), the plans: 2 open
-- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 41 closed, 4 draft, 3 dropped
-- [todos/INDEX.md](todos/INDEX.md), the work tracker: 11 done, 24 open
-- [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 31 open (1 breaks, 27 bug, 3 nit), 9 fixed
+- [build-specs/INDEX.md](build-specs/INDEX.md), the build specs: 42 closed, 3 draft, 3 dropped
+- [todos/INDEX.md](todos/INDEX.md), the work tracker: 12 done, 23 open
+- [bugs/INDEX.md](bugs/INDEX.md), the defect tracker: 32 open (1 breaks, 28 bug, 3 nit), 9 fixed
 - [decisions/INDEX.md](decisions/INDEX.md), the decision record: 9 standing
 - [reviews/INDEX.md](reviews/INDEX.md), code review ledgers: empty
 
