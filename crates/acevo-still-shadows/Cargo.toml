@@ -1,0 +1,17 @@
+[package]
+name = "acevo-still-shadows"
+description = "Keeps the sun's shadows of what stands still for a few frames and has the game draw only what moves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

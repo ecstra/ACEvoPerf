@@ -70,6 +70,7 @@ dependencies = [
  "acevo-own-moment",
  "acevo-physics-rest",
  "acevo-pool-sizing",
+ "acevo-still-shadows",
  "acevo-testbench",
  "acevo-texture-entries",
  "acevo-texture-loads",
@@ -164,6 +165,14 @@ dependencies = [
 
 [[package]]
 name = "acevo-pool-sizing"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-still-shadows"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

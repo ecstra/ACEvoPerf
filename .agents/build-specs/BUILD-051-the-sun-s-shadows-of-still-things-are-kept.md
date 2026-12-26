@@ -6,7 +6,7 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, todos/TODO-036-keep-the-sun-s-shadows-of-things-that-stand-still.md, docs/systems/how-the-sun-s-shadows-are-drawn.md, docs/research/what-is-left-after-the-hidden-triangles.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/still-shadows-are-kept
 born: 2026-12-26
 ---
@@ -70,11 +70,11 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The rule of who is drawn when, with tests | | agent | pending |
-| 2 | The hook at the call that places a picture, with tests | | agent | pending |
-| 3 | The draws one by one heard of and sent to the right picture, with tests | | agent | pending |
-| 4 | The mod's pictures and putting them together, proven on Windows' software card | | agent | pending |
-| 5 | The log, the summary and the keys of a test build | | agent | pending |
+| 1 | The rule of who is drawn when, with tests | | agent | done |
+| 2 | The hook at the call that places a picture, with tests | | agent | done |
+| 3 | The draws one by one heard of and sent to the right picture, with tests | | agent | done |
+| 4 | The mod's pictures and putting them together, proven on Windows' software card | | agent | done |
+| 5 | The log, the summary and the keys of a test build | | agent | done |
 | 6 | The replay's pairs of pictures | | agent | pending |
 | 7 | The owner's drive with turns | | agent | pending |
 

@@ -59,8 +59,24 @@ type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const V
 /// behind it, all of them whole numbers or pointers.
 type State = unsafe extern "system-unwind" fn(list: usize, a: usize, b: usize, c: usize) -> usize;
 
-/// How many kinds of it there are.
+/// How many kinds of it there are, and the one that tells the list where to
+/// draw, whose third value is the place of the depth's view.
 const STATES: usize = 12;
+const TARGETS: usize = 1;
+
+/// Draws a model whose number the game knows itself, with Direct3D's five
+/// numbers behind the list.
+type DrawOne = unsafe extern "system-unwind" fn(
+    list: usize,
+    corners: Rest,
+    things: Rest,
+    first: Rest,
+    base: Rest,
+    first_thing: Rest,
+);
+
+/// Ends a list.
+type Close = unsafe extern "system-unwind" fn(list: usize);
 
 /// What it answers is not known to be nothing, so the mod hands it back.
 type Submit = unsafe extern "system-unwind" fn(queue: usize, lists: *const Lists) -> usize;
@@ -212,12 +228,48 @@ pub(crate) struct StandIn {
     pub(crate) submitted: fn(*mut c_void),
 }
 
+/// Which piece of its pass a stretch is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Piece {
+    /// Whether it has the pass's first draw, and its last. The lists go to
+    /// the card in the order of the pieces.
+    pub(crate) first: bool,
+    pub(crate) last: bool,
+    /// Whether its list ends behind it.
+    pub(crate) ends_list: bool,
+    /// Which picture of the sun's shadows it draws, in a pass of theirs.
+    pub(crate) shadow: i32,
+}
+
+/// Who sends the draws of a pass to different pictures, on the game's own
+/// threads, each of these at once. All but the last are called within a
+/// stretch, with its list open but for the start.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Parting {
+    /// A thread starts a stretch.
+    pub(crate) starts: fn(&Stretch, Piece),
+    /// The game has told the list where to draw, with the place of the
+    /// depth's view.
+    pub(crate) targets: fn(usize),
+    /// A draw comes whose number the card works out. Answers whether it is
+    /// left out.
+    pub(crate) counted: fn() -> bool,
+    /// A draw comes whose number the game knows itself.
+    pub(crate) single: fn(),
+    /// Every draw of the stretch is recorded.
+    pub(crate) ends: fn(),
+    /// These lists of Direct3D's go to the card.
+    pub(crate) sent: fn(&[usize]),
+}
+
 struct Installed {
     record: Record,
     draw: DrawMany,
+    single: DrawOne,
     indices: SetIndices,
     vertices: SetVertices,
     states: [State; STATES],
+    close: Close,
     submit: Submit,
     listener: OnceLock<Listener>,
 }
@@ -229,6 +281,8 @@ static INSTALLED: OnceLock<Installed> = OnceLock::new();
 static PATCHED: AtomicBool = AtomicBool::new(false);
 
 static STAND_IN: OnceLock<StandIn> = OnceLock::new();
+
+static PARTING: OnceLock<Parting> = OnceLock::new();
 
 thread_local! {
     static PASS: Cell<Option<Pass>> = const { Cell::new(None) };
@@ -283,6 +337,21 @@ pub(crate) fn stand_in(stand_in: StandIn) -> Result<(), InstallError> {
     Ok(())
 }
 
+/// Checks the build and every byte, then has `parting` send the draws of a
+/// pass where they belong.
+pub(crate) fn part(parting: Parting) -> Result<(), InstallError> {
+    patched()?;
+    if PARTING.set(parting).is_err() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    Ok(())
+}
+
+/// Who parts the draws, while this thread records a pass.
+fn parting() -> Option<&'static Parting> {
+    PASS.get().and_then(|_| PARTING.get())
+}
+
 /// The game's functions, taken over by the first who asks for them.
 fn patched() -> Result<&'static Installed, InstallError> {
     if INSTALLED.get().is_none() {
@@ -316,6 +385,10 @@ fn patch() -> Result<(), InstallError> {
         record: unsafe { std::mem::transmute::<usize, Record>(address(&draws.record)?) },
         // SAFETY: the start of the game's function, whose bytes checked above take these five values.
         draw: unsafe { std::mem::transmute::<usize, DrawMany>(address(&draws.draw)?) },
+        // SAFETY: as above, with the list and the five numbers of Direct3D's own.
+        single: unsafe { std::mem::transmute::<usize, DrawOne>(address(&draws.single)?) },
+        // SAFETY: as above, with the list alone.
+        close: unsafe { std::mem::transmute::<usize, Close>(address(&draws.close)?) },
         // SAFETY: as above, with the list and the view alone.
         indices: unsafe { std::mem::transmute::<usize, SetIndices>(address(&draws.indices)?) },
         // SAFETY: as above, with the list and the pointers' start and end.
@@ -330,6 +403,7 @@ fn patch() -> Result<(), InstallError> {
     }
     let (record, draw): (Record, DrawMany) = (on_record, on_draw);
     let (indices, vertices): (SetIndices, SetVertices) = (on_indices, on_vertices);
+    let (single, close): (DrawOne, Close) = (on_single, on_close);
     let submit: Submit = on_submit;
     for (thunk, ours) in draws.states.iter().zip(ON_STATES) {
         take_over(image, thunk, ours as usize)?;
@@ -339,6 +413,8 @@ fn patch() -> Result<(), InstallError> {
         (&draws.submit, submit as usize),
         (&draws.indices, indices as usize),
         (&draws.vertices, vertices as usize),
+        (&draws.single, single as usize),
+        (&draws.close, close as usize),
         (&draws.draw, draw as usize),
         (&draws.record, record as usize),
     ] {
@@ -354,6 +430,8 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         &draws.indices,
         &draws.vertices,
         &draws.submit,
+        &draws.single,
+        &draws.close,
     ];
     for thunk in thunks.into_iter().chain(&draws.states) {
         image.check(&[(thunk.at, &thunk.jump), (thunk.function, thunk.bytes)])?;
@@ -374,11 +452,15 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.depth, &draws.depth_bytes),
         (draws.view, &draws.view_bytes),
         (draws.texture, &draws.texture_bytes),
+        (draws.first, &draws.first_bytes),
+        (draws.whole, &draws.whole_bytes),
+        (draws.piece, &draws.piece_bytes),
+        (draws.ends, &draws.ends_bytes),
     ])
 }
 
 /// Points the thunk's jump at `ours`.
-fn take_over(image: Image, thunk: &Thunk, ours: usize) -> Result<(), PatchError> {
+pub(crate) fn take_over(image: Image, thunk: &Thunk, ours: usize) -> Result<(), PatchError> {
     let cave = Cave::reserve(image, code::JUMP_LEN)?;
     cave.fill(&code::jump(ours))?;
     let at = image.address(thunk.at).ok_or(PatchError::OutOfReach)?;
@@ -414,8 +496,10 @@ unsafe extern "system-unwind" fn on_record(
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
     });
-    let stand_in = STAND_IN.get();
-    if let Some(stand_in) = stand_in {
+    // the game looks at the lowest byte alone
+    let opens = a11 & 0xFF != 0;
+    let (stand_in, parting) = (STAND_IN.get(), PARTING.get());
+    if stand_in.is_some() || parting.is_some() {
         let stretch = Stretch {
             pass: own,
             at: pass.expose_provenance(),
@@ -423,11 +507,22 @@ unsafe extern "system-unwind" fn on_record(
             // SAFETY: the list is the game's, which it is about to record into through the same pointer.
             list: unsafe { held(list, layout::LIST_DIRECT) },
             values: a9,
-            // the game looks at the lowest byte alone
-            opens: a11 & 0xFF != 0,
+            opens,
         };
-        let echo = guard(None, || (stand_in.enter)(&stretch));
+        let echo = stand_in.and_then(|stand_in| guard(None, || (stand_in.enter)(&stretch)));
         ECHO.set(echo.map(|own| [list, own]));
+        if let Some(parting) = parting {
+            // SAFETY: the pass is the game's, as above.
+            let (shadow, ends_list) = unsafe { read_piece(pass) };
+            let piece = Piece {
+                // the game reads four bytes of the fifth value and one of the tenth
+                first: a5.trailing_zeros() >= u32::BITS,
+                last: a10 & 0xFF != 0,
+                ends_list: opens || ends_list,
+                shadow,
+            };
+            guard((), || (parting.starts)(&stretch, piece));
+        }
     }
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe {
@@ -435,6 +530,10 @@ unsafe extern "system-unwind" fn on_record(
             renderer, pass, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
         );
     };
+    // where the recording ended its list by itself, the end was told before that
+    if let Some(parting) = parting.filter(|_| !opens) {
+        guard((), || (parting.ends)());
+    }
     let (pass, echo) = before;
     ECHO.set(echo);
     if let Some(stand_in) = stand_in {
@@ -481,7 +580,43 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
         // SAFETY: as above, with a holder of the mod's own that is alive and whose list is open.
         unsafe { state(own, a, b, c) };
     }
+    if KIND == TARGETS
+        && let Some(parting) = parting()
+    {
+        guard((), || (parting.targets)(b));
+    }
     answer
+}
+
+/// The game draws a model whose number it knows itself.
+unsafe extern "system-unwind" fn on_single(
+    list: usize,
+    corners: Rest,
+    things: Rest,
+    first: Rest,
+    base: Rest,
+    first_thing: Rest,
+) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    if let Some(parting) = parting() {
+        guard((), || (parting.single)());
+    }
+    // SAFETY: the game's own function with the arguments the game passed.
+    unsafe { (installed.single)(list, corners, things, first, base, first_thing) };
+}
+
+/// The game ends a list.
+unsafe extern "system-unwind" fn on_close(list: usize) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    if let Some(parting) = parting() {
+        guard((), || (parting.ends)());
+    }
+    // SAFETY: the game's own function with the list the game passed.
+    unsafe { (installed.close)(list) };
 }
 
 /// The pointer that stands `at` bytes into one of the game's objects.
@@ -505,6 +640,21 @@ unsafe fn read_pass(pass: *const u32) -> Pass {
     // SAFETY: as above, for the part of the picture.
     let picture = unsafe { picture.cast::<[i32; 4]>().read() };
     Pass { kind, picture }
+}
+
+/// Which picture of the sun's shadows a pass draws, where it is one of
+/// theirs, and whether its list ends behind it.
+///
+/// # Safety
+///
+/// `pass` is a pass of the game's.
+unsafe fn read_piece(pass: *const u32) -> (i32, bool) {
+    let shadow = pass.wrapping_byte_add(layout::PASS_SHADOW).cast::<i32>();
+    // SAFETY: the number lies in the pass, as the caller's contract says.
+    let shadow = unsafe { shadow.read() };
+    let ends = pass.wrapping_byte_add(layout::PASS_ENDS_LIST).cast::<u8>();
+    // SAFETY: as above, for the byte.
+    (shadow, unsafe { ends.read() } != 0)
 }
 
 unsafe extern "system-unwind" fn on_indices(list: usize, view: *const Indices) {
@@ -569,6 +719,11 @@ unsafe extern "system-unwind" fn on_draw(
     let Some(installed) = INSTALLED.get() else {
         return;
     };
+    if let Some(parting) = parting()
+        && guard(false, || (parting.counted)())
+    {
+        return;
+    }
     if let Some(pass) = PASS.get() {
         let [model, things] = VERTICES.get();
         let draw = Draw {
@@ -606,6 +761,11 @@ unsafe extern "system-unwind" fn on_submit(queue: usize, lists: *const Lists) ->
     let Some(installed) = INSTALLED.get() else {
         return 0;
     };
+    if let Some(parting) = PARTING.get() {
+        // SAFETY: the holders are the game's, which its own function reads at the same places next.
+        let (_, direct) = unsafe { read_lists(lists) };
+        guard((), || (parting.sent)(&direct));
+    }
     let own = STAND_IN.get().and_then(|stand_in| {
         // SAFETY: the holders are the game's, which its own function reads at the same places next.
         let (holders, direct) = unsafe { read_lists(lists) };
@@ -700,6 +860,17 @@ mod tests {
         Offered([usize; 3]),
         Submit(Vec<usize>),
         Submitted(usize),
+        /// Whoever parts the draws hears of a stretch, of its targets, of a
+        /// draw of each way, of its end and of lists on their way.
+        Starts(Stretch, Piece),
+        Targets(usize),
+        Counted,
+        Single,
+        Ends,
+        Sent(Vec<usize>),
+        /// The list and the five numbers of a draw.
+        GameDrawsOne([usize; 6]),
+        GameCloses(usize),
     }
 
     static TOLD: Mutex<Vec<Told>> = Mutex::new(Vec::new());
@@ -752,7 +923,56 @@ mod tests {
             assert_eq!(answer, kind + 100, "the game's own answer");
         }
         draw_one(list);
+        if PARTED.load(Ordering::Relaxed) {
+            // SAFETY: the stand in looks at nothing.
+            unsafe { on_single(list, 41, 42, 43, 44, 45) };
+            if a11 & 0xFF != 0 {
+                // SAFETY: as above.
+                unsafe { on_close(list) };
+            }
+        }
     }
+
+    /// Whether a stretch has a draw of the other way too, and ends its list
+    /// where it opened it.
+    static PARTED: AtomicBool = AtomicBool::new(false);
+
+    unsafe extern "system-unwind" fn single(
+        list: usize,
+        corners: Rest,
+        things: Rest,
+        first: Rest,
+        base: Rest,
+        first_thing: Rest,
+    ) {
+        tell(Told::GameDrawsOne([
+            list,
+            corners,
+            things,
+            first,
+            base,
+            first_thing,
+        ]));
+    }
+
+    unsafe extern "system-unwind" fn close(list: usize) {
+        tell(Told::GameCloses(list));
+    }
+
+    /// Whether whoever parts the draws leaves out the ones that are counted.
+    static LEAVES_OUT: AtomicBool = AtomicBool::new(false);
+
+    const PARTS: Parting = Parting {
+        starts: |stretch, piece| tell(Told::Starts(*stretch, piece)),
+        targets: |depth| tell(Told::Targets(depth)),
+        counted: || {
+            tell(Told::Counted);
+            LEAVES_OUT.load(Ordering::Relaxed)
+        },
+        single: || tell(Told::Single),
+        ends: || tell(Told::Ends),
+        sent: |lists| tell(Told::Sent(lists.to_vec())),
+    };
 
     unsafe extern "system-unwind" fn state<const KIND: usize>(
         list: usize,
@@ -980,6 +1200,126 @@ mod tests {
         assert_eq!(told_by(|| submit(&queue)), expected);
     }
 
+    /// What was told of the parting alone, and of what it is about.
+    fn of_the_parting(told: Vec<Told>) -> Vec<Told> {
+        let about = |told: &Told| {
+            matches!(
+                told,
+                Told::Starts(..)
+                    | Told::Targets(_)
+                    | Told::Counted
+                    | Told::Single
+                    | Told::Ends
+                    | Told::Sent(_)
+                    | Told::GameDraws(..)
+                    | Told::GameDrawsOne(_)
+                    | Told::GameCloses(_)
+                    | Told::Leave
+            )
+        };
+        told.into_iter().filter(about).collect()
+    }
+
+    /// Runs last of all, with the one above still standing in and taking
+    /// nothing.
+    fn who_parts_a_pass_hears_of_each_draw_by_its_way(raw: &mut [u32], pass: Pass) {
+        PARTED.store(true, Ordering::Relaxed);
+        assert!(PARTING.set(PARTS).is_ok());
+        let list = Holder::of(ptr::without_provenance_mut(0x71));
+        let held_list = list.address();
+        let [signature, commands] = *HELD.lock().unwrap();
+        // the first draw, whether the stretch is the last and whether it opens its list, then the bytes of the pass that say which picture it draws and whether its list ends, and what is told
+        let cases = [
+            ([0, 1, 1], [2, 0], [true, true, true], 2),
+            ([256, 0, 1], [0, 0], [false, false, true], 0),
+            ([0, 0x101, 0], [3, 1], [true, true, true], 3),
+            ([1 << 32, 0x100, 0], [-1, 0], [true, false, false], -1),
+        ];
+        for ([from, last, opens], [shadow, ends], expected, number) in cases {
+            raw[layout::PASS_SHADOW / 4] = i32::cast_unsigned(shadow);
+            raw[layout::PASS_ENDS_LIST / 4] = i32::cast_unsigned(ends);
+            let [first, is_last, ends_list] = expected;
+            for leaves_out in [false, true] {
+                LEAVES_OUT.store(leaves_out, Ordering::Relaxed);
+                let told = told_by(|| {
+                    // SAFETY: the pass and the list's holder have all that is looked at.
+                    unsafe {
+                        on_record(
+                            1,
+                            raw.as_ptr(),
+                            3,
+                            held_list,
+                            from,
+                            6,
+                            7,
+                            8,
+                            9,
+                            last,
+                            opens,
+                            12,
+                        );
+                    };
+                });
+                let stretch = Stretch {
+                    pass,
+                    at: raw.as_ptr().addr(),
+                    renderer: 1,
+                    list: 0x71,
+                    values: 9,
+                    opens: opens == 1,
+                };
+                let piece = Piece {
+                    first,
+                    last: is_last,
+                    ends_list,
+                    shadow: number,
+                };
+                let mut expected = vec![
+                    Told::Starts(stretch, piece),
+                    Told::Targets(32),
+                    Told::Counted,
+                ];
+                if !leaves_out {
+                    expected.push(Told::GameDraws(held_list, signature, commands, 64, 3));
+                }
+                expected.push(Told::Single);
+                expected.push(Told::GameDrawsOne([held_list, 41, 42, 43, 44, 45]));
+                // the end is told while the list is still open
+                expected.push(Told::Ends);
+                if opens == 1 {
+                    expected.push(Told::GameCloses(held_list));
+                }
+                expected.push(Told::Leave);
+                assert_eq!(of_the_parting(told), expected);
+            }
+        }
+
+        // outside of a pass only the lists that go are told
+        let outside = told_by(|| {
+            draw_one(held_list);
+            // SAFETY: the stand in looks at nothing.
+            unsafe { on_single(held_list, 1, 2, 3, 4, 5) };
+            // SAFETY: as above.
+            unsafe { on_close(held_list) };
+            let holders = [held_list];
+            let range = holders.as_ptr_range();
+            let lists = Lists {
+                start: range.start,
+                end: range.end,
+            };
+            let queue = [0x81_usize, 0x82];
+            // SAFETY: the queue's holder and the list's have all that is looked at.
+            unsafe { on_submit(expose(&queue), &raw const lists) };
+        });
+        let expected = [
+            Told::GameDraws(held_list, signature, commands, 64, 3),
+            Told::GameDrawsOne([held_list, 1, 2, 3, 4, 5]),
+            Told::GameCloses(held_list),
+            Told::Sent(vec![0x71]),
+        ];
+        assert_eq!(of_the_parting(outside), expected);
+    }
+
     #[test]
     fn a_draw_is_told_with_its_pass_and_buffers_and_the_game_s_calls_go_on() {
         let listener = Listener {
@@ -990,9 +1330,11 @@ mod tests {
         let installed = Installed {
             record,
             draw,
+            single,
             indices,
             vertices,
             states: STATES_OF_IT,
+            close,
             submit,
             listener: OnceLock::from(listener),
         };
@@ -1014,12 +1356,12 @@ mod tests {
         assert_eq!(*TOLD.lock().unwrap(), game_s());
         TOLD.lock().unwrap().clear();
 
-        let mut pass = [0_u32; layout::PASS_PICTURE / 4 + 4];
+        let mut pass = [0_u32; layout::PASS_ENDS_LIST / 4 + 1];
         pass[0] = 7;
-        pass[layout::PASS_PICTURE / 4..].copy_from_slice(&[1, 2, 1920, 1080]);
+        pass[layout::PASS_PICTURE / 4..][..4].copy_from_slice(&[1, 2, 1920, 1080]);
         // SAFETY: the pass above has all the mod reads, and the stand in looks at none of it.
         unsafe { on_record(1, pass.as_ptr(), 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) };
-        let raw = pass;
+        let mut raw = pass;
         let pass = Pass {
             kind: 7,
             picture: [1, 2, 1920, 1080],
@@ -1047,6 +1389,7 @@ mod tests {
         assert_eq!(*TOLD.lock().unwrap(), game_s());
 
         who_stands_in_draws_and_submits_in_the_game_s_place(raw.as_ptr(), pass);
+        who_parts_a_pass_hears_of_each_draw_by_its_way(&mut raw, pass);
     }
 
     #[test]
