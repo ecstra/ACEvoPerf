@@ -59,6 +59,91 @@ fn a_hole_in_one_sample_of_a_pixel_shows_what_is_behind() {
     }
 }
 
+/// Plates in rows, 10 m away and 0.6 m from one middle to the next.
+fn leaves(by_number: bool) -> Shape {
+    let plates: Vec<_> = (0..300_u16)
+        .map(|number| {
+            let [across, down] = [number % 25, number / 25].map(f32::from);
+            sized([across * 0.6 - 7.2, down * 0.6 - 3.3, -10.0], 0.25)
+        })
+        .collect();
+    Shape {
+        by_number,
+        ..Shape::of(&plates)
+    }
+}
+
+#[test]
+fn a_leaf_keeps_its_number_whatever_else_shows() {
+    // the walls hide the left half, a stretch in the middle, and all but one
+    let walls = [
+        Depth::sky(),
+        Depth::sky().wall([0, 160], [0, 180], 5.0),
+        Depth::sky().wall([100, 220], [40, 140], 5.0),
+        Depth::everywhere(5.0).hole(60, 60),
+    ];
+    let check = &mut checker(PLENTY);
+    for samples in [1, 2, 4, 8] {
+        for (wall, depth) in walls.iter().enumerate() {
+            let world = |by_number| World {
+                samples,
+                ..World::new(depth.clone(), vec![leaves(by_number)])
+            };
+            let mut run = |by_number| {
+                world(by_number).run(check);
+                world(by_number).run(check).0.remove(0)
+            };
+            // where each stands in its command is held by the scene itself
+            let (own, plain) = (run(true), run(false));
+            assert_eq!(own.kept, plain.kept, "wall {wall}, {samples} samples");
+            assert_eq!((own.whole, plain.whole), (0, 0));
+            assert_ne!(own.kept, []);
+            // with several samples a picture that stands still is all the guess's
+            assert!(samples == 1 || own.added.is_empty(), "wall {wall}");
+        }
+    }
+}
+
+#[test]
+fn the_empty_places_between_leaves_are_not_counted_as_drawn() {
+    let world = World {
+        samples: 4,
+        ..World::new(
+            Depth::sky().wall([0, 160], [0, 180], 5.0),
+            vec![leaves(true)],
+        )
+    };
+    let check = &mut checker(PLENTY);
+    // each frame's totals come once its place is taken again
+    let runs: Vec<_> = (0..8).map(|_| world.run(check)).collect();
+    let (drawn, totals) = runs.last().unwrap();
+    let drawn = drawn[0].kept.len();
+    assert!((100..200).contains(&drawn));
+    assert_eq!(totals.unwrap().guessed as usize, drawn);
+}
+
+#[test]
+fn a_leaf_only_the_wind_may_bring_out_keeps_its_number_too() {
+    let behind_by = |by_number, samples| {
+        let own = Shape {
+            by_number,
+            ..Shape::of(&[plate([0.0, 0.0, -10.25])])
+        };
+        World {
+            samples,
+            ..World::new(Depth::everywhere(10.0), vec![own])
+        }
+    };
+    let drawn = |by_number, samples| {
+        let own = behind_by(by_number, samples).check().remove(0);
+        (own.guessed.len(), own.added.len())
+    };
+    // the second look gives a triangle any number, so the guess has to have it
+    assert_eq!(drawn(true, 4), (1, 0));
+    assert_eq!(drawn(true, 1), (0, 1));
+    assert_eq!(drawn(false, 4), (0, 1));
+}
+
 #[test]
 fn a_view_is_checked_by_its_own_part_of_the_depth() {
     let [right, bottom] = PICTURE.map(|side| side as usize - 1);

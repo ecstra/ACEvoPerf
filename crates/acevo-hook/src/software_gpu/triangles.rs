@@ -59,6 +59,8 @@ pub struct Model {
     pub indices: Vec<u16>,
     pub in_depth: [u32; 8],
     pub in_main: [u32; 8],
+    /// Whether its pixels take their samples by the number of a triangle.
+    pub by_number: bool,
 }
 
 /// A command of the check's own, with the corners it draws.
@@ -132,6 +134,7 @@ impl Held {
             },
             at: (number * COMMAND) as u64,
             most: 1,
+            by_number: self.model.by_number,
         }
     }
 }
@@ -183,7 +186,10 @@ impl Checker {
         for model in scene.models {
             let mut held = models.iter().chain(&self.models);
             let own = match held.find(|held| held.is(model)) {
-                Some(held) => held.clone(),
+                Some(held) => Held {
+                    model: model.clone(),
+                    buffers: Rc::clone(&held.buffers),
+                },
                 None => self.hold(model)?,
             };
             models.push(own);

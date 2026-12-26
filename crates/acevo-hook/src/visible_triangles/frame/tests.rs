@@ -122,6 +122,7 @@ const TREE: Draw = Draw {
     },
     at: 640,
     most: 1,
+    by_number: false,
 };
 
 const ROOM: Room = Room {

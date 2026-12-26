@@ -355,6 +355,19 @@ pub struct PassDraws {
     /// `mov rax,..` and `or rdi,rax`.
     pub each_eye: usize,
     pub each_eye_bytes: [u8; 13],
+    /// Where a pipeline is made from its key, the taking of how it cuts a leaf
+    /// out, `mov eax,r8d`, `and eax,7` and `mov [rsp+68h],eax`, and of the
+    /// kind of pass it is for, `mov rax,r15`, `shr rax,15h` and `and eax,7Fh`.
+    pub cut: usize,
+    pub cut_bytes: [u8; 10],
+    pub pass_of: usize,
+    pub pass_of_bytes: [u8; 10],
+    /// In there, the first of the four kinds whose shader spreads the samples
+    /// of a leaf by the number of its triangle, where the leaf is cut out by
+    /// them, `cmp eax,7`, `jne`, `mov rcx,rbx`, `cmp dword ptr [rsp+68h],2`
+    /// and `jne`.
+    pub numbered: usize,
+    pub numbered_bytes: [u8; 15],
     pub pieces: PassPieces,
 }
 
@@ -2647,6 +2660,16 @@ pub const V0_10_2: Build = Build {
             0x48, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, // mov rax,..
             0x48, 0x0B, 0xF8, // or rdi,rax
         ],
+        cut: 0x1FA_BAA8,
+        cut_bytes: [0x41, 0x8B, 0xC0, 0x83, 0xE0, 0x07, 0x89, 0x44, 0x24, 0x68],
+        pass_of: 0x1FA_D021,
+        pass_of_bytes: [0x49, 0x8B, 0xC7, 0x48, 0xC1, 0xE8, 0x15, 0x83, 0xE0, 0x7F],
+        numbered: 0x1FA_D0E0,
+        numbered_bytes: [
+            0x83, 0xF8, 0x07, 0x75, 0x2E, // cmp eax,7 and jne
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0x83, 0x7C, 0x24, 0x68, 0x02, 0x75, 0x12, // cmp dword ptr [rsp+68h],2 and jne
+        ],
         pieces: PassPieces {
             run: 0x1FE_E07C,
             bytes: &[
@@ -3271,6 +3294,17 @@ pub mod layout {
     /// for each eye.
     pub const PIPELINE_KEY_BEFORE: usize = 0x08;
     pub const KEY_EACH_EYE: u64 = 1 << 40;
+
+    /// What of a key tells how a pipeline cuts a leaf out, and the one that
+    /// does it by the samples of a pixel. Then the kind of pass it is for.
+    pub const KEY_CUT: u64 = 7;
+    pub const KEY_CUT_BY_SAMPLES: u64 = 2;
+    pub const KEY_PASS_FROM: u32 = 21;
+    pub const KEY_PASS: u64 = 0x7F;
+
+    /// The passes whose pixels spread those samples by the number of the
+    /// triangle in its draw, so a leaf looks another way once that changes.
+    pub const PASSES_BY_NUMBER: [u64; 4] = [7, 8, 9, 10];
 
     /// In a pass, the pointer to the view of the depth it draws into, in a
     /// view the one to its texture, and in there the one to Direct3D's.
@@ -4538,6 +4572,13 @@ mod tests {
             assert_eq!(usize::from(pipeline - key), layout::PIPELINE_KEY_BEFORE);
             let bit = u64::from_le_bytes(draws.each_eye_bytes[2..10].try_into().unwrap());
             assert_eq!(bit, layout::KEY_EACH_EYE);
+            let [cut, pass] = [draws.cut_bytes[5], draws.pass_of_bytes[9]].map(u64::from);
+            assert_eq!([cut, pass], [layout::KEY_CUT, layout::KEY_PASS]);
+            let from = u32::from(draws.pass_of_bytes[6]);
+            assert_eq!(from, layout::KEY_PASS_FROM);
+            let [first, by_samples] = [2, 12].map(|at| u64::from(draws.numbered_bytes[at]));
+            assert_eq!(first, layout::PASSES_BY_NUMBER[0]);
+            assert_eq!(by_samples, layout::KEY_CUT_BY_SAMPLES);
         }
     }
 

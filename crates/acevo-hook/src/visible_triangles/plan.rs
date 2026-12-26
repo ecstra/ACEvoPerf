@@ -61,15 +61,17 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 42 MB beside the table of what showed. The
+    /// What the mod ships with, 48 MB beside the table of what showed. The
     /// most a frame of the long replay asked for was 3.24 million words of
-    /// corners, 170,000 of notes and 585,000 commands set aside. With less
-    /// room the fullest frames of a forest are drawn whole in part, which are
-    /// the very ones that need the check.
+    /// corners, 170,000 of notes and 585,000 commands set aside, and an eye of
+    /// a headset asked for 3.72 million words. Where leaves keep their number
+    /// a forest takes a third more. With less room the fullest frames of a
+    /// forest are drawn whole in part, which are the very ones that need the
+    /// check.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
         commands: 768 << 10,
-        words: 3_584 << 10,
+        words: 5_120 << 10,
         masks: 384 << 10,
     };
 
@@ -134,6 +136,10 @@ pub(super) fn is_checked(draw: &Draw) -> bool {
         && u32::try_from(draw.at).is_ok()
 }
 
+/// Set in the bytes between two corners where a draw's pixels take their
+/// samples by the number of a triangle, so each has to keep its own.
+const BY_NUMBER: u32 = 1 << 31;
+
 /// A draw of the depth passes as the check's shaders read it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -194,7 +200,7 @@ pub(super) fn depth_entry(draw: &Draw, place: Place) -> Option<DepthEntry> {
         indices: draw.indices.at,
         list: draw.things.at,
         command: u32::try_from(draw.at).ok()?,
-        stride: draw.model.stride,
+        stride: draw.model.stride | if draw.by_number { BY_NUMBER } else { 0 },
         first_guess: place.first,
         most_guess: place.guess,
         first_look: place.first_look(),
@@ -478,6 +484,7 @@ mod tests {
         },
         at: 640,
         most: 1,
+        by_number: false,
     };
 
     fn with(change: impl Fn(&mut Draw)) -> bool {
@@ -543,6 +550,15 @@ mod tests {
             most_look: 50,
         };
         assert_eq!(depth_entry(&TREE, own), Some(depth));
+        let leaves = Draw {
+            by_number: true,
+            ..TREE
+        };
+        let marked = DepthEntry {
+            stride: 0x8000_002C,
+            ..depth
+        };
+        assert_eq!(depth_entry(&leaves, own), Some(marked));
         let main = MainEntry {
             indices: 0x1000,
             command: 640,
@@ -599,10 +615,10 @@ mod tests {
             + own.key_bytes()
             + own.count_bytes()
             + SHOWN_BYTES;
-        // with the depth of the owner's picture, its levels and the tables it stays below 53 MB
-        assert!(all < 44_500_000, "{all} bytes");
-        // the largest frames measured asked for this much
-        assert!(own.commands > 585_236 && own.words > 3_243_415);
+        // with the depth of the owner's picture, its levels and the tables it stays below 59 MB
+        assert!(all < 50_500_000, "{all} bytes");
+        // the largest frames measured asked for this much, and leaves that keep their number for a third more
+        assert!(own.commands > 585_236 && own.words > 3_722_909 / 3 * 4);
         assert!(own.masks > 2 * 170_448);
     }
 

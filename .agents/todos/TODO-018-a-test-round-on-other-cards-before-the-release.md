@@ -40,6 +40,7 @@ Each plays free roam for ten minutes over many roads, a car reset, a race with a
 The reference machine is one laptop with an RTX 3060 of 6 GB at 1080p and a small AMD graphics chip. What the memory fixes do on a card with more room was never seen on 0.10, and the old mod's sizes that fitted 6 GB left cards of 12 GB and more with less than the game gives itself, with hangs on some.
 
 - Sizes that follow the budget are to be proven at each budget by tests, 6 to 24 GB, before the round, so the round finds the odd case and not the plain one.
+- The game's texture pool goes up to 3,072 MB on 16 GB and 6,144 on 24, by its own table. The owner on 2026-12-26 at 22:30, "We must ensure all our fixes work on all cards properly (if its broken annywhere cuz of this assumption, i dont think it will be but still...". Every fix that counts tiles or sizes was read through at once and none takes a small pool for granted. What is left is one launch into the menu with all fixes on and the game told of 16 GB, as `logs/diag-5080/told-of-16gb.patch` does it, and the players' own.
 - Under Proton the budget reads as the whole card, so a rule built on it overfills the card there.
 - Hiding what is not seen and all shaders of our own run other code on each maker's driver.
 

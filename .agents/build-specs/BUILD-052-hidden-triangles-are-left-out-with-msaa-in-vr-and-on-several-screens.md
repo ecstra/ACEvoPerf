@@ -19,6 +19,8 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 
 **Several samples a pixel.** With MSAA of 2, 4 or 8 samples the check reads the farthest sample of each pixel, and a triangle may show where it can cover any sample.
 
+**Leaves stand still.** With several samples the game has each leaf cover some of a pixel's samples, picked by the pixel and by the number of the triangle in its draw. A leaf keeps the number it has in its piece of the model, whatever else of it is left out, so a picture that stands still does not flicker.
+
 **Several views.** In VR, on triple screens and with four views the game draws each view in passes of its own into its part of one large depth. The check does its work for each view by itself, with its own lists, up to four of them.
 
 **Both eyes in one pass.** With the game's single pass stereo a triangle is kept where either eye may see it, and it is drawn for both.
@@ -33,7 +35,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 - **Upscaling.** The check goes by the size the game draws at, whatever is made of it later. Frame generation makes its pictures from finished ones.
 - **Processor and RAM.** The same work a view as before on the threads that draw.
 - **Graphics card.** Compute shaders of model 6.5 as the game's own use, and plain reads of a depth texture. A driver that leaves the work out is noticed as before.
-- **Video memory.** 44 MB a view and what its picture takes. Views beyond the first get theirs once the game draws them. Where there is no room that view is the game's.
+- **Video memory.** 50 MB a view and what its picture takes. Views beyond the first get theirs once the game draws them. Where there is no room that view is the game's.
 - **System.** Windows and Proton, no call beyond Direct3D 12's first version.
 - **Display.** Any size of a view up to 16,384, at any place in the picture.
 - **VR.** One pass an eye, both eyes in one, and four views. The game itself hides nothing by depth with more than one view, `0x1FA4CB1`, so there is more to win there than on one screen.
@@ -97,3 +99,9 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
   - The two of the middle are black but for a fence. They are as black without the fix, and as black in the menu with every fix of the mod left out, `logs/quad-2-20261226`. So the game does it, or the way the test build asks for these views, and no part of the mod does.
   - In 18 moments of the replay the two wide pictures show no square that differs with the fix. The middle ones prove nothing, and the run was too short for a frame rate.
   - Whether the middle is whole can only a headset with four views show, so TODO-018 names it.
+- 2026-12-26, 21:54 to 22:09. **With MSAA leaves flickered**, `logs/msaa-2-20261226`, test build b6fde8f, MSAA 4x, the replay. 65.0 fps without the fix and 67.8 with it, 1 percent low 50 and 52, 0.64 ms a frame, nine in ten chances between 0.36 and 0.91.
+  - All 82 moments differ, 36,116 squares in all. Two pictures of one moment without the fix differ in 267 to 5,204 pixels by more than 24 of 255, and two with it in 9,021 to 22,048. All of it is in leaves, grass and thin branches, as often lighter as darker, so nothing is lost.
+  - **The cause.** The pixel shaders of the game's depth passes 7 to 10 for leaves cut out by their samples turn the samples a leaf covers by a hash of the pixel and `SV_PrimitiveID`, where `alphaToCoverageRotateSamples` is set. The check hands triangles out in the order its threads finish, so a leaf had another number in each frame. With one sample a pixel the number changes nothing.
+  - **The way taken.** In such a draw, known by the key of its pipeline, the guess puts each triangle in the place of its number in its piece of 256, and what is left out is a triangle with one corner three times, which the card drops at once. The second look's own triangles stand in any order, so all that may show goes into the next guess.
+  - **The other ways.** An order that is the same each time still moves a leaf's number once another one hides or shows, which the wind does all the time. No turning at all is another picture than the game's. Leaves drawn whole give most of the gain back. The number the game itself gives cannot be had, since a command starts at nought, so a leaf past the first 256 triangles covers other samples than without the fix, as many of them and always the same.
+  - In the lab's forest it costs 0.04 ms of 13.5 and a third more room for corners, so the room is 5.2 million words now, 6 MB more a view. That also ends the shortage the run for a headset showed. Ten faults planted in the new code were all caught.

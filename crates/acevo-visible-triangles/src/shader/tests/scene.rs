@@ -121,6 +121,9 @@ pub(super) struct Shape {
     /// Whether the main pass draws it for other things than the depth pass,
     /// one more than there are.
     pub(super) parted: bool,
+    /// Whether its pixels take their samples by the number of a triangle, as
+    /// the game's leaves do.
+    pub(super) by_number: bool,
 }
 
 impl Shape {
@@ -130,6 +133,7 @@ impl Shape {
             things: vec![HERE],
             stride: 44,
             parted: false,
+            by_number: false,
         }
     }
 
@@ -296,10 +300,14 @@ impl World {
             })
             .unwrap();
         let shapes = self.shapes.iter().zip(firsts);
-        let drawn = left
-            .iter()
-            .zip(shapes)
-            .map(|(left, (shape, firsts))| drawn(left, shape, eyes, firsts));
+        let drawn = left.iter().zip(shapes).map(|(left, (shape, firsts))| {
+            let stay = shape.by_number && self.samples > 1;
+            assert!(
+                left.guessed.iter().all(|own| keeps_numbers(own, stay)),
+                "a triangle drawn under another number, {left:?}"
+            );
+            drawn(left, shape, eyes, firsts)
+        });
         (drawn.collect(), totals)
     }
 
@@ -401,6 +409,7 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         indices,
         in_depth,
         in_main,
+        by_number: shape.by_number,
     };
     (own, [in_depth[6], in_main[6]])
 }
@@ -469,6 +478,26 @@ fn drawn(left: &Left, shape: &Shape, eyes: u32, [in_depth, in_main]: [u32; 2]) -
     }
 }
 
+/// What stands in the place of a triangle that is left out where the others
+/// keep their number. It has no area, so the card drops it at once.
+const NOTHING: [u16; 3] = [0; 3];
+
+/// The triangles the check looks at together, which a command draws.
+const PIECE: usize = 256;
+
+/// Whether each triangle of a command has the number it has in its piece of
+/// the model, with nothing in the places between them, or where they need not
+/// stay, whether there is no such place.
+fn keeps_numbers((_, corners): &OwnCommand, stay: bool) -> bool {
+    let (triangles, _) = corners.as_chunks::<3>();
+    let mut places = triangles.iter().enumerate();
+    if !stay {
+        return places.all(|(_, own)| *own != NOTHING);
+    }
+    places.all(|(place, own)| *own == NOTHING || usize::from(own[0] / 3) % PIECE == place)
+        && triangles.last().is_some_and(|last| *last != NOTHING)
+}
+
 fn kept(
     own: &[OwnCommand],
     shape: &Shape,
@@ -486,7 +515,7 @@ fn kept(
         assert!(thing < shape.things.len());
         let (triangles, rest) = corners.as_chunks::<3>();
         assert_eq!(rest, []);
-        for &[a, b, c] in triangles {
+        for &[a, b, c] in triangles.iter().filter(|own| **own != NOTHING) {
             assert_eq!((a % 3, b, c), (0, a + 1, a + 2), "a triangle's own corners");
             kept.push((thing, usize::from(a / 3)));
         }

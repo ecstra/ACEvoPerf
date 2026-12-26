@@ -33,6 +33,7 @@ Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames.
 
 - With MSAA the texture `msaaDepth` has 2, 4 or 8 samples a pixel. All depth passes and the main pass draw into it. It is there without MSAA too, with one sample.
 - Direct3D copies a depth only as a whole, and never one with several samples. A shader can read both.
+- Leaves are cut out by their samples. The key of a pipeline has how in its lowest three bits, 2 for this way, and the kind of pass in the seven from bit 21 on, `0x1FABAA8` and `0x1FAD021`. The kinds 7 to 10 are depth passes whose pixel shader writes `SV_Coverage` and turns those samples by a hash of `SV_PrimitiveID` and the pixel, where the frame's `alphaToCoverageRotateSamples` at 284 is set, `0x1FAD0E0`. So a leaf drawn under another number covers other samples, as many of them, and one whose number changes from frame to frame flickers. The main pass draws where the depth is equal and follows.
 
 ## A pass of few draws
 

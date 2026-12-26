@@ -158,6 +158,9 @@ pub struct Draw {
     pub at: u64,
     /// How many commands there are at most.
     pub most: u32,
+    /// Whether its pixels take their samples by the number of the triangle in
+    /// the draw, as the game has the leaves of its depth passes do.
+    pub by_number: bool,
 }
 
 /// Who hears of each stretch and each draw, on the game's own threads, so it
@@ -249,6 +252,15 @@ thread_local! {
     /// that is set does so. The game has no such one for some materials.
     static BOTH_EYES: Cell<bool> = const { Cell::new(false) };
     static EACH_EYE: Cell<bool> = const { Cell::new(false) };
+    /// Whether that pipeline spreads the samples of a leaf by the number of
+    /// the triangle.
+    static BY_NUMBER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether a pipeline of this key takes a shader that does.
+fn is_by_number(key: u64) -> bool {
+    let pass = key >> layout::KEY_PASS_FROM & layout::KEY_PASS;
+    key & layout::KEY_CUT == layout::KEY_CUT_BY_SAMPLES && layout::PASSES_BY_NUMBER.contains(&pass)
 }
 
 /// The holder that is told what the game tells this one, if there is one.
@@ -390,6 +402,9 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.key, &draws.key_bytes),
         (draws.keyed, &draws.keyed_bytes),
         (draws.each_eye, &draws.each_eye_bytes),
+        (draws.cut, &draws.cut_bytes),
+        (draws.pass_of, &draws.pass_of_bytes),
+        (draws.numbered, &draws.numbered_bytes),
     ])
 }
 
@@ -430,6 +445,7 @@ unsafe extern "system-unwind" fn on_record(
     PASS.set(Some(own));
     BOTH_EYES.set(both_eyes);
     EACH_EYE.set(false);
+    BY_NUMBER.set(false);
     let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
@@ -498,11 +514,12 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
     else {
         return 0;
     };
-    if KIND == PIPELINE && BOTH_EYES.get() {
+    if KIND == PIPELINE && PASS.get().is_some() {
         let key = a.wrapping_sub(layout::PIPELINE_KEY_BEFORE);
-        // SAFETY: the recording found the pipeline in the table it lies in behind its key.
+        // SAFETY: a draw's pipeline lies in a table behind its key. The few others a recording sets lie in a row of the game's, never first, so what stands before them is there too.
         let key = unsafe { held(key, 0) } as u64;
-        EACH_EYE.set(key & layout::KEY_EACH_EYE != 0);
+        EACH_EYE.set(BOTH_EYES.get() && key & layout::KEY_EACH_EYE != 0);
+        BY_NUMBER.set(is_by_number(key));
     }
     // SAFETY: the game's own function with the arguments the game passed.
     let answer = unsafe { state(list, a, b, c) };
@@ -620,6 +637,7 @@ unsafe extern "system-unwind" fn on_draw(
             things,
             at,
             most,
+            by_number: BY_NUMBER.get(),
         };
         if let Some(listener) = installed.listener.get() {
             guard((), || (listener.draw)(&draw));
@@ -792,7 +810,7 @@ mod tests {
         }
         let first = FIRST_VALUE.load(Ordering::Relaxed);
         for (kind, state) in ON_STATES.iter().enumerate() {
-            // SAFETY: the stand in looks at nothing, and the mod looks before the first value alone and only where the test put a key there.
+            // SAFETY: the stand in looks at nothing, and the mod looks before the first value alone, where the test put a key.
             let answer = unsafe { state(list, first, 32, 33) };
             assert_eq!(answer, kind + 100, "the game's own answer");
         }
@@ -829,8 +847,19 @@ mod tests {
         state::<11>,
     ];
 
-    /// The first value a stretch tells its list with each state.
-    static FIRST_VALUE: AtomicUsize = AtomicUsize::new(31);
+    /// The first value a stretch tells its list with each state, which is a
+    /// pipeline where it sets one.
+    static FIRST_VALUE: AtomicUsize = AtomicUsize::new(0);
+
+    /// A pipeline's place in the game's table, its key in the middle, and
+    /// one of a plain key.
+    type Entry = [u64; 3];
+    static PLAIN: Entry = [0x55, 0, 0x66];
+
+    /// The pipeline of an entry.
+    fn pipeline(entry: &Entry) -> usize {
+        expose(entry) + 8 + layout::PIPELINE_KEY_BEFORE
+    }
 
     /// What a stretch tells these lists, each of them in turn, up to its draw.
     fn told_to(lists: &[usize]) -> Vec<Told> {
@@ -972,6 +1001,7 @@ mod tests {
                     things: THINGS,
                     at: 64,
                     most: 3,
+                    by_number: false,
                 }),
                 Told::Offered([0x71, 0x72, 0x73], false),
             ]);
@@ -1032,41 +1062,60 @@ mod tests {
             Told::GameSubmits(expose(&queue), vec![0x71, 0x74]),
         ];
         assert_eq!(told_by(|| submit(&queue)), expected);
+        a_draw_is_told_with_what_its_key_says(held_list);
+    }
+
+    fn a_draw_is_told_with_what_its_key_says(held_list: usize) {
         for (both_eyes, key, each_eye) in [
             (true, layout::KEY_EACH_EYE | 5, true),
             (true, layout::KEY_EACH_EYE - 1, false),
             // where the pass draws one eye, no pipeline draws both
             (false, layout::KEY_EACH_EYE, false),
         ] {
-            assert_eq!(eyes_of(held_list, both_eyes, key), (both_eyes, each_eye));
+            let heard = heard_of(held_list, both_eyes, key);
+            assert_eq!(heard, (both_eyes, each_eye, false));
+        }
+        // a leaf cut out by its samples, in each of the kinds of pass there are
+        let leaf = |pass: u64| pass << 21 | 2;
+        for pass in 0..=0x7F {
+            let by_number = (7..=10).contains(&pass);
+            for beside in [0, layout::KEY_EACH_EYE | 1 << 28 | 0x18] {
+                let (_, _, heard) = heard_of(held_list, false, leaf(pass) | beside);
+                assert_eq!(heard, by_number, "a pass of the kind {pass}");
+            }
+        }
+        for other_cut in [0, 1, 3, 4, 6] {
+            let key = leaf(8) & !7 | other_cut;
+            assert_eq!(heard_of(held_list, false, key), (false, false, false));
         }
     }
 
     /// Records a stretch of a pass that draws both eyes at once or one, with
-    /// a pipeline of this key, and answers what whoever stands in heard of
-    /// the pass and of its draw.
-    fn eyes_of(list: usize, both_eyes: bool, key: u64) -> (bool, bool) {
+    /// a pipeline of this key. Answers what whoever stands in heard, whether
+    /// the pass draws both, whether its draw does and whether that goes by the
+    /// number of a triangle.
+    fn heard_of(list: usize, both_eyes: bool, key: u64) -> (bool, bool, bool) {
         let mut raw = a_pass();
         raw[layout::PASS_BOTH_EYES / 4] = u32::from(both_eyes) << (layout::PASS_BOTH_EYES % 4 * 8);
         let entry = [0x55, key, 0x66];
-        let pipeline = expose(&entry) + 8 + layout::PIPELINE_KEY_BEFORE;
-        FIRST_VALUE.store(pipeline, Ordering::Relaxed);
+        FIRST_VALUE.store(pipeline(&entry), Ordering::Relaxed);
         let told = told_by(|| {
             // SAFETY: the pass, the list's holder and the key have all that is looked at.
             unsafe { on_record(1, raw.as_ptr(), 3, list, 5, 6, 7, 8, 9, 10, 11, 12) };
         });
-        FIRST_VALUE.store(31, Ordering::Relaxed);
+        FIRST_VALUE.store(pipeline(&PLAIN), Ordering::Relaxed);
         let [_, Told::Enter(stretch), ..] = &told[..] else {
             panic!("the stretch is told right behind its pass, {told:?}");
         };
-        let offered = told.iter().find_map(|told| {
-            if let Told::Offered(_, each_eye) = told {
-                Some(*each_eye)
+        let offered = told.windows(2).find_map(|told| {
+            if let [Told::Draw(draw), Told::Offered(_, each_eye)] = told {
+                Some((*each_eye, draw.by_number))
             } else {
                 None
             }
         });
-        (stretch.both_eyes, offered.unwrap())
+        let (each_eye, by_number) = offered.unwrap();
+        (stretch.both_eyes, each_eye, by_number)
     }
 
     /// A pass of the game's, the third view of its frame.
@@ -1099,6 +1148,7 @@ mod tests {
             install(listener),
             Err(InstallError::AlreadyInstalled)
         ));
+        FIRST_VALUE.store(pipeline(&PLAIN), Ordering::Relaxed);
         let game_s = || {
             [
                 Told::GameSetsVertices(4),
@@ -1127,6 +1177,7 @@ mod tests {
             things: THINGS,
             at: 64,
             most: 3,
+            by_number: false,
         };
         let mut expected = vec![
             Told::Stretch(pass),

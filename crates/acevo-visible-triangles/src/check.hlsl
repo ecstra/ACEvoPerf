@@ -78,6 +78,12 @@ static const uint BOTH_EYES = 2;
 #define WAYS ways
 #endif
 
+// Set in the stride of a draw whose pixels take their samples by the number of
+// a triangle in its command, as the game has its leaves do. Under another
+// number a leaf covers other samples, so one that changed from frame to frame
+// would have the leaf flicker.
+static const uint BY_NUMBER = 1u << 31;
+
 // The table that finds a draw of the depth pass by what it draws stands
 // first in the keys, a power of two of places, then the key of each draw.
 static const uint SLOTS = 8192;
@@ -437,6 +443,12 @@ uint3 cornersOf(Piece piece, uint triangle_)
     return uint3(cornerAt(index), cornerAt(index + 1), cornerAt(index + 2));
 }
 
+// Whether each triangle of a draw has to keep the number it has in its piece.
+bool keepsNumbers(DepthDraw draw)
+{
+    return (WAYS & SEVERAL_SAMPLES) && (draw.stride & BY_NUMBER);
+}
+
 // Where it stands what the piece showed, or nowhere.
 uint knownAt(Piece piece)
 {
@@ -533,7 +545,10 @@ uint shownTo(float3 stands[3], float4x4 sees, Eye own, float room, uint2 whole)
     return room == 0 || mayShow(clip[0], clip[1], clip[2], 0, own, whole) ? MAY | SURELY : MAY;
 }
 
+// How many triangles its command has, the ones left out among them where each
+// keeps its number, and how many of those are drawn.
 groupshared uint found;
+groupshared uint drawnOfIt;
 groupshared uint firstWord;
 groupshared uint hasRoom;
 groupshared uint halves[PART * 3 / 2];
@@ -546,7 +561,10 @@ groupshared uint showing[MASK_WORDS];
 void startGroup(uint thread)
 {
     if (thread == 0)
+    {
         found = 0;
+        drawnOfIt = 0;
+    }
     if (thread < MASK_WORDS)
         showing[thread] = 0;
     [unroll] for (uint clear = 0; clear < 6; ++clear)
@@ -554,15 +572,23 @@ void startGroup(uint thread)
 }
 
 // Writes the triangles all threads of a group keep into the list of corners,
-// with a command that draws them.
-void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint kept, bool guess)
+// with a command that draws them. Where they are to stay, each goes to the
+// place of its number in the piece, and what is left out between them is a
+// triangle with one corner three times, which the card drops at once.
+void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint numbers[EACH], uint kept, bool stay, bool guess)
 {
     uint before = 0;
-    if (kept)
+    if (kept && stay)
+    {
+        uint ignoredToo;
+        InterlockedMax(found, numbers[kept - 1] + 1);
+        InterlockedAdd(drawnOfIt, kept, ignoredToo);
+    }
+    else if (kept)
         InterlockedAdd(found, kept, before);
     [loop] for (uint k = 0; k < kept * 3; ++k)
     {
-        uint half_ = before * 3 + k;
+        uint half_ = (stay ? numbers[k / 3] : before + k / 3) * 3 + k % 3;
         InterlockedOr(halves[half_ >> 1], keep[k / 3][k % 3] << ((half_ & 1) * 16));
     }
     GroupMemoryBarrierWithGroupSync();
@@ -591,7 +617,7 @@ void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint ke
             }
             if (!guess && !hasRoom)
                 counts.InterlockedOr(countsOf(which) + LOST, 1, ignored);
-            counts.InterlockedAdd(guess ? TRIANGLES_GUESSED : TRIANGLES_ADDED, found, ignored);
+            counts.InterlockedAdd(guess ? TRIANGLES_GUESSED : TRIANGLES_ADDED, stay ? drawnOfIt : found, ignored);
         }
         counts.InterlockedAdd(guess ? GROUPS_GUESSED : GROUPS_LOOKED, 1, ignored);
     }
@@ -621,12 +647,16 @@ void guessMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     uint first = thread * EACH;
     uint notedHere = noted[first / 32] >> (first % 32);
     uint3 keep[EACH];
+    uint numbers[EACH];
     uint kept = 0;
     [unroll] for (uint i = 0; i < EACH; ++i)
         // the notes may be another model's, which has more triangles
         if ((notedHere >> i & 1) && first + i < piece.triangles)
+        {
+            numbers[kept] = first + i;
             keep[kept++] = cornersOf(piece, first + i);
-    handOut(draw, piece, thread, keep, kept, true);
+        }
+    handOut(draw, piece, thread, keep, numbers, kept, keepsNumbers(draw), true);
     // what it has no room for is left to the second look
     if (thread < MASK_WORDS)
         masks.Store(piece.maskAt + thread * 4, hasRoom ? noted[thread] : 0);
@@ -688,7 +718,12 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     uint first = thread * EACH;
     uint notedHere = noted[first / 32] >> (first % 32);
     uint showsHere = 0;
+    uint stride = draw.stride & ~BY_NUMBER;
+    // what the second look adds stands in any order, so where that shows the
+    // next frame's guess takes all that may show
+    uint guessed = keepsNumbers(draw) ? MAY : SURELY;
     uint3 keep[EACH];
+    uint numbers[EACH];
     uint kept = 0;
     [loop] for (uint i = 0; i < EACH && first + i < piece.triangles; ++i)
     {
@@ -696,7 +731,7 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
         float3 stands[3];
         [unroll] for (uint j = 0; j < 3; ++j)
         {
-            float3 own = asfloat(vertices.Load3((corner[j] + piece.base) * draw.stride));
+            float3 own = asfloat(vertices.Load3((corner[j] + piece.base) * stride));
             stands[j] = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
         }
         uint shows = turns ? MAY | SURELY : shownTo(stands, view, left, room, whole);
@@ -705,14 +740,17 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
         if (!shows)
             continue;
         if (!(notedHere >> i & 1))
+        {
+            numbers[kept] = first + i;
             keep[kept++] = corner;
+        }
         // the rest is not kept, so the next frame draws it behind what shows
-        if (shows & SURELY)
+        if (shows & guessed)
             showsHere |= 1u << i;
     }
     if (showsHere)
         InterlockedOr(showing[first / 32], showsHere << (first % 32));
-    handOut(draw, piece, thread, keep, kept, false);
+    handOut(draw, piece, thread, keep, numbers, kept, false, false);
     if (thread == 0)
         keepShown(piece);
 }
