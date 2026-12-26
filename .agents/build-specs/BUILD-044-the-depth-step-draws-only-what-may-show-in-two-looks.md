@@ -6,7 +6,7 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/research/where-the-corners-go.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: acked
 branch: feat/a-stable-80-fps
 born: 2026-12-26
 ---
@@ -69,8 +69,8 @@ The depth step draws every corner of every tree in the game's lists, and shades 
 
 | # | Step | Points at | By | Status |
 |---|---|---|---|---|
-| 1 | The spec and the owner's ack | | agent | pending |
-| 2 | The game's 14 calls, the depth's own texture and the order of the lists, read and proven | | agent | pending |
+| 1 | The spec and the owner's ack | | agent | done |
+| 2 | The game's 14 calls, the depth's own texture and the order of the lists, read and proven | | agent | done |
 | 3 | The shaders of the two looks and their tests | | agent | pending |
 | 4 | The second set of lists and the hook | | agent | pending |
 | 5 | The main pass takes what the two looks drew | | agent | pending |

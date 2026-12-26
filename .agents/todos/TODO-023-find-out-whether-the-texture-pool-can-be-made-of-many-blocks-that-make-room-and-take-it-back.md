@@ -2,7 +2,7 @@
 name: TODO-023-find-out-whether-the-texture-pool-can-be-made-of-many-blocks-that-make-room-and-take-it-back
 kind: todo
 description: the texture pool as many blocks of 64 MB behind the game's own tile numbers could give some back for a graphics change or another program without loading everything again
-updated: 2026-12-24
+updated: 2026-12-26
 links: [build-specs/BUILD-028-the-texture-pool-takes-what-the-card-has-left.md, docs/systems/directstorage-and-video-memory.md, bugs/BUG-006-the-graphics-card-hangs-when-the-game-leaves-fullscreen-at-a-lower-resolution.md]
 author: ecstra
 editor: ecstra
@@ -74,6 +74,12 @@ What was read and measured on 2026-12-25.
 - **What waits is the loading.** In that replay 2,325 textures waited over 3 s for a load whose room they had. Why is not known. It is a better place to look for sharpness than the size.
 - **Cards from 8 GB on** are held at the game's 1,433 MB, whatever is free. A larger single pool that still leaves room for a second renderer needs neither blocks nor memory moved aside. That is on paper only.
 - **Where the frame goes** in that replay, 24.1 million cycles, is 11.8 for objects and 3.6 for the picture's last steps, `logs/tools/steps_group.py`. The way to 80 fps is there.
+
+**How does a 5080 do it?** The owner on 2026-12-26 at 09:16. "Also, for the memory box overhaul that we kinda put for later, we definitely have it wrong. Think of it this way, the textures look and load much faster on a 5080 while looking much sharper and at 4k. if the box size never increases, how is a 5080 doing that? considering even my card should be able to do the same if box size never increases." To be answered before anything of the box is built.
+
+- That every card stops at 1,433 MB is read from the 0.10.2 exe alone and was never seen on a card with more than 6 GB. It may be wrong. Whether the game picks another `texturePoolSize` by the card as it first starts is to be read again, and a player with 12 GB or more can show the size, in the game's own log or the mod's.
+- A picture of 4K asks for four times the texels of one at 1080p, so a box of one size would show more blur there. That speaks against the reading, or for a box that is hardly ever what is short.
+- On the reference laptop 1.4 of the 1.7 pixels in 100 that are blurry have their room and wait for the load. So a faster disk, processor and way to the card would make a picture sharper with the same box. What a load waits for here is the question to start with.
 
 It comes after the room that is wasted inside the pool, BUILD-029 with about 190 MB and BUG-022 with 280 MB. Both make textures sharper with no more memory in use and no risk of this kind. What is still blurry then says how much a larger pool is worth.
 

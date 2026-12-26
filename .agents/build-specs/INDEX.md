@@ -16,11 +16,11 @@ Built by the brain tool from the folder it lists.
 - [BUILD-026](BUILD-026-roads-keep-their-detail-when-the-models-memory-is-full.md), road pieces always get the detail the view asks for, and every model placed on its own is measured from where it stands, so the ground no longer comes up through the road
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
-- [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
 
 ## Acked
 
 - [BUILD-043](BUILD-043-only-triangles-that-can-show-go-through-the-main-drawing-step.md), a check on the graphics card between the depth pass and the main pass that leaves out every triangle this frame's own depth hides, so trees, grass and houses cost only what is seen of them
+- [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
 
 ## Closed
 
