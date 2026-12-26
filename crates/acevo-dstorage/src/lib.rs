@@ -59,15 +59,14 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     let diag = acevo_diag::session_start::start();
     #[cfg(feature = "diag")]
-    let left_out = {
-        let fixes = acevo_diag::left_out::read(diag.home.as_deref());
-        move |fix: &str| fixes.has(fix)
-    };
+    let asked = acevo_diag::left_out::read(diag.home.as_deref());
+    #[cfg(feature = "diag")]
+    let left_out = |fix: &str| asked.has(fix);
     #[cfg(not(feature = "diag"))]
     let left_out = |_: &str| false;
     install_fixes(folder, &left_out);
     #[cfg(feature = "diag")]
-    install_recorders(&diag);
+    install_recorders(&diag, &asked);
     #[cfg(feature = "diag")]
     let session = diag.session.clone();
     #[cfg(feature = "diag")]
@@ -168,11 +167,18 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
 
 /// Starts what only a development build writes down, after every fix is in.
 #[cfg(feature = "diag")]
-fn install_recorders(diag: &acevo_diag::session_start::Folders) {
+fn install_recorders(
+    diag: &acevo_diag::session_start::Folders,
+    asked: &acevo_diag::left_out::LeftOut,
+) {
     acevo_diag::ground_watch::install();
-    acevo_diag::passes::install();
+    if asked.records("passes") {
+        acevo_diag::passes::install();
+    }
     if let Some(session) = &diag.session {
-        acevo_diag::places_recorder::install(session);
+        if asked.records("places") {
+            acevo_diag::places_recorder::install(session);
+        }
         acevo_diag::car_steps_recorder::install(session);
         acevo_diag::stalls_recorder::install(diag.home.as_deref(), session);
         acevo_diag::placings_recorder::install(session);

@@ -184,7 +184,7 @@ impl Threads {
     clippy::cast_precision_loss,
     reason = "a time stays far below the 2 to the 53 a float holds exactly"
 )]
-fn real(number: u64) -> f64 {
+pub(crate) fn real(number: u64) -> f64 {
     number as f64
 }
 

@@ -8,6 +8,7 @@ pub mod exception_log;
 pub mod exceptions;
 pub mod experiment;
 pub mod experiment_apply;
+pub mod frame_jobs;
 pub mod gpu_steps;
 pub mod gpu_timing;
 pub mod ground_record;

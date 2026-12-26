@@ -24,10 +24,10 @@ const ROOM: usize = 8_192;
 /// The bytes in front of one call.
 const STUB: usize = 96;
 
-/// Where the game's code finds and leaves the stamps. The offsets below are
-/// part of the code in front of each call.
+/// Where the game's code finds and leaves the stamps of one thread. The
+/// offsets below are part of the code in front of each call.
 #[repr(C)]
-struct Ring {
+pub(crate) struct Ring {
     /// The one thread that is followed, 0 for none.
     thread: AtomicU32,
     /// How many stamps were left, going round at 2 to the 32.
@@ -39,9 +39,9 @@ struct Ring {
 impl Ring {
     #[expect(
         clippy::large_stack_arrays,
-        reason = "the mod's one ring is a static, made as it is built"
+        reason = "the mod's rings are statics, made as it is built"
     )]
-    const fn new() -> Ring {
+    pub(crate) const fn new() -> Ring {
         Ring {
             thread: AtomicU32::new(0),
             left: AtomicU32::new(0),
@@ -50,9 +50,14 @@ impl Ring {
         }
     }
 
+    /// Follows the thread of this number and no other, or none for 0.
+    pub(crate) fn follow(&self, thread: u32) {
+        self.thread.store(thread, Ordering::Relaxed);
+    }
+
     /// Hands over what was left from the number `from` on, and answers the
     /// next number and whether all of it was still there.
-    fn take(&self, from: u32, each: &mut impl FnMut(Stamp)) -> (u32, bool) {
+    pub(crate) fn take(&self, from: u32, each: &mut impl FnMut(Stamp)) -> (u32, bool) {
         let to = self.left.load(Ordering::Relaxed);
         let count = usize::try_from(to.wrapping_sub(from)).unwrap_or(usize::MAX);
         let kept = count.min(ROOM);
@@ -118,18 +123,23 @@ pub fn install() -> Result<usize, InstallError> {
     if CALLS.set(places).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    stamp_calls(image, pairs)?;
+    stamp_calls(image, &RING, pairs)?;
     Ok(pairs.len())
 }
 
-/// Puts a stamp in front of each call, a place and the thunk it goes to.
-fn stamp_calls(image: Image, pairs: &[[usize; 2]]) -> Result<(), PatchError> {
+/// Puts a stamp for `ring` in front of each call, a place and the thunk it
+/// goes to.
+pub(crate) fn stamp_calls(
+    image: Image,
+    ring: &'static Ring,
+    pairs: &[[usize; 2]],
+) -> Result<(), PatchError> {
     for (number, [site, thunk]) in pairs.iter().enumerate() {
         let number = u16::try_from(number).ok().ok_or(PatchError::NoCave)?;
         let mut made = Ok(());
         chain_call(image, *site, *thunk, |target| {
             let cave = Cave::reserve(image, STUB).ok()?;
-            made = cave.fill(&stub(&raw const RING, number, target));
+            made = cave.fill(&stub(ring, number, target));
             Some(cave.address())
         })?;
         made?;
@@ -178,8 +188,7 @@ fn stub(ring: *const Ring, call: u16, target: usize) -> Vec<u8> {
 /// Follows the thread that asks, and no other.
 pub fn follow() {
     // SAFETY: the call takes nothing and answers a number.
-    RING.thread
-        .store(unsafe { GetCurrentThreadId() }, Ordering::Relaxed);
+    RING.follow(unsafe { GetCurrentThreadId() });
 }
 
 /// The processor's clock now, as a stamp has it.

@@ -5,6 +5,7 @@
 
 pub mod code;
 
+use std::ops::Range;
 use std::ptr;
 
 use acevo_core::game_build::stamp_from_header;
@@ -72,6 +73,20 @@ impl Image {
         process::read_memory(self.base, &mut header)
             .then(|| stamp_from_header(&header).ok())
             .flatten()
+    }
+
+    /// The addresses the exe takes up.
+    pub fn span(self) -> Option<Range<usize>> {
+        /// Where the header says how far in its second part starts, and
+        /// where in there the size of the whole image stands.
+        const SECOND: usize = 0x3C;
+        const SIZE: usize = 0x50;
+        let number = |at: usize| {
+            let [number] = process::read_counts(self.address(at)?)?;
+            usize::try_from(number).ok()
+        };
+        let size = number(number(SECOND)?.checked_add(SIZE)?)?;
+        Some(self.base..self.address(size)?)
     }
 
     /// Whether the exe holds exactly `expected` at `rva`.
@@ -348,6 +363,17 @@ mod tests {
         assert!(image.holds(0, b"MZ"));
         assert!(!image.holds(0, b"ZM"));
         assert!(image.stamp().is_some());
+    }
+
+    #[test]
+    fn the_exe_s_own_code_lies_in_its_span_and_nothing_else() {
+        let image = Image::main().unwrap();
+        let span = image.span().unwrap();
+        assert_eq!(span.start, image.address(0).unwrap());
+        assert!(span.contains(&(first_old as extern "system" fn() as usize)));
+        let elsewhere = Box::new(1_u8);
+        assert!(!span.contains(&ptr::from_ref(&*elsewhere).addr()));
+        assert!(!span.contains(&(GetCurrentProcess as *const () as usize)));
     }
 
     #[test]

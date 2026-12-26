@@ -172,6 +172,9 @@ exclude_globs = [
   # the install of the stamps at the calls of a frame and the machine code in
   # front of each, which its test runs with a function of its own behind it
   "crates/acevo-hook/src/frame_steps.rs",
+  # the install at the running of the game's jobs and the call in its place,
+  # which its tests run with a job of their own
+  "crates/acevo-hook/src/jobs.rs",
   # CreateWaitableTimerExW, SetWaitableTimer and WaitForSingleObject
   "crates/acevo-hook/src/fine_timer.rs",
   # the install of the threads that draw and its answers inside the game,

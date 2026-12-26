@@ -1,6 +1,7 @@
 //! The fixes one launch goes without, to find the one behind a fault. They
 //! stand in `acevo_leave_out.txt` in `%LOCALAPPDATA%\ACEvoPerf`, one a line,
-//! by the name each has in the mod's log.
+//! by the name each has in the mod's log. The recorders that slow the
+//! game's threads rest unless they are named there.
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -35,10 +36,15 @@ const FIXES: [&str; 20] = [
     "decompression",
 ];
 
-/// What a launch goes without.
+/// The recorders that look at every draw of a pass and every thing in it, so
+/// a launch has them only where it asks for them.
+const RECORDERS: [&str; 2] = ["passes", "places"];
+
+/// What a launch goes without, and what it records on top.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LeftOut {
     fixes: Vec<&'static str>,
+    recorders: Vec<&'static str>,
     /// The lines that name no fix, as written.
     unknown: Vec<String>,
 }
@@ -52,12 +58,20 @@ impl LeftOut {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            match FIXES.into_iter().find(|&fix| fix == line) {
-                Some(fix) => left_out.fixes.push(fix),
-                None => left_out.unknown.push(line.to_owned()),
+            if let Some(fix) = FIXES.into_iter().find(|&fix| fix == line) {
+                left_out.fixes.push(fix);
+            } else if let Some(own) = RECORDERS.into_iter().find(|&own| own == line) {
+                left_out.recorders.push(own);
+            } else {
+                left_out.unknown.push(line.to_owned());
             }
         }
         left_out
+    }
+
+    /// Whether the launch asks for the recorder of this name.
+    pub fn records(&self, recorder: &str) -> bool {
+        self.recorders.contains(&recorder)
     }
 
     /// Whether the launch goes without the fix of this name.
@@ -72,6 +86,12 @@ impl LeftOut {
             parts.push(format!(
                 "this launch goes without {}",
                 self.fixes.join(", ")
+            ));
+        }
+        if !self.recorders.is_empty() {
+            parts.push(format!(
+                "this launch also writes down {}, which slows it",
+                self.recorders.join(" and ")
             ));
         }
         if !self.unknown.is_empty() {
@@ -161,6 +181,21 @@ mod tests {
         ] {
             assert!(LeftOut::parse(fix).has(fix), "{fix}");
         }
+    }
+
+    #[test]
+    fn a_recorder_that_slows_the_game_rests_unless_it_is_named() {
+        let none = LeftOut::parse("culling");
+        assert!(!none.records("passes") && !none.records("places"));
+        let one = LeftOut::parse("places");
+        assert!(one.records("places") && !one.records("passes"));
+        assert!(!one.has("places"));
+        assert_eq!(
+            LeftOut::parse("passes\nculling\nplaces")
+                .describe()
+                .unwrap(),
+            "this launch goes without culling, this launch also writes down passes and places, which slows it"
+        );
     }
 
     #[test]

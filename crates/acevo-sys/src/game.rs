@@ -122,6 +122,32 @@ pub struct Build {
     /// The calls the game's own thread makes on its way through a frame,
     /// each where it stands and the thunk it goes to, or none.
     pub frame_calls: &'static [usize],
+
+    /// How the game's threads run a job.
+    pub jobs: Option<Jobs>,
+}
+
+/// Each job of the game's groups of threads is a function object that one
+/// loop runs, whatever the group.
+pub struct Jobs {
+    /// The running in that loop, with the object into `rcx`,
+    /// `mov rcx,[rdx+38h]`, `lea rdx,[rsp+40h]`, `mov rax,[rcx]`,
+    /// `call [rax+10h]`, `xor edx,edx`.
+    pub run: usize,
+    pub run_bytes: [u8; 17],
+    /// Where in there the last two before the `xor` start, which one call
+    /// takes the place of.
+    pub call_at: usize,
+    /// The thunk of the free roam ground's job, which its object holds right
+    /// behind its table.
+    pub ground: usize,
+    /// The calls in the ground's function, as `frame_calls` has them.
+    pub ground_calls: &'static [usize],
+}
+
+impl Jobs {
+    /// The length of `mov rax,[rcx]` and `call [rax+10h]`.
+    pub const CALL_LEN: usize = 6;
 }
 
 /// The game shares its work among three groups of threads, made at its start
@@ -1026,6 +1052,7 @@ pub const V0_10_1: Build = Build {
     draw_threads: None,
     physics_rest: None,
     frame_calls: &[],
+    jobs: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -2526,6 +2553,19 @@ pub const V0_10_2: Build = Build {
         ],
     }),
     frame_calls: frame_calls::BUILD_0_10_2,
+    jobs: Some(Jobs {
+        run: 0x2A9_4440,
+        run_bytes: [
+            0x48, 0x8B, 0x4A, 0x38, // mov rcx,[rdx+38h]
+            0x48, 0x8D, 0x54, 0x24, 0x40, // lea rdx,[rsp+40h]
+            0x48, 0x8B, 0x01, // mov rax,[rcx]
+            0xFF, 0x50, 0x10, // call [rax+10h]
+            0x33, 0xD2, // xor edx,edx
+        ],
+        call_at: 9,
+        ground: 0xF_22A7,
+        ground_calls: frame_calls::GROUND_0_10_2,
+    }),
 };
 
 /// Every build the mod holds patch spots for.
@@ -3697,18 +3737,42 @@ mod tests {
     #[test]
     fn the_calls_of_a_frame_are_pairs_with_no_place_twice() {
         for build in BUILDS {
-            let (pairs, rest) = build.frame_calls.as_chunks::<2>();
-            assert_eq!(rest, [0_usize; 0]);
-            let mut sites: Vec<_> = pairs.iter().map(|[site, _]| *site).collect();
-            sites.sort_unstable();
-            assert!(sites.windows(2).all(|two| two[0] + 5 <= two[1]));
-            // the thunks stand before all code, and the asking for the drawing threads has a hook of its own
-            assert!(pairs.iter().all(|[site, thunk]| thunk < site));
-            if let Some(draw) = &build.draw_threads {
-                assert!(!sites.contains(&(draw.ask.run + draw.ask.call_at)));
+            let ground = build
+                .jobs
+                .as_ref()
+                .map_or(&[][..], |jobs| jobs.ground_calls);
+            for calls in [build.frame_calls, ground] {
+                let (pairs, rest) = calls.as_chunks::<2>();
+                assert_eq!(rest, [0_usize; 0]);
+                let mut sites: Vec<_> = pairs.iter().map(|[site, _]| *site).collect();
+                sites.sort_unstable();
+                assert!(sites.windows(2).all(|two| two[0] + 5 <= two[1]));
+                // the thunks stand before all code, and the asking for the drawing threads has a hook of its own
+                assert!(pairs.iter().all(|[site, thunk]| thunk < site));
+                if let Some(draw) = &build.draw_threads {
+                    assert!(!sites.contains(&(draw.ask.run + draw.ask.call_at)));
+                }
             }
         }
-        assert_eq!(V0_10_2.frame_calls.len(), 2 * 268);
+        assert_eq!(V0_10_2.frame_calls.len(), 2 * 326);
+    }
+
+    #[test]
+    fn the_bytes_of_the_running_of_a_job_name_what_is_replaced() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.jobs.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for jobs in places {
+            let own = &jobs.run_bytes[jobs.call_at..jobs.call_at + Jobs::CALL_LEN];
+            assert_eq!(own, [0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10]);
+            assert_eq!(jobs.ground_calls.len(), 2 * 183);
+            // all of them stand in the one function
+            let (pairs, _) = jobs.ground_calls.as_chunks::<2>();
+            let own = 0xC9_E900..0xCA_3200;
+            assert!(pairs.iter().all(|[site, _]| own.contains(site)));
+        }
     }
 
     #[test]
