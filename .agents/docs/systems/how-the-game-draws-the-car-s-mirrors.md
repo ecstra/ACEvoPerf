@@ -35,6 +35,7 @@ Read on 2026-12-26 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 
 - The picture is 768 by 192. In the last two minutes of the drive of 2026-12-26 at 16:15 the card spent 0.66 ms a frame on what is solid, 0.16 on what is not and 0.08 on the smoothing, besides the culling for it.
 - Nearly all of it is corners, 1.3 to 1.5 million triangles of the ground alone.
+- The smoothing takes some 0.06 ms in every frame and 0.23 ms more in one without a new picture, by the turns of `logs/mirrors-2-20261226/`. So a picture left out saves its 0.8 ms less that.
 
 ## What the mod does
 

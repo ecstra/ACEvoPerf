@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/systems/how-the-game-draws-the-car-s-mirrors.md, docs/research/what-is-left-after-the-hidden-triangles.md]
 author: ecstra
 editor: ecstra
-status: draft
+status: closed
 branch: feat/less-work-for-the-card
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -62,7 +63,7 @@ The card is the limit of a drive, 14.6 ms a frame on 2026-12-26 at 16:15 where 8
 |---|---|---|---|---|
 | 1 | The rule and its tally, with tests | | agent | done |
 | 2 | The hook at the plan, with tests | | agent | done |
-| 3 | The owner's drive with turns | | agent | pending |
+| 3 | The owner's drive with turns | | agent | done |
 
 ## Changes
 
@@ -73,3 +74,6 @@ The card is the limit of a drive, 14.6 ms a frame on 2026-12-26 at 16:15 where 8
 
 - The rule and the hook are tested against stand ins for the game's planner and its mirrors.
 - The drive's log names the distance of the mirrors, and the turns show the mirrors' steps on the card at a third and the frame shorter.
+- **Proven in the owner's drive of 2026-12-26, 17:19 to 17:23**, `logs/mirrors-2-20261226/`, test build `a6f5bd8`, no crash. From behind the car the mirrors were 5.6 m and more away and drawn in 28 of 100 frames with the fix and in 84 without. In 38 turns there the pictures took 0.22 ms a frame in place of 0.69 and the smoothing 0.23 in place of 0.10. The card was busy 0.29 ms less a frame against the turns beside it, give or take 0.10, less in 25 of 36, and the frame rate was 72.2 against 71.1. In the driver's seat the mirrors were drawn as often with the fix as without, in 1,362 frames.
+- **Half of what was hoped for.** The estimate was 0.6 ms. The game's smoothing takes 0.23 ms more in each frame without a new picture, which nobody had measured before.
+- While the world loaded the distance was 6,320 m for 658 frames, since the car was not placed yet, and the mod stood aside as it should.
