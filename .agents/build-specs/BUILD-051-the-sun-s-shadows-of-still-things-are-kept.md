@@ -82,6 +82,7 @@ The card is the limit of a drive, some 14 ms a frame where 80 fps allow 12.5. In
 
 - **2026-12-26, 19:04, every quality.** The game's tables have no picture above 2,048 texels a side, so the fix works at every setting of the shadows and not only up to the second highest, as the owner had been told.
 - **2026-12-26, 19:16, fewer frames a second.** The turns get shorter as a whole and not by each picture's age, since two pictures of one age would come in one frame.
+- **2026-12-26, 19:28, one test decides.** The owner wrote "Lets try this only once. Cuz I do not like a patch that affects only a few certain settings in the game. if this saves a boatload of FPS well keep it. Otherwise we'll remove it." So there is one launch, a drive with turns, and the replay's pairs of pictures are left out. He was told that it works at every setting of the shadows and that the estimate is 2 to 3 fps.
 - **2026-12-26, 19:18, a view for each picture.** Direct3D's own checks refused one view over all pictures, since the card may write one while it reads another.
 
 ## Proof
