@@ -61,14 +61,15 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     let asked = acevo_diag::left_out::read(diag.home.as_deref());
     #[cfg(feature = "diag")]
-    if let Some(views) = asked.views() {
-        acevo_testbench::draw_views(views);
-    }
-    #[cfg(feature = "diag")]
     let left_out = |fix: &str| asked.has(fix);
     #[cfg(not(feature = "diag"))]
     let left_out = |_: &str| false;
     install_fixes(folder, &left_out);
+    // it goes in front of a fix at the making of the renderer, so it comes behind it
+    #[cfg(feature = "diag")]
+    if let Some(views) = asked.views() {
+        acevo_testbench::draw_views(views);
+    }
     #[cfg(feature = "diag")]
     install_recorders(&diag, &asked);
     #[cfg(feature = "diag")]

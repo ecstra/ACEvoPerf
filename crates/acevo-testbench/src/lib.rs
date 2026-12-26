@@ -24,7 +24,7 @@ use std::time::Instant;
 
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
-use acevo_hook::views::{self, Views};
+use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
 use acevo_hook::{clock, physics_wait, pictures, pools, visible_triangles};
 
@@ -96,8 +96,8 @@ pub fn install(session: Option<PathBuf>) {
 }
 
 /// Has the game draw the views of a headset or of three screens into its
-/// window, by the game's own name for them. It asks as it makes the window,
-/// which comes after the mod's setup.
+/// window, by the game's own name for them. A renderer asks for them as it is
+/// made, so this comes after the parts of the mod that look after that.
 pub fn draw_views(name: &str) {
     let views = match name {
         "stereo" => Views::Stereo,
@@ -108,10 +108,17 @@ pub fn draw_views(name: &str) {
             return;
         }
     };
-    match views::ask_for(views) {
-        Ok(()) => LOG.info(&format!("the game is asked for its {name} views")),
+    match views::ask_for(views, renderer_made) {
+        Ok(()) => LOG.info(&format!("each renderer is asked for the {name} views")),
         Err(error) => LOG.warning(&format!("{error}, so the game draws one view")),
     }
+}
+
+fn renderer_made(made: &Made) {
+    LOG.info(&format!(
+        "a renderer was made for view mode {:?}, the window had {:?} before, and the app asks for one view, {:?}",
+        made.mode, made.before, made.alone
+    ));
 }
 
 /// Once a frame, on the game's own thread.
