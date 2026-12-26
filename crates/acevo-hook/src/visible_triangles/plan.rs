@@ -35,6 +35,11 @@ const ASKED_BYTES: u32 = 8;
 pub(super) const KEY_PLACES: u32 = 8_192;
 const KEY_BYTES: u32 = 32;
 
+/// The bytes of the table that keeps which triangles showed, with a place of
+/// 36 bytes for each of 65,536 pieces. The fullest frame measured looked at
+/// 20,700 pieces, and only the ones that show something take a place.
+pub(super) const SHOWN_BYTES: u64 = 65_536 * 36;
+
 /// The threads of a group that makes levels, on each side.
 const LEVEL_GROUP: u32 = 8;
 
@@ -52,7 +57,7 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 30 MB. The most a frame of five minutes in a
+    /// What the mod ships with, 30 MB and the table of what showed. The most a frame of five minutes in a
     /// forest asked for was 2.9 million words of corners and 166,000 of
     /// notes, and a captured one of 1,448 draws had 351,000 commands set
     /// aside.
@@ -519,9 +524,10 @@ mod tests {
             + own.corner_bytes()
             + own.mask_bytes()
             + own.key_bytes()
-            + own.count_bytes();
-        // with the depth of the owner's picture, its levels and the tables it stays below 40 MB
-        assert!(all < 31_500_000, "{all} bytes");
+            + own.count_bytes()
+            + SHOWN_BYTES;
+        // with the depth of the owner's picture, its levels and the tables it stays below 42 MB
+        assert!(all < 34_000_000, "{all} bytes");
         // the largest frames measured asked for this much
         assert!(own.commands > 351_242 && own.words > 2_867_542);
         assert!(own.masks > 2 * 165_672);

@@ -50,10 +50,10 @@ impl Recorder {
         unsafe { (self.table.set_pipeline_state)(self.list, pipeline.as_ptr()) };
     }
 
-    /// Sets the first of the six constants.
+    /// Sets the first of the seven constants.
     pub(super) fn set_constants(self, values: &[u32]) {
         let count = u32::try_from(values.len()).unwrap_or_default();
-        // SAFETY: the parameter has room for six constants, more than are ever set, and they outlive the call.
+        // SAFETY: the parameter has room for seven constants, no less than are ever set, and they outlive the call.
         unsafe {
             (self.table.set_compute_root_32bit_constants)(
                 self.list,

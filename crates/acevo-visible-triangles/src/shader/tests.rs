@@ -203,15 +203,11 @@ fn a_thing_stands_turned_and_sized_as_the_game_places_it() {
     assert_eq!(kept(Depth::sky()), [(1, 0), (2, 0)]);
 }
 
-/// Runs a frame that looked like this before the other one, and answers what
-/// is drawn of its one shape.
-fn after(before: Depth, world: &World) -> Drawn {
+/// Runs a frame with this depth before the other one, from where the camera
+/// had yet to move this far, and answers what is drawn of its one shape.
+fn after(before: Depth, moved: Point, world: &World) -> Drawn {
     let mut checker = checker(PLENTY);
-    World::new(before.clone(), world.shapes.clone()).run(&mut checker);
-    let world = World {
-        before,
-        ..world.clone()
-    };
+    world.before(before, moved).run(&mut checker);
     world.run(&mut checker).0.remove(0)
 }
 
@@ -228,7 +224,7 @@ fn the_guess_draws_what_showed_before_and_the_second_look_what_came_into_view() 
     ];
     for (number, (before, so_far, expected)) in cases.into_iter().enumerate() {
         let world = World::new(so_far.clone(), own.clone());
-        let drawn = after(before.clone(), &world);
+        let drawn = after(before.clone(), [0.0; 3], &world);
         let counts = [drawn.guessed.len(), drawn.added.len()];
         assert_eq!(counts, expected, "the case {number}");
         assert_eq!((drawn.whole, drawn.main_whole), (0, 0));
@@ -238,19 +234,73 @@ fn the_guess_draws_what_showed_before_and_the_second_look_what_came_into_view() 
 #[test]
 fn the_guess_looks_where_a_triangle_was_for_the_camera_before() {
     // a wall over the left half of the picture, in both frames
-    let world = |x: f32, moved: Point| World {
-        moved,
-        ..World::new(half_a_wall(), vec![Shape::of(&[plate([x, 0.0, -10.0])])])
-    };
-    let guessed = |world: &World| after(half_a_wall(), world).guessed.len();
+    let world = |x: f32| World::new(half_a_wall(), vec![Shape::of(&[plate([x, 0.0, -10.0])])]);
+    let after = |x: f32, moved: Point| after(half_a_wall(), moved, &world(x));
     let still = [0.0; 3];
-    assert_eq!(guessed(&world(3.0, still)), 1);
-    assert_eq!(guessed(&world(-3.0, still)), 0);
+    assert_eq!(after(3.0, still).guessed.len(), 1);
+    assert_eq!(after(-3.0, still).guessed.len(), 0);
     // one that was behind the wall and has come out, and the other way round
-    let out = after(half_a_wall(), &world(3.0, [-6.0, 0.0, 0.0]));
+    let out = after(3.0, [-6.0, 0.0, 0.0]);
     assert_eq!((out.guessed.len(), out.added.len()), (0, 1));
-    let behind = after(half_a_wall(), &world(-3.0, [6.0, 0.0, 0.0]));
+    let behind = after(-3.0, [6.0, 0.0, 0.0]);
     assert_eq!((behind.guessed.len(), behind.added.len()), (1, 0));
+}
+
+#[test]
+fn a_thing_that_was_out_of_view_for_a_while_is_guessed_as_it_left() {
+    let mut checker = checker(PLENTY);
+    let own = Shape::of(&[plate([0.0, 0.0, -10.0])]);
+    let there = World::new(Depth::sky(), vec![own.clone(), own]);
+    let mut gone = there.clone();
+    gone.shapes[1].things.clear();
+    let mut run = |world: &World| world.run(&mut checker).0.remove(1);
+    let counts = |drawn: Drawn| (drawn.guessed.len(), drawn.added.len());
+    assert_eq!(counts(run(&there)), (0, 1));
+    for _ in 0..3 {
+        assert_eq!(counts(run(&gone)), (0, 0));
+    }
+    assert_eq!(counts(run(&there)), (1, 0));
+}
+
+#[test]
+fn a_picture_that_stands_still_is_all_the_guess_s() {
+    // 100 pieces under a name each, and more than the wall leaves in view
+    let own = Shape::of(&many()).standing(&[HERE; 25]);
+    let mut checker = checker(PLENTY);
+    let world = World::new(half_a_wall(), vec![own]);
+    let last = (0..9).map(|_| world.run(&mut checker).0.remove(0)).last();
+    let drawn = last.unwrap();
+    // what only a sway may bring out is the second look's in every frame
+    let shows = |&&number: &&usize| across(u16::try_from(number).unwrap()) + 0.1 > 0.0;
+    let surely = in_view().iter().filter(shows).count();
+    assert_eq!(drawn.guessed.len(), 25 * surely);
+    assert_eq!(drawn.added.len(), 25 * (in_view().len() - surely));
+}
+
+#[test]
+fn a_drive_past_many_things_leaves_room_for_the_ones_in_view() {
+    // 8,000 things in view at a time, and as many places as eight times that
+    let things = vec![HERE; 2_000];
+    let own = Shape::of(&[plate([0.0, 0.0, -10.0])]).standing(&things);
+    let world = World::new(Depth::sky(), vec![own; 4]);
+    let mut checker = checker(Room {
+        draws: 4,
+        commands: 65_536,
+        words: 20_000,
+        masks: 64_000,
+    });
+    let mut late = 0;
+    for stretch in 0..10 {
+        let world = World {
+            first_thing: stretch * 8_000,
+            ..world.clone()
+        };
+        let last = (0..6).map(|_| world.run(&mut checker).0).last().unwrap();
+        assert!(last.iter().all(|own| own.kept.len() == 2_000));
+        late = last.iter().map(|own| own.added.len()).sum();
+    }
+    // a few want two places others are in, and most have one of theirs
+    assert!(late < 200, "{late} of 8,000 come late");
 }
 
 /// A thousand plates in rows, of which the wall leaves some in view.
@@ -379,8 +429,7 @@ fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
 fn what_the_guess_has_no_command_for_is_left_to_the_second_look() {
     // 52 pieces, of which 16 fit into the guess
     let own = Shape::of(&many()).standing(&[HERE; 13]);
-    let world = World::new(Depth::sky(), vec![own]);
-    let (drawn, _) = world.run(&mut checker(PLENTY));
+    let drawn = World::new(Depth::sky(), vec![own]).check();
     let [own] = &drawn[..] else {
         panic!("one shape");
     };
@@ -437,7 +486,10 @@ fn without_room_for_the_corners_the_game_draws_all_of_a_model() {
     // 3,000 corners take 1,500 words
     let with = |words| {
         let mut checker = checker(Room { words, ..PLENTY });
+        // the guess has nothing to go by in the first frame
+        world.run(&mut checker);
         let (drawn, _) = world.run(&mut checker);
+        totals(&world, &mut checker);
         (drawn, totals(&world, &mut checker))
     };
     let (drawn, one) = with(1_499);
@@ -475,10 +527,7 @@ fn the_totals_tell_the_guess_from_the_second_look() {
     let mut checker = checker(PLENTY);
     // what the wall covered before comes into view, and the rest was there
     let own = vec![Shape::of(&many())];
-    let world = World {
-        before: half_a_wall(),
-        ..World::new(Depth::sky(), own.clone())
-    };
+    let world = World::new(Depth::sky(), own.clone());
     let covered = World::new(half_a_wall(), own);
     let mut last = None;
     // each frame's totals come once its place is taken again
@@ -520,7 +569,7 @@ fn the_check_rests_where_it_cannot_tell_what_shows() {
         (
             Some(Rest::OtherPicture),
             World {
-                size_before: [320, 181],
+                size_named: [320, 181],
                 ..plain.clone()
             },
         ),

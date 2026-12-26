@@ -17,7 +17,7 @@ use acevo_sys::d3d12::{
 
 use super::frame::{Frame, Picture, Shared};
 use super::needs::{FEWEST_GUESS, FEWEST_LOOK, Needs};
-use super::plan::{KEY_PLACES, Levels, Room, Totals, packed, row_bytes};
+use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Totals, packed, row_bytes};
 use super::recorder::{CONSTANTS, Recorder};
 use crate::gpu_timer::com::{self, Owned};
 
@@ -41,8 +41,8 @@ const OF_A_DRAW: [u32; 3] = [5, 6, 7];
 const ROWS: u32 = 8;
 const MAIN_DRAWS: u32 = 9;
 const OUTPUTS: u32 = 10;
-const THINGS: u32 = 17;
-const TEXTURES: u32 = 18;
+const THINGS: u32 = 18;
+const TEXTURES: u32 = 19;
 
 /// The states the check's lists go through.
 const COMMON: i32 = D3D12_RESOURCE_STATE_COMMON;
@@ -62,11 +62,11 @@ pub struct Shaders {
     pub start: &'static [u8],
     /// Asks for the work of each draw of the depth passes.
     pub prepare: &'static [u8],
-    /// Looks at the triangles against the frame before.
+    /// Asks for what showed in the frame before.
     pub guess: &'static [u8],
     /// Makes the levels of the depth so far.
     pub levels: &'static [u8],
-    /// Looks at the others against those.
+    /// Looks at the triangles against those and keeps which ones show.
     pub look: &'static [u8],
     /// Sends back what had no room.
     pub settle: &'static [u8],
@@ -173,6 +173,9 @@ struct Buffers {
     work: Owned,
     masks: Owned,
     keys: Owned,
+    /// Which triangles showed in the last frames, the one thing here that a
+    /// frame leaves to the next.
+    shown: Owned,
     /// How many draws have work, which the count goes on past.
     found: Owned,
 }
@@ -225,6 +228,7 @@ impl Card {
             )?,
             masks: buffer(room.mask_bytes(), "the notes of the guess")?,
             keys: buffer(room.key_bytes(), "the table of the draws")?,
+            shown: buffer(SHOWN_BYTES, "the table of what showed")?,
             found: buffer(4, "the count of the work")?,
         };
         let each =
@@ -320,6 +324,7 @@ impl Card {
             + room.count_bytes()
             + room.mask_bytes()
             + room.key_bytes()
+            + SHOWN_BYTES
     }
 
     /// Records the check of the frame's draws, in lists that have to go to
@@ -446,6 +451,7 @@ impl Work<'_> {
             &self.picture.levels_buffer,
             &own.masks,
             &own.keys,
+            &own.shown,
         ];
         for (parameter, output) in (OUTPUTS..).zip(outputs) {
             list.set_output(parameter, com::gpu_address(output.as_ptr()));
@@ -456,6 +462,8 @@ impl Work<'_> {
 
     fn set_constants(&self, list: Recorder) {
         let room = self.card.room;
+        // eight bits of it are enough to tell the last frame from older ones
+        let [frame_number, ..] = self.card.asked.to_le_bytes();
         list.set_constants(&[
             0,
             self.depth_draws,
@@ -463,10 +471,11 @@ impl Work<'_> {
             room.words,
             room.masks,
             packed(self.picture.size),
+            u32::from(frame_number),
         ]);
     }
 
-    /// The first look at all draws of the depth passes.
+    /// Asks for what showed lately of all draws of the depth passes.
     fn guess(&self, list: Recorder) {
         let Buffers {
             corners,
@@ -475,6 +484,7 @@ impl Work<'_> {
             work,
             masks,
             keys,
+            shown,
             found,
         } = &self.card.buffers;
         let pipelines = &self.card.pipelines;
@@ -488,6 +498,7 @@ impl Work<'_> {
             work,
             masks,
             keys,
+            shown,
             &self.picture.levels_buffer,
         ];
         list.change(&all.map(|buffer| (buffer.as_ptr(), (COMMON, WRITTEN))));
@@ -514,8 +525,8 @@ impl Work<'_> {
         self.hand_out(list, (WRITTEN, DRAWN), (WRITTEN, ASKED));
     }
 
-    /// The second look at what the first one left out, against the depth so
-    /// far.
+    /// Looks at all triangles against the depth so far, for what the guess
+    /// left out and for the guess of the next frame.
     fn look(&self, list: Recorder) {
         let pipelines = &self.card.pipelines;
         let (rows, depth) = (self.picture.rows.as_ptr(), self.frame.depth);

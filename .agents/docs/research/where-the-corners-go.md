@@ -154,9 +154,58 @@ Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` 
 - **The depth is the same to the bit in all four**, in a second frame too, where the room is what the first one asked for. The colours differ no more than two runs without it do. 23 and 86 texels of the velocity differ in the forest and the rain, where two surfaces lie at one depth.
 - **Every draw of the main pass found its like in the depth passes.** The two passes have the same things for a draw but list them in orders of their own, and only 1,093 of the forest's 1,892 pairs stand at a fixed distance in the list. So the shader adds up a mixed number of each thing and finds the pair by the sums, the indices and the part of the model.
 - The most any of the four asked for was 1.4 million of 2.6 million words of corners, 126,000 of 524,000 words of notes and 351,000 of 524,000 commands set aside.
-- **Only the pass of what moves knows the camera of the frame before.** `prevView` in the values of the still pass and of the main one is this frame's own view again. The guess takes its values from kind 1.
+- **Only the pass of what moves knows the camera of the frame before.** `prevView` in the values of the still pass and of the main one is this frame's own view again. The guess needed it until BUILD-045.
 - **A few draws have three buffers of corners**, the things in the third. They are left to the game, as before.
 - **Traps.** The lab put the depth of the frame before back into its texture before each frame, which the game's own culling reads too, so 6,500 pixels seemed lost where only the culling had differed. An input that is bound in a list counts as read there, even where the shader never touches it, so the rows of the depth are bound only once they are filled.
+
+## What the check costs, and a first look that reads nothing
+
+In the lab on 2026-12-26, 10:50 to 11:45, at 1,387 MHz. The time of each list alone is steady to a hundredth, where the whole frame of the lab swings by 2 ms between two states of its own. So each list and each kind of draw is timed by itself, `logs/lab/partscmp.sh` and `bypipe.py`.
+
+The forest of 50 fps, both looks as BUILD-044 has them, 0.89 and 0.90 ms, with one thing changed at a time.
+
+| Changed | Guess and look, ms |
+|---|---|
+| Every group stops at once | 0.20 and 0.29 |
+| The indices are read and no corners | 0.34 and 0.44 |
+| The corners are read and nothing is worked out | 1.11 and 1.20 |
+| All matrices folded into one | 0.95 and 0.90 |
+| No depth is read | 1.17 and 1.27 |
+| A small copy of the corners, 8 bytes each in place of 44 | 0.66 and 0.68 |
+
+So a look pays for reading corners and for little else. BUILD-045 has the first look read none and go by what the second one saw in the frame before.
+
+| Frame | Guess and look before, ms | With the memory | Saved |
+|---|---|---|---|
+| Forest of 50 fps | 0.89 and 0.88 | 0.25 and 1.01 | 0.51 |
+| Traffic at 215 km/h | 0.65 and 0.65 | 0.21 and 0.76 | 0.33 |
+| Village | 0.46 and 0.52 | 0.20 and 0.57 | 0.21 |
+| Rain | 0.47 and 0.48 | 0.19 and 0.58 | 0.18 |
+
+The depth is the same to the bit in all four, after eleven frames of each.
+
+## What is left in the main pass
+
+The same forest with both looks on, `bypipe.py`. The corners alone were timed with a picture of one pixel.
+
+| Drawn | All of it, ms | Its corners alone, ms | Corners | Pixels |
+|---|---|---|---|---|
+| All of the main pass | 4.44 | 1.52 | 3.1 million | 1.18 million |
+| Leaves | 1.32 | 0.43 | 1.47 million | 455,000 |
+| The ground, one draw | 0.93 | 0.10 | 0.61 million | 245,000 |
+| The owner's car, its larger part | 0.40 | 0.10 | 0.16 million | 49,000 |
+| The owner's car, a part next to nobody sees | 0.22 | 0.25 | 0.40 million | 1,027 |
+| Houses | 0.22 | 0.01 | 0.02 million | 139,000 |
+
+- **The main pass is two thirds pixels now**, 2.9 of 4.4 ms, where it was mostly corners before the check.
+- **Leaving out the ground's hidden triangles wins nothing**, 0.1 ms at the most, since its corners are cheap.
+- Shaded once for 2 by 2 pixels the ground falls from 0.93 to 0.59 ms and the leaves from 1.32 to about 1.21, and 4 by 4 wins hardly more. So the leaves pay for each triangle being tiny and not for the pixels they cover.
+- **The owner's car is there in every frame.** One draw of 290,000 triangles shows 1,027 pixels, and the depth pass of what moves draws it twice more. That is TODO-030.
+- The depth pass of what moves shades 6.9 million pixels of leaves for a picture of 1.2 million, 0.77 of its 1.50 ms.
+
+## Heat
+
+In the owner's drive of 10:12 the card stood at 86 degrees for 113 of 212 busy seconds, and its driver held it at 1,642 MHz where it runs at 1,747 below that. In the replay of 10:29 it was 599 of 702 seconds at 1,612. That is 6 to 8 percent of its speed, about 0.9 ms of a frame in the forest. On a laptop the processor heats the same pipes, and how much of its work is idle waiting has not been measured.
 
 ## Where the game could be asked
 

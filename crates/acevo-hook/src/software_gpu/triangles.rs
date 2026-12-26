@@ -23,7 +23,7 @@ use acevo_sys::d3d12::{
 
 use super::{
     Buffer, DescriptorHeap, ONE_SAMPLE, RawEntry, SoftwareGpuError, buffer, d3d12_entry,
-    descriptor_heap, device, execute, made, resource, write_level,
+    descriptor_heap, device, execute, made, resource,
 };
 use crate::gpu_timer::com::{self, Owned, vtbl};
 use crate::pass_draws::{Draw, Indices, Pass, Vertices};
@@ -42,8 +42,8 @@ pub struct Scene<'a> {
     pub pass: &'a [u8],
     /// The picture the passes draw into.
     pub picture: [u32; 2],
-    /// The depth of the frame before, its size and its texels, row by row.
-    pub before: ([u32; 2], &'a [f32]),
+    /// The size of the depth the frame's values name.
+    pub size_named: [u32; 2],
     /// What the depth passes have drawn once the second look is taken, as
     /// large as the picture.
     pub so_far: &'a [f32],
@@ -162,9 +162,11 @@ impl Checker {
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
         let (frame_values, pass_values) = (buffer(scene.frame)?, buffer(scene.pass)?);
         let (things, list) = (buffer(scene.things)?, buffer(scene.list)?);
-        let before = self.texture(scene.before)?;
+        // only its size is asked for, so nothing is written into it
+        let named = described(scene.size_named, DXGI_FORMAT_R32_FLOAT, 0);
+        let named = resource(&self.device, &named)?;
         let so_far = self.depth(scene.picture, scene.so_far)?;
-        let heap = self.heap(&things, &before)?;
+        let heap = self.heap(&things, &named)?;
         let commands: Vec<u8> = scene
             .models
             .iter()
@@ -240,18 +242,6 @@ impl Checker {
             model: model.clone(),
             buffers: Rc::new(buffers),
         })
-    }
-
-    /// A depth a shader reads.
-    fn texture(&self, (size, texels): ([u32; 2], &[f32])) -> Result<Owned, SoftwareGpuError> {
-        let [width, height] = size;
-        let object = resource(&self.device, &described(size, DXGI_FORMAT_R32_FLOAT, 0))?;
-        let bytes: Vec<u8> = texels
-            .iter()
-            .flat_map(|texel| texel.to_le_bytes())
-            .collect();
-        write_level(&object, 0, (width, height), &bytes)?;
-        Ok(object)
     }
 
     /// A depth a pass draws into, filled and in the state such a pass leaves

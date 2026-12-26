@@ -290,13 +290,7 @@ impl Check {
                 news.extend(totals.map(News::Did));
                 Some(Kept { frame, values })
             });
-            kept.map(|kept| {
-                // only the pass of what moves knows where the camera was a frame ago
-                if part == Part::Moving {
-                    kept.values = values;
-                }
-                Arc::clone(&kept.frame)
-            })
+            kept.map(|kept| Arc::clone(&kept.frame))
         };
         self.tell(news);
         let frame = frame?;

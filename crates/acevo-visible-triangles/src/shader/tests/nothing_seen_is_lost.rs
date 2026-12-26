@@ -133,12 +133,12 @@ fn every_triangle_in_view_is_drawn() {
     for round in 0..20 {
         let mut world = world(&mut dice);
         // the frame before had other walls, none, or one that hides all, and another camera
-        world.before = match round % 4 {
+        let before = match round % 4 {
             0 => Depth::sky(),
             1 => Depth::everywhere(0.2),
             _ => walls(&mut dice),
         };
-        world.moved = dice.offset(3.0);
+        let moved = dice.offset(3.0);
         // the thing stands beyond the wind in half of the rounds, so it does not sway
         let still = round % 8 >= 4;
         if still {
@@ -149,6 +149,7 @@ fn every_triangle_in_view_is_drawn() {
             }
         }
         let sway = (0.75 * world.wind * (1.0 + 2.0 * world.gusts)).max(0.3);
+        world.before(before, moved).run(&mut checker);
         let drawn = world.run(&mut checker).0.remove(0);
         assert_eq!((drawn.whole, drawn.main_whole), (0, 0));
         left_out += 1_000 - drawn.kept.len();

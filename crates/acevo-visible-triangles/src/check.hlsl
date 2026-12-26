@@ -2,12 +2,12 @@
 // show, for the things that stand in many places.
 //
 // Nothing knows what this frame hides before its depth is drawn. So the check
-// looks twice. First it guesses, by holding each triangle where it was in the
-// frame before against that frame's depth, and the game's own depth lists
-// draw the ones that showed there. Then it holds all others, where they are
-// now, against the depth so far, and a second set of lists draws those which
-// that depth does not hide. So a wrong guess costs time and never a pixel. The
-// main pass draws what the two looks drew, since it only draws where the
+// looks twice. First it guesses that what showed in the frame before shows
+// again, and the game's own depth lists draw that. Then it holds every
+// triangle against the depth so far. A second set of lists draws those which
+// that depth does not hide and the guess left out, and what shows is kept for
+// the guess of the next frame. So a wrong guess costs time and never a pixel.
+// The main pass draws what the two looks drew, since it only draws where the
 // depth is equal.
 //
 // Everything is counted on the card, so the game's code around it only ever
@@ -21,10 +21,10 @@
 // after a change here stands in .agents/docs/ops/building-the-culling-shader.md.
 
 #define ROOT \
-    "RootConstants(num32BitConstants=6, b0)," \
+    "RootConstants(num32BitConstants=7, b0)," \
     "CBV(b1), CBV(b2)," \
     "SRV(t0), SRV(t1), SRV(t2), SRV(t3), SRV(t4), SRV(t5), SRV(t6)," \
-    "UAV(u0), UAV(u1), UAV(u2), UAV(u3), UAV(u4), UAV(u5), UAV(u6)," \
+    "UAV(u0), UAV(u1), UAV(u2), UAV(u3), UAV(u4), UAV(u5), UAV(u6), UAV(u7)," \
     "DescriptorTable(SRV(t0, space=1))," \
     "DescriptorTable(SRV(t0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE))"
 
@@ -76,6 +76,14 @@ static const uint REST_OTHER_PICTURE = 3;
 static const uint SLOTS = 8192;
 static const uint KEY_BYTES = 32;
 
+// What each piece showed stands in a table of its own, a power of two of
+// places. Each has a word with the piece's name in the upper 24 bits and the
+// number of the frame that wrote it in the others, then a bit for each
+// triangle. A piece has two places to choose from.
+static const uint PLACES = 65536;
+static const uint PLACE_BYTES = 4 + MASK_WORDS * 4;
+static const uint NOWHERE = ~0u;
+
 // A leaf may stand elsewhere than its model says by this much, for each metre
 // a second of the game's wind and with its gusts, and never by less than the
 // room below. The game's vertex shader moves it by less than that.
@@ -124,6 +132,8 @@ cbuffer Own : register(b0)
     // The size of the picture the levels have room for, its height in the
     // upper half.
     uint madeFor;
+    // Counts the frames, as far as eight bits go.
+    uint frameNumber;
 };
 
 // The game's own values for the frame, as far as they are read here.
@@ -143,19 +153,17 @@ cbuffer Frame : register(b1)
     int3 unusedFrame2;
 };
 
-// The game's own values for the pass, as far as they are read here. All
-// matrices take a place relative to this frame's camera. Only the pass of the
-// things that move has the frame before in the ones named so, the other two
-// have this frame there again.
+// The game's own values for the pass, as far as they are read here. Both
+// matrices take a place relative to this frame's camera.
 cbuffer Pass : register(b2)
 {
     uint4 unusedPass0;
     float4x4 unusedViewProjection;
-    float4x4 viewNow;
-    float4x4 viewBefore;
-    float4x4 projectionNow;
+    float4x4 view;
+    float4x4 unusedViewBefore;
+    float4x4 projection;
     float4x4 unusedPlain;
-    float4x4 projectionBefore;
+    float4x4 unusedProjectionBefore;
     uint4 unusedPass1[8];
     float3 cameraInWorld;
     float unusedPass2;
@@ -185,6 +193,7 @@ RWByteAddressBuffer work : register(u3);
 globallycoherent RWByteAddressBuffer levels : register(u4);
 RWByteAddressBuffer masks : register(u5);
 RWByteAddressBuffer keys : register(u6);
+RWByteAddressBuffer shown : register(u7);
 
 uint countsOf(uint draw)
 {
@@ -240,16 +249,11 @@ uint levelAt(uint2 whole, uint level, uint2 texel)
     return (before + texel.y * (whole.x >> level) + texel.x) * 4;
 }
 
-// Whether the depth is this frame's so far, copied row by row, or the one of
-// the frame before, which the game's own texture still holds.
-static bool soFar = true;
-
+// The depth so far, the picture itself copied row by row.
 float depthOf(uint2 whole, uint level, uint2 texel)
 {
     if (level != 0)
         return asfloat(levels.Load(levelAt(whole, level, texel)));
-    if (!soFar)
-        return textures[depthTexture].Load(uint3(texel, 0));
     uint pitch = (pictureSize().x * 4 + 255) & ~255;
     return asfloat(rows.Load(texel.y * pitch + texel.x * 4));
 }
@@ -377,6 +381,7 @@ void prepareMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     counts.InterlockedAdd(WORK_FOUND, 1, nth);
     uint ignored;
     counts.InterlockedAdd(GROUPS_ASKED, groups, ignored);
+    counts.InterlockedAdd(TRIANGLES_SEEN, indicesAndThings.x / 3 * indicesAndThings.y, ignored);
     work.Store4(nth * WORK_BYTES, uint4(group.x, draw.vertices, draw.indices.x));
     work.Store4(nth * WORK_BYTES + 16, uint4(draw.indices.y, draw.list, groups));
     work.Store2(nth * WORK_BYTES + 32, uint2(1, 1));
@@ -388,9 +393,80 @@ uint cornerAt(uint index)
     return (index & 1) ? word >> 16 : word & 0xffff;
 }
 
+// A piece of 256 triangles of one thing, which is what a group looks at.
+struct Piece
+{
+    // What the game's command has for all pieces of a draw.
+    uint2 constants;
+    uint base;
+    // Where its first index stands, and how many triangles it has.
+    uint firstIndex;
+    uint triangles;
+    // The thing's number in the list and what stands there.
+    uint thing;
+    uint2 entry;
+    // Where the guess notes what it draws of it.
+    uint maskAt;
+    // What it is known by, and the two places it may be kept at.
+    uint name;
+    uint2 places;
+};
+
+Piece pieceOf(DepthDraw draw, uint group)
+{
+    uint4 asked = commands.Load4(draw.command + 8);
+    uint triangles = asked.x / 3;
+    uint parts = (triangles + PART - 1) / PART;
+    uint part = group % parts;
+    Piece piece;
+    piece.constants = commands.Load2(draw.command);
+    piece.base = asked.w;
+    piece.firstIndex = asked.z + part * PART * 3;
+    piece.triangles = min(triangles - part * PART, PART);
+    piece.thing = commands.Load(draw.command + 24) + group / parts;
+    piece.entry = list.Load2(piece.thing * 8);
+    piece.maskAt = (keys.Load(keyAt(which) + 28) + group * MASK_WORDS) * 4;
+    uint once = mixed((piece.entry.x >> 8) + mixed(draw.indices.x + mixed(piece.firstIndex)));
+    // never nought, which is an empty place
+    piece.name = (mixed(once ^ 0x9e3779b9) & ~0xff) | 0x100;
+    piece.places = uint2(once % PLACES, (once >> 16) % PLACES) * PLACE_BYTES;
+    return piece;
+}
+
+uint3 cornersOf(Piece piece, uint triangle_)
+{
+    uint index = piece.firstIndex + triangle_ * 3;
+    return uint3(cornerAt(index), cornerAt(index + 1), cornerAt(index + 2));
+}
+
+// Where it stands what the piece showed, or nowhere.
+uint knownAt(Piece piece)
+{
+    [unroll] for (uint i = 0; i < 2; ++i)
+        if ((shown.Load(piece.places[i]) & ~0xff) == piece.name)
+            return piece.places[i];
+    return NOWHERE;
+}
+
+// Where it may be kept, its own place or else one nobody wrote to in this
+// frame or in the last.
+uint placeFor(Piece piece)
+{
+    uint known = knownAt(piece);
+    if (known != NOWHERE)
+        return known;
+    [unroll] for (uint i = 0; i < 2; ++i)
+    {
+        uint held = shown.Load(piece.places[i]);
+        if (held == 0 || ((frameNumber - held) & 0xff) > 1)
+            return piece.places[i];
+    }
+    return NOWHERE;
+}
+
 // Whether any of the triangle may show, its corners as the vertex shader gives
 // them out but for a sway of up to `room` metres.
-bool mayShow(float4 a, float4 b, float4 c, float4x4 projection, float room, float2 size, uint2 whole)
+bool mayShow(float4 a, float4 b, float4 c, float room, float2 size, uint2 whole)
 {
     if (max(a.w, max(b.w, c.w)) + room < 0)
         return false;
@@ -430,82 +506,26 @@ groupshared uint found;
 groupshared uint firstWord;
 groupshared uint hasRoom;
 groupshared uint halves[PART * 3 / 2];
+// A bit for each triangle of the piece, the ones the guess draws or drew, and
+// the ones that surely show.
 groupshared uint noted[MASK_WORDS];
+groupshared uint showing[MASK_WORDS];
 
-// Looks at one part of one thing. The guess goes by the frame before and
-// notes what it keeps in the masks. The second look goes over what is not
-// noted there.
-void lookAt(uint3 group, uint thread, bool guess)
+// Empties what a group shares, but for the notes.
+void startGroup(uint thread)
 {
-    DepthDraw draw = depthTable[which];
-    uint2 constants = commands.Load2(draw.command);
-    uint4 asked = commands.Load4(draw.command + 8);
-    uint firstThing = commands.Load(draw.command + 24);
-    uint triangles = asked.x / 3;
-    uint parts = (triangles + PART - 1) / PART;
-    uint nth = group.x / parts;
-    uint part = group.x % parts;
-    uint maskAt = (keys.Load(keyAt(which) + 28) + group.x * MASK_WORDS) * 4;
-
     if (thread == 0)
         found = 0;
     if (thread < MASK_WORDS)
-        noted[thread] = guess ? 0 : masks.Load(maskAt + thread * 4);
+        showing[thread] = 0;
     [unroll] for (uint clear = 0; clear < 6; ++clear)
         halves[thread * 6 + clear] = 0;
-    GroupMemoryBarrierWithGroupSync();
+}
 
-    uint2 entry = list.Load2((firstThing + nth) * 8);
-    uint thing = (entry.x >> 8) * 32;
-    uint4 place = things.Load4(thing);
-    uint4 shape = things.Load4(thing + 16);
-    float4 q = float4(f16tof32(shape.x >> 16), f16tof32(shape.x & 0xffff), f16tof32(shape.y >> 16), f16tof32(shape.y & 0xffff));
-    float3 scale = float3(f16tof32(shape.z >> 16), f16tof32(shape.z & 0xffff), f16tof32(shape.w >> 16));
-    float3 rowX = float3(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.w * q.z), 2 * (q.w * q.y + q.x * q.z)) * scale;
-    float3 rowY = float3(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)) * scale;
-    float3 rowZ = float3(2 * (q.x * q.z - q.w * q.y), 2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * scale;
-    float3 at = asfloat(place.xyz) - cameraInWorld;
-
-    // a thing that turns to the camera by itself is drawn whole
-    bool turns = (entry.y & 7) != 0;
-    // the guess may be wrong, so it gives a leaf no room and draws less
-    bool sways = !guess && distance(at, eye) < windEndsAt;
-    float room = sways ? max(SWAY_AT_LEAST, SWAY_BY_WIND * windStrength * (1 + 2 * windGusts)) : 0;
-    float4x4 view = guess ? viewBefore : viewNow;
-    float4x4 projection = guess ? projectionBefore : projectionNow;
-    uint2 size = pictureSize();
-    uint2 whole = roundUp(size);
-
-    uint first = thread * EACH;
-    uint notedHere = noted[first / 32] >> (first % 32);
-    uint3 keep[EACH];
-    uint kept = 0;
-    uint keptHere = 0;
-    uint seen = 0;
-    [loop] for (uint i = 0; i < EACH; ++i)
-    {
-        uint nthTriangle = part * PART + first + i;
-        if (nthTriangle >= triangles)
-            break;
-        ++seen;
-        if (!guess && (notedHere >> i & 1))
-            continue;
-        uint index = asked.z + nthTriangle * 3;
-        uint3 corner = uint3(cornerAt(index), cornerAt(index + 1), cornerAt(index + 2));
-        float4 clip[3];
-        [unroll] for (uint j = 0; j < 3; ++j)
-        {
-            float3 own = asfloat(vertices.Load3((corner[j] + asked.w) * draw.stride));
-            float3 stands = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
-            clip[j] = mul(mul(float4(stands, 1), view), projection);
-        }
-        if (turns || mayShow(clip[0], clip[1], clip[2], projection, room, size, whole))
-        {
-            keep[kept++] = corner;
-            keptHere |= 1u << i;
-        }
-    }
-
+// Writes the triangles all threads of a group keep into the list of corners,
+// with a command that draws them.
+void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint kept, bool guess)
+{
     uint before = 0;
     if (kept)
         InterlockedAdd(found, kept, before);
@@ -514,8 +534,6 @@ void lookAt(uint3 group, uint thread, bool guess)
         uint half_ = before * 3 + k;
         InterlockedOr(halves[half_ >> 1], keep[k / 3][k % 3] << ((half_ & 1) * 16));
     }
-    if (guess && keptHere)
-        InterlockedOr(noted[first / 32], keptHere << (first % 32));
     GroupMemoryBarrierWithGroupSync();
 
     uint words = (found * 3 + 1) / 2;
@@ -537,11 +555,12 @@ void lookAt(uint3 group, uint thread, bool guess)
             {
                 // with no corners it draws nothing, where one of an older frame may stand
                 uint own = ((guess ? draw.firstGuess : draw.firstLook) + slot) * COMMAND_BYTES;
-                drawn.Store4(own, uint4(constants, fits ? found * 3 : 0, 1));
-                drawn.Store4(own + 16, uint4(taken * 2, asked.w, firstThing + nth, 0));
+                drawn.Store4(own, uint4(piece.constants, fits ? found * 3 : 0, 1));
+                drawn.Store4(own + 16, uint4(taken * 2, piece.base, piece.thing, 0));
             }
             if (!guess && !hasRoom)
                 counts.InterlockedOr(countsOf(which) + LOST, 1, ignored);
+            counts.InterlockedAdd(guess ? TRIANGLES_GUESSED : TRIANGLES_ADDED, found, ignored);
         }
         counts.InterlockedAdd(guess ? GROUPS_GUESSED : GROUPS_LOOKED, 1, ignored);
     }
@@ -550,33 +569,116 @@ void lookAt(uint3 group, uint thread, bool guess)
     if (hasRoom)
         [loop] for (uint w = thread * 6; w < min(thread * 6 + 6, words); ++w)
             corners.Store((firstWord + w) * 4, halves[w]);
-    // what the guess has no place for is left to the second look
-    if (guess && thread < MASK_WORDS)
-        masks.Store(maskAt + thread * 4, hasRoom ? noted[thread] : 0);
-
-    uint allSeen = WaveActiveSum(seen);
-    uint allKept = WaveActiveSum(kept);
-    if (WaveIsFirstLane())
-    {
-        if (guess)
-            counts.InterlockedAdd(TRIANGLES_SEEN, allSeen, ignored);
-        counts.InterlockedAdd(guess ? TRIANGLES_GUESSED : TRIANGLES_ADDED, allKept, ignored);
-    }
 }
 
+// Draws of one piece what showed of it in the frame before, and notes that. It
+// looks at nothing, so a piece nothing is known of is left to the second look.
 [RootSignature(ROOT)]
 [numthreads(THREADS, 1, 1)]
 void guessMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
 {
-    soFar = false;
-    lookAt(group, thread, true);
+    DepthDraw draw = depthTable[which];
+    Piece piece = pieceOf(draw, group.x);
+    startGroup(thread);
+    if (thread < MASK_WORDS)
+    {
+        uint known = knownAt(piece);
+        noted[thread] = known == NOWHERE ? 0 : shown.Load(known + 4 + thread * 4);
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    uint first = thread * EACH;
+    uint notedHere = noted[first / 32] >> (first % 32);
+    uint3 keep[EACH];
+    uint kept = 0;
+    [unroll] for (uint i = 0; i < EACH; ++i)
+        // the notes may be another model's, which has more triangles
+        if ((notedHere >> i & 1) && first + i < piece.triangles)
+            keep[kept++] = cornersOf(piece, first + i);
+    handOut(draw, piece, thread, keep, kept, true);
+    // what it has no room for is left to the second look
+    if (thread < MASK_WORDS)
+        masks.Store(piece.maskAt + thread * 4, hasRoom ? noted[thread] : 0);
 }
 
+// Keeps what surely shows of a piece for the guess of the next frame.
+void keepShown(Piece piece)
+{
+    uint4 low = uint4(showing[0], showing[1], showing[2], showing[3]);
+    uint4 high = uint4(showing[4], showing[5], showing[6], showing[7]);
+    if (any(low | high))
+    {
+        uint own = placeFor(piece);
+        if (own == NOWHERE)
+            return;
+        shown.Store(own, piece.name | (frameNumber & 0xff));
+        shown.Store4(own + 4, low);
+        shown.Store4(own + 20, high);
+        return;
+    }
+    uint known = knownAt(piece);
+    if (known != NOWHERE)
+        shown.Store(known, 0);
+}
+
+// Holds all triangles of one piece against the depth so far, and draws the
+// ones that may show and the guess left out.
 [RootSignature(ROOT)]
 [numthreads(THREADS, 1, 1)]
 void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
 {
-    lookAt(group, thread, false);
+    DepthDraw draw = depthTable[which];
+    Piece piece = pieceOf(draw, group.x);
+    startGroup(thread);
+    if (thread < MASK_WORDS)
+        noted[thread] = masks.Load(piece.maskAt + thread * 4);
+    GroupMemoryBarrierWithGroupSync();
+
+    uint thing = (piece.entry.x >> 8) * 32;
+    uint4 place = things.Load4(thing);
+    uint4 shape = things.Load4(thing + 16);
+    float4 q = float4(f16tof32(shape.x >> 16), f16tof32(shape.x & 0xffff), f16tof32(shape.y >> 16), f16tof32(shape.y & 0xffff));
+    float3 scale = float3(f16tof32(shape.z >> 16), f16tof32(shape.z & 0xffff), f16tof32(shape.w >> 16));
+    float3 rowX = float3(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.w * q.z), 2 * (q.w * q.y + q.x * q.z)) * scale;
+    float3 rowY = float3(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)) * scale;
+    float3 rowZ = float3(2 * (q.x * q.z - q.w * q.y), 2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * scale;
+    float3 at = asfloat(place.xyz) - cameraInWorld;
+
+    // a thing that turns to the camera by itself is drawn whole
+    bool turns = (piece.entry.y & 7) != 0;
+    bool sways = distance(at, eye) < windEndsAt;
+    float room = sways ? max(SWAY_AT_LEAST, SWAY_BY_WIND * windStrength * (1 + 2 * windGusts)) : 0;
+    uint2 size = pictureSize();
+    uint2 whole = roundUp(size);
+
+    uint first = thread * EACH;
+    uint notedHere = noted[first / 32] >> (first % 32);
+    uint showsHere = 0;
+    uint3 keep[EACH];
+    uint kept = 0;
+    [loop] for (uint i = 0; i < EACH && first + i < piece.triangles; ++i)
+    {
+        uint3 corner = cornersOf(piece, first + i);
+        float4 clip[3];
+        [unroll] for (uint j = 0; j < 3; ++j)
+        {
+            float3 own = asfloat(vertices.Load3((corner[j] + piece.base) * draw.stride));
+            float3 stands = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
+            clip[j] = mul(mul(float4(stands, 1), view), projection);
+        }
+        if (!turns && !mayShow(clip[0], clip[1], clip[2], room, size, whole))
+            continue;
+        if (!(notedHere >> i & 1))
+            keep[kept++] = corner;
+        // what only a sway may bring out is not kept, so the next frame draws it behind what shows
+        if (turns || !sways || mayShow(clip[0], clip[1], clip[2], 0, size, whole))
+            showsHere |= 1u << i;
+    }
+    if (showsHere)
+        InterlockedOr(showing[first / 32], showsHere << (first % 32));
+    handOut(draw, piece, thread, keep, kept, false);
+    if (thread == 0)
+        keepShown(piece);
 }
 
 // A draw whose second look had no room is drawn whole for this frame, and all
