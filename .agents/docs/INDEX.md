@@ -61,6 +61,7 @@ Built by the brain tool from the folder it lists.
 - [engine-flags](systems/engine-flags.md), the engine flags, why the command line cannot set them, how the C++ mod found and wrote their storage, and the harmful or dead ones
 - [how-a-model-steps-through-its-detail](systems/how-a-model-steps-through-its-detail.md), where the game keeps a model's steps of detail, how it fades between two of them, how a draw gets its program and pipeline, and what the mod does so that solid models fade, read on 0.10.2
 - [how-the-game-draws-the-car-s-mirrors](systems/how-the-game-draws-the-car-s-mirrors.md), how the game picks, plans, draws and smooths the pictures in the car's mirrors, and what the mod changes of it
+- [how-the-sun-s-shadows-are-drawn](systems/how-the-sun-s-shadows-are-drawn.md), how the game places, culls and draws the pictures of the sun's shadows, how the lighting reads them, how what moves differs from what stands still, and what the lab measured of keeping them
 - [package-override-layer](systems/package-override-layer.md), how the C++ mod served loose files in place of package entries through file hooks and virtual offsets in the table
 - [physics-and-the-frame](systems/physics-and-the-frame.md), how the physics' steps of 3 ms and the traffic reach a frame on 0.10.2, what a car's data holds, how traffic is set on the ground, and what the mod changes in each
 - [replays](systems/replays.md), how the game records, saves and plays back a drive on 0.10.2, and how each mode says whether it is recorded, which free roam answers with no

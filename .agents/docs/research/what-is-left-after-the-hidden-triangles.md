@@ -75,10 +75,9 @@ Two leads tried in the lab on 2026-12-26, 18:26 to 18:35, on the owner's word of
 
 - The game draws three pictures of 1,024 by 1,024 places for the sun and one for the player's car. In the forest they take 0.37, 0.66, 0.25 and 0.08 ms, in traffic 0.30, 0.48, 0.22 and 0.06.
 - **They always cover the same.** The three are 152.12, 397.75 and 1,458.00 m wide in both frames, a place is 0.149, 0.388 and 1.424 m, and each is as deep as it is wide. So a picture of the frame before is off by the way the camera went and nothing else, half a metre at 30 m a second. The pass's constants hold it, the sun's view at five rows and its width at thirteen rows of four numbers.
-- **Nearly all in them stands still.** Of 3.1 million triangles in the forest 979 are people's, and 121,000 of 2.8 million in traffic. No traffic car showed by its name, so cars may be more than that.
-- Kept with the matrix it was drawn with, an old picture is right for all that stands still. One picture is drawn anew in each frame in turn, and what moves is drawn into a copy in every frame.
-- By these times that saves two thirds of 1.29 ms in the forest and of 1.00 in traffic, less some 0.1 for the copies, which is an estimate. In a drive that comes to 0.5 to 0.65 ms. The culling for these pictures and the processor's recording of their draws would shrink too, which is not counted.
-- Not known yet: whether the game records what moves apart from what stands still, as its two kinds of pass 6 and 7 suggest, and where the lighting takes the matrix from.
+- **Nearly all in them stands still.** What moves is 66,000 of 3.1 million triangles in the forest and 81,000 of 2.8 million in traffic, and the game draws it in another way than the rest.
+- Kept with the matrix it was drawn with, an old picture is right for all that stands still. Tried in the lab from 18:42 to 18:55, kept pictures came back bit for bit and cost 0.15 ms for all three. A picture that lasts has to be drawn with all things in its box, which costs 1.86 and 1.51 ms and not 1.28 and 1.00, so the near one is drawn anew every third frame and the others every sixth.
+- By these times that saves 0.74 ms in the forest and 0.52 in traffic, 0.4 to 0.6 of a drive's frame by estimate. How all of it works stands in the page on how the sun's shadows are drawn under the systems, and the way to do it in BUILD-051.
 
 **Leaves cost twice what a road does, and coarser shading does not help.** `logs/lab/leafms.sh`.
 
