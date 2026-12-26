@@ -16,7 +16,7 @@ use acevo_sys::d3d12::{
 };
 
 use super::frame::{Frame, Picture, Shared};
-use super::needs::Needs;
+use super::needs::{FEWEST_GUESS, FEWEST_LOOK, Needs};
 use super::plan::{KEY_PLACES, Levels, Room, Totals, packed, row_bytes};
 use super::recorder::{CONSTANTS, Recorder};
 use crate::gpu_timer::com::{self, Owned};
@@ -234,7 +234,7 @@ impl Card {
             drawn: &buffers.drawn,
             counts: &buffers.counts,
         };
-        let needs = Arc::new([(); 2].map(|()| Needs::new()));
+        let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
         let slots = (0..SLOTS)
             .map(|_| Slot::new(at, room, Frame::new(at, room, shared, &needs)?))
             .collect::<Option<Vec<Slot>>>()

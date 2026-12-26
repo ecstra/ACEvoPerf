@@ -345,7 +345,7 @@ fn a_draw_of_the_main_pass_without_its_like_before_it_is_the_game_s_own() {
 #[test]
 fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
     // 1,000 triangles are 4 pieces, and 25 things make 100, where a model
-    // nothing is known of gets 48 commands for each look
+    // nothing is known of gets 16 commands for the guess and 48 for the look
     let small = Shape::of(&many());
     let large = Shape {
         stride: 60,
@@ -377,7 +377,7 @@ fn a_draw_with_too_few_commands_is_the_game_s_own_until_it_has_its_room() {
 
 #[test]
 fn what_the_guess_has_no_command_for_is_left_to_the_second_look() {
-    // 52 pieces, of which 48 fit into the guess
+    // 52 pieces, of which 16 fit into the guess
     let own = Shape::of(&many()).standing(&[HERE; 13]);
     let world = World::new(Depth::sky(), vec![own]);
     let (drawn, _) = world.run(&mut checker(PLENTY));
@@ -386,9 +386,9 @@ fn what_the_guess_has_no_command_for_is_left_to_the_second_look() {
     };
     assert_eq!((own.whole, own.main_whole), (0, 0));
     assert_eq!(own.kept.len(), 13_000);
-    // four pieces of 256 triangles, or of the 232 at a model's end
+    // 36 pieces of 256 triangles, up to 13 of them of the 232 at a model's end
     let added = own.added.len();
-    assert!((928..=1_024).contains(&added), "{added}");
+    assert!((8_904..=9_216).contains(&added), "{added}");
 }
 
 #[test]
@@ -401,7 +401,7 @@ fn a_draw_the_room_is_out_for_is_never_taken_from_the_game() {
         (Room { draws: 2, ..PLENTY }, [0, 0, 1], [0, 0, 1]),
         (
             Room {
-                commands: 200,
+                commands: 150,
                 ..PLENTY
             },
             [0, 0, 1],
@@ -409,7 +409,7 @@ fn a_draw_the_room_is_out_for_is_never_taken_from_the_game() {
         ),
         (
             Room {
-                commands: 400,
+                commands: 270,
                 ..PLENTY
             },
             [0, 0, 0],
@@ -452,8 +452,8 @@ fn without_room_for_the_corners_the_game_draws_all_of_a_model() {
         guessed: 1_000,
         words: 1_500,
         masks: 32,
-        // 48 for each look, for the depth pass and for the main one
-        commands: 192,
+        // 16 for the guess and 48 for the look, in the depth pass and in the main one
+        commands: 128,
         ..Totals::default()
     };
     assert_eq!(one, expected);

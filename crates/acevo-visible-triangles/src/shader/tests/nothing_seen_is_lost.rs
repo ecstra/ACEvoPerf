@@ -124,7 +124,7 @@ fn every_triangle_in_view_is_drawn() {
     let mut dice = Dice(20_251_225);
     let mut checker = checker(Room {
         draws: 1,
-        commands: 192,
+        commands: 160,
         words: 3_000,
         masks: 32,
     });

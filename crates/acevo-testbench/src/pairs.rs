@@ -24,7 +24,12 @@ const SETTLE: u32 = 24;
 /// How long such a frame counts, for the wind and all else that goes on
 /// while the replay stands. Nought would divide by nothing in places nobody
 /// has read.
-const STILL: f32 = 0.0005;
+const STILL: f32 = 0.0001;
+
+/// How many frames of their own length come before them. The camera swings
+/// behind the car and goes on for a while once the car stands, and in the
+/// first replay it drifted through all four pictures.
+const COME_TO_REST: u32 = 90;
 
 /// The pictures of a moment, and whether each has the check.
 const PICTURES: [bool; 4] = [true, false, true, false];
@@ -240,7 +245,12 @@ fn play(moment: u32, last: f64, now: Instant, replay: Playing) -> (Option<Stage>
 }
 
 fn stand(moment: u32, frame: u32) -> (Option<Stage>, Answer) {
-    let (number, of_it) = (frame / SETTLE, frame % SETTLE);
+    let Some(still) = frame.checked_sub(COME_TO_REST) else {
+        let frame = frame + 1;
+        let next = Stage::Standing { moment, frame };
+        return (Some(next), Answer::NOTHING);
+    };
+    let (number, of_it) = (still / SETTLE, still % SETTLE);
     let Some(&check) = PICTURES.get(number as usize) else {
         let last = f64::from(moment);
         let moment = moment + BETWEEN;

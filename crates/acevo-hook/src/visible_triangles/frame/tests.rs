@@ -9,6 +9,7 @@ use acevo_sys::d3d12::{D3d12IndirectArgumentDesc, ID3d12GraphicsCommandListVtbl}
 use super::*;
 use crate::pass_draws::{Indices, Pass, Vertices};
 use crate::software_gpu;
+use crate::visible_triangles::needs::{FEWEST_GUESS, FEWEST_LOOK};
 
 #[derive(Debug, PartialEq)]
 enum Told {
@@ -149,7 +150,7 @@ impl Bench {
         let device = software_gpu::device().unwrap();
         let [corners, drawn, counts] = [200, 12_800, 128]
             .map(|bytes| com::create_card_buffer(device.as_ptr(), bytes).unwrap());
-        let needs = Arc::new([Needs::new(), Needs::new()]);
+        let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
         let shared = Shared {
             corners: &corners,
             drawn: &drawn,
@@ -197,9 +198,9 @@ fn a_draw_of_a_depth_pass_goes_into_both_lists() {
     };
     // the guess's part in the game's list, the rest and the whole model in the other
     let expected = |first: u64, counts: u64| {
-        let mut told = Vec::from(bench.own(&list, (48, first), counts));
+        let mut told = Vec::from(bench.own(&list, (16, first), counts));
         told.push(Bench::game_s(&list));
-        told.extend(bench.own(&second, (48, first + 48), counts + 8));
+        told.extend(bench.own(&second, (48, first + 16), counts + 8));
         told.push(Bench::game_s(&second));
         told.push(bench.whole(&second, counts + 12));
         told
@@ -219,7 +220,7 @@ fn a_draw_of_a_depth_pass_goes_into_both_lists() {
     assert_eq!(bench.frame.draws(), [1, 0]);
 
     assert!(record(&TREE, COMMANDS));
-    assert_eq!(told(), expected(96, 80));
+    assert_eq!(told(), expected(64, 80));
     // the third has no room
     assert!(!record(&TREE, COMMANDS));
     assert_eq!(told(), []);

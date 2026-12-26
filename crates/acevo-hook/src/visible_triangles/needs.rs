@@ -11,8 +11,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 const PLACE_BITS: u32 = 14;
 const PLACES: usize = 1 << PLACE_BITS;
 
-/// The commands kept for a model nothing is known of, and the most for any.
-const FEWEST: u32 = 48;
+/// The commands kept for a model nothing is known of. What showed in the frame
+/// before is what the guess draws, so a model that showed nothing needs next
+/// to none, and what comes into view all at once is the second look's.
+pub(super) const FEWEST_GUESS: u32 = 16;
+pub(super) const FEWEST_LOOK: u32 = 48;
+
+/// The most for any model.
 const MOST: u32 = 4_096;
 
 /// The part of a place that holds the need, under what is left of the model.
@@ -23,12 +28,15 @@ const NEED: u64 = (1 << NEED_BITS) - 1;
 /// read it as they draw, and one thread at a time writes it.
 #[derive(Debug)]
 pub(super) struct Needs {
+    /// The least any draw gets.
+    fewest: u32,
     places: Box<[AtomicU64]>,
 }
 
 impl Needs {
-    pub(super) fn new() -> Needs {
+    pub(super) fn new(fewest: u32) -> Needs {
         Needs {
+            fewest,
             places: (0..PLACES).map(|_| AtomicU64::new(0)).collect(),
         }
     }
@@ -36,7 +44,7 @@ impl Needs {
     /// The commands to set aside for a draw of this model.
     pub(super) fn share(&self, model: u64) -> u32 {
         let need = self.need(model).unwrap_or_default();
-        (need + need / 2 + 16).clamp(FEWEST, MOST)
+        (need + need / 2 + 16).clamp(self.fewest, MOST)
     }
 
     /// A draw of the model asked for this many commands. The need goes up at
@@ -120,7 +128,7 @@ mod tests {
 
     #[test]
     fn a_model_gets_half_as_much_again_as_it_asked_for() {
-        let needs = Needs::new();
+        let needs = Needs::new(FEWEST_LOOK);
         assert_eq!(needs.share(0x1000), 48);
         needs.learn(0x1000, 400);
         assert_eq!(needs.share(0x1000), 616);
@@ -130,6 +138,16 @@ mod tests {
         assert_eq!(needs.share(0x2000), 48);
         needs.learn(0x2000, 30);
         assert_eq!(needs.share(0x2000), 61);
+    }
+
+    #[test]
+    fn a_model_nothing_is_known_of_gets_the_least_there_is() {
+        let guess = Needs::new(FEWEST_GUESS);
+        assert_eq!(guess.share(0x1000), 16);
+        guess.learn(0x1000, 0);
+        assert_eq!(guess.share(0x1000), 16);
+        guess.learn(0x1000, 1);
+        assert_eq!(guess.share(0x1000), 17);
     }
 
     #[test]
@@ -143,7 +161,7 @@ mod tests {
 
     #[test]
     fn no_model_gets_more_than_a_draw_may_have() {
-        let needs = Needs::new();
+        let needs = Needs::new(FEWEST_LOOK);
         needs.learn(0x1000, u32::MAX);
         assert_eq!(needs.share(0x1000), 4_096);
         needs.learn(0x1000, u32::MAX);
@@ -152,7 +170,7 @@ mod tests {
 
     #[test]
     fn a_need_goes_up_at_once_and_down_slowly() {
-        let needs = Needs::new();
+        let needs = Needs::new(FEWEST_LOOK);
         needs.learn(0x1000, 640);
         needs.learn(0x1000, 0);
         // a 64th less
@@ -168,7 +186,7 @@ mod tests {
     #[test]
     fn a_world_of_models_is_known_all_at_once_at_whatever_steps_they_lie() {
         for step in [6, 64, 1_000, 1_344, 4_096, 65_536] {
-            let needs = Needs::new();
+            let needs = Needs::new(FEWEST_LOOK);
             let models = (0..1_500_u64).map(|number| 0x2_F000_0000 + number * step);
             for model in models.clone() {
                 needs.learn(model, 100);
@@ -181,7 +199,7 @@ mod tests {
 
     #[test]
     fn the_larger_of_two_needs_stays_where_three_models_share_two_places() {
-        let needs = Needs::new();
+        let needs = Needs::new(FEWEST_LOOK);
         let (_, places) = name(1);
         let mut same = (1..1_000_000).filter(|&model| name(model).1[0] & !1 == places[0] & !1);
         let [a, b, c] = [(); 3].map(|()| same.next().unwrap());

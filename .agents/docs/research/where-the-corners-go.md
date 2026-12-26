@@ -116,6 +116,12 @@ The owner's drive of 2026-12-26, 10:16 to 10:18, `logs/looks-1-20261226`, test b
 - In 13,723 frames the card looked at 1.93 million triangles each. The guess drew 20 of 100, the second look added 15 and 63 were never drawn. 3,184 draws in 1,965 frames had no room and 1,816 of the main pass found none before them to go by. A frame asked for 2.87 million words of corners at most, more than the 2.62 it had room for.
 - The card reached 87 degrees and went from 1,747 to 1,612 MHz, held back by its heat.
 
+The replay of 307 s without traffic, 10:29 to 10:43 the same day, `logs/pairs-1-20261226`, test build 686a778, at 1,600 to 1,670 MHz.
+
+- **The speed** over the whole replay went from 67.6 to 71.3 fps, 1% low 50 to 53, the card 1.12 ms less in 62 of 75 turns. The forest from 60 to 80 s went from 58.7 to 66.8 fps, 280 to 300 s from 61.1 to 70.4. The two looks and the second lists cost 1.35 ms and take 2.27 from the depth and the main lists.
+- **The picture.** 153 moments, each kept twice with the looks and twice without. The camera drifted through the four, so no two are alike to the pixel. With each square of 32 pixels looked for near its place, a picture without is off by 3.05 of 255 from the ones with beside it and by 4.48 from the other one without. Eight places that stood out the most were looked at by eye, the forest's leaves among them, and nothing was missing in any.
+- **The room for commands ran out.** A frame asked for 585,236 of 524,288, and on average three draws of the main pass a frame found none before them, since that one had got no place. Each draw got 48 commands for each look at least, in both passes. The guess gets 16 since, as a model that showed nothing in the frame before has nothing to guess.
+
 ## Two looks before the depth pass, tried
 
 Tried in the lab on 2026-12-26, 08:55 to 09:11, `logs/lab/two.hlsl`, `ship.inl` and `echo.py`, whose second set of lists repeats the game's own. The guess reads the depth of the frame before out of the capture and the matrices `prevView` at 144 and `prevProjection` at 336 of `renderPassData`.

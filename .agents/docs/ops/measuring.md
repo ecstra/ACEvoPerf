@@ -62,8 +62,8 @@ The same drive played for two versions of the mod, so what one of them changed s
 
 ## Pictures with and without the check
 
-- With a replay playing, Ctrl+Shift+F5 has it play from its start and stand still every 2 s. Each such moment is kept four times, with the check, without it and both again, 24 frames each, so the smoothing over time has forgotten the one before. After the last one the replay plays once more with the turns above, for the speed. The same keys stop it. A replay of 165 s takes about 8 minutes and 330 pictures, 2 GB. The copy without traffic is the one for it.
-- They go into `replay-1/pictures/` of the session, the moment in seconds with 1 and 3 behind it for the check and 2 and 4 for none. `logs/tools/pairs.py <session>/replay-1` holds with against without and against what two of a kind differ by.
+- With a replay playing, Ctrl+Shift+F5 has it play from its start and stand still every 2 s. The camera gets 90 frames to come to rest. Then the moment is kept four times, with the check, without it and both again, 24 frames each, so the smoothing over time has forgotten the one before. After the last one the replay plays once more with the turns above, for the speed. The same keys stop it. The copy without traffic is the one for it, and of the two the one of 307 s from 2025-12-24 at 11:00, whose second 74 is the forest the owner had 50 fps in. The short one never comes nearer to it than 515 m. The long one takes about 18 minutes and 612 pictures, 3.8 GB.
+- They go into `replay-1/pictures/` of the session, the moment in seconds with 1 and 3 behind it for the check and 2 and 4 for none. `logs/tools/pairs.py <session>/replay-1` holds with against without and against what two of a kind differ by. `logs/tools/pairsheet.py` puts the four of a moment side by side, and `logs/tools/pairmove.py` looks for each square near its place where the camera drifted.
 - `logs/tools/framegroups.py <session>` splits the card's time a frame into the depth lists, the main lists and the check's own, for the turns on and off.
 
 ## The jump test
