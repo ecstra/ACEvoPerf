@@ -182,6 +182,9 @@ exclude_globs = [
   # the install of the threads that draw and its answers inside the game,
   # beside share.rs, which its tests run
   "crates/acevo-draw-threads/src/lib.rs",
+  # the install of the mirrors' plan and its answers inside the game, beside
+  # rule.rs, which its tests run
+  "crates/acevo-far-mirrors/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",

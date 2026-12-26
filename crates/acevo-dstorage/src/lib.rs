@@ -166,6 +166,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     if !left_out("physics-rest") {
         acevo_physics_rest::install();
     }
+    if !left_out("far-mirrors") {
+        acevo_far_mirrors::install();
+    }
 }
 
 /// Starts what only a development build writes down, after every fix is in.
@@ -267,6 +270,7 @@ fn write_summary() {
     acevo_visible_triangles::write_summary();
     acevo_draw_threads::write_summary();
     acevo_physics_rest::write_summary();
+    acevo_far_mirrors::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::steps_recorder::write_summary();
     #[cfg(feature = "diag")]
