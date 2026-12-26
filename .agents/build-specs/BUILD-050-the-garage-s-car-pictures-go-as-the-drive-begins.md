@@ -49,6 +49,8 @@ A player who opens the vehicle picker in a garage of free roam, or the map from 
 - **Not as the picker closes.** The garage shows the car and lets the player open the picker again, and each opening would load 283 MB once more.
 - **Not every change of screen.** A page that still shows the pictures would lose them.
 - **Not fewer or smaller pictures.** The picker would show empty places.
+- **Not leaving the loading out.** A picture asked for by its address, `/thumbnail/<car>/<view>`, is loaded when it is needed, `0xE5DA8D`. But there is a second way, by a key, `0xE5FFB0`, which looks in the store alone and says `Thumbnail texture not found in cache` where it has none, so a page that asks that way would show nothing.
+- **Leaving it out for the map alone** would be better still, since the map shows none of them as far as seen. The request is the same as the picker's, so the mod would have to know which page asks. That is not read yet and belongs to BUG-012.
 - **The weakest point** is that each opening of the map loads the 283 MB again, and the world gives up as much detail for that time and gets it back after. The time the emptying takes was the other. In the first launch the longest frame as a garage is left was 175 to 231 ms with it and 186 to 190 without, so it does not show.
 
 ## Steps

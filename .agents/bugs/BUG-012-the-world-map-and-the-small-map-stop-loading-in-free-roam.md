@@ -2,7 +2,7 @@
 name: BUG-012-the-world-map-and-the-small-map-stop-loading-in-free-roam
 kind: bug
 description: after some driving the full map shows only the part loaded before and the small map shows its marks with no map under them, however long the player waits
-updated: 2026-12-22
+updated: 2026-12-26
 links: [bugs/BUG-009-the-free-roam-map-stutters-and-flashes-when-the-car-starts-moving.md, docs/research/where-the-video-memory-goes-2026-12-22.md]
 author: ecstra
 editor: ecstra
@@ -22,11 +22,21 @@ The owner's words on 2026-12-22, "Map doesnt load full? it goes away after i mov
 - It happened between 17:08:59 and 17:13:19, by the count of captures on the screenshot, so before the hang fix cancelled anything.
 - At 17:13:29 the hang fix found 330 texture loads waiting on the full texture pool at once. PIX had stopped the frames to save a capture, which is what set it off.
 
+- **Seen again on 2026-12-26**, session `garage-1-20261226`, a build with all drawing and memory fixes. The owner at 17:58, "The map still had the issue we talked about (it not loading properly, and when it doesn load properly the minimap also follows)". So the small map fills once the large one has.
+- He opened the map at 17:46:14.9. The page asked for all car models, the 278 car pictures of BUG-042 took 278 MB within a quarter second, and the texture pool was full with 222 loads waiting until 17:46:17. In that time the pictures handed to the menu's engine went from 23 to 29, and once the waiting was over to 56. The pieces of the map are not among them as far as known, so this is a lead and no proof.
+- No recording says yet which pieces of the map were asked for and when each came. The game writes a line for each file the menu asks for, `Gameface OnResourceRequest - id: {} url: {}`, at a level its log leaves out.
+
 ## Cause
 
 A guess to check. A load that waits for room in the texture pool goes back on the queue of the same three loading threads that bring in everything else, as BUG-001 found. With hundreds waiting, the map's pieces may never get their turn. The road surfaces and the traffic of BUG-004 may wait behind the same queue.
 
 A development build can settle it. It counts the waiting loads already, and has to show what else is queued and for how long.
+
+## Steps
+
+| # | Step | Points at | By | Status |
+|---|---|---|---|---|
+| 1 | Have the test build write down each file the menu asks for and when it came, and drive with the map open | | agent | pending |
 
 ## Fix
 
