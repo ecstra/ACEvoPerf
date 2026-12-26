@@ -22,6 +22,7 @@ The owner on 2026-12-24 at 18:04, "log it now before I forget, before release, w
 - **GitHub page:** a site of its own for the mod, new.
 - **Trailer:** cut from recordings the owner makes, or from the same replay without and with the mod.
 - **Before and after:** visuals, performance and resources, from passes of the same replay on the same machine. The testbench already gives the pictures, the frame rate and the memory of both.
+- **All of the mod on against off**, on one screen, in VR and on three screens. The owner on 2026-12-26 at 21:32, "we must do a full mod on vs off comparision on all (Normal, VR, Triples) later on (when mod is fully done, just before release, it'll be great for PR, with caveats ofc since it's simulated VR and triples)". The lines `stereo` and `triple` of a test build draw both on a normal screen. For off, the same test build leaves every fix out, since the game alone saves no replay of free roam. Every number of the two says that no headset and no second screen was there.
 - **Tags:** what was tested on which card, memory size and resolution. The reference is an RTX 3060 laptop card with 6 GB at 1080p. Whatever TODO-018 brings in from players' cards is added, and the rest is marked as not tested, never as guaranteed.
 
 ## Done when
