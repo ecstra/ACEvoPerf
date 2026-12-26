@@ -52,14 +52,15 @@ pub struct Room {
 }
 
 impl Room {
-    /// What the mod ships with, 28 MB. The most measured for the main pass
-    /// alone was 1,228 draws, 5,522 commands, which take 75,000 with what is
-    /// set aside for each draw, and 1.6 million words.
+    /// What the mod ships with, 30 MB. The most a frame of five minutes in a
+    /// forest asked for was 2.9 million words of corners and 166,000 of
+    /// notes, and a captured one of 1,448 draws had 351,000 commands set
+    /// aside.
     pub const SHIPPED: Room = Room {
         draws: 2_048,
         commands: 512 << 10,
-        words: 2_560 << 10,
-        masks: 512 << 10,
+        words: 3 << 20,
+        masks: 384 << 10,
     };
 
     pub(super) fn command_bytes(self) -> u64 {
@@ -243,6 +244,11 @@ impl Shares {
     pub(super) fn draws(&self, room: Room) -> [u32; 2] {
         [&self.depth, &self.main].map(|draws| draws.load(Ordering::Acquire).min(room.draws))
     }
+
+    /// How many commands were asked for, past the room there is too.
+    pub(super) fn commands(&self) -> u32 {
+        self.commands.load(Ordering::Acquire)
+    }
 }
 
 /// The levels made of a picture's depth, each half as wide and high as the
@@ -322,14 +328,17 @@ pub struct Totals {
     /// the guess drew.
     pub words: u32,
     pub masks: u32,
+    /// The commands set aside for all draws.
+    pub commands: u32,
     /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
     pub rest: Option<Rest>,
 }
 
 impl Totals {
-    /// Reads them as the shaders leave them.
-    pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4]) -> Totals {
+    /// Reads them as the shaders leave them, for a frame with so many
+    /// commands set aside.
+    pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4], commands: u32) -> Totals {
         let [
             words,
             _,
@@ -353,6 +362,7 @@ impl Totals {
             alone,
             words,
             masks,
+            commands,
             undone: in_guess != asked || in_look != asked,
             rest: match rest {
                 1 => Some(Rest::Samples),
@@ -484,6 +494,7 @@ mod tests {
         // the hundred are gone, for a small one too
         assert_eq!(take(true, [1, 0]), None);
         assert_eq!(shares.draws(SMALL), [2, 1]);
+        assert_eq!(shares.commands(), 101);
 
         let shares = Shares::default();
         for number in 0..3 {
@@ -510,11 +521,10 @@ mod tests {
             + own.key_bytes()
             + own.count_bytes();
         // with the depth of the owner's picture, its levels and the tables it stays below 40 MB
-        assert!(all < 30_000_000, "{all} bytes");
-        // the largest frame measured takes 75,000 commands and 1.6 million words for one pass
-        assert!(own.commands > 400_000 && own.words > 2_500_000);
-        // and 16,900 pieces of 256 triangles, eight words each
-        assert!(own.masks > 3 * 16_900 * 8);
+        assert!(all < 31_500_000, "{all} bytes");
+        // the largest frames measured asked for this much
+        assert!(own.commands > 351_242 && own.words > 2_867_542);
+        assert!(own.masks > 2 * 165_672);
     }
 
     #[test]
@@ -585,14 +595,15 @@ mod tests {
             alone: 3,
             words: 900,
             masks: 80,
+            commands: 700,
             undone: false,
             rest: None,
         };
-        assert_eq!(Totals::read(counted), own);
+        assert_eq!(Totals::read(counted, 700), own);
         let with = |place: usize, number| {
             let mut counted = counted;
             counted[place] = number;
-            Totals::read(counted)
+            Totals::read(counted, 0)
         };
         assert_eq!(with(6, 1).rest, Some(Rest::Samples));
         assert_eq!(with(6, 2).rest, Some(Rest::TwoEyes));
@@ -601,6 +612,6 @@ mod tests {
         assert!(with(8, 29).undone);
         assert!(with(9, 0).undone);
         // and a frame with no work left nothing undone
-        assert!(!Totals::read([0; 16]).undone);
+        assert!(!Totals::read([0; 16], 0).undone);
     }
 }

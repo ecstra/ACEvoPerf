@@ -32,8 +32,9 @@ use com::Owned;
 const MOST_QUEUES: usize = 8;
 /// Submissions a queue can have in flight on the GPU at once.
 const ENTRIES: usize = 128;
-/// Stamps a submission can take, one more than the lists it times.
-const MOST_STAMPS: usize = 64;
+/// Stamps a submission can take, one more than the lists it times. The game
+/// hands over some 65 lists of a frame at once and the mod adds up to 20.
+const MOST_STAMPS: usize = 128;
 /// Stamp lists a queue starts with, and the most it grows to.
 const FIRST_LISTS: usize = 256;
 const MOST_LISTS: usize = 4096;

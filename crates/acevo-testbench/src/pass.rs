@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use acevo_hook::replays::{Playing, Wish};
 
-use crate::loads::Quiet;
+use crate::loads::Wait;
 
 /// Milliseconds of the replay between two pictures at its start, where the
 /// drive sets off, and from this moment on, a whole number of the first.
@@ -32,12 +32,6 @@ const BEFORE_THE_END: f64 = 0.5;
 /// How far the replay may stand from where the pass set it before somebody
 /// else moved it, in seconds.
 const MOVED: f64 = 1.0;
-
-/// The least and the most the world gets to load at the start, and how long
-/// it gets where nobody can say how many loads are open.
-const SHORTEST_WAIT: Duration = Duration::from_secs(2);
-const LONGEST_WAIT: Duration = Duration::from_secs(60);
-const BLIND_WAIT: Duration = Duration::from_secs(15);
 
 /// The two runs of a pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,11 +99,7 @@ pub struct Pass {
 #[derive(Clone, Copy, Debug)]
 enum Stage {
     /// The replay stands at its start while the world loads.
-    Loading {
-        run: Run,
-        since: Instant,
-        quiet: Quiet,
-    },
+    Loading { run: Run, wait: Wait },
     /// The replay plays, set to this second by the frame before, with this
     /// picture next.
     Playing { run: Run, set_to: f64, next: u32 },
@@ -160,9 +150,7 @@ impl Pass {
             };
         };
         let (next, answer) = match *stage {
-            Stage::Loading { run, since, quiet } => {
-                load(run, since, quiet, now, open, replay, seconds)
-            }
+            Stage::Loading { run, wait } => load(run, wait, now, open, replay, seconds),
             Stage::Playing { run, set_to, next } => play(run, set_to, next, now, replay, seconds),
         };
         self.stage = next;
@@ -174,8 +162,7 @@ impl Stage {
     fn loading(run: Run, since: Instant) -> Stage {
         Stage::Loading {
             run,
-            since,
-            quiet: Quiet::NOT_YET,
+            wait: Wait::since(since),
         }
     }
 
@@ -190,25 +177,20 @@ impl Stage {
 /// A frame while the world loads around the replay's start.
 fn load(
     run: Run,
-    since: Instant,
-    mut quiet: Quiet,
+    mut wait: Wait,
     now: Instant,
     open: Option<u32>,
     replay: Playing,
     seconds: Option<f32>,
 ) -> (Option<Stage>, Answer) {
-    let waited = now.saturating_duration_since(since);
-    let is_loaded = match open {
-        Some(open) => quiet.is_loaded(now, open) && waited >= SHORTEST_WAIT,
-        None => waited >= BLIND_WAIT,
-    };
-    if !is_loaded && waited < LONGEST_WAIT {
+    if !wait.is_over(now, open) {
         let answer = Answer {
             wish: Wish::Pace(0.0),
             ..Answer::NOTHING
         };
-        return (Some(Stage::Loading { run, since, quiet }), answer);
+        return (Some(Stage::Loading { run, wait }), answer);
     }
+    let waited = wait.so_far(now);
     let (wish, set_to, _) = go_on(replay.at, seconds, None);
     let answer = Answer {
         wish,
@@ -304,6 +286,7 @@ fn length(seconds: f64) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loads::LONGEST_WAIT;
 
     /// A game that plays a replay of ten seconds at the pace it is told.
     struct Game {

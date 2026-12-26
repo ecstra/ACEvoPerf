@@ -12,12 +12,13 @@ pub struct Tally {
     guessed: AtomicU64,
     added: AtomicU64,
     /// The frames of which some draws went back to the game for want of room,
-    /// how many draws did, and the most words of corners and of notes a frame
-    /// asked for.
+    /// how many draws did, and the most words of corners and of notes and the
+    /// most commands a frame asked for.
     short: AtomicU64,
     sent_back: AtomicU64,
     most_words: AtomicU32,
     most_masks: AtomicU32,
+    most_commands: AtomicU32,
     /// The draws of the main pass that found none before them to go by.
     alone: AtomicU64,
     /// The frames the check rested for, by why.
@@ -45,6 +46,8 @@ impl Tally {
         add(&self.alone, totals.alone);
         self.most_words.fetch_max(totals.words, Ordering::Relaxed);
         self.most_masks.fetch_max(totals.masks, Ordering::Relaxed);
+        self.most_commands
+            .fetch_max(totals.commands, Ordering::Relaxed);
         None
     }
 
@@ -81,7 +84,7 @@ impl Tally {
         let (guessed, added) = (of(&self.guessed), of(&self.added));
         let left_out = looked_at.saturating_sub(guessed + added);
         format!(
-            "in {frames} frames the card looked at {} triangles each, of which the guess drew {} in 100, the second look added {} and {} were never drawn, {} draws in {} frames had no room and were drawn whole, {} of the main pass had none before them to go by, a frame asked for {} words of corners and {} of notes at most, and the check rested for {rested}",
+            "in {frames} frames the card looked at {} triangles each, of which the guess drew {} in 100, the second look added {} and {} were never drawn, {} draws in {} frames had no room and were drawn whole, {} of the main pass had none before them to go by, a frame asked for {} words of corners, {} of notes and {} commands at most, and the check rested for {rested}",
             looked_at / frames,
             in_100(guessed),
             in_100(added),
@@ -91,6 +94,7 @@ impl Tally {
             of(&self.alone),
             self.most_words.load(Ordering::Relaxed),
             self.most_masks.load(Ordering::Relaxed),
+            self.most_commands.load(Ordering::Relaxed),
         )
     }
 }
@@ -107,6 +111,7 @@ mod tests {
         alone: 0,
         words: 400,
         masks: 32,
+        commands: 192,
         undone: false,
         rest: None,
     };
@@ -123,13 +128,14 @@ mod tests {
             alone: 7,
             words: 900,
             masks: 96,
+            commands: 384,
             ..FRAME
         };
         assert_eq!(tally.add(&large), None);
         assert_eq!(tally.add(&FRAME), None);
         assert_eq!(
             tally.summary(),
-            "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners and 96 of notes at most, and the check rested for 0"
+            "in 3 frames the card looked at 1666 triangles each, of which the guess drew 25 in 100, the second look added 5 and 70 were never drawn, 5 draws in 1 frames had no room and were drawn whole, 7 of the main pass had none before them to go by, a frame asked for 900 words of corners, 96 of notes and 384 commands at most, and the check rested for 0"
         );
     }
 

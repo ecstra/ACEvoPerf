@@ -58,6 +58,13 @@ The same drive played for two versions of the mod, so what one of them changed s
 - Ctrl+Shift+F6 has a development build turn the check of single triangles off and on again every 4 s, in a drive as in a replay, and the same keys stop it with the check on. Windows' information sound marks the start and the end, and nothing the turns between, so the driver looks for a change in the picture without being told when.
 - Each turn has a line in the mod's log, `the check of single triangles is on at` or `is off at`, with the performance counter that PresentMon's frames carry too. `logs/tools/turns.py <session>` holds the frames of each turn against those of the turns before and after it, which show nearly the same place.
 - The half second after each turn is left out, since frames on their way still show the turn before.
+- `acevo_recording.csv` has four times a second how many stretches of each kind of pass the game's threads recorded, how long all of them took and the longest, with all the mod did in them. Kinds 0 and 1 are the depth passes and 10 the main one.
+
+## Pictures with and without the check
+
+- With a replay playing, Ctrl+Shift+F5 has it play from its start and stand still every 2 s. Each such moment is kept four times, with the check, without it and both again, 24 frames each, so the smoothing over time has forgotten the one before. After the last one the replay plays once more with the turns above, for the speed. The same keys stop it. A replay of 165 s takes about 8 minutes and 330 pictures, 2 GB. The copy without traffic is the one for it.
+- They go into `replay-1/pictures/` of the session, the moment in seconds with 1 and 3 behind it for the check and 2 and 4 for none. `logs/tools/pairs.py <session>/replay-1` holds with against without and against what two of a kind differ by.
+- `logs/tools/framegroups.py <session>` splits the card's time a frame into the depth lists, the main lists and the check's own, for the turns on and off.
 
 ## The jump test
 

@@ -150,7 +150,8 @@ impl Slot {
         // SAFETY: the memory is mapped for as long as the object lives and holds this many words, and the card is done with it.
         let counted = unsafe { std::slice::from_raw_parts(self.words.as_ptr(), self.count) };
         self.frame.learn(counted);
-        counted.first_chunk().copied().map(Totals::read)
+        let totals = counted.first_chunk().copied()?;
+        Some(Totals::read(totals, self.frame.commands()))
     }
 }
 

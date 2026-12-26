@@ -347,6 +347,11 @@ impl Frame {
         );
     }
 
+    /// How many commands its draws had set aside or were refused.
+    pub(super) fn commands(&self) -> u32 {
+        self.shares.commands()
+    }
+
     /// How many draws of the depth passes and of the main one have an entry.
     pub(super) fn draws(&self) -> [u32; 2] {
         self.shares.draws(self.room)

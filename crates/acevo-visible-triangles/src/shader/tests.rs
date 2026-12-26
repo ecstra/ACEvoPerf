@@ -452,6 +452,8 @@ fn without_room_for_the_corners_the_game_draws_all_of_a_model() {
         guessed: 1_000,
         words: 1_500,
         masks: 32,
+        // 48 for each look, for the depth pass and for the main one
+        commands: 192,
         ..Totals::default()
     };
     assert_eq!(one, expected);
