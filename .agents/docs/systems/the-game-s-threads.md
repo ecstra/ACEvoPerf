@@ -34,10 +34,11 @@ Read on 2026-12-26 from the 0.10.2 exe, stamp `0x6B22C5E3`, and measured in the 
 
 - `0x1FEC930` records a pass. With 512 draws or more it is cut into one piece for each 256, 4 at most, `0x1FEE0BE`. Each piece is a job with a command list of its own, the ones named `drawcallChunk`.
 - The renderer makes 48 such lists for each of two frames, `0x1FD64F3`, and counts the ones taken at `+0x138`. A frame of a drive took 21 pieces at most. A pass that finds too few left is recorded in one.
+- **The 4 cannot be raised.** Each pass has a record of `0x368` bytes in the list at `+0x1A0` of the renderer. Each piece writes its counts into it at `0xE0` and `0x60` more for each, `0x1FEE31F`. The fifth lands on the pass's totals at `+0x260` and the sixth on its name at `+0x2C0`. With 8 pieces the name's pointer was gone within half a minute and the game ended as it gave the pass a new one, `logs/crash-cut-1-20261226`.
 
 ## What the mod does
 
 Since BUILD-047.
 
-- `acevo-draw-threads`, through `draw_threads` in `acevo-hook`, stands where the frame loop asks for the drawing group, `0x79EC20`. Where the group has the game's own number, it starts it anew with half the logical processors and two more, 12 at most. It leaves a group that is lent out alone. It also sets the most pieces of a pass to 8.
+- `acevo-draw-threads`, through `draw_threads` in `acevo-hook`, stands where the frame loop asks for the drawing group, `0x79EC20`. Where the group has the game's own number, it starts it anew with half the logical processors and two more, 12 at most. It leaves a group that is lent out alone. Nothing in the renderer is sized by the number of those threads, `logs/tools/perthread.py`, and the game itself gives 12 on a processor with 32.
 - `acevo-physics-rest`, through `physics_wait`, stands where the physics' loop reads the clock, `0x158F5A3`, and has the thread sleep while its step is not due. `docs/systems/physics-and-the-frame.md` has the loop.

@@ -4,12 +4,12 @@
 //! is started, by the function the game itself uses while it loads.
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use acevo_sys::game::{self, DrawThreads, layout};
+use acevo_sys::game::{self, layout};
 
 use crate::guard::guard;
-use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
+use crate::patch::{Cave, Image, PatchError, code, redirect_call};
 
 /// Answers the group of what holds the renderer.
 type Ask = unsafe extern "system-unwind" fn(holder: usize) -> usize;
@@ -29,9 +29,7 @@ const ANY: u64 = u64::MAX;
 pub struct Group {
     /// How many threads it has.
     pub threads: usize,
-    /// How many pieces of passes the last frame was cut into.
-    pub pieces: usize,
-    /// Whether the game's own way is asked for.
+    /// Whether the game's own number is asked for.
     pub rests: bool,
 }
 
@@ -48,10 +46,7 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
-/// The most pieces of a pass as they stand in the game's code now.
-static CUT: AtomicU8 = AtomicU8::new(DrawThreads::CUT);
-
-/// Whether the game's own way is asked for.
+/// Whether the game's own number is asked for.
 static RESTS: AtomicBool = AtomicBool::new(false);
 
 /// Why the game keeps its own number of threads.
@@ -77,7 +72,13 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     if INSTALLED.get().is_some() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let (image, draw) = places()?;
+    let image = Image::main().ok_or(InstallError::NoImage)?;
+    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
+    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
+    let draw = build
+        .draw_threads
+        .as_ref()
+        .ok_or(InstallError::NotOnThisBuild(build.name))?;
     image.check(&[
         (draw.ask.run, draw.ask.bytes),
         (draw.ask.thunk, &draw.ask_thunk_bytes),
@@ -85,9 +86,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (draw.again.at, &draw.again.jump),
         (draw.again.function, draw.again.bytes),
         (draw.threads, &draw.threads_bytes),
-        (draw.cut, &draw.cut_bytes),
-        (draw.taken, &draw.taken_bytes),
-        (draw.lists, &draw.lists_bytes),
     ])?;
     let address = |at| image.address(at).ok_or(PatchError::OutOfReach);
     let (ask, again) = (address(draw.ask.thunk)?, address(draw.again.at)?);
@@ -110,33 +108,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
-fn places() -> Result<(Image, &'static DrawThreads), InstallError> {
-    let image = Image::main().ok_or(InstallError::NoImage)?;
-    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
-    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let draw = build
-        .draw_threads
-        .as_ref()
-        .ok_or(InstallError::NotOnThisBuild(build.name))?;
-    Ok((image, draw))
-}
-
-/// Has the game cut a pass into up to `most` pieces. The number is one byte
-/// of an instruction, so a thread that runs it meanwhile sees the old one or
-/// the new one.
-pub fn cut(most: u8) -> Result<(), InstallError> {
-    let now = CUT.load(Ordering::Relaxed);
-    if now == most {
-        return Ok(());
-    }
-    let (image, draw) = places()?;
-    let at = draw.cut.checked_add(draw.cut_most_at);
-    overwrite(image, at.ok_or(PatchError::OutOfReach)?, &[now], &[most])?;
-    CUT.store(most, Ordering::Relaxed);
-    Ok(())
-}
-
-/// Asks for the game's own way, or for the mod's again, for a test that
+/// Asks for the game's own number, or for the mod's again, for a test that
 /// holds one against the other. The policy hears of it with the next frame.
 pub fn rest(rests: bool) {
     RESTS.store(rests, Ordering::Relaxed);
@@ -166,17 +138,12 @@ unsafe extern "system-unwind" fn on_ask(holder: usize) -> usize {
 ///
 /// `group` is the drawing group of a renderer of the game's.
 unsafe fn look(group: usize) -> Group {
-    let place = |at: usize| std::ptr::with_exposed_provenance::<usize>(at);
-    let threads = place(group.wrapping_add(layout::GROUP_THREADS));
+    let threads = group.wrapping_add(layout::GROUP_THREADS);
+    let threads = std::ptr::with_exposed_provenance::<[usize; 2]>(threads);
     // SAFETY: the start and the end of the group's threads stand there, as the caller's contract says.
-    let [start, end] = unsafe { threads.cast::<[usize; 2]>().read() };
-    let renderer = group.wrapping_sub(layout::RENDERER_DRAW_GROUP);
-    let pieces = place(renderer.wrapping_add(layout::RENDERER_PIECES));
-    // SAFETY: as above, for the renderer's count, which no pass changes before the frame draws.
-    let pieces = unsafe { pieces.cast::<i32>().read() };
+    let [start, end] = unsafe { threads.read() };
     Group {
         threads: end.saturating_sub(start) / layout::GROUP_THREAD_LEN,
-        pieces: usize::try_from(pieces).unwrap_or(0),
         rests: RESTS.load(Ordering::Relaxed),
     }
 }
@@ -188,7 +155,7 @@ mod tests {
 
     use super::*;
 
-    /// A renderer with its count of pieces and its group.
+    /// A renderer with its group.
     const WORDS: usize = (layout::RENDERER_DRAW_GROUP + layout::GROUP_THREADS) / 8 + 2;
 
     static TOLD: Mutex<Vec<(usize, Vec<u64>)>> = Mutex::new(Vec::new());
@@ -227,7 +194,6 @@ mod tests {
             Err(InstallError::AlreadyInstalled)
         ));
         let mut renderer = vec![0_usize; WORDS];
-        renderer[layout::RENDERER_PIECES / 8] = 21;
         let threads = (layout::RENDERER_DRAW_GROUP + layout::GROUP_THREADS) / 8;
         renderer[threads] = 0x5000;
         renderer[threads + 1] = 0x5000 + 5 * layout::GROUP_THREAD_LEN;
@@ -240,11 +206,7 @@ mod tests {
             // a policy that fails changes nothing
             (99, false, vec![]),
         ] {
-            let own = Group {
-                threads: 5,
-                pieces: 21,
-                rests,
-            };
+            let own = Group { threads: 5, rests };
             rest(rests);
             WANTED.store(wanted, Ordering::Relaxed);
             // SAFETY: the stand ins and the look only read the renderer above.
@@ -252,11 +214,5 @@ mod tests {
             assert_eq!(std::mem::take(&mut *TOLD.lock().unwrap()), told);
             assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), [own]);
         }
-        // the cut as it stands needs no write, and this exe is none of the game's
-        assert!(cut(DrawThreads::CUT).is_ok());
-        assert!(matches!(
-            cut(DrawThreads::CUT + 1),
-            Err(InstallError::OtherBuild(_) | InstallError::NoStamp)
-        ));
     }
 }

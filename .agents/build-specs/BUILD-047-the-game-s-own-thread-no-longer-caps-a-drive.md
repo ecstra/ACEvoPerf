@@ -1,7 +1,7 @@
 ---
 name: BUILD-047-the-game-s-own-thread-no-longer-caps-a-drive
 kind: build-spec
-description: more threads share the drawing and passes are cut finer, the physics sleeps while it waits, and a test build times every step of the game's thread in every frame, so a slow drive explains itself
+description: more threads share the drawing, the physics sleeps while it waits, and a test build times every step of the game's thread in every frame, so a slow drive explains itself
 updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, bugs/BUG-038-the-card-waits-longer-for-the-processor-in-a-drive-than-it-did-a-day-ago.md, todos/TODO-033-more-of-the-game-s-own-threads-draw.md, todos/TODO-034-the-physics-waits-asleep-instead-of-in-a-loop.md]
 author: ecstra
@@ -22,7 +22,6 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 - The group of threads that draws gets half of the logical processors and two more, 12 at most, where the game gives it fewer. So 6 of 8 where the game gives 2, 8 of 12 for 4, 10 of 16 for 5 and 12 from 20 on.
 - The groups for physics and loading keep their numbers.
 - While the game loads it lends its drawing threads to the loading, down to one. The mod leaves that alone and gives its number again once the game is back at its own.
-- A pass of 512 draws or more is cut into up to 8 pieces of 256 draws and not 4.
 - The log says once how many threads draw now and how many did, or why it stays as it was.
 
 **The physics asleep**, crate `acevo-physics-rest`.
@@ -40,7 +39,7 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 - The summary names the twelve longest steps with their mean and their longest.
 - `logs/tools/why.py <session> <session>` holds two drives against each other at the same places and says which steps, threads, clocks or programs beside the game make the difference.
 
-**Keys of a test build.** Ctrl+Shift+F6 has the threads that draw take turns every 4 s, the game's own number and cut against the mod's. Ctrl+Shift+F4 turns the sleep of the physics off and on.
+**Keys of a test build.** Ctrl+Shift+F6 has the threads that draw take turns every 4 s, the game's own number against the mod's. Ctrl+Shift+F4 turns the sleep of the physics off and on.
 
 ## Edge cases
 
@@ -48,7 +47,6 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 - The game run with fewer processors than there are, `-simulatedcores` or a mask. The number of the mask counts.
 - A graphics change that builds the renderer anew, with a new group. The group is asked for in each frame, so the new one gets the mod's number too.
 - A number the game picks that is as large as the mod's or larger. It stays.
-- More than 48 pieces in a frame. The game then records that pass in one piece by its own rule. The recorder counts the pieces, and the cut goes down to 6 where that ever happens.
 - The fine timer is not there, on an old Windows or under Wine. The physics waits as the game has it, with one line.
 - A pause, a replay and the end of the game. In a pause the game sleeps by itself, in a replay it makes no steps, and at the end it sets a byte the sleep looks at first, so no sleep is longer than 5 ms.
 - The physics at another speed, `+0x198` in its controller. The due time holds it already.
@@ -78,6 +76,11 @@ In a drive the game's own thread needs 13.8 to 15 ms for each frame and gives th
 - One drive with turns for the threads, and the physics on and off in it.
 - What only a player's machine can show is a processor with 8 or 12 threads, one of Intel's with slow cores, and Proton.
 - `brain gates` green.
+
+## Changes
+
+- 2026-12-26, 14:47. **Passes are cut into 4 pieces as before.** The first draft cut them into 8, and the owner's launch of 14:44 ended after half a minute as the world loaded, `logs/crash-cut-1-20261226`. The game keeps a record for each pass with room for the counts of four pieces, and the sixth writes over the pass's name behind it. The spec had looked at the number of lists and not at that record. A finer cut would need the pieces from the fifth on to share a place, and it is only worth a look if the recorder shows the passes' own pieces as what the thread waits for.
+- In that launch the physics' thread took 26 percent of a core and not 99, with 7 of 3,708 sleeps ending late.
 
 ## Steps
 

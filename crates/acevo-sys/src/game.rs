@@ -146,27 +146,6 @@ pub struct DrawThreads {
     /// `sar rbx,3`.
     pub threads: usize,
     pub threads_bytes: [u8; 18],
-    /// The most pieces a pass is cut into, one for 256 draws,
-    /// `sar eax,8`, `mov edi,4`, `cmp eax,edi`, `cmovl edi,eax`.
-    pub cut: usize,
-    pub cut_bytes: [u8; 13],
-    /// Where the most stands in there.
-    pub cut_most_at: usize,
-    /// Behind it, how many pieces of the frame are taken,
-    /// `lea rcx,[r15+138h]`, with the renderer in `r15`.
-    pub taken: usize,
-    pub taken_bytes: [u8; 7],
-    /// How many lists for pieces the renderer makes for a frame,
-    /// `cmp rcx,30h`.
-    pub lists: usize,
-    pub lists_bytes: [u8; 4],
-}
-
-impl DrawThreads {
-    /// The most pieces of a pass as the game has it.
-    pub const CUT: u8 = 4;
-    /// The lists for pieces the game makes for a frame.
-    pub const LISTS: u8 = 0x30;
 }
 
 /// The physics has a thread of its own that goes round in a loop. It reads
@@ -2516,18 +2495,6 @@ pub const V0_10_2: Build = Build {
             0x48, 0x2B, 0x1A, // sub rbx,[rdx]
             0x48, 0xC1, 0xFB, 0x03, // sar rbx,3
         ],
-        cut: 0x1FE_E0BB,
-        cut_bytes: [
-            0xC1, 0xF8, 0x08, // sar eax,8
-            0xBF, 0x04, 0x00, 0x00, 0x00, // mov edi,4
-            0x3B, 0xC7, // cmp eax,edi
-            0x0F, 0x4C, 0xF8, // cmovl edi,eax
-        ],
-        cut_most_at: 4,
-        taken: 0x1FE_E0CB,
-        taken_bytes: [0x49, 0x8D, 0x8F, 0x38, 0x01, 0x00, 0x00],
-        lists: 0x1FD_64F3,
-        lists_bytes: [0x48, 0x83, 0xF9, 0x30],
     }),
     physics_rest: Some(PhysicsRest {
         ask: CallSpot {
@@ -2883,11 +2850,10 @@ pub mod layout {
     /// Whether the physics is over, a `u8`, after which its thread ends.
     pub const PHYSICS_OVER: usize = 0x2E36;
 
-    /// In the renderer, the group of threads that draws and how many pieces
-    /// of passes the frame has taken so far, an `i32`. In a group, the start
-    /// and the end of its threads, a handle and a number of 16 bytes each.
+    /// In the renderer, the group of threads that draws. In a group, the
+    /// start and the end of its threads, a handle and a number of 16 bytes
+    /// each.
     pub const RENDERER_DRAW_GROUP: usize = 0x1020;
-    pub const RENDERER_PIECES: usize = 0x138;
     pub const GROUP_THREADS: usize = 0x148;
     pub const GROUP_THREAD_LEN: usize = 0x10;
 
@@ -3702,10 +3668,6 @@ mod tests {
             let group = displacement(&draw.ask_function_bytes, 6);
             assert_eq!(group, layout::RENDERER_DRAW_GROUP);
             assert_eq!(displacement(&draw.threads_bytes, 3), layout::GROUP_THREADS);
-            assert_eq!(displacement(&draw.taken_bytes, 3), layout::RENDERER_PIECES);
-            assert_eq!(draw.cut_bytes[draw.cut_most_at], DrawThreads::CUT);
-            assert_eq!(draw.cut + draw.cut_bytes.len() + 3, draw.taken);
-            assert_eq!(draw.lists_bytes[3], DrawThreads::LISTS);
         }
     }
 

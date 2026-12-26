@@ -19,7 +19,7 @@ Built by the brain tool from the folder it lists.
 
 ## Acked
 
-- [BUILD-047](BUILD-047-the-game-s-own-thread-no-longer-caps-a-drive.md), more threads share the drawing and passes are cut finer, the physics sleeps while it waits, and a test build times every step of the game's thread in every frame, so a slow drive explains itself
+- [BUILD-047](BUILD-047-the-game-s-own-thread-no-longer-caps-a-drive.md), more threads share the drawing, the physics sleeps while it waits, and a test build times every step of the game's thread in every frame, so a slow drive explains itself
 
 ## Closed
 

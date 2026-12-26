@@ -1,6 +1,6 @@
 [package]
 name = "acevo-draw-threads"
-description = "Shares the game's drawing among more threads and cuts its passes finer, so its own thread is done sooner"
+description = "Shares the game's drawing among more threads, so its own thread is done sooner"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
