@@ -17,11 +17,6 @@ Built by the brain tool from the folder it lists.
 - [BUILD-028](BUILD-028-the-texture-pool-takes-what-the-card-has-left.md), textures get the video memory that lies free, worked out for each card at startup and at a graphics change, in place of two fifths of a remainder and at most 1,433 MB
 - [BUILD-032](BUILD-032-the-texture-pool-is-made-of-blocks-and-takes-what-the-card-has-left.md), the texture pool as blocks of 64 MB in which the mod picks each tile's place, moved aside while a graphics change builds the new renderer, so it can be some 500 MB larger without the slow frames of the last try
 
-## Acked
-
-- [BUILD-043](BUILD-043-only-triangles-that-can-show-go-through-the-main-drawing-step.md), a check on the graphics card between the depth pass and the main pass that leaves out every triangle this frame's own depth hides, so trees, grass and houses cost only what is seen of them
-- [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
-
 ## Closed
 
 - [BUILD-001](BUILD-001-foundation.md), Agent Setup as a project, the rules, slim docs and an empty Rust workspace with green gates
@@ -61,6 +56,8 @@ Built by the brain tool from the folder it lists.
 - [BUILD-038](BUILD-038-the-world-keeps-moving-while-the-physics-stalls.md), where the physics stands still for a moment, the player's car and the camera go on by their own speed to the frame's moment, so the world no longer halts for one picture and leaps in the next
 - [BUILD-039](BUILD-039-the-game-cleans-up-without-holding-a-frame-or-the-physics.md), old textures and buffers go back to the card a few at a time, solid shapes the physics is done with are deleted on a thread of the mod's own, and test builds name who holds the driver's lock and which jobs come late
 - [BUILD-040](BUILD-040-a-loading-texture-no-longer-holds-the-driver-up-for-a-frame.md), the game's loading threads hand a texture's tiles to the graphics driver a small part at a time, so the frame gets its turn in between, and test builds write down how long each takes
+- [BUILD-043](BUILD-043-only-triangles-that-can-show-go-through-the-main-drawing-step.md), a check on the graphics card between the depth pass and the main pass that leaves out every triangle this frame's own depth hides, so trees, grass and houses cost only what is seen of them
+- [BUILD-044](BUILD-044-the-depth-step-draws-only-what-may-show-in-two-looks.md), before the depth pass the card guesses from the frame before which triangles show, draws those, looks again at the rest against that depth and draws what came into view, so nothing is missing and the forest loses another 2 to 3 ms
 
 ## Dropped
 

@@ -41,6 +41,7 @@ Built by the brain tool from the folder it lists.
 - [TODO-017](TODO-017-what-the-game-makes-and-deletes-about-30-times-a-frame-while-driving.md), while driving in free roam the game gives back some 2,200 texture and buffer numbers a second, about 30 a frame, and whatever it makes and deletes each time costs the processor time that the stable 80 fps needs
 - [TODO-025](TODO-025-quality-of-life-fixes-kept-for-later.md), small faults of the game itself that cost no frames and that the owner wants fixed once the frame rate and the world are done
 - [TODO-029](TODO-029-the-check-of-single-triangles-with-msaa-a-headset-and-large-models.md), the check that leaves hidden triangles out of the main drawing step rests for players with MSAA or a headset, and for models with more than 65,535 corners, so they win nothing from it
+- [TODO-030](TODO-030-the-check-of-single-triangles-for-cars-that-drive-things-that-stand-once-and-the-ground.md), the check that leaves hidden triangles out takes only things drawn in many places, so the cars that drive, single houses and the ground still go to the card whole
 
 ### stability
 

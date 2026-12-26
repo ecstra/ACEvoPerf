@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/research/where-the-corners-go.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/a-stable-80-fps
 born: 2026-12-26
+done: 2026-12-26
 ---
 
 ## Goal
@@ -67,6 +68,8 @@ The depth step draws every corner of every tree in the game's lists, and shades 
 - 2026-12-26, a guess with no room is no reason to draw a model whole. What it could not take is left to the second look, and only where that has no room either is the model whole.
 - 2026-12-26, with a headset the first frame tells and the check then stays out for 300 frames before it asks again, so nobody pays for lists that draw nothing.
 - 2026-12-26, a frame whose lists do not all go to the card in one call stops the check for good. All four captures have them in one.
+- 2026-12-26, 10:18. **It works in the game.** The owner's drive ran at 58.5 fps without and 65.5 with it in the forest, and the replay without traffic at 58.7 and 66.8 there. 612 pictures of that replay, with and without, show nothing missing, `docs/research/where-the-corners-go.md`.
+- 2026-12-26, 10:48. The guess sets 16 commands aside for a model nothing is known of and no longer 48, since the room for commands had run out in the drive. The next launch has to show in the summary's most commands that this was enough.
 
 ## Steps
 
@@ -78,6 +81,6 @@ The depth step draws every corner of every tree in the game's lists, and shades 
 | 4 | The second set of lists and the hook | | agent | done |
 | 5 | The main pass takes what the two looks drew | | agent | done |
 | 6 | The lab on and off in turns with the real shaders, and the room they need | | agent | done |
-| 7 | The owner's drive and replay, with and without | | agent | pending |
-| 8 | The docs, and the gates green | | agent | pending |
+| 7 | The owner's drive and replay, with and without | | agent | done |
+| 8 | The docs, and the gates green | | agent | done |
 

@@ -6,9 +6,10 @@ updated: 2026-12-26
 links: [plans/free-roam-at-80-fps.md, docs/research/where-the-corners-go.md]
 author: ecstra
 editor: ecstra
-status: acked
+status: closed
 branch: feat/a-stable-80-fps
 born: 2026-12-25
+done: 2026-12-26
 ---
 
 ## Goal
@@ -74,6 +75,7 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 - **The check draws nothing before one frame was seen going to the card the whole way**, so a game that sends its lists past the mod keeps its own drawing.
 - What stands once, the cars that drive and the ground, step 7, wait for the owner's drive with what is built, since that says first whether the way pays in the game. Counted in the 50 fps forest they are small there, 0.15 million corners for what stands once and 0.76 for the cars, of 14.05 in the main pass. The depth pass has 12.66 million, 9.97 of them trees, and shades their pixels eight times over, so it comes before step 7 if the drive looks like the capture.
 - 2026-12-26, 08:51. **It works in the game**, 58.3 to 62.6 fps in the owner's forest and no difference he could see, `docs/research/where-the-corners-go.md`. The list of corners has to grow, since one frame came to 1.6 of its 2.1 million words. The replay with and without for the pictures is still to come.
+- 2026-12-26, 11:22. **BUILD-044 took its place.** The main pass now draws what the two looks before the depth pass found, and the check of its own is gone. The replay with pictures was made with that. Step 7, what stands once, the cars that drive and the ground, is its own work now, TODO-030.
 
 ## Steps
 
@@ -85,7 +87,7 @@ The main drawing step runs millions of corners for triangles nobody sees, since 
 | 4 | The shader and its tests | | agent | done |
 | 5 | The hook and the lists, first for things in many places | | agent | done |
 | 6 | The bench on and off in turns | | agent | done |
-| 7 | Things that stand once, cars that drive and the ground | | agent | pending |
-| 8 | The owner's replay and drive, with and without | | agent | pending |
-| 9 | The docs, and the gates green | | agent | pending |
+| 7 | Things that stand once, cars that drive and the ground | | agent | skipped |
+| 8 | The owner's replay and drive, with and without | | agent | done |
+| 9 | The docs, and the gates green | | agent | done |
 

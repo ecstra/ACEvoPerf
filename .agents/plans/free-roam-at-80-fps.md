@@ -2,7 +2,7 @@
 name: free-roam-at-80-fps
 kind: plan
 description: take free roam from a median of 18.4 ms to 80 fps on the reference machine with the picture unchanged, one measured fix at a time
-updated: 2026-12-25
+updated: 2026-12-26
 links: [docs/research/ranked-methods-for-free-roam.md, docs/research/free-roam-frame-capture-2026-12-22.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
@@ -49,13 +49,13 @@ So the two passes that draw things make 2.1 ms of the difference, and they are n
 | 2 | the terrain's real heights written into its tiles, so the game stops drawing ground nobody sees | | owner | done |
 | 3 | shared corners in the depth pass through index buffers of our own | | owner | pending |
 | 4 | a new capture on an open road and one on a full grid, then the list ranked again from them | | owner | pending |
-| 5 | a second check for hidden things against this frame's own depth, so nothing pops in and the safety margin can shrink | | owner | pending |
+| 5 | a second check for hidden things against this frame's own depth, so nothing pops in and the safety margin can shrink | | owner | skipped |
 | 6 | the plants shaded once per visible pixel, or their hidden triangles skipped, whichever the replay shows is faster | | owner | pending |
 | 7 | fog, clouds and probe filtering beside the depth pass | | owner | pending |
 | 8 | the smaller leads on probes, shadows, smoke, texture feedback and the driver's shader optimisations | | owner | pending |
 | 9 | no long frames on the way, the ones that come at the same places on the road first, BUG-034 | | agent | pending |
-| 10 | Only triangles that can show go through the main pass, BUILD-043, in place of step 5, which would win next to nothing | | agent | pending |
-| 11 | The same for the depth pass, once BUILD-043 has paid in the game | | agent | pending |
+| 10 | Only triangles that can show go through the main pass, BUILD-043, in place of step 5, which would win next to nothing | | agent | done |
+| 11 | The same for the depth pass, once BUILD-043 has paid in the game | | agent | done |
 
 ## Done when
 
