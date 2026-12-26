@@ -24,6 +24,7 @@ use std::time::Instant;
 
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
+use acevo_hook::views::{self, Views};
 use acevo_hook::window::{self, Key, Sound};
 use acevo_hook::{clock, physics_wait, pictures, pools, visible_triangles};
 
@@ -91,6 +92,25 @@ pub fn install(session: Option<PathBuf>) {
         Err(error) => LOG.warning(&format!(
             "{error}, so no drive can be saved and no replay tested"
         )),
+    }
+}
+
+/// Has the game draw the views of a headset or of three screens into its
+/// window, by the game's own name for them. It asks as it makes the window,
+/// which comes after the mod's setup.
+pub fn draw_views(name: &str) {
+    let views = match name {
+        "stereo" => Views::Stereo,
+        "triple" => Views::Triple,
+        "quad" => Views::Quad,
+        other => {
+            LOG.warning(&format!("the game has no {other} views"));
+            return;
+        }
+    };
+    match views::ask_for(views) {
+        Ok(()) => LOG.info(&format!("the game is asked for its {name} views")),
+        Err(error) => LOG.warning(&format!("{error}, so the game draws one view")),
     }
 }
 

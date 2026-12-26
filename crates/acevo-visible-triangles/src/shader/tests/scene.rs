@@ -204,10 +204,13 @@ impl World {
 
     /// The depth of one sample of a pixel in the picture of an eye.
     pub(super) fn depth_of(&self, eye: usize, [across, down, sample]: [usize; 3]) -> f32 {
-        if eye == 0 && self.holes.contains(&[across, down, sample]) {
+        if eye == 1 {
+            return self.right.as_ref().unwrap().at(across, down);
+        }
+        if self.holes.contains(&[across, down, sample]) {
             return 0.0;
         }
-        self.eyes()[eye].at(across, down)
+        self.depth.at(across, down)
     }
 
     /// The size of the depth, the part of it that is the view's, and all its
@@ -224,13 +227,17 @@ impl World {
         let [left, top] = lies.at.map(|side| side as usize);
         let samples = self.samples as usize;
         let mut all = vec![lies.around; wide * high * samples];
-        for eye in 0..eyes {
-            for (down, across) in (0..HIGH).flat_map(|down| (0..WIDE).map(move |own| (down, own))) {
-                let first = ((top + down) * wide + left + eye * WIDE + across) * samples;
-                for sample in 0..samples {
-                    all[first + sample] = self.depth_of(eye, [across, down, sample]);
+        let first = |down: usize| ((top + down) * wide + left) * samples;
+        for (eye, depth) in self.eyes().into_iter().enumerate() {
+            for (down, row) in depth.0.as_chunks::<WIDE>().0.iter().enumerate() {
+                let own = &mut all[first(down) + eye * WIDE * samples..][..WIDE * samples];
+                for (pixel, &texel) in own.chunks_mut(samples).zip(row) {
+                    pixel.fill(texel);
                 }
             }
+        }
+        for &[across, down, sample] in &self.holes {
+            all[first(down) + across * samples + sample] = 0.0;
         }
         let end = [lies.at[0] + size[0], lies.at[1] + size[1]];
         let part = [lies.at[0], lies.at[1], end[0], end[1]].map(u32::cast_signed);

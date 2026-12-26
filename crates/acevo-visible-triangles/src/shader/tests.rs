@@ -30,8 +30,17 @@ const LEFT_OUT: bool = false;
 
 #[track_caller]
 fn holds(name: &str, world: &World, drawn: bool) {
+    holds_with(&mut checker(PLENTY), name, world, drawn);
+}
+
+/// The same with a check that ran on other worlds before.
+#[track_caller]
+fn holds_with(checker: &mut Checker, name: &str, world: &World, drawn: bool) {
     let expected: &[usize] = if drawn { &[0] } else { &[] };
-    let [own] = &world.check()[..] else {
+    // the guess goes by what a frame before has shown, so it is run twice
+    world.run(checker);
+    let (shapes, _) = world.run(checker);
+    let [own] = &shapes[..] else {
         panic!("{name} has one shape");
     };
     assert!(own.is_only(expected), "{name}, {own:?}");

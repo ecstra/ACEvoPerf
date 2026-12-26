@@ -377,7 +377,7 @@ impl View {
 
     /// What the shaders have to know of it, a bit each.
     pub(super) fn ways(&self) -> u32 {
-        u32::from(self.samples > 1) | u32::from(self.both_eyes) << 1
+        u32::from(self.samples > 1) + u32::from(self.both_eyes) * 2
     }
 }
 

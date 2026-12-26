@@ -61,6 +61,10 @@ fn setup() -> Option<Core> {
     #[cfg(feature = "diag")]
     let asked = acevo_diag::left_out::read(diag.home.as_deref());
     #[cfg(feature = "diag")]
+    if let Some(views) = asked.views() {
+        acevo_testbench::draw_views(views);
+    }
+    #[cfg(feature = "diag")]
     let left_out = |fix: &str| asked.has(fix);
     #[cfg(not(feature = "diag"))]
     let left_out = |_: &str| false;

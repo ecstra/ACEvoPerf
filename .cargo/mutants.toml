@@ -121,6 +121,9 @@ exclude_globs = [
   # the install at the draws of a pass and the four callbacks the game calls,
   # whose test runs them against stand ins for the game's functions
   "crates/acevo-hook/src/pass_draws.rs",
+  # the writing of the game's own switches for more views, which only a launch
+  # shows
+  "crates/acevo-hook/src/views.rs",
   # the check of single triangles' install and the callbacks the game's draws
   # reach, beside visible_triangles/flow.rs and plan.rs, which its tests run
   "crates/acevo-hook/src/visible_triangles.rs",

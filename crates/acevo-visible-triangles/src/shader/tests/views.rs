@@ -3,14 +3,14 @@
 //! drawn at once.
 
 use super::scene::{Depth, Lies, PICTURE, PLENTY, Shape, Thing, World, checker};
-use super::{DRAWN, LEFT_OUT, holds, plate, sized};
+use super::{DRAWN, LEFT_OUT, holds, holds_with, plate, sized};
 
 /// Several screens or eyes share a depth of this size, and this one's picture
 /// starts here. The rest has something near all over, or nothing at all.
 fn a_part(around: f32) -> Lies {
     Lies {
         at: [640, 37],
-        depth: [1_000, 300],
+        depth: [970, 220],
         around,
     }
 }
@@ -46,12 +46,15 @@ fn a_hole_in_one_sample_of_a_pixel_shows_what_is_behind() {
             vec![Shape::of(&[plate([0.0, 0.0, -10.0])])],
         )
     };
+    let check = &mut checker(PLENTY);
     for samples in [2, 4, 8] {
-        holds("no hole", &behind(samples, vec![]), LEFT_OUT);
-        holds("beside", &behind(samples, vec![[250, 90, 0]]), LEFT_OUT);
+        holds_with(check, "no hole", &behind(samples, vec![]), LEFT_OUT);
+        let beside = behind(samples, vec![[250, 90, 0]]);
+        holds_with(check, "beside", &beside, LEFT_OUT);
         for sample in 0..samples as usize {
             let world = behind(samples, vec![[160, 90, sample]]);
-            holds(&format!("sample {sample} of {samples}"), &world, DRAWN);
+            let name = format!("sample {sample} of {samples}");
+            holds_with(check, &name, &world, DRAWN);
         }
     }
 }
@@ -67,6 +70,7 @@ fn a_view_is_checked_by_its_own_part_of_the_depth() {
         ([-9.2, -5.1], [0, bottom]),
         ([9.2, -5.1], [right, bottom]),
     ];
+    let check = &mut checker(PLENTY);
     for samples in [1, 4] {
         for around in [0.0, 1.0] {
             for ([x, y], [across, down]) in corners {
@@ -75,12 +79,13 @@ fn a_view_is_checked_by_its_own_part_of_the_depth() {
                     lies: Some(a_part(around)),
                     ..World::new(wall.clone(), vec![Shape::of(&[plate([x, y, -10.0])])])
                 };
-                holds("behind the wall", &world, LEFT_OUT);
+                holds_with(check, "behind the wall", &world, LEFT_OUT);
                 let seen = World {
                     depth: wall.clone().hole(across, down),
                     ..world
                 };
-                holds(&format!("through {across}, {down}"), &seen, DRAWN);
+                let name = format!("through {across}, {down}");
+                holds_with(check, &name, &seen, DRAWN);
             }
         }
     }
@@ -145,8 +150,9 @@ fn both_eyes_at_once_draw_what_either_of_them_sees() {
         ("there, and hidden", -9.6, wall(), Depth::sky(), LEFT_OUT),
         ("beside both", 13.0, Depth::sky(), Depth::sky(), LEFT_OUT),
     ];
+    let check = &mut checker(PLENTY);
     for (name, x, left, right, drawn) in cases {
-        holds(name, &world(x, left.clone(), right.clone()), drawn);
+        holds_with(check, name, &world(x, left.clone(), right.clone()), drawn);
         // in the lower part of a larger depth, and with smoothed edges
         let lower = World {
             samples: 2,
@@ -157,7 +163,7 @@ fn both_eyes_at_once_draw_what_either_of_them_sees() {
             }),
             ..world(x, left, right)
         };
-        holds(&format!("{name}, below"), &lower, drawn);
+        holds_with(check, &format!("{name}, below"), &lower, drawn);
     }
 }
 

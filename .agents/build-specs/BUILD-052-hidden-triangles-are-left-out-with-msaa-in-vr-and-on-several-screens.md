@@ -56,7 +56,7 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
 - **The farthest sample.** A triangle that is hidden at the farthest sample of all its pixels is hidden at each of them.
 - **A small pass is cut in two.** The guess has to go behind the count of the things and before the first draw, and the game does both in one list. Leaving the guess out there was weighed. The second look alone would draw every plant behind another. The game's own way for longer passes needs two more lists and no second way through the check. All other passes keep the game's rule.
 - **A draw with no shader for both eyes stays the game's.** Its count of things is not taken times two, which shows in the key of its pipeline and nowhere else.
-- **The weakest point** is VR, since nobody here has a headset. The game has launch options that draw as for one on a normal screen, `-stereo`, `-triple` and `-quad`, read at `0x1F152C7`, so all ways can be tried here but the headset itself.
+- **The weakest point** is VR, since nobody here has a headset. The game has switches that draw as for one on a normal screen, `stereo`, `triple` and `quad`, read at `0x1F152C7`, so all ways can be tried here but the headset itself. Its command line does not pass them on, so the test build sets them.
 
 ## Steps
 

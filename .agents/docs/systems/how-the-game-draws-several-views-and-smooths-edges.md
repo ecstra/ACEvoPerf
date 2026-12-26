@@ -13,7 +13,8 @@ Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames.
 ## The views
 
 - The renderer holds how many views a frame has at `+0x1D6104`, 0 for one, 1 for a headset, 2 for three screens and 3 for the four views of some headsets. The views are one more than that number, `0x20051D0`.
-- The launch options `-stereo`, `-triple` and `-quad` ask for them on a normal screen, and `-ipd_mm` sets how far apart the eyes are. The window takes them over at `0x1F152C7`. They are still in the shipped game.
+- The engine's flags `stereo`, `triple` and `quad` ask for them on a normal screen, and `ipd_mm` sets how far apart the eyes are. The window takes them over at `0x1F152C7`, as it is made. The game's command line does not pass them on, as it passes none of its flags, so a test build sets them in memory. The mod's setup comes 0.4 s before the window is made, in the log of 2026-12-26 at 19:33.
+- Three screens are a setting for players too, `triple_screen` with its width, distance, angle and bezel. The renderer takes the mode at `0x1F744F6` as it is made, from the settings and from the window. The game writes all of them into its log under `Video Settings`, with `is_triple`, `is_stereo`, `quad_views_active` and `single_pass_stereo`.
 - All views lie side by side in one depth texture, at the renderer's `+0x8798`. The places are set by `0x20017F0` for a headset and by `0x2003570` for screens.
 - The passes are set up in `0x1FBCD40`. Each view has its depth of still things, kind 0, its depth of moving ones, kind 1, and its pass for flags, kind 0x10, one view after the other. After all of them each view has its main pass, kind 10, and what follows that.
 - A pass has its viewport at `+0xA54`, its part of the picture at `+0xA6C`, left, top, right and bottom, the mode at `+0xAC8` and the number of its view at `+0xACC`.
@@ -21,7 +22,7 @@ Read from the exe of 0.10.2 on 2026-12-26, in part held against captured frames.
 
 ## Both eyes in one pass
 
-- The setting `single_pass_stereo`, off by default, stands at the renderer's `+0x1D60A2`. The game takes it for a headset, and for four views in pairs, where the card lets a vertex shader pick the viewport, `0x1FFB790`.
+- The setting `single_pass_stereo` of the VR settings, off by default, stands at the renderer's `+0x1D60A2`. The game takes it for a headset, and for four views in pairs, where the card lets a vertex shader pick the viewport, `0x1FFB790`.
 - Such a pass has a byte at `+0xB25`, set at `0x2003213`, and its part of the picture is that of both eyes. The recording halves it into two viewports at `0x1FEED39`.
 - Each thing is drawn twice. The card's own count of things is taken times two, by `stereoInstanceMultiplier` at 160 of an entry of `InstanceVisibilityFinalizeDrawCommands`. The list of things steps on with every second one, `0x1FABF05`. The lowest bit of the instance's number picks the eye, 0 for the left.
 - The left eye has `view` at 80 and `projection` at 208 of `renderPassData`, the right one `viewRight` at 1,696 and `projectionRight` at 1,760.

@@ -116,6 +116,9 @@ pub struct Build {
     /// How the draws of a pass are recorded.
     pub pass_draws: Option<PassDraws>,
 
+    /// The game's own switches for more than one view.
+    pub view_switches: Option<ViewSwitches>,
+
     /// The threads the drawing is shared by.
     pub draw_threads: Option<DrawThreads>,
 
@@ -353,6 +356,21 @@ pub struct PassDraws {
     pub each_eye: usize,
     pub each_eye_bytes: [u8; 13],
     pub pieces: PassPieces,
+}
+
+/// The game can draw the views of a headset or of three screens into a normal
+/// window. Its command line does not pass the switches on, so a test build
+/// sets them before the window is made.
+pub struct ViewSwitches {
+    /// Where the window takes the three over, each `movzx eax,byte ptr
+    /// [rip+..]` and `mov [rsi+..],al`.
+    pub run: usize,
+    pub bytes: &'static [u8],
+    /// The switches, a byte each, for a headset, for three screens and for a
+    /// headset with four views.
+    pub stereo: usize,
+    pub triple: usize,
+    pub quad: usize,
 }
 
 /// A pass of many draws is cut into two pieces or more, each with a list of
@@ -1199,6 +1217,7 @@ pub const V0_10_1: Build = Build {
     old_shapes: None,
     tile_placing: None,
     pass_draws: None,
+    view_switches: None,
     draw_threads: None,
     physics_rest: None,
     frame_calls: &[],
@@ -2753,6 +2772,20 @@ pub const V0_10_2: Build = Build {
             at: 41,
             len: 5,
         },
+    }),
+    view_switches: Some(ViewSwitches {
+        run: 0x1F1_52C7,
+        bytes: &[
+            0x0F, 0xB6, 0x05, 0xF2, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x88, 0x02, 0x00, 0x00, // mov [rsi+288h],al
+            0x0F, 0xB6, 0x05, 0xE7, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x89, 0x02, 0x00, 0x00, // mov [rsi+289h],al
+            0x0F, 0xB6, 0x05, 0xDC, 0x57, 0x31, 0x05, // movzx eax,byte ptr [..]
+            0x88, 0x86, 0x8A, 0x02, 0x00, 0x00, // mov [rsi+28Ah],al
+        ],
+        stereo: 0x722_AAC0,
+        triple: 0x722_AAC2,
+        quad: 0x722_AAC4,
     }),
     draw_threads: Some(DrawThreads {
         ask: CallSpot {
@@ -4466,6 +4499,23 @@ mod tests {
             assert_eq!(usize::from(pipeline - key), layout::PIPELINE_KEY_BEFORE);
             let bit = u64::from_le_bytes(draws.each_eye_bytes[2..10].try_into().unwrap());
             assert_eq!(bit, layout::KEY_EACH_EYE);
+        }
+    }
+
+    #[test]
+    fn the_bytes_at_the_window_name_the_switches_for_more_views() {
+        let places = BUILDS
+            .iter()
+            .filter_map(|build| build.view_switches.as_ref());
+        for switches in places {
+            let own = [switches.stereo, switches.triple, switches.quad];
+            for (number, switch) in own.into_iter().enumerate() {
+                let start = number * 13;
+                assert_eq!(switches.bytes[start..start + 3], [0x0F, 0xB6, 0x05]);
+                let next = switches.run + start + 7;
+                let place = next + displacement(switches.bytes, start + 3);
+                assert_eq!(place, switch);
+            }
         }
     }
 

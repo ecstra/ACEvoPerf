@@ -1,7 +1,8 @@
 //! The fixes one launch goes without, to find the one behind a fault. They
 //! stand in `acevo_leave_out.txt` in `%LOCALAPPDATA%\ACEvoPerf`, one a line,
 //! by the name each has in the mod's log. The recorders that slow the
-//! game's threads rest unless they are named there.
+//! game's threads rest unless they are named there. A line may also ask for
+//! the views of a headset or of three screens on a normal one.
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -42,11 +43,16 @@ const FIXES: [&str; 22] = [
 /// a launch has them only where it asks for them.
 const RECORDERS: [&str; 2] = ["passes", "places"];
 
-/// What a launch goes without, and what it records on top.
+/// The ways to draw more views than one, by the names the game has for them.
+const VIEWS: [&str; 3] = ["stereo", "triple", "quad"];
+
+/// What a launch goes without, what it records on top and how it draws.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LeftOut {
     fixes: Vec<&'static str>,
     recorders: Vec<&'static str>,
+    /// The last one named.
+    views: Option<&'static str>,
     /// The lines that name no fix, as written.
     unknown: Vec<String>,
 }
@@ -64,6 +70,8 @@ impl LeftOut {
                 left_out.fixes.push(fix);
             } else if let Some(own) = RECORDERS.into_iter().find(|&own| own == line) {
                 left_out.recorders.push(own);
+            } else if let Some(own) = VIEWS.into_iter().find(|&own| own == line) {
+                left_out.views = Some(own);
             } else {
                 left_out.unknown.push(line.to_owned());
             }
@@ -74,6 +82,11 @@ impl LeftOut {
     /// Whether the launch asks for the recorder of this name.
     pub fn records(&self, recorder: &str) -> bool {
         self.recorders.contains(&recorder)
+    }
+
+    /// The game's name for the views the launch asks for, if it does.
+    pub fn views(&self) -> Option<&'static str> {
+        self.views
     }
 
     /// Whether the launch goes without the fix of this name.
@@ -95,6 +108,9 @@ impl LeftOut {
                 "this launch also writes down {}, which slows it",
                 self.recorders.join(" and ")
             ));
+        }
+        if let Some(views) = self.views {
+            parts.push(format!("this launch asks for the {views} views"));
         }
         if !self.unknown.is_empty() {
             parts.push(format!(
@@ -199,6 +215,20 @@ mod tests {
                 .describe()
                 .unwrap(),
             "this launch goes without culling, this launch also writes down passes and places, which slows it"
+        );
+    }
+
+    #[test]
+    fn a_launch_may_ask_for_the_views_of_a_headset_or_three_screens() {
+        assert_eq!(LeftOut::parse("culling\nplaces").views(), None);
+        for views in ["stereo", "triple", "quad"] {
+            assert_eq!(LeftOut::parse(views).views(), Some(views));
+        }
+        let own = LeftOut::parse("culling\nstereo\ntriple");
+        assert_eq!(own.views(), Some("triple"));
+        assert_eq!(
+            own.describe().unwrap(),
+            "this launch goes without culling, this launch asks for the triple views"
         );
     }
 
