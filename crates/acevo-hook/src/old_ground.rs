@@ -295,6 +295,14 @@ mod tests {
     }
 
     #[test]
+    fn an_exe_whose_ground_nobody_knows_is_left_alone() {
+        assert!(matches!(
+            install(drop),
+            Err(InstallError::OtherBuild(_) | InstallError::NoStamp)
+        ));
+    }
+
+    #[test]
     fn a_program_whose_bytes_differ_is_left_alone() {
         // the test's own program has none of the game's code
         let old = game::V0_10_2.old_ground.as_ref().unwrap();
