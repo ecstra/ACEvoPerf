@@ -2,7 +2,7 @@
 name: TODO-018-a-test-round-on-other-cards-before-the-release
 kind: todo
 description: every fix is tried by players on NVIDIA, AMD and Intel cards from 6 to 24 GB and above 1080p before anyone else gets it, since the reference laptop is one card at one size
-updated: 2026-12-24
+updated: 2026-12-26
 links: [docs/history/what-the-c-mod-learned-on-0-9-1.md, plans/rust-rewrite-for-0-10.md]
 author: ecstra
 editor: ecstra
@@ -16,14 +16,22 @@ born: 2026-12-24
 
 The owner on 2026-12-24 at 13:04. "We must ensure that this works on all cards (nvidia, amd) at all VRAM levels (6, 8, 12, 16, 24) and at all resolution right? My card cant handle more than 1080p at 6gb vram, but just saying. So no one downloads it and complains \"not working\" like 0.4?"
 
+On 2026-12-26 at 19:41 he wrote the whole list. "all our fixes must work across: 1. All Settings 2. All PCs (CPU, GPU) 3. All Sizes of GPUs 4. All sizes of RAM 5. Windows, Linux 6. Normal, VR 7. All Resolution 8. With or without DLSS or DLAA or any upscalers. lmk if im missing any more." It stands in the project's rules.
+
 A release candidate goes to a few players first, picked so each line has at least one.
 
 | | Wanted |
 |---|---|
 | Card | GeForce RTX 20, 30, 40 and 50, Radeon RX 6000, 7000 and 9000, one Intel Arc |
 | Video memory | 6, 8, 12, 16 and 24 GB |
+| Processor and RAM | Intel and AMD, 6 cores and up, 16 and 32 GB |
 | Resolution | 1080p, 1440p, 4K, ultrawide or triple screens |
 | System | Windows 11, Windows 10, Linux through Proton with one Radeon |
+| VR | one headset at least |
+| Upscaling | DLSS, DLAA, FSR, XeSS where the game has it, none, and MSAA |
+| Settings | the lowest and the highest of each, once each |
+
+Named to him as missing from the list, for his word: multiplayer, races, replays and the garage beside free roam, night, rain and every track, frame generation, HDR and capped frames, overlays and other mods beside ours, slow disks, sessions of hours, and an update of the game.
 
 Each plays free roam for ten minutes over many roads, a car reset, a race with a full grid, a graphics change and a clean exit, and sends the mod's log. The log has to name the card, its driver, the video memory and its budget, the resolution, and for each fix whether it is on, stood down or was left out and why.
 

@@ -16,6 +16,8 @@ born: 2026-12-26
 
 The check of BUILD-043 gives every draw back to the game in two cases, since it could lose something there. With MSAA a triangle may cover one sample of a pixel whose middle it misses, and the depth the check reads is made of several samples in a way that is not read yet. With a headset both eyes are drawn at once by two views, and the check knows the left one alone. Models with 32 bit indices are left to the game as well, since the check's list of corners has 16 bits each.
 
+Since the owner's list of 2026-12-26 at 19:41 every fix has to work with all settings and in VR, so this one, the largest gain in fps of all, falls short of the project's rules until both are built.
+
 - MSAA: read how the game makes one depth out of the samples. Then let a triangle count for every pixel it touches, and take the farthest sample.
 - A headset: `renderPassData` has `viewRight` at 1,696 and `projectionRight` at 1,760. Look at each triangle in both views and keep it where either shows it. Nobody here has a headset, so a player has to try it.
 - 32 bit indices: count first how many of the main pass's triangles they are.
