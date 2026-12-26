@@ -88,3 +88,8 @@ The check that leaves hidden triangles out won 7 fps in the forest, 58.5 to 65.5
   - In the replay 32.7 and 37.2, 1 percent low 26 and 29, 3.68 ms, between 3.10 and 4.21, in 37 of 39 turns.
   - 82 moments of the replay kept twice with and twice without the fix, 0 squares that differ more than by themselves.
   - The card holds every frame, at full clock, with 4.2 of 5.1 GB in use. The frame's 48 lists were used up to number 34, so the mod has the game make 96 from here on, for three and four views.
+- 2026-12-26, 21:29 to 21:43. **Three screens on his one screen work**, `logs/triple-1-20261226`, test build b6fde8f, no crash, one check for each of the three views of 481 by 812 pixels. The replay alone, with nothing driven.
+  - 33.7 fps without the fix and 36.7 with it, 1 percent low 28 and 30, 2.41 ms a frame, nine in ten chances between 2.05 and 2.75, in 37 of 39 turns less.
+  - 82 moments kept twice with and twice without the fix, 0 squares that differ more than by themselves.
+  - The card holds every frame, 27.3 ms of 27.3, at 1,720 MHz and 84 degrees on average, with 4.4 of 5.2 GB in use.
+  - 1,485 depth passes had no list of their own, against 6,116 in the run for a headset, whose renderer made 48.

@@ -79,6 +79,7 @@ What was read and measured on 2026-12-25.
 
 - That every card stops at 1,433 MB is read from the 0.10.2 exe alone and was never seen on a card with more than 6 GB. It may be wrong. Whether the game picks another `texturePoolSize` by the card as it first starts is to be read again, and a player with 12 GB or more can show the size, in the game's own log or the mod's.
 - He asked again on 2026-12-26 at 21:38. "I hope you haven't forgotten my statement, if block doesn't increase in base game, how are people playing it on 4k VR with no issues on a 5080? Perhaps its an important clue for us".
+- No player with such a card can be asked. The owner at 21:43, "not possible. Try tricking the game into thinking we have 16gb ram and its a 5080 card." So a test build answers the game's questions about the card as a 5080 with 16 GB would, with the mod's own sizing left out, and the log shows the pool the game then makes. That shows the size and nothing about speed, since the card behind it stays the same.
 - A picture of 4K asks for four times the texels of one at 1080p, so a box of one size would show more blur there. That speaks against the reading, or for a box that is hardly ever what is short.
 - On the reference laptop 1.4 of the 1.7 pixels in 100 that are blurry have their room and wait for the load. So a faster disk, processor and way to the card would make a picture sharper with the same box. What a load waits for here is the question to start with.
 
