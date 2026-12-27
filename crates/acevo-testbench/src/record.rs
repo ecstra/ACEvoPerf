@@ -165,7 +165,6 @@ fn write_pass(session: &Path, receiver: &Receiver<Item>, collect: Collect) -> io
                     (Run::Speed, _) => &mut speed,
                     (Run::Pictures, Some(frames)) => frames,
                     (Run::Pictures, none) => {
-                        fs::create_dir_all(folder.join("pictures"))?;
                         none.insert(Frames::create(&folder.join("pictures.csv"))?)
                     }
                 };
@@ -174,9 +173,10 @@ fn write_pass(session: &Path, receiver: &Receiver<Item>, collect: Collect) -> io
             }
             Item::Picture(number) => match wait_for(number, collect) {
                 Ok(picture) => {
-                    let path = folder.join("pictures").join(format!("{number:07}.bmp"));
+                    let pictures = folder.join("pictures");
                     let file = bmp::write(&picture).map_err(io::Error::other)?;
-                    fs::write(path, file)?;
+                    fs::create_dir_all(&pictures)?;
+                    fs::write(pictures.join(format!("{number:07}.bmp")), file)?;
                     written.pictures = written.pictures.saturating_add(1);
                 }
                 Err(why) => {
@@ -401,6 +401,30 @@ mod tests {
         assert!(folder.join("frames.csv").exists());
         assert!(!folder.join("pictures.csv").exists());
         assert!(!folder.join("pictures").exists());
+    }
+
+    #[test]
+    fn pictures_among_the_frames_for_the_speed_are_written_too() {
+        let session = Session::new("among");
+        let collect: Collect = |_| {
+            Some(Ok(Picture {
+                width: 1,
+                height: 1,
+                texels: vec![0; 3],
+            }))
+        };
+        let written = written(&session, collect, |recorder| {
+            recorder.shown(Run::Speed, shown(100, 0.0));
+            recorder.picture(101);
+            recorder.picture(102);
+            recorder.shown(Run::Speed, shown(200, 10.0));
+        });
+        assert_eq!((written.frames, written.pictures), (2, 2));
+        let folder = session.0.join("replay-1");
+        for name in ["0000101.bmp", "0000102.bmp"] {
+            assert!(folder.join("pictures").join(name).exists(), "{name}");
+        }
+        assert!(!folder.join("pictures.csv").exists());
     }
 
     #[test]

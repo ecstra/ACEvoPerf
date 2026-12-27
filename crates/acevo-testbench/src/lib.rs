@@ -3,9 +3,9 @@
 //! other modes, and one key asks for the save, since free roam has no button
 //! for it. Another key plays a replay from its start to its end and notes
 //! what `acevo-tools replay` holds against another version's, a third jumps
-//! about in one the same way each time, a fourth has the check of single
-//! triangles take turns with the game's own way in a drive, a fifth holds
-//! the pictures with and without it against each other, and a sixth turns
+//! about in one the same way each time, a fourth has the fix under test take
+//! turns with the game's own way in a drive, a fifth holds the pictures with
+//! and without it against each other, and a sixth turns
 //! the sleep of the physics off and on. Only the entry crate depends
 //! on this one, behind its `diag` feature, so a player build never carries
 //! it.
@@ -26,7 +26,7 @@ use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, physics_wait, pictures, pools, visible_triangles};
+use acevo_hook::{clock, physics_wait, pictures, pools, shared_corners};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
@@ -86,7 +86,7 @@ pub fn install(session: Option<PathBuf>) {
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F3 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the check take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F3 the pairs of pictures with and without the fix under test, Ctrl+Shift+F6 has that take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
             );
         }
         Err(error) => LOG.warning(&format!(
@@ -151,25 +151,18 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
     let turned = bench.turns.step(now, window::keys_held(&TURN_KEYS));
     let slept = bench.sleep.step(window::keys_held(&SLEEP_KEYS));
     drop(bench);
-    if let Some(check) = pair.check {
-        visible_triangles::rest(!check);
+    if let Some(on) = pair.check {
+        put_under_test(on);
     }
     let sounds = [
-        turned.and_then(|news| {
-            take_turn(news, "the fix under test", |on| {
-                visible_triangles::rest(!on);
-            })
-        }),
+        turned.and_then(|news| take_turn(news, "the fix under test", put_under_test)),
         slept.map(|on| {
             physics_wait::rest(!on);
             tell_of_turn("the sleep of the physics", on);
             Sound::Done
         }),
-        pair.turn.and_then(|news| {
-            take_turn(news, "the check of single triangles", |on| {
-                visible_triangles::rest(!on);
-            })
-        }),
+        pair.turn
+            .and_then(|news| take_turn(news, "the fix under test", put_under_test)),
         pair.news.map(tell_of_pair),
         saved.and_then(|news| {
             tell_of_save(news);
@@ -194,29 +187,37 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         .unwrap_or(Wish::Nothing)
 }
 
+/// The one fix the turns and the pairs of pictures hold against the game's
+/// own way, which is the newest one. All others stay on.
+fn put_under_test(on: bool) {
+    shared_corners::rest(!on);
+}
+
 /// Turns what is under test on or off. Only the start and the end are heard,
 /// so the driver looks for a change in the picture without being told when.
 fn take_turn(news: turns::News, name: &str, put: impl FnOnce(bool)) -> Option<Sound> {
-    let on = match news {
-        turns::News::Started => false,
-        turns::News::Turn { on } => on,
-        turns::News::Stopped => true,
+    let (on, sound) = match news {
+        turns::News::Started => (false, Some(Sound::Done)),
+        turns::News::Turn { on } => (on, None),
+        turns::News::Stopped => (true, Some(Sound::Done)),
+        turns::News::Waits => {
+            tell_when(&format!("{name} waits"));
+            return None;
+        }
     };
     put(on);
     tell_of_turn(name, on);
-    match news {
-        turns::News::Started | turns::News::Stopped => Some(Sound::Done),
-        turns::News::Turn { .. } => None,
-    }
+    sound
 }
 
 fn tell_of_turn(name: &str, on: bool) {
+    tell_when(&format!("{name} is {}", if on { "on" } else { "off" }));
+}
+
+fn tell_when(what: &str) {
     // PresentMon's frames carry the same counter
     let counter = clock::performance_counter().unwrap_or_default();
-    LOG.info(&format!(
-        "{name} is {} at {counter}",
-        if on { "on" } else { "off" }
-    ));
+    LOG.info(&format!("{what} at {counter}"));
 }
 
 /// Hands what the pass has to say of this frame to its writing, which starts
@@ -313,10 +314,6 @@ fn tell_of_pair(news: pairs::News) -> Sound {
             LOG.info(&format!(
                 "the replay stands still at {moments} moments, each kept twice with the check of single triangles and twice without"
             ));
-            Sound::Done
-        }
-        pairs::News::Kept => {
-            LOG.info("all moments are kept, and the replay plays once more for the speed");
             Sound::Done
         }
         pairs::News::Done => {

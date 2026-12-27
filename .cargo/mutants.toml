@@ -142,6 +142,9 @@ exclude_globs = [
   # the check's install and its lines inside the game, beside tally.rs and
   # the shaders, which its tests run
   "crates/acevo-visible-triangles/src/lib.rs",
+  # the shared corners' install and its answers inside the game, beside
+  # sharing.rs and totals.rs, which its tests run
+  "crates/acevo-shared-corners/src/lib.rs",
   # the counting's install and its lines at the game's exit, beside the counts
   # themselves, which its test runs
   "crates/acevo-diag/src/passes.rs",
@@ -260,4 +263,8 @@ exclude_re = [
   # a session folder failing for a reason other than its name being taken,
   # after its parent folder was made, cannot be staged in a test on Windows
   "replace match guard error.kind\\(\\) == io::ErrorKind::AlreadyExists with true in create",
+  # the shared corners' install and its look at the game's bytes, which only
+  # the game's own exe can pass, beside the rest of the file, which its tests
+  # run against stand ins for the game's functions
+  "shared_corners\\.rs:.*(replace|in) (install|check)( |$)",
 ]

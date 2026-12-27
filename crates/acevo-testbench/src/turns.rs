@@ -15,6 +15,8 @@ pub enum News {
     Started,
     /// The next turn, with the check on or off.
     Turn { on: bool },
+    /// The replay stands for pictures, so what comes belongs to no turn.
+    Waits,
     /// The key was pressed again, and the check is on for good.
     Stopped,
 }
@@ -62,6 +64,12 @@ impl Turns {
         if now.saturating_duration_since(turn.since) < TURN {
             return None;
         }
+        self.go_on(now)
+    }
+
+    /// Starts the next turn at once, where they have started.
+    pub fn go_on(&mut self, now: Instant) -> Option<News> {
+        let turn = self.turn.as_mut()?;
         *turn = Turn {
             since: now,
             on: !turn.on,

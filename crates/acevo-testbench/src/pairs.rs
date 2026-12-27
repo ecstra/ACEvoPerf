@@ -1,10 +1,9 @@
 //! Holds the picture with the check of single triangles against the one
-//! without it. A replay plays, and every two seconds it stands
-//! still. Then the same moment is kept four times, with the check, without
-//! it and both again, so what differs between with and without can be held
-//! against what differs between two of a kind. After the last moment the
-//! replay plays once more from its start with the check taking turns, for
-//! the speed.
+//! without it. A replay plays once from its start with the check
+//! taking turns, for the speed, and every ten seconds it stands still. Then
+//! the same moment is kept four times, with the check, without it and both
+//! again, so what differs between with and without can be held against what
+//! differs between two of a kind.
 
 use std::time::Instant;
 
@@ -14,8 +13,9 @@ use crate::loads::Wait;
 use crate::pass::Run;
 use crate::turns::{self, Turns};
 
-/// Seconds of the replay between two moments.
-const BETWEEN: u32 = 2;
+/// Seconds of the replay between two moments. Each takes some two and a half
+/// seconds more, and the owner has to wait for all of them.
+const BETWEEN: u32 = 10;
 
 /// How many frames each of the four pictures gets, so the smoothing over
 /// time has forgotten the one before.
@@ -49,9 +49,7 @@ pub enum News {
     Started {
         moments: u32,
     },
-    /// All pictures are kept, and the replay plays for the speed next.
-    Kept,
-    /// Both are done, and the check is on for good.
+    /// The replay is at its end, and the check is on for good.
     Done,
     /// The key was pressed again, the replay was left or somebody moved it.
     Stopped,
@@ -87,13 +85,19 @@ impl Answer {
 #[derive(Debug)]
 enum Stage {
     /// The replay stands at its start while the world loads.
-    Loading { run: Run, wait: Wait },
-    /// It plays until this second.
-    Until { moment: u32, last: f64 },
+    Loading { wait: Wait },
+    /// It plays until this second, with the check taking turns.
+    Turning {
+        turns: Turns,
+        last: f64,
+        moment: u32,
+    },
     /// It stands there, for so many frames by now.
-    Standing { moment: u32, frame: u32 },
-    /// It plays for the speed.
-    Turning { turns: Turns, last: f64 },
+    Standing {
+        turns: Turns,
+        moment: u32,
+        frame: u32,
+    },
 }
 
 /// The key and what is under way.
@@ -136,10 +140,17 @@ impl Pairs {
             return stopped(playing);
         };
         let (next, answer) = match stage {
-            Stage::Loading { run, wait } => load(run, wait, now, open),
-            Stage::Until { moment, last } => play(moment, last, now, replay),
-            Stage::Standing { moment, frame } => stand(moment, frame),
-            Stage::Turning { turns, last } => turn(turns, last, now, replay),
+            Stage::Loading { wait } => load(wait, now, open),
+            Stage::Turning {
+                turns,
+                last,
+                moment,
+            } => turn(turns, (last, moment), now, replay),
+            Stage::Standing {
+                turns,
+                moment,
+                frame,
+            } => stand(turns, moment, frame, now),
         };
         self.stage = next;
         answer
@@ -155,7 +166,9 @@ impl Pairs {
                 ..Answer::NOTHING
             };
         };
-        self.stage = Some(Stage::loading(Run::Pictures, now));
+        self.stage = Some(Stage::Loading {
+            wait: Wait::since(now),
+        });
         Answer {
             wish: Wish::JumpTo(0.0),
             check: Some(true),
@@ -163,15 +176,6 @@ impl Pairs {
                 moments: last_moment(replay.length) / BETWEEN,
             }),
             ..Answer::NOTHING
-        }
-    }
-}
-
-impl Stage {
-    fn loading(run: Run, since: Instant) -> Stage {
-        Stage::Loading {
-            run,
-            wait: Wait::since(since),
         }
     }
 }
@@ -191,108 +195,100 @@ fn stopped(playing: Option<Playing>) -> Answer {
     }
 }
 
-fn load(run: Run, mut wait: Wait, now: Instant, open: Option<u32>) -> (Option<Stage>, Answer) {
+fn load(mut wait: Wait, now: Instant, open: Option<u32>) -> (Option<Stage>, Answer) {
     if !wait.is_over(now, open) {
         let answer = Answer {
             wish: Wish::Pace(0.0),
             ..Answer::NOTHING
         };
-        return (Some(Stage::Loading { run, wait }), answer);
+        return (Some(Stage::Loading { wait }), answer);
     }
-    let (stage, turn) = match run {
-        Run::Pictures => {
-            let moment = BETWEEN;
-            (Stage::Until { moment, last: 0.0 }, None)
-        }
-        Run::Speed => {
-            // the turns start as if their own key had been pressed
-            let mut turns = Turns::new();
-            let turn = turns.step(now, true);
-            (Stage::Turning { turns, last: 0.0 }, turn)
-        }
-    };
-    // the stage has the replay go on from the next frame
+    // the turns start as if their own key had been pressed, and the replay goes on from the next frame
+    let mut turns = Turns::new();
     let answer = Answer {
-        turn,
+        turn: turns.step(now, true),
         ..Answer::NOTHING
     };
-    (Some(stage), answer)
+    let next = Stage::Turning {
+        turns,
+        last: 0.0,
+        moment: BETWEEN,
+    };
+    (Some(next), answer)
 }
 
-fn play(moment: u32, last: f64, now: Instant, replay: Playing) -> (Option<Stage>, Answer) {
-    if is_moved(replay, last) {
-        return (None, stopped(Some(replay)));
-    }
-    if moment > last_moment(replay.length) {
-        let answer = Answer {
-            wish: Wish::JumpTo(0.0),
-            news: Some(News::Kept),
-            ..Answer::NOTHING
+fn stand(mut turns: Turns, moment: u32, frame: u32, now: Instant) -> (Option<Stage>, Answer) {
+    let (check, picture) = if let Some(still) = frame.checked_sub(COME_TO_REST) {
+        let (number, of_it) = (still / SETTLE, still % SETTLE);
+        let Some(&check) = PICTURES.get(number as usize) else {
+            let answer = Answer {
+                turn: turns.go_on(now),
+                ..Answer::NOTHING
+            };
+            let next = Stage::Turning {
+                turns,
+                last: f64::from(moment),
+                moment: moment + BETWEEN,
+            };
+            return (Some(next), answer);
         };
-        return (Some(Stage::loading(Run::Speed, now)), answer);
-    }
-    let is_there = replay.at >= f64::from(moment);
-    let (stage, pace) = if is_there {
-        (Stage::Standing { moment, frame: 0 }, 0.0)
+        let picture = (of_it + 1 == SETTLE).then_some(moment * 10 + number + 1);
+        (Some(check), picture)
     } else {
-        let last = replay.at;
-        (Stage::Until { moment, last }, 1.0)
+        (None, None)
     };
     let answer = Answer {
-        wish: Wish::Pace(pace),
-        note: Some(Run::Pictures),
+        wish: check.map_or(Wish::Nothing, |_| Wish::LastFor(STILL)),
+        check,
+        picture,
         ..Answer::NOTHING
     };
-    (Some(stage), answer)
+    let next = Stage::Standing {
+        turns,
+        moment,
+        frame: frame + 1,
+    };
+    (Some(next), answer)
 }
 
-fn stand(moment: u32, frame: u32) -> (Option<Stage>, Answer) {
-    let Some(still) = frame.checked_sub(COME_TO_REST) else {
-        let frame = frame + 1;
-        let next = Stage::Standing { moment, frame };
-        return (Some(next), Answer::NOTHING);
-    };
-    let (number, of_it) = (still / SETTLE, still % SETTLE);
-    let Some(&check) = PICTURES.get(number as usize) else {
-        let last = f64::from(moment);
-        let moment = moment + BETWEEN;
-        let answer = Answer {
-            check: Some(true),
-            ..Answer::NOTHING
-        };
-        return (Some(Stage::Until { moment, last }), answer);
-    };
-    let answer = Answer {
-        wish: Wish::LastFor(STILL),
-        check: Some(check),
-        picture: (of_it + 1 == SETTLE).then_some(moment * 10 + number + 1),
-        ..Answer::NOTHING
-    };
-    let frame = frame + 1;
-    (Some(Stage::Standing { moment, frame }), answer)
-}
-
-fn turn(mut turns: Turns, last: f64, now: Instant, replay: Playing) -> (Option<Stage>, Answer) {
+fn turn(
+    mut turns: Turns,
+    (last, moment): (f64, u32),
+    now: Instant,
+    replay: Playing,
+) -> (Option<Stage>, Answer) {
     if is_moved(replay, last) {
         return (None, stopped(Some(replay)));
     }
-    let is_over = replay.at >= replay.length - BEFORE_THE_END;
-    let news = is_over.then_some(News::Done);
-    let mut turn = turns.step(now, false);
-    if is_over {
-        // another press ends them with the check on
-        turn = turns.step(now, true);
-    }
-    let answer = Answer {
-        wish: Wish::Pace(if is_over { 0.0 } else { 1.0 }),
+    let answer = |pace, turn| Answer {
+        wish: Wish::Pace(pace),
         turn,
         note: Some(Run::Speed),
-        news,
         ..Answer::NOTHING
     };
-    let last = replay.at;
-    let next = (!is_over).then_some(Stage::Turning { turns, last });
-    (next, answer)
+    if replay.at >= replay.length - BEFORE_THE_END {
+        // another press ends them with the check on
+        let answer = Answer {
+            news: Some(News::Done),
+            ..answer(0.0, turns.step(now, true))
+        };
+        return (None, answer);
+    }
+    if moment <= last_moment(replay.length) && replay.at >= f64::from(moment) {
+        let next = Stage::Standing {
+            turns,
+            moment,
+            frame: 0,
+        };
+        return (Some(next), answer(0.0, Some(turns::News::Waits)));
+    }
+    let answer = answer(1.0, turns.step(now, false));
+    let next = Stage::Turning {
+        turns,
+        last: replay.at,
+        moment,
+    };
+    (Some(next), answer)
 }
 
 #[cfg(test)]
@@ -354,7 +350,13 @@ mod tests {
                 Wish::Nothing => {}
                 Wish::Save | Wish::TakeBack => panic!("nothing is saved here"),
             }
-            self.check = answer.check.unwrap_or(self.check);
+            let turned = match answer.turn {
+                Some(turns::News::Started) => Some(false),
+                Some(turns::News::Turn { on }) => Some(on),
+                Some(turns::News::Stopped) => Some(true),
+                Some(turns::News::Waits) | None => None,
+            };
+            self.check = answer.check.or(turned).unwrap_or(self.check);
             self.at += took * self.pace;
             self.blew += took;
             // past its end a replay starts over
@@ -390,12 +392,12 @@ mod tests {
 
     #[test]
     fn each_moment_is_kept_twice_with_the_check_and_twice_without() {
-        let mut game = Game::new(9.0);
+        let mut game = Game::new(45.0);
         game.play();
         let started = News::Started { moments: 4 };
-        assert_eq!(game.news, [started, News::Kept, News::Done]);
+        assert_eq!(game.news, [started, News::Done]);
         let numbers: Vec<_> = game.pictures.iter().map(|&(number, ..)| number).collect();
-        let expected: Vec<u32> = [2, 4, 6, 8]
+        let expected: Vec<u32> = [10, 20, 30, 40]
             .into_iter()
             .flat_map(|moment| (1..=4).map(move |own| moment * 10 + own))
             .collect();
@@ -413,35 +415,36 @@ mod tests {
         let winds = game.winds.chunks(4).map(|own| own[3] - own[0]);
         assert!(winds.clone().all(|blew| blew < 0.01), "{winds:?}");
         // and the camera gets a second and a half of it to come to rest before them
-        assert!(game.winds[4] - game.winds[3] > 3.4);
+        assert!(game.winds[4] - game.winds[3] > 11.4);
         assert!(game.check);
         assert!(game.pace.abs() < 0.1, "it stands at its end");
-        assert!(
-            game.notes[0] > 480 && game.notes[1] > 480,
-            "{:?}",
-            game.notes
-        );
+        // 45 s of frames are for the speed, and none while it stands
+        let [pictures, speed] = game.notes;
+        assert_eq!(pictures, 0);
+        assert!((2_660..2_710).contains(&speed), "{speed}");
     }
 
     #[test]
-    fn then_the_check_takes_turns_through_the_whole_replay() {
-        let mut game = Game::new(13.0);
+    fn the_check_takes_turns_through_the_whole_replay() {
+        let mut game = Game::new(17.0);
         game.play();
         let turns: Vec<_> = game.turns.iter().map(|&(turn, _)| turn).collect();
         let expected = [
             turns::News::Started,
             turns::News::Turn { on: true },
             turns::News::Turn { on: false },
+            // it stands for the pictures, and another turn follows
+            turns::News::Waits,
             turns::News::Turn { on: true },
+            turns::News::Turn { on: false },
             turns::News::Stopped,
         ];
         assert_eq!(turns, expected);
-        let at: Vec<_> = game.turns.iter().map(|&(_, at)| at.round()).collect();
-        assert!(
-            at.iter()
-                .zip([0.0, 4.0, 8.0, 12.0, 13.0])
-                .all(|(own, to)| (own - to).abs() < 1.1)
-        );
+        let at = game.turns.iter().map(|&(_, at)| at);
+        let there = [0.0, 4.0, 8.0, 10.0, 10.0, 14.0, 16.5];
+        assert!(at.zip(there).all(|(own, to)| (own - to).abs() < 0.1));
+        // the next turn has every frame from where the replay stood
+        assert!(game.turns[3].1.total_cmp(&game.turns[4].1).is_eq());
     }
 
     #[test]
@@ -464,14 +467,20 @@ mod tests {
             ("left", false, false, 0.0),
             ("moved", true, false, 5.0),
         ] {
-            // before a moment, in it with the check and without, and in the turns
-            for frames in [160, 300, 365, 1_700] {
-                let mut game = Game::new(9.0);
+            // in the turns, in a moment with the check and without, and in the turns behind it
+            for (frames, stood, checked) in [
+                (160, false, false),
+                (822, true, true),
+                (846, true, false),
+                (1_000, false, true),
+            ] {
+                let mut game = Game::new(19.0);
                 game.frame(true, true);
                 for _ in 0..frames {
                     game.frame(false, true);
                 }
                 let stands = matches!(game.pairs.stage, Some(Stage::Standing { .. }));
+                assert_eq!((stands, game.check), (stood, checked), "{frames}");
                 game.at += moved;
                 game.frame(pressed, plays);
                 if moved > 0.0 && stands {
@@ -520,7 +529,7 @@ mod tests {
 
     #[test]
     fn a_replay_has_its_last_moment_before_it_starts_over() {
-        for (length, moment) in [(9.0, 8), (8.5, 8), (8.4, 6), (1.0, 0), (165.0, 164)] {
+        for (length, moment) in [(41.0, 40), (40.5, 40), (40.4, 30), (9.0, 0), (165.0, 160)] {
             assert_eq!(last_moment(length), moment, "{length} s");
         }
     }

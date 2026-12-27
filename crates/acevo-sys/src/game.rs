@@ -116,6 +116,9 @@ pub struct Build {
     /// How the draws of a pass are recorded.
     pub pass_draws: Option<PassDraws>,
 
+    /// How the lists of corners of the models are made.
+    pub model_lists: Option<ModelLists>,
+
     /// The game's own switches for more than one view.
     pub view_switches: Option<ViewSwitches>,
 
@@ -889,6 +892,45 @@ pub struct ModelPieces {
     pub delete_thunk: usize,
 }
 
+/// How the game makes the list that names the corners of a model's triangles,
+/// for each level of its detail, and lets go of it. The game keeps a holder
+/// for each list, and the corners stay in its memory while it is made.
+pub struct ModelLists {
+    /// The making of a list with numbers of 16 bits. The holder goes into
+    /// `rcx`, the renderer's memory into `rdx`, what loads it into `r8`, the
+    /// numbers into `r9`, and behind them their bytes, a zero for 16 bits and
+    /// the name. The level is in `rsi`.
+    pub make: CallSpot,
+    /// The function that makes it, and in there the writing of the bytes into
+    /// the holder and the making of the view a draw is handed.
+    pub made: Thunk,
+    pub bytes: usize,
+    pub bytes_bytes: [u8; 3],
+    pub view: usize,
+    pub view_bytes: [u8; 4],
+    /// The start of the function that fills the view, with it in `rcx`, the
+    /// card's address in `rdx` and the bytes in `r8d`.
+    pub fill: usize,
+    pub fill_bytes: [u8; 23],
+    /// The letting go, with the holder in `rcx`.
+    pub gone: Thunk,
+
+    /// The function that answers where a level's corners are, which is
+    /// another level or itself.
+    pub source: usize,
+    pub source_bytes: [u8; 18],
+    /// Whether a level has the corners with bones, `cmp byte ptr [rsi+..],0`.
+    pub bones: usize,
+    pub bones_bytes: [u8; 7],
+    /// The end and the start of the corners without bones, the ones with, and
+    /// the outlines a shadow is drawn by, `mov rax,[r15+..]` and
+    /// `cmp [r15+..],rax` each.
+    pub corners: [(usize, [u8; 14]); 3],
+    /// How long one of each is, `add rdi,..`, `imul rcx,r13,..` and
+    /// `shl rax,..`.
+    pub steps: [(usize, [u8; 4]); 3],
+}
+
 /// The list of textures and buffers a shader finds by their number. As its
 /// renderer starts the game fills it with empty entries, in a copy of its own
 /// first and from there in the list the card reads. When a texture is deleted
@@ -1259,6 +1301,7 @@ pub const V0_10_1: Build = Build {
     old_shapes: None,
     tile_placing: None,
     pass_draws: None,
+    model_lists: None,
     view_switches: None,
     draw_threads: None,
     physics_rest: None,
@@ -2354,6 +2397,101 @@ pub const V0_10_2: Build = Build {
         next_region: 0x208_3AC8,
         next_region_bytes: [0x48, 0x83, 0xC0, 0x20],
     }),
+    model_lists: Some(ModelLists {
+        make: CallSpot {
+            run: 0x20E_3787,
+            bytes: &[
+                0x48, 0x63, 0x86, 0xBC, 0x00, 0x00, 0x00, // movsxd rax,[rsi+BCh], how many
+                0x48, 0x03, 0xC0, // add rax,rax
+                0x48, 0x8D, 0x4D, 0xF7, // lea rcx,[rbp-9]
+                0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
+                0xC7, 0x44, 0x24, 0x28, 0x00, 0x00, 0x00, 0x00, // mov dword ptr [rsp+28h],0
+                0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+                0x4C, 0x8B, 0xCB, // mov r9,rbx
+                0x4D, 0x8B, 0xC4, // mov r8,r12
+                0x48, 0x8B, 0x16, // mov rdx,[rsi]
+                0x49, 0x8B, 0xCF, // mov rcx,r15
+                0xE8, 0x23, 0x11, 0x0B, 0xFE, // call
+            ],
+            call_at: 44,
+            thunk: 0x19_48DB,
+        },
+        made: Thunk {
+            at: 0x19_48DB,
+            jump: [0xE9, 0xE0, 0xD9, 0xCF, 0x01],
+            function: 0x1E9_22C0,
+            bytes: &[
+                0x48, 0x89, 0x5C, 0x24, 0x10, // mov [rsp+10h],rbx
+                0x55, 0x56, 0x57, // push rbp, rsi, rdi
+                0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, // push r12 to r15
+                0x48, 0x8D, 0xAC, 0x24, 0x10, 0xFF, 0xFF, 0xFF, // lea rbp,[rsp-F0h]
+                0x48, 0x81, 0xEC, 0xF0, 0x01, 0x00, 0x00, // sub rsp,1F0h
+            ],
+        },
+        bytes: 0x1E9_230E,
+        bytes_bytes: [0x48, 0x89, 0x11], // mov [rcx],rdx
+        view: 0x1E9_236D,
+        view_bytes: [0x49, 0x8D, 0x4E, 0x20], // lea rcx,[r14+20h]
+        fill: 0x206_A120,
+        fill_bytes: [
+            0x40, 0x53, // push rbx
+            0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
+            0xC7, 0x41, 0x0C, 0x00, 0x00, 0x00, 0x00, // mov dword ptr [rcx+0Ch],0
+            0x48, 0x8B, 0xD9, // mov rbx,rcx
+            0x48, 0x89, 0x11, // mov [rcx],rdx
+            0x44, 0x89, 0x41, 0x08, // mov [rcx+8],r8d
+        ],
+        gone: Thunk {
+            at: 0x11_B396,
+            jump: [0xE9, 0x35, 0xBC, 0xD7, 0x01],
+            function: 0x1E9_6FD0,
+            bytes: &[
+                0x40, 0x53, // push rbx
+                0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
+                0x48, 0x8D, 0x59, 0x18, // lea rbx,[rcx+18h]
+                0x48, 0x8B, 0xD3, // mov rdx,rbx
+                0x48, 0x8B, 0x49, 0x10, // mov rcx,[rcx+10h]
+            ],
+        },
+        source: 0x20E_0470,
+        source_bytes: [
+            0x48, 0x8B, 0xC1, // mov rax,rcx
+            0x48, 0x8B, 0x89, 0x58, 0x01, 0x00, 0x00, // mov rcx,[rcx+158h]
+            0x48, 0x85, 0xC9, // test rcx,rcx
+            0x48, 0x0F, 0x45, 0xC1, // cmovne rax,rcx
+            0xC3, // ret
+        ],
+        bones: 0x20E_2954,
+        bones_bytes: [0x80, 0xBE, 0x20, 0x01, 0x00, 0x00, 0x00],
+        corners: [
+            (
+                0x20E_2961,
+                [
+                    0x49, 0x8B, 0x87, 0xF8, 0x00, 0x00, 0x00, // mov rax,[r15+F8h]
+                    0x49, 0x39, 0x87, 0xF0, 0x00, 0x00, 0x00, // cmp [r15+F0h],rax
+                ],
+            ),
+            (
+                0x20E_2802,
+                [
+                    0x49, 0x8B, 0x87, 0x10, 0x01, 0x00, 0x00, // mov rax,[r15+110h]
+                    0x49, 0x39, 0x87, 0x08, 0x01, 0x00, 0x00, // cmp [r15+108h],rax
+                ],
+            ),
+            (
+                0x20E_34BC,
+                [
+                    0x49, 0x8B, 0x87, 0x30, 0x01, 0x00, 0x00, // mov rax,[r15+130h]
+                    0x49, 0x39, 0x87, 0x28, 0x01, 0x00, 0x00, // cmp [r15+128h],rax
+                ],
+            ),
+        ],
+        steps: [
+            (0x20E_289A, [0x48, 0x83, 0xC7, 0x2C]), // add rdi,2Ch
+            (0x20E_28C0, [0x49, 0x6B, 0xCD, 0x3C]), // imul rcx,r13,3Ch
+            (0x20E_35F4, [0x48, 0xC1, 0xE0, 0x04]), // shl rax,4
+        ],
+    }),
     pass_draws: Some(PassDraws {
         record: Thunk {
             at: 0xE_4ACB,
@@ -3111,6 +3249,26 @@ pub mod layout {
     pub const BUFFER_BYTES: usize = 0x38;
     pub const BUFFER_RESOURCE: usize = 0x10;
 
+    /// In a level of a model's detail, the pointer to the one that has its
+    /// corners, null where it has them itself, and whether they are the ones
+    /// with bones, a byte. In the one that has them, the start and the end of
+    /// the corners without bones, of the ones with, and of the outlines a
+    /// shadow is drawn by, then how many bytes one of each has. Read on
+    /// 0.10.2, as the one below.
+    pub const LEVEL_SOURCE: usize = 0x158;
+    pub const LEVEL_HAS_BONES: usize = 0x120;
+    pub const LEVEL_CORNERS: usize = 0xF0;
+    pub const LEVEL_CORNERS_WITH_BONES: usize = 0x108;
+    pub const LEVEL_OUTLINES: usize = 0x128;
+    pub const CORNER_BYTES: usize = 44;
+    pub const CORNER_WITH_BONES_BYTES: usize = 60;
+    pub const OUTLINE_BYTES: usize = 16;
+
+    /// In the holder of a model's list of corners, its bytes, a `u64`, and
+    /// the view a draw is handed.
+    pub const LIST_BYTES: usize = 0x00;
+    pub const LIST_VIEW: usize = 0x20;
+
     /// In a load that fills a buffer, the pointer to that object and where in
     /// the buffer the data goes.
     pub const LOAD_BUFFER: usize = 0x68;
@@ -3351,6 +3509,15 @@ pub mod layout {
     /// all else. Both work the wind out the same way, and no other one of the
     /// game's knows it.
     pub const PROGRAMS_IN_THE_WIND: [u64; 2] = [11, 13];
+
+    /// The one that places a corner by its tangent and by its number, a flat
+    /// stand in for something far away. In every other vertex program of the
+    /// exe, in the table or not, the tangent goes to the pixels alone.
+    pub const PROGRAM_BY_TANGENT: u64 = 2;
+
+    /// The kinds of pass that draw depth alone, of what stands still, of what
+    /// moves and of the sun's shadows, near and far.
+    pub const PASSES_OF_DEPTH: [u32; 4] = [0, 1, 6, 7];
 
     /// In a renderer, the number the table with a material's own values has
     /// in the root signature of a pass's draws, a `u32`.
@@ -4648,6 +4815,53 @@ mod tests {
             assert_eq!(u64::from(program[15]), layout::KEY_PROGRAM);
             let material = displacement(&draws.material_bytes, 7);
             assert_eq!(material, layout::RENDERER_MATERIAL);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_model_s_list_name_the_places_the_mod_reads() {
+        let places: Vec<_> = BUILDS
+            .iter()
+            .filter_map(|build| build.model_lists.as_ref())
+            .collect();
+        assert_eq!(places.len(), 1);
+        for lists in places {
+            for thunk in [&lists.made, &lists.gone] {
+                assert_eq!(thunk.jump[0], 0xE9);
+                let function = thunk.at + 5 + displacement(&thunk.jump, 1);
+                assert_eq!(function, thunk.function);
+            }
+            let make = &lists.make;
+            assert_eq!(make.thunk, lists.made.at);
+            assert_eq!(make.bytes[make.call_at], 0xE8);
+            assert_eq!(make.call_at + 5, make.bytes.len());
+            let next = make.run + make.bytes.len();
+            // the thunk lies before the call, so the way there is a negative one
+            let way = i32::from_le_bytes(make.bytes[make.call_at + 1..].try_into().unwrap());
+            let to = i64::try_from(next).unwrap() + i64::from(way);
+            assert_eq!(usize::try_from(to).unwrap(), make.thunk);
+
+            // `mov [rcx],rdx` names no distance, so the bytes start the holder
+            assert_eq!(lists.bytes_bytes, [0x48, 0x89, 0x11]);
+            assert_eq!(layout::LIST_BYTES, 0);
+            assert_eq!(usize::from(lists.view_bytes[3]), layout::LIST_VIEW);
+
+            let source = displacement(&lists.source_bytes, 6);
+            assert_eq!(source, layout::LEVEL_SOURCE);
+            let bones = displacement(&lists.bones_bytes, 2);
+            assert_eq!(bones, layout::LEVEL_HAS_BONES);
+            for ((_, bytes), own) in lists.corners.iter().zip([
+                layout::LEVEL_CORNERS,
+                layout::LEVEL_CORNERS_WITH_BONES,
+                layout::LEVEL_OUTLINES,
+            ]) {
+                assert_eq!(displacement(bytes, 10), own);
+                assert_eq!(displacement(bytes, 3), own + 8);
+            }
+            let [plain, with_bones, outline] = lists.steps.map(|(_, bytes)| usize::from(bytes[3]));
+            assert_eq!(plain, layout::CORNER_BYTES);
+            assert_eq!(with_bones, layout::CORNER_WITH_BONES_BYTES);
+            assert_eq!(1 << outline, layout::OUTLINE_BYTES);
         }
     }
 

@@ -233,6 +233,12 @@ bool isOwnCar(float2 low, float2 high, float distance)
 // both.
 bool hiddenByOwnCar(float2 low, float2 high, float boxIsAt)
 {
+    // with the camera outside of every car the depth need not be read
+    bool sits = false;
+    [loop] for (uint c = 0; c < carCount; ++c)
+        sits = sits || inCar(cars[c], 0);
+    if (!sits)
+        return false;
     float2 lowWas = low;
     float2 highWas = high;
     [unroll] for (int i = 0; i < 4; ++i)

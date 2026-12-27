@@ -22,6 +22,7 @@ use acevo_sys::game::{self, PassDraws, Thunk, layout};
 
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, overwrite};
+use crate::shared_corners;
 
 /// Records a stretch of a pass's draws.
 type Record = unsafe extern "system-unwind" fn(
@@ -262,6 +263,8 @@ thread_local! {
     static BY_NUMBER: Cell<bool> = const { Cell::new(false) };
     /// Whether that pipeline bends what it draws in the wind.
     static BENDS: Cell<bool> = const { Cell::new(false) };
+    /// Whether that pipeline places a corner by its tangent or its number.
+    static BY_TANGENT: Cell<bool> = const { Cell::new(false) };
     /// The number the table with a material's values has in the root
     /// signature, and the one of the material that is set, nought for none.
     static MATERIAL_NUMBER: Cell<u32> = const { Cell::new(0) };
@@ -274,12 +277,29 @@ fn is_by_number(key: u64) -> bool {
     key & layout::KEY_CUT == layout::KEY_CUT_BY_SAMPLES && layout::PASSES_BY_NUMBER.contains(&pass)
 }
 
-/// Whether one of this key takes a program for the corners that knows the
-/// wind.
-fn bends(key: u64) -> bool {
+/// The number of the program for the corners one of this key takes, where it
+/// is one of the game's table.
+fn program(key: u64) -> Option<u64> {
     let kind = key >> layout::KEY_CORNERS_FROM & layout::KEY_CORNERS;
     let program = key >> layout::KEY_PROGRAM_FROM & layout::KEY_PROGRAM;
-    kind == layout::KEY_CORNERS_BY_PROGRAM && layout::PROGRAMS_IN_THE_WIND.contains(&program)
+    (kind == layout::KEY_CORNERS_BY_PROGRAM).then_some(program)
+}
+
+/// Whether that program knows the wind.
+fn bends(key: u64) -> bool {
+    program(key).is_some_and(|program| layout::PROGRAMS_IN_THE_WIND.contains(&program))
+}
+
+/// The second list of the corners of what this thread is about to draw, where
+/// there is one and the draw only writes depth.
+fn second_list() -> Option<Indices> {
+    let depth = PASS
+        .get()
+        .is_some_and(|pass| layout::PASSES_OF_DEPTH.contains(&pass.kind));
+    if !depth || BY_TANGENT.get() {
+        return None;
+    }
+    shared_corners::second(INDICES.get())
 }
 
 /// The holder that is told what the game tells this one, if there is one.
@@ -323,6 +343,12 @@ pub(crate) fn stand_in(stand_in: StandIn) -> Result<(), InstallError> {
         return Err(InstallError::AlreadyInstalled);
     }
     Ok(())
+}
+
+/// Checks the build and every byte, then has the draws that only write depth
+/// go by the second list of a model's corners, where it has one.
+pub(crate) fn listen() -> Result<(), InstallError> {
+    patched().map(|_| ())
 }
 
 /// The game's functions, taken over by the first who asks for them.
@@ -431,7 +457,7 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
 }
 
 /// Points the thunk's jump at `ours`.
-fn take_over(image: Image, thunk: &Thunk, ours: usize) -> Result<(), PatchError> {
+pub(crate) fn take_over(image: Image, thunk: &Thunk, ours: usize) -> Result<(), PatchError> {
     let cave = Cave::reserve(image, code::JUMP_LEN)?;
     cave.fill(&code::jump(ours))?;
     let at = image.address(thunk.at).ok_or(PatchError::OutOfReach)?;
@@ -473,6 +499,7 @@ unsafe extern "system-unwind" fn on_record(
     EACH_EYE.set(false);
     BY_NUMBER.set(false);
     BENDS.set(false);
+    BY_TANGENT.set(false);
     let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
@@ -548,6 +575,7 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
         EACH_EYE.set(BOTH_EYES.get() && key & layout::KEY_EACH_EYE != 0);
         BY_NUMBER.set(is_by_number(key));
         BENDS.set(bends(key));
+        BY_TANGENT.set(program(key) == Some(layout::PROGRAM_BY_TANGENT));
     }
     // the game hands the number on in the lower half alone
     let number = a & 0xFFFF_FFFF;
@@ -692,8 +720,18 @@ unsafe extern "system-unwind" fn on_draw(
             }
         }
     }
+    let second = second_list();
+    if let Some(second) = &second {
+        // SAFETY: the game's own function with its own list and a view that lives for the call.
+        unsafe { (installed.indices)(list, second) };
+    }
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.draw)(list, signature, commands, at, most) };
+    if second.is_some() {
+        // the game may draw more by the list it set
+        // SAFETY: as above.
+        unsafe { (installed.indices)(list, &INDICES.get()) };
+    }
 }
 
 /// Lists of the game's go to the card.
@@ -785,6 +823,8 @@ mod tests {
         GameRecords([usize; 11]),
         GameDraws(usize, usize, usize, u64, u32),
         GameSetsIndices(usize),
+        /// Another view of the indices than the one the game has.
+        ModSetsIndices(usize, Indices),
         GameSetsVertices(usize),
         /// Anything else, by its kind, with the list and its values.
         GameTells(usize, [usize; 4]),
@@ -957,8 +997,14 @@ mod tests {
         tell(Told::GameDraws(list, signature, commands, at, most));
     }
 
-    unsafe extern "system-unwind" fn indices(list: usize, _view: *const Indices) {
-        tell(Told::GameSetsIndices(list));
+    unsafe extern "system-unwind" fn indices(list: usize, view: *const Indices) {
+        // SAFETY: the test and the mod hand over live views alone.
+        let view = unsafe { view.read() };
+        tell(if view == INDICES_OF_IT {
+            Told::GameSetsIndices(list)
+        } else {
+            Told::ModSetsIndices(list, view)
+        });
     }
 
     unsafe extern "system-unwind" fn vertices(list: usize, _views: *const Views) {
@@ -1186,6 +1232,72 @@ mod tests {
         TABLE_NUMBER.store(0, Ordering::Relaxed);
         // what one stretch set is gone in the next
         assert_eq!(wind_of(program(11)), None);
+        a_draw_of_depth_alone_goes_by_the_second_list(held_list);
+    }
+
+    /// What reaches the game's functions for the draw of a stretch of a pass
+    /// of this kind, with a pipeline of this key.
+    fn drawn_with(list: usize, kind: u32, key: u64) -> Vec<Told> {
+        let mut raw = a_pass();
+        raw[0] = kind;
+        let entry = [0x55, key, 0x66];
+        FIRST_VALUE.store(pipeline(&entry), Ordering::Relaxed);
+        let mut told = told_by(|| {
+            // SAFETY: the pass, the list's holder and the key have all that is looked at.
+            unsafe { record_a_stretch(raw.as_ptr(), list, 11) };
+        });
+        FIRST_VALUE.store(pipeline(&PLAIN), Ordering::Relaxed);
+        let is_offer = |told: &Told| matches!(told, Told::Offered(..));
+        let offered = told.iter().position(is_offer).unwrap();
+        told.drain(..=offered);
+        told.truncate(told.len() - 2);
+        told
+    }
+
+    fn a_draw_of_depth_alone_goes_by_the_second_list(list: usize) {
+        let [signature, commands] = *HELD.lock().unwrap();
+        let draw = || Told::GameDraws(list, signature, commands, 64, 3);
+        let by_the_game_s = [draw()];
+        let second = Indices {
+            at: 0x1060,
+            ..INDICES_OF_IT
+        };
+        let by_the_second = [
+            Told::ModSetsIndices(list, second),
+            draw(),
+            Told::GameSetsIndices(list),
+        ];
+        // as long as the model has none
+        assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
+        shared_corners::remember(INDICES_OF_IT.at, INDICES_OF_IT.bytes);
+        // the depth, the sun's shadows and nothing else, the main pass, the
+        // mirrors and the pictures for the reflections among it
+        for kind in 0..=20 {
+            let told = drawn_with(list, kind, 0);
+            if [0, 1, 6, 7].contains(&kind) {
+                assert_eq!(told, by_the_second, "a pass of the kind {kind}");
+            } else {
+                assert_eq!(told, by_the_game_s, "a pass of the kind {kind}");
+            }
+        }
+        // the one program that places its corners by the tangent
+        for number in 0..=0x1F {
+            let told = drawn_with(list, 6, 7 << 13 | number << 16);
+            if number == 2 {
+                assert_eq!(told, by_the_game_s);
+            } else {
+                assert_eq!(told, by_the_second, "the program {number}");
+            }
+        }
+        // its number means another one where the kind is another
+        for other_kind in 0..7 {
+            let told = drawn_with(list, 6, other_kind << 13 | 2 << 16);
+            assert_eq!(told, by_the_second, "the kind {other_kind}");
+        }
+        shared_corners::rest(true);
+        assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
+        shared_corners::rest(false);
+        assert_eq!(drawn_with(list, 6, 0), by_the_second);
     }
 
     /// Records a stretch of a pass that draws both eyes at once or one, with

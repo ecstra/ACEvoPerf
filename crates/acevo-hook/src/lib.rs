@@ -45,6 +45,7 @@ pub mod process;
 pub mod renderer_remake;
 pub mod replays;
 pub mod shader_handover;
+pub mod shared_corners;
 #[cfg(any(test, feature = "software-gpu"))]
 pub mod software_gpu;
 pub mod system;
