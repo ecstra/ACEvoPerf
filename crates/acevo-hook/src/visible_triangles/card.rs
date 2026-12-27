@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use acevo_sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT,
-    D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH, D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW,
-    D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE,
+    D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT_BUFFER_VIEW, D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH,
+    D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW, D3D12_RESOURCE_STATE_COMMON,
+    D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE,
     D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_INDEX_BUFFER,
     D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3d12IndirectArgumentDesc,
@@ -17,7 +18,7 @@ use acevo_sys::d3d12::{
 
 use super::frame::{Frame, Picture, Shared};
 use super::needs::{FEWEST_GUESS, FEWEST_LOOK, Needs};
-use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Totals, View, packed, row_bytes};
+use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Tables, Totals, View, packed, row_bytes};
 use super::recorder::{CONSTANTS, Recorder};
 use crate::gpu_timer::com::{self, Heap, Owned};
 
@@ -29,7 +30,7 @@ const SLOTS: u32 = 4;
 const GROUP: u32 = 64;
 
 /// The bytes the shaders keep for each draw that has work.
-const WORK_BYTES: u32 = 40;
+const WORK_BYTES: u32 = 48;
 
 /// Where the root signature in `check.hlsl` has each thing.
 const FRAME_VALUES: u32 = 1;
@@ -42,6 +43,9 @@ const ROWS: u32 = 8;
 const MAIN_DRAWS: u32 = 9;
 const OUTPUTS: u32 = 10;
 const THINGS: u32 = 18;
+/// The values of the model one draw has, and all entries of the game's heap.
+const MODEL_VALUES: u32 = 19;
+const TABLES: u32 = 20;
 
 /// Where the one in `gather.hlsl` has the rows it writes and the depth it
 /// reads, and the pixels one of its groups goes over on each side.
@@ -100,6 +104,8 @@ pub(crate) struct Values {
     /// live `ID3D12DescriptorHeap`.
     pub(crate) things: u64,
     pub(crate) heap: *mut c_void,
+    /// Where the entries of that heap lie.
+    pub(crate) tables: Tables,
 }
 
 // SAFETY: the heap is free threaded, and the rest are the card's own addresses.
@@ -317,13 +323,14 @@ impl Card {
         })
     }
 
-    /// Starts a frame of this view, whose depth lies in this live texture, and
-    /// answers the totals of the frame that had its place before. None where
+    /// Starts a frame of this view, whose depth lies in this live texture and
+    /// the materials of its draws in these tables, and answers the totals of the frame that had its place before. None where
     /// the card is behind, so the game draws this one itself.
     pub(crate) fn open(
         &mut self,
         view: View,
         depth: *mut c_void,
+        tables: Tables,
     ) -> Option<(Arc<Frame>, Option<Totals>)> {
         let picture = self.picture_of(view.size)?;
         let done = com::completed(self.fence.as_ptr());
@@ -333,7 +340,8 @@ impl Card {
         })?;
         let mut slot = self.slots.remove(number);
         let totals = slot.take_totals();
-        let started = Arc::get_mut(&mut slot.frame).map(|frame| frame.start(picture, view, depth));
+        let started =
+            Arc::get_mut(&mut slot.frame).map(|frame| frame.start(picture, view, (depth, tables)));
         let frame = Arc::clone(&slot.frame);
         self.slots.push(slot);
         started.map(|()| (frame, totals))
@@ -508,6 +516,9 @@ impl Work<'_> {
             list.set_output(parameter, com::gpu_address(output.as_ptr()));
         }
         list.set_table(THINGS, values.things);
+        // the work names the model's own ones here too
+        list.set_values(MODEL_VALUES, values.pass);
+        list.set_table(TABLES, values.tables.start);
     }
 
     fn set_constants(&self, list: Recorder) {
@@ -670,8 +681,9 @@ impl Work<'_> {
     }
 }
 
-/// A draw's work is its number, where its corners, indices and things lie,
-/// and its groups. Direct3D takes the parameters in the order they stand in.
+/// A draw's work is its number, where its corners, indices and things and its
+/// model's values lie, and its groups. Direct3D takes the parameters in the
+/// order they stand in.
 fn work_signature(device: *mut c_void, root: &Owned) -> Option<Owned> {
     let view = |parameter| D3d12IndirectArgumentDesc {
         kind: D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW,
@@ -679,6 +691,10 @@ fn work_signature(device: *mut c_void, root: &Owned) -> Option<Owned> {
         ..D3d12IndirectArgumentDesc::default()
     };
     let [vertices, indices, things] = OF_A_DRAW.map(view);
+    let model = D3d12IndirectArgumentDesc {
+        kind: D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT_BUFFER_VIEW,
+        ..view(MODEL_VALUES)
+    };
     let arguments = [
         D3d12IndirectArgumentDesc {
             kind: D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT,
@@ -689,6 +705,7 @@ fn work_signature(device: *mut c_void, root: &Owned) -> Option<Owned> {
         vertices,
         indices,
         things,
+        model,
         D3d12IndirectArgumentDesc {
             kind: D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH,
             ..D3d12IndirectArgumentDesc::default()

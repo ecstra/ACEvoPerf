@@ -123,6 +123,7 @@ const TREE: Draw = Draw {
     at: 640,
     most: 1,
     by_number: false,
+    wind: None,
 };
 
 const ROOM: Room = Room {
@@ -378,9 +379,14 @@ fn only_lists_that_draw_something_go_and_only_whole_ones() {
             samples: 4,
             ..View::default()
         };
-        bench.frame.start(next, view, texture);
+        let tables = Tables {
+            start: 0x10_0000,
+            step: 32,
+        };
+        bench.frame.start(next, view, (texture, tables));
         assert_eq!(bench.frame.second_lists().unwrap(), []);
         assert_eq!((bench.frame.depth, bench.frame.view), (texture, view));
+        assert_eq!(bench.frame.tables, tables);
     }
     let opened = (0..20).filter_map(|_| bench.frame.open_echo()).count();
     assert_eq!(opened, 16);

@@ -21,6 +21,11 @@
 // left one in the left half of the picture. A command then draws each thing
 // twice, and what either eye sees is drawn for both.
 //
+// Two of the game's programs bend a plant in the wind. For those the check
+// works out where they put each corner in this frame, the same way they do, so
+// a leaf is held against the depth where it is drawn. How the wind goes stands
+// in the documentation.
+//
 // The mod ships it compiled, one file for each entry point. How that is made
 // after a change here stands in the documentation.
 
@@ -29,7 +34,9 @@
     "CBV(b1), CBV(b2)," \
     "SRV(t0), SRV(t1), SRV(t2), SRV(t3), SRV(t4), SRV(t5), SRV(t6)," \
     "UAV(u0), UAV(u1), UAV(u2), UAV(u3), UAV(u4), UAV(u5), UAV(u6), UAV(u7)," \
-    "DescriptorTable(SRV(t0, space=1))"
+    "DescriptorTable(SRV(t0, space=1))," \
+    "CBV(b3)," \
+    "DescriptorTable(CBV(b0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE))"
 
 // The triangles one group looks at, and each of its threads.
 static const uint PART = 256;
@@ -39,7 +46,7 @@ static const uint MASK_WORDS = PART / 32;
 
 // The bytes of one of the game's commands and of the work of one draw.
 static const uint COMMAND_BYTES = 32;
-static const uint WORK_BYTES = 40;
+static const uint WORK_BYTES = 48;
 
 // Where the totals stand in the counts.
 static const uint WORDS_TAKEN = 0;
@@ -84,6 +91,9 @@ static const uint BOTH_EYES = 2;
 // would have the leaf flicker.
 static const uint BY_NUMBER = 1u << 31;
 
+// Where the colour of a corner stands behind the start of the corner.
+static const uint COLOUR = 20;
+
 // The table that finds a draw of the depth pass by what it draws stands
 // first in the keys, a power of two of places, then the key of each draw.
 static const uint SLOTS = 8192;
@@ -97,17 +107,27 @@ static const uint PLACES = 65536;
 static const uint PLACE_BYTES = 4 + MASK_WORDS * 4;
 static const uint NOWHERE = ~0u;
 
-// A leaf may stand elsewhere than its model says by this much, for each metre
-// a second of the game's wind and with its gusts, and never by less than the
-// room below. The game's vertex shader moves it by less than that.
+// What no program bends that the check knows may stand elsewhere than its model
+// says by this much, for each metre a second of the game's wind and with its
+// gusts, and never by less than the room below.
 static const float SWAY_BY_WIND = 0.75;
 static const float SWAY_AT_LEAST = 0.3;
 
 // The card snaps a corner to a 256th of a pixel.
 static const float SNAP_PIXELS = 0.02;
 
+// How far beside a triangle the middle of a pixel may lie that still counts as
+// covered, in pixels, and how far a sample or a texel's edge lies from the
+// middle at most, in texels.
+static const float BESIDE = 0.0625;
+static const float HALF_ACROSS = 0.7072;
+
 // How much nearer than the depth a triangle counts as lying on it.
 static const float ON_IT = 1.002;
+
+// How many texels wide and high a triangle is where it is held against them
+// one by one. In the lab's corn four won the most, and in its forest too.
+static const uint FINE = 4;
 
 struct DepthDraw
 {
@@ -120,6 +140,10 @@ struct DepthDraw
     uint mostGuess;
     uint firstLook;
     uint mostLook;
+    // The entry of the game's heap that says what the wind does to it, or
+    // nowhere.
+    uint wind;
+    uint unused;
 };
 
 struct MainDraw
@@ -154,13 +178,17 @@ cbuffer Own : register(b0)
 cbuffer Frame : register(b1)
 {
     uint4 unusedFrame0[15];
-    float3 unusedWindDirection;
+    float3 windDirection;
     float windStrength;
-    float unusedWindTime;
+    float windTime;
+    // How strong its gusts are, how often they come, and how far it turns.
     float windGusts;
-    float2 unusedWind0;
+    float windGustsOften;
+    float windTurns;
     float unusedWindBefore;
+    // Where it ends, and one over how far before that it starts to fade.
     float windEndsAt;
+    float windFades;
 };
 
 // The game's own values for the pass, as far as they are read here. All
@@ -184,6 +212,38 @@ cbuffer Pass : register(b2)
     float4x4 viewRight;
     float4x4 projectionRight;
 };
+
+// The game's own values for the model of a draw, as far as they are read
+// here, the box it stands in.
+cbuffer Model : register(b3)
+{
+    uint4 unusedModel[10];
+    float4 boxFrom;
+    float4 boxTo;
+};
+
+// What the wind does to a material. How far a corner sways, when, and how much
+// it flutters are each a number and the colour of the corner it goes by, red,
+// green, blue or alpha, or no colour for 4.
+struct Bending
+{
+    float strength;
+    float often;
+    int swaysBy;
+    float sways;
+    int startsBy;
+    float starts;
+    int fluttersBy;
+    float flutters;
+    // How alike all of a plant's corners sway.
+    float stiffness;
+    // How much less the lower ones do, and between which parts of its height.
+    float byHeight;
+    float heightFrom;
+    float heightTo;
+};
+
+ConstantBuffer<Bending> bendings[] : register(b0, space2);
 
 StructuredBuffer<DepthDraw> depthTable : register(t0);
 ByteAddressBuffer commands : register(t1);
@@ -387,8 +447,10 @@ void prepareMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     counts.InterlockedAdd(GROUPS_ASKED, groups, ignored);
     counts.InterlockedAdd(TRIANGLES_SEEN, indicesAndThings.x / 3 * indicesAndThings.y, ignored);
     work.Store4(nth * WORK_BYTES, uint4(group.x, draw.vertices, draw.indices.x));
-    work.Store4(nth * WORK_BYTES + 16, uint4(draw.indices.y, draw.list, groups));
-    work.Store2(nth * WORK_BYTES + 32, uint2(1, 1));
+    // the game's command starts with where the model's values lie
+    uint2 model = commands.Load2(draw.command);
+    work.Store4(nth * WORK_BYTES + 16, uint4(draw.indices.y, draw.list, model.x));
+    work.Store4(nth * WORK_BYTES + 32, uint4(model.y, groups, 1, 1));
 }
 
 uint cornerAt(uint index)
@@ -483,16 +545,58 @@ struct Eye
     float2 size;
 };
 
-// Whether any of the triangle may show to an eye, its corners as the vertex
-// shader gives them out but for a sway of up to `room` metres.
-bool mayShow(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
+// What a triangle shows, that it may, that it surely does, and that it may or
+// that at least the box around it is not hidden.
+static const uint MAY = 1;
+static const uint SURELY = 2;
+static const uint NEARLY = 4;
+
+// Where a point of an eye's picture lies in the whole one, in pixels.
+float2 inPixels(float2 own, Eye eye_)
+{
+    return float2(own.x * 0.5 + 0.5, 0.5 - own.y * 0.5) * eye_.size + float2(eye_.left, 0);
+}
+
+// Whether a triangle covers any texel that does not hide it, on the finest
+// level where it lies in no more than a few. Its corners are in pixels, it may
+// lie `beside` that by so many, and it is this near at the nearest. Most of a
+// corn field's leaves are slivers that no pixel's middle lies in.
+bool reaches(float2 a, float2 b, float2 c, float beside, int2 first, int2 last, float depth, uint2 whole)
+{
+    uint span = (uint)max(last.x - first.x, last.y - first.y);
+    uint level = span < FINE ? 0 : firstbithigh(span / FINE) + 1;
+    float texel = 1u << level;
+    if (level != 0 || (WAYS & SEVERAL_SAMPLES))
+        beside += HALF_ACROSS * texel;
+    float2 u = b - a;
+    float2 v = c - b;
+    float2 w = a - c;
+    float turn = u.x * v.y - u.y * v.x < 0 ? -1 : 1;
+    float3 give = -beside * float3(length(u), length(v), length(w));
+    int2 from = first >> level;
+    int2 to = last >> level;
+    for (int y = from.y; y <= to.y; ++y)
+        for (int x = from.x; x <= to.x; ++x)
+        {
+            float2 at = (float2(x, y) + 0.5) * texel;
+            // how far inside of each edge that lies, times the edge's length
+            float3 inside = float3(u.x * (at.y - a.y) - u.y * (at.x - a.x), v.x * (at.y - b.y) - v.y * (at.x - b.x), w.x * (at.y - c.y) - w.y * (at.x - c.x)) * turn;
+            if (all(inside >= give) && depth >= depthOf(whole, level, uint2(x, y)))
+                return true;
+        }
+    return false;
+}
+
+// Whether any of the triangle may show to an eye, or nearly, its corners as
+// the vertex shader gives them out but for a sway of up to `room` metres.
+uint showsWith(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
 {
     float2 size = own.size;
     if (max(a.w, max(b.w, c.w)) + room < 0)
-        return false;
+        return 0;
     float nearest = min(a.w, min(b.w, c.w)) - room;
     if (nearest <= 0.05)
-        return true;
+        return MAY | NEARLY;
     float2 p = a.xy / a.w;
     float2 q = b.xy / b.w;
     float2 r = c.xy / c.w;
@@ -503,7 +607,7 @@ bool mayShow(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
     float2 from = float2(low.x * 0.5 + 0.5, 0.5 - high.y * 0.5) * size - grow;
     float2 to = float2(high.x * 0.5 + 0.5, 0.5 - low.y * 0.5) * size + grow;
     if (any(to < 0) || any(from > size))
-        return false;
+        return 0;
     // the first and the last pixel whose middle lies in between, or any of it
     // where there are several samples, which lie all over the pixel
     int2 first = (int2)ceil(max(from, 0) - 0.5);
@@ -514,35 +618,38 @@ bool mayShow(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
         last = (int2)ceil(min(to, size)) - 1;
     }
     if (any(first > last))
-        return false;
+        return 0;
     first.x += own.left;
     last.x += own.left;
     uint span = (uint)max(last.x - first.x, last.y - first.y);
     uint level = span == 0 ? 0 : firstbithigh(span) + 1;
     if (level > mostLevels(whole))
-        return true;
+        return MAY | NEARLY;
     uint2 f = (uint2)first >> level;
     uint2 l = (uint2)last >> level;
     float farthest = min(min(depthOf(whole, level, f), depthOf(whole, level, l)),
         min(depthOf(whole, level, uint2(f.x, l.y)), depthOf(whole, level, uint2(l.x, f.y))));
     // the depth of a distance, as the projection makes it
-    float depth = own.projects[2].z / own.projects[2].w + own.projects[3].z / nearest;
-    return depth * ON_IT >= farthest;
+    float depth = (own.projects[2].z / own.projects[2].w + own.projects[3].z / nearest) * ON_IT;
+    // most are hidden and end here, before the dearer question
+    if (depth < farthest)
+        return 0;
+    float beside = BESIDE + (room == 0 ? 0 : length(room * focal / nearest));
+    bool shows = reaches(inPixels(p, own), inPixels(q, own), inPixels(r, own), beside, first, last, depth, whole);
+    return shows ? MAY | NEARLY : NEARLY;
 }
-
-// What a triangle shows, that it may and that it surely does.
-static const uint MAY = 1;
-static const uint SURELY = 2;
 
 uint shownTo(float3 stands[3], float4x4 sees, Eye own, float room, uint2 whole)
 {
     float4 clip[3];
     [unroll] for (uint i = 0; i < 3; ++i)
         clip[i] = mul(mul(float4(stands[i], 1), sees), own.projects);
-    if (!mayShow(clip[0], clip[1], clip[2], room, own, whole))
-        return 0;
+    uint shows = showsWith(clip[0], clip[1], clip[2], room, own, whole);
+    if (!(shows & MAY))
+        return shows;
     // what only a sway may bring out is not sure
-    return room == 0 || mayShow(clip[0], clip[1], clip[2], 0, own, whole) ? MAY | SURELY : MAY;
+    bool surely = room == 0 || (showsWith(clip[0], clip[1], clip[2], 0, own, whole) & MAY);
+    return surely ? shows | SURELY : shows;
 }
 
 // How many triangles its command has, the ones left out among them where each
@@ -682,6 +789,87 @@ void keepShown(Piece piece)
         shown.Store(known, 0);
 }
 
+static const float FULL_TURN = 6.28318548;
+
+// The wind where a thing stands, the same for all of its corners.
+struct Breeze
+{
+    float3 along;
+    float3 beside;
+    // Where its sway is in time, and how far it goes.
+    float beat;
+    float strength;
+    // How much of the wind is left this far away.
+    float share;
+};
+
+groupshared Breeze breeze;
+
+// An angle less all of its whole turns.
+float withinATurn(float angle)
+{
+    return angle - floor(angle * 0.159154937) * FULL_TURN;
+}
+
+// The wind at a thing that stands here in the world, as the game's programs
+// for plants work it out.
+Breeze breezeAt(float2 place, float away, Bending own)
+{
+    float swing = withinATurn(dot(place, float2(0.379, 0.523)));
+    float turn = windTurns * (0.6 * sin(0.11 * swing + 0.149 * windTime) + 0.4 * sin(0.317 * windTime + 1.9));
+    float s, c;
+    sincos(turn, s, c);
+    float wave = windTime * windGustsOften - withinATurn(0.045 * dot(place, windDirection.xz));
+    float gust = saturate(0.5 + 0.5 * (0.5 * sin(wave) + 0.3 * sin(wave * 2.317 + 1.3) + 0.2 * sin(wave * 0.531 + 4.1)));
+    gust = gust * gust * gust;
+    Breeze b;
+    b.along = float3(windDirection.x * c + windDirection.z * s, windDirection.y * c, windDirection.z * c - windDirection.x * s);
+    b.beside = float3(b.along.z, -windDirection.y * s, -b.along.x);
+    b.beat = swing + windTime * own.often + windGusts * 2 * gust;
+    b.strength = own.strength * windStrength * (1 + windGusts * (2.6 * gust - 0.6));
+    b.share = saturate((windEndsAt - away) * windFades);
+    return b;
+}
+
+// What each corner's colour says of one thing, times how much of it there is.
+// The card hands the game's program a colour from 0 to 1, and that divides it
+// by 255 once more.
+float3 byColour(uint3 colours, int by, float much)
+{
+    // red, green, blue and alpha from the lowest byte on, red for any other
+    uint from = by >= 1 && by <= 3 ? by * 8 : 0;
+    return by == 4 ? much : (colours >> from & 0xff) / (255.0 * 255.0) * much;
+}
+
+// Moves the corners of a triangle of a thing that stands at `at` to where the
+// game's programs for plants put them in the wind.
+void bend(inout float3 stands[3], float3 at, float3 highs, uint3 colours, Bending own)
+{
+    float3 height = saturate((highs - boxFrom.y) / max(boxTo.y - boxFrom.y, 0.001));
+    if (own.heightTo > own.heightFrom)
+        height = saturate((height - own.heightFrom) / (own.heightTo - own.heightFrom));
+    float3 share = (1 + own.byHeight * (height - 1)) * breeze.share;
+    float3 sways = byColour(colours, own.swaysBy, own.sways) * share;
+    float3 flutters = byColour(colours, own.fluttersBy, own.flutters) * share;
+    float3 x = float3(stands[0].x, stands[1].x, stands[2].x) - at.x;
+    float3 y = float3(stands[0].y, stands[1].y, stands[2].y) - at.y;
+    float3 z = float3(stands[0].z, stands[1].z, stands[2].z) - at.z;
+    float3 beat = breeze.beat + byColour(colours, own.startsBy, own.starts) * FULL_TURN;
+    beat += (1 - own.stiffness) * (0.31 * x + 0.13 * y + 0.27 * z);
+    float3 main = sways * (0.55 * sin(beat) + 0.45 * sin(beat * 0.731 + 1.3) + 0.35);
+    float3 across = sways * 0.6 * sin(beat * 1.279 + 2.1);
+    float3 quick = flutters * 0.25 * (0.6 * sin(beat * 4.271) + 0.4 * sin(beat * 6.913 + 1.7));
+    [unroll] for (uint i = 0; i < 3; ++i)
+    {
+        float3 moved = breeze.along * main[i] + breeze.beside * (across[i] + quick[i] * 0.5);
+        moved.y += quick[i] * 0.8;
+        moved *= breeze.strength;
+        // what leans over stands a little lower
+        moved.y -= 0.5 * dot(moved.xz, moved.xz);
+        stands[i] += moved;
+    }
+}
+
 // Holds all triangles of one piece against the depth so far, and draws the
 // ones that may show and the guess left out.
 [RootSignature(ROOT)]
@@ -693,21 +881,25 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     startGroup(thread);
     if (thread < MASK_WORDS)
         noted[thread] = masks.Load(piece.maskAt + thread * 4);
-    GroupMemoryBarrierWithGroupSync();
-
     uint thing = (piece.entry.x >> 8) * 32;
     uint4 place = things.Load4(thing);
+    float3 at = asfloat(place.xyz) - cameraInWorld;
+    float away = distance(at, eye);
+    // a thing that turns to the camera by itself is drawn whole
+    bool turns = (piece.entry.y & 7) != 0;
+    bool bends = draw.wind != NOWHERE && !turns;
+    if (thread == 0 && bends)
+        breeze = breezeAt(asfloat(place.xz), away, bendings[draw.wind]);
+    GroupMemoryBarrierWithGroupSync();
+
     uint4 shape = things.Load4(thing + 16);
     float4 q = float4(f16tof32(shape.x >> 16), f16tof32(shape.x & 0xffff), f16tof32(shape.y >> 16), f16tof32(shape.y & 0xffff));
     float3 scale = float3(f16tof32(shape.z >> 16), f16tof32(shape.z & 0xffff), f16tof32(shape.w >> 16));
     float3 rowX = float3(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.w * q.z), 2 * (q.w * q.y + q.x * q.z)) * scale;
     float3 rowY = float3(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)) * scale;
     float3 rowZ = float3(2 * (q.x * q.z - q.w * q.y), 2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * scale;
-    float3 at = asfloat(place.xyz) - cameraInWorld;
 
-    // a thing that turns to the camera by itself is drawn whole
-    bool turns = (piece.entry.y & 7) != 0;
-    bool sways = distance(at, eye) < windEndsAt;
+    bool sways = !bends && away < windEndsAt;
     float room = sways ? max(SWAY_AT_LEAST, SWAY_BY_WIND * windStrength * (1 + 2 * windGusts)) : 0;
     uint2 size = pictureSize();
     uint2 whole = roundUp(size);
@@ -720,8 +912,8 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     uint showsHere = 0;
     uint stride = draw.stride & ~BY_NUMBER;
     // what the second look adds stands in any order, so where that shows the
-    // next frame's guess takes all that may show
-    uint guessed = keepsNumbers(draw) ? MAY : SURELY;
+    // next frame's guess takes all that comes near to it
+    uint guessed = keepsNumbers(draw) ? NEARLY : SURELY;
     uint3 keep[EACH];
     uint numbers[EACH];
     uint kept = 0;
@@ -729,24 +921,28 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     {
         uint3 corner = cornersOf(piece, first + i);
         float3 stands[3];
+        float3 highs;
+        uint3 colours;
         [unroll] for (uint j = 0; j < 3; ++j)
         {
-            float3 own = asfloat(vertices.Load3((corner[j] + piece.base) * stride));
+            uint from = (corner[j] + piece.base) * stride;
+            float3 own = asfloat(vertices.Load3(from));
             stands[j] = float3(dot(rowX, own), dot(rowY, own), dot(rowZ, own)) + at;
+            highs[j] = own.y;
+            colours[j] = bends ? vertices.Load(from + COLOUR) : 0;
         }
-        uint shows = turns ? MAY | SURELY : shownTo(stands, view, left, room, whole);
+        if (bends)
+            bend(stands, at, highs, colours, bendings[draw.wind]);
+        uint shows = turns ? MAY | SURELY | NEARLY : shownTo(stands, view, left, room, whole);
         if ((WAYS & BOTH_EYES) && !(shows & SURELY))
             shows |= shownTo(stands, viewRight, right, room, whole);
-        if (!shows)
-            continue;
-        if (!(notedHere >> i & 1))
-        {
-            numbers[kept] = first + i;
-            keep[kept++] = corner;
-        }
         // the rest is not kept, so the next frame draws it behind what shows
         if (shows & guessed)
             showsHere |= 1u << i;
+        if (!(shows & MAY) || (notedHere >> i & 1))
+            continue;
+        numbers[kept] = first + i;
+        keep[kept++] = corner;
     }
     if (showsHere)
         InterlockedOr(showing[first / 32], showsHere << (first % 32));

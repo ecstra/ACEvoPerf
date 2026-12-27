@@ -7,6 +7,7 @@ use std::ptr;
 use acevo_sys::game::layout;
 
 use super::card::Values;
+use super::plan::Tables;
 use crate::gpu_timer::com;
 use crate::pass_draws::Stretch;
 use crate::process::{read_counts, read_pointer, read_words};
@@ -37,25 +38,28 @@ pub(super) fn values(stretch: &Stretch) -> Option<Values> {
         return None;
     }
     let heap = shared.checked_add(layout::SHARED_HEAP)?;
+    let tables = Tables {
+        start: word(heap, layout::HEAP_START).filter(|&start| start != 0)?,
+        step: word(heap, layout::HEAP_STEP)?,
+    };
     Some(Values {
         frame: frame?,
         pass: pass?,
-        things: table(heap, things, layout::THINGS_ENTRY)?,
+        things: table(tables, things, layout::THINGS_ENTRY)?,
         heap: ptr::with_exposed_provenance_mut(pointer(heap, layout::HEAP_DIRECT)?),
+        tables,
     })
 }
 
 /// The card's address of the entry whose number stands `at` bytes into
 /// `owner`, none for a number of -1.
-fn table(heap: usize, owner: usize, at: usize) -> Option<u64> {
+fn table(tables: Tables, owner: usize, at: usize) -> Option<u64> {
     let [number] = read_counts(owner.checked_add(at)?)?;
     let number = i32::try_from(number).ok()?;
-    let start = word(heap, layout::HEAP_START).filter(|&start| start != 0)?;
-    let step = word(heap, layout::HEAP_STEP)?;
     u64::try_from(number)
         .ok()?
-        .checked_mul(step)?
-        .checked_add(start)
+        .checked_mul(tables.step)?
+        .checked_add(tables.start)
 }
 
 fn word(object: usize, at: usize) -> Option<u64> {
@@ -161,6 +165,8 @@ mod tests {
         assert_eq!((values.frame, values.pass), (0xF000, 0xF800));
         assert_eq!(values.things, 0x10_0000 + 606_212 * 32);
         assert_eq!(values.heap.addr(), 0x7000);
+        let (start, step) = (0x10_0000, 32);
+        assert_eq!(values.tables, Tables { start, step });
     }
 
     type Change = fn(&mut Game);

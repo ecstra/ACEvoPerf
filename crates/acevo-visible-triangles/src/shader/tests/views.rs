@@ -95,7 +95,12 @@ fn a_leaf_keeps_its_number_whatever_else_shows() {
             };
             // where each stands in its command is held by the scene itself
             let (own, plain) = (run(true), run(false));
-            assert_eq!(own.kept, plain.kept, "wall {wall}, {samples} samples");
+            // where the numbers matter the ones that nearly show are drawn too
+            let mut shown = plain.kept.iter();
+            let name = format!("wall {wall}, {samples} samples");
+            assert!(shown.all(|own_s| own.kept.contains(own_s)), "{name}");
+            let more = own.kept.len() - plain.kept.len();
+            assert!(more <= if samples > 1 { 60 } else { 0 }, "{name}, {more}");
             assert_eq!((own.whole, plain.whole), (0, 0));
             assert_ne!(own.kept, []);
             // with several samples a picture that stands still is all the guess's

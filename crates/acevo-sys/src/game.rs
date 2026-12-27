@@ -368,6 +368,20 @@ pub struct PassDraws {
     /// and `jne`.
     pub numbered: usize,
     pub numbered_bytes: [u8; 15],
+    /// In there, the taking of the kind of program a pipeline's corners go
+    /// through, `mov r12,r15`, `shr r12,0Dh` and `and r12d,7`, and for the
+    /// kind that is a program of its own, the taking of its number in the
+    /// game's table of them, `cmp r12d,7`, `jne`, `mov rcx,r15`,
+    /// `shr rcx,10h` and `and ecx,1Fh`.
+    pub corners: usize,
+    pub corners_bytes: [u8; 11],
+    pub program: usize,
+    pub program_bytes: [u8; 16],
+    /// In the recording, the table with a material's own values on its way
+    /// into the list, `mov rax,[rsp+78h]`, the renderer, and
+    /// `mov edx,[rax+..]`, the number the table has in the root signature.
+    pub material: usize,
+    pub material_bytes: [u8; 11],
     pub pieces: PassPieces,
 }
 
@@ -2670,6 +2684,24 @@ pub const V0_10_2: Build = Build {
             0x48, 0x8B, 0xCB, // mov rcx,rbx
             0x83, 0x7C, 0x24, 0x68, 0x02, 0x75, 0x12, // cmp dword ptr [rsp+68h],2 and jne
         ],
+        corners: 0x1FA_BF09,
+        corners_bytes: [
+            0x4D, 0x8B, 0xE7, // mov r12,r15
+            0x49, 0xC1, 0xEC, 0x0D, // shr r12,0Dh
+            0x41, 0x83, 0xE4, 0x07, // and r12d,7
+        ],
+        program: 0x1FA_CF3F,
+        program_bytes: [
+            0x41, 0x83, 0xFC, 0x07, 0x75, 0x2C, // cmp r12d,7 and jne
+            0x49, 0x8B, 0xCF, // mov rcx,r15
+            0x48, 0xC1, 0xE9, 0x10, // shr rcx,10h
+            0x83, 0xE1, 0x1F, // and ecx,1Fh
+        ],
+        material: 0x1FE_F5F6,
+        material_bytes: [
+            0x48, 0x8B, 0x44, 0x24, 0x78, // mov rax,[rsp+78h]
+            0x8B, 0x90, 0xA4, 0x21, 0x00, 0x00, // mov edx,[rax+21A4h]
+        ],
         pieces: PassPieces {
             run: 0x1FE_E07C,
             bytes: &[
@@ -3305,6 +3337,28 @@ pub mod layout {
     /// The passes whose pixels spread those samples by the number of the
     /// triangle in its draw, so a leaf looks another way once that changes.
     pub const PASSES_BY_NUMBER: [u64; 4] = [7, 8, 9, 10];
+
+    /// What of a key tells the kind of program a pipeline's corners go
+    /// through, the kind that is one of the game's table of programs, and the
+    /// number it has there.
+    pub const KEY_CORNERS_FROM: u32 = 13;
+    pub const KEY_CORNERS: u64 = 7;
+    pub const KEY_CORNERS_BY_PROGRAM: u64 = 7;
+    pub const KEY_PROGRAM_FROM: u32 = 16;
+    pub const KEY_PROGRAM: u64 = 0x1F;
+
+    /// The programs of that table that bend a plant in the wind, grass and
+    /// all else. Both work the wind out the same way, and no other one of the
+    /// game's knows it.
+    pub const PROGRAMS_IN_THE_WIND: [u64; 2] = [11, 13];
+
+    /// In a renderer, the number the table with a material's own values has
+    /// in the root signature of a pass's draws, a `u32`.
+    pub const RENDERER_MATERIAL: usize = 0x21A4;
+
+    /// Which entry of that table has the values of the programs above. It
+    /// starts with `b3` in the shaders and they stand in `b5`.
+    pub const MATERIAL_WIND: u32 = 2;
 
     /// In a pass, the pointer to the view of the depth it draws into, in a
     /// view the one to its texture, and in there the one to Direct3D's.
@@ -4579,6 +4633,21 @@ mod tests {
             let [first, by_samples] = [2, 12].map(|at| u64::from(draws.numbered_bytes[at]));
             assert_eq!(first, layout::PASSES_BY_NUMBER[0]);
             assert_eq!(by_samples, layout::KEY_CUT_BY_SAMPLES);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_plant_s_program_name_the_places_the_mod_reads() {
+        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
+        for draws in places {
+            let (corners, program) = (&draws.corners_bytes, &draws.program_bytes);
+            assert_eq!(u32::from(corners[6]), layout::KEY_CORNERS_FROM);
+            assert_eq!(u64::from(corners[10]), layout::KEY_CORNERS);
+            assert_eq!(u64::from(program[3]), layout::KEY_CORNERS_BY_PROGRAM);
+            assert_eq!(u32::from(program[12]), layout::KEY_PROGRAM_FROM);
+            assert_eq!(u64::from(program[15]), layout::KEY_PROGRAM);
+            let material = displacement(&draws.material_bytes, 7);
+            assert_eq!(material, layout::RENDERER_MATERIAL);
         }
     }
 

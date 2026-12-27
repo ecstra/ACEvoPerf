@@ -4,6 +4,7 @@
 mod nothing_seen_is_lost;
 mod scene;
 mod views;
+mod wind;
 
 use acevo_hook::software_gpu::triangles::Checker;
 use acevo_hook::visible_triangles::{Room, Shaders, Totals};

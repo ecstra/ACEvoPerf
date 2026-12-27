@@ -59,8 +59,10 @@ type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const V
 /// behind it, all of them whole numbers or pointers.
 type State = unsafe extern "system-unwind" fn(list: usize, a: usize, b: usize, c: usize) -> usize;
 
-/// How many kinds of it there are, and which of them sets the pipeline.
+/// How many kinds of it there are, and which of them sets a table and which
+/// the pipeline.
 const STATES: usize = 12;
+const TABLE: usize = 6;
 const PIPELINE: usize = 7;
 
 /// What it answers is not known to be nothing, so the mod hands it back.
@@ -161,6 +163,9 @@ pub struct Draw {
     /// Whether its pixels take their samples by the number of the triangle in
     /// the draw, as the game has the leaves of its depth passes do.
     pub by_number: bool,
+    /// Where one of the game's programs bends it in the wind, the card's
+    /// address of the table with its material's own values.
+    pub wind: Option<u64>,
 }
 
 /// Who hears of each stretch and each draw, on the game's own threads, so it
@@ -255,12 +260,26 @@ thread_local! {
     /// Whether that pipeline spreads the samples of a leaf by the number of
     /// the triangle.
     static BY_NUMBER: Cell<bool> = const { Cell::new(false) };
+    /// Whether that pipeline bends what it draws in the wind.
+    static BENDS: Cell<bool> = const { Cell::new(false) };
+    /// The number the table with a material's values has in the root
+    /// signature, and the one of the material that is set, nought for none.
+    static MATERIAL_NUMBER: Cell<u32> = const { Cell::new(0) };
+    static MATERIAL: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Whether a pipeline of this key takes a shader that does.
 fn is_by_number(key: u64) -> bool {
     let pass = key >> layout::KEY_PASS_FROM & layout::KEY_PASS;
     key & layout::KEY_CUT == layout::KEY_CUT_BY_SAMPLES && layout::PASSES_BY_NUMBER.contains(&pass)
+}
+
+/// Whether one of this key takes a program for the corners that knows the
+/// wind.
+fn bends(key: u64) -> bool {
+    let kind = key >> layout::KEY_CORNERS_FROM & layout::KEY_CORNERS;
+    let program = key >> layout::KEY_PROGRAM_FROM & layout::KEY_PROGRAM;
+    kind == layout::KEY_CORNERS_BY_PROGRAM && layout::PROGRAMS_IN_THE_WIND.contains(&program)
 }
 
 /// The holder that is told what the game tells this one, if there is one.
@@ -405,6 +424,9 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.cut, &draws.cut_bytes),
         (draws.pass_of, &draws.pass_of_bytes),
         (draws.numbered, &draws.numbered_bytes),
+        (draws.corners, &draws.corners_bytes),
+        (draws.program, &draws.program_bytes),
+        (draws.material, &draws.material_bytes),
     ])
 }
 
@@ -442,10 +464,15 @@ unsafe extern "system-unwind" fn on_record(
     let own = unsafe { read_pass(pass) };
     // SAFETY: as above.
     let (number, both_eyes) = unsafe { read_view(pass) };
+    let material = renderer.wrapping_add(layout::RENDERER_MATERIAL);
+    // SAFETY: the renderer is the game's, whose recording is about to read the number at the same place.
+    MATERIAL_NUMBER.set(unsafe { ptr::with_exposed_provenance::<u32>(material).read() });
+    MATERIAL.set(0);
     PASS.set(Some(own));
     BOTH_EYES.set(both_eyes);
     EACH_EYE.set(false);
     BY_NUMBER.set(false);
+    BENDS.set(false);
     let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
@@ -520,6 +547,12 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
         let key = unsafe { held(key, 0) } as u64;
         EACH_EYE.set(BOTH_EYES.get() && key & layout::KEY_EACH_EYE != 0);
         BY_NUMBER.set(is_by_number(key));
+        BENDS.set(bends(key));
+    }
+    // the game hands the number on in the lower half alone
+    let number = a & 0xFFFF_FFFF;
+    if KIND == TABLE && PASS.get().is_some() && number == MATERIAL_NUMBER.get() as usize {
+        MATERIAL.set(b as u64);
     }
     // SAFETY: the game's own function with the arguments the game passed.
     let answer = unsafe { state(list, a, b, c) };
@@ -638,6 +671,7 @@ unsafe extern "system-unwind" fn on_draw(
             at,
             most,
             by_number: BY_NUMBER.get(),
+            wind: Some(MATERIAL.get()).filter(|&at| at != 0 && BENDS.get()),
         };
         if let Some(listener) = installed.listener.get() {
             guard((), || (listener.draw)(&draw));
@@ -808,10 +842,9 @@ mod tests {
         while start.elapsed() < STRETCH {
             std::hint::spin_loop();
         }
-        let first = FIRST_VALUE.load(Ordering::Relaxed);
         for (kind, state) in ON_STATES.iter().enumerate() {
             // SAFETY: the stand in looks at nothing, and the mod looks before the first value alone, where the test put a key.
-            let answer = unsafe { state(list, first, 32, 33) };
+            let answer = unsafe { state(list, first_value(kind), 32, 33) };
             assert_eq!(answer, kind + 100, "the game's own answer");
         }
         draw_one(list);
@@ -851,6 +884,23 @@ mod tests {
     /// pipeline where it sets one.
     static FIRST_VALUE: AtomicUsize = AtomicUsize::new(0);
 
+    /// The number of the table a stretch sets, nought for the value above.
+    static TABLE_NUMBER: AtomicUsize = AtomicUsize::new(0);
+
+    fn first_value(kind: usize) -> usize {
+        let table = Some(TABLE_NUMBER.load(Ordering::Relaxed));
+        table
+            .filter(|&number| kind == 6 && number != 0)
+            .unwrap_or_else(|| FIRST_VALUE.load(Ordering::Relaxed))
+    }
+
+    /// The game's renderer, which has a material's table at the number 4.
+    static RENDERER: [u32; layout::RENDERER_MATERIAL / 4 + 1] = {
+        let mut renderer = [0; layout::RENDERER_MATERIAL / 4 + 1];
+        renderer[layout::RENDERER_MATERIAL / 4] = 4;
+        renderer
+    };
+
     /// A pipeline's place in the game's table, its key in the middle, and
     /// one of a plain key.
     type Entry = [u64; 3];
@@ -863,10 +913,9 @@ mod tests {
 
     /// What a stretch tells these lists, each of them in turn, up to its draw.
     fn told_to(lists: &[usize]) -> Vec<Told> {
-        let first = FIRST_VALUE.load(Ordering::Relaxed);
         let states = (0..STATES).flat_map(|kind| {
             let each = lists.iter();
-            each.map(move |&list| Told::GameTells(kind, [list, first, 32, 33]))
+            each.map(move |&list| Told::GameTells(kind, [list, first_value(kind), 32, 33]))
         });
         let vertices = lists.iter().copied().map(Told::GameSetsVertices);
         let indices = lists.iter().copied().map(Told::GameSetsIndices);
@@ -956,6 +1005,27 @@ mod tests {
         (&raw const *object).expose_provenance()
     }
 
+    /// What the game's recording is handed for a stretch, all but the pass.
+    fn stretch_of(list: usize, eleventh: usize) -> [usize; 11] {
+        [expose(&RENDERER), 3, list, 5, 6, 7, 8, 9, 10, eleventh, 12]
+    }
+
+    /// Records one the way the game does.
+    ///
+    /// # Safety
+    ///
+    /// The pass, and the holder of the list where one stands in, have all
+    /// that the mod reads.
+    unsafe fn record_a_stretch(pass: *const u32, list: usize, eleventh: usize) {
+        let [renderer, view, list, a5, a6, a7, a8, a9, a10, a11, a12] = stretch_of(list, eleventh);
+        // SAFETY: as the caller's contract says, and the renderer has the number that is read.
+        unsafe {
+            on_record(
+                renderer, pass, view, list, a5, a6, a7, a8, a9, a10, a11, a12,
+            );
+        };
+    }
+
     /// Runs `work` and answers what was told meanwhile.
     fn told_by(work: impl FnOnce()) -> Vec<Told> {
         TOLD.lock().unwrap().clear();
@@ -974,7 +1044,7 @@ mod tests {
         assert!(STAND_IN.set(STANDS_IN).is_ok());
         let record_with = |eleventh| {
             // SAFETY: the pass and the holders above have all that is looked at.
-            unsafe { on_record(1, raw, 3, held_list, 5, 6, 7, 8, 9, 10, eleventh, 12) };
+            unsafe { record_a_stretch(raw, held_list, eleventh) };
         };
         let record = || record_with(11);
         let offered = |eleventh: usize, lists: &[usize]| {
@@ -983,14 +1053,14 @@ mod tests {
                 Told::Enter(Stretch {
                     pass,
                     at: raw.addr(),
-                    renderer: 1,
+                    renderer: expose(&RENDERER),
                     list: 0x71,
                     values: 9,
                     opens: eleventh == 11,
                     view: 2,
                     both_eyes: false,
                 }),
-                Told::GameRecords([1, 3, held_list, 5, 6, 7, 8, 9, 10, eleventh, 12]),
+                Told::GameRecords(stretch_of(held_list, eleventh)),
             ];
             told.extend(told_to(lists));
             told.extend([
@@ -1002,6 +1072,7 @@ mod tests {
                     at: 64,
                     most: 3,
                     by_number: false,
+                    wind: None,
                 }),
                 Told::Offered([0x71, 0x72, 0x73], false),
             ]);
@@ -1072,36 +1143,62 @@ mod tests {
             // where the pass draws one eye, no pipeline draws both
             (false, layout::KEY_EACH_EYE, false),
         ] {
-            let heard = heard_of(held_list, both_eyes, key);
-            assert_eq!(heard, (both_eyes, each_eye, false));
+            let (both, draw, each) = heard_of(held_list, both_eyes, key);
+            assert_eq!((both, each, draw.by_number), (both_eyes, each_eye, false));
         }
         // a leaf cut out by its samples, in each of the kinds of pass there are
         let leaf = |pass: u64| pass << 21 | 2;
         for pass in 0..=0x7F {
             let by_number = (7..=10).contains(&pass);
             for beside in [0, layout::KEY_EACH_EYE | 1 << 28 | 0x18] {
-                let (_, _, heard) = heard_of(held_list, false, leaf(pass) | beside);
-                assert_eq!(heard, by_number, "a pass of the kind {pass}");
+                let (_, heard, _) = heard_of(held_list, false, leaf(pass) | beside);
+                assert_eq!(heard.by_number, by_number, "a pass of the kind {pass}");
             }
         }
         for other_cut in [0, 1, 3, 4, 6] {
             let key = leaf(8) & !7 | other_cut;
-            assert_eq!(heard_of(held_list, false, key), (false, false, false));
+            let (both, heard, each) = heard_of(held_list, false, key);
+            assert_eq!((both, each, heard.by_number), (false, false, false));
         }
+        a_plant_is_told_with_its_material(held_list);
+    }
+
+    fn a_plant_is_told_with_its_material(held_list: usize) {
+        let wind_of = |key| heard_of(held_list, false, key).1.wind;
+        // the kind of program of its own stands from bit 13 on, its number from 16 on
+        let program = |number: u64| 7 << 13 | number << 16;
+        // a table under another number is none of a material's
+        assert_eq!(wind_of(program(11)), None);
+        TABLE_NUMBER.store(9, Ordering::Relaxed);
+        assert_eq!(wind_of(program(11)), None);
+        // the upper half of the number means nothing
+        TABLE_NUMBER.store(0x5_0000_0004, Ordering::Relaxed);
+        for number in 0..=0x1F {
+            let expected = [11, 13].contains(&number).then_some(32);
+            for beside in [0, 0x7F << 21 | 0x1FFF] {
+                let heard = wind_of(program(number) | beside);
+                assert_eq!(heard, expected, "the program {number}");
+            }
+        }
+        for other_kind in 0..7 {
+            assert_eq!(wind_of(program(11) & !(7 << 13) | other_kind << 13), None);
+        }
+        TABLE_NUMBER.store(0, Ordering::Relaxed);
+        // what one stretch set is gone in the next
+        assert_eq!(wind_of(program(11)), None);
     }
 
     /// Records a stretch of a pass that draws both eyes at once or one, with
     /// a pipeline of this key. Answers what whoever stands in heard, whether
-    /// the pass draws both, whether its draw does and whether that goes by the
-    /// number of a triangle.
-    fn heard_of(list: usize, both_eyes: bool, key: u64) -> (bool, bool, bool) {
+    /// the pass draws both, its draw, and whether that does.
+    fn heard_of(list: usize, both_eyes: bool, key: u64) -> (bool, Draw, bool) {
         let mut raw = a_pass();
         raw[layout::PASS_BOTH_EYES / 4] = u32::from(both_eyes) << (layout::PASS_BOTH_EYES % 4 * 8);
         let entry = [0x55, key, 0x66];
         FIRST_VALUE.store(pipeline(&entry), Ordering::Relaxed);
         let told = told_by(|| {
             // SAFETY: the pass, the list's holder and the key have all that is looked at.
-            unsafe { on_record(1, raw.as_ptr(), 3, list, 5, 6, 7, 8, 9, 10, 11, 12) };
+            unsafe { record_a_stretch(raw.as_ptr(), list, 11) };
         });
         FIRST_VALUE.store(pipeline(&PLAIN), Ordering::Relaxed);
         let [_, Told::Enter(stretch), ..] = &told[..] else {
@@ -1109,13 +1206,13 @@ mod tests {
         };
         let offered = told.windows(2).find_map(|told| {
             if let [Told::Draw(draw), Told::Offered(_, each_eye)] = told {
-                Some((*each_eye, draw.by_number))
+                Some((*draw, *each_eye))
             } else {
                 None
             }
         });
-        let (each_eye, by_number) = offered.unwrap();
-        (stretch.both_eyes, each_eye, by_number)
+        let (draw, each_eye) = offered.unwrap();
+        (stretch.both_eyes, draw, each_eye)
     }
 
     /// A pass of the game's, the third view of its frame.
@@ -1164,7 +1261,7 @@ mod tests {
 
         let raw = a_pass();
         // SAFETY: the pass above has all the mod reads, and the stand in looks at none of it.
-        unsafe { on_record(1, raw.as_ptr(), 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) };
+        unsafe { record_a_stretch(raw.as_ptr(), 4, 11) };
         let pass = Pass {
             kind: 7,
             picture: [1, 2, 1920, 1080],
@@ -1178,11 +1275,9 @@ mod tests {
             at: 64,
             most: 3,
             by_number: false,
+            wind: None,
         };
-        let mut expected = vec![
-            Told::Stretch(pass),
-            Told::GameRecords([1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
-        ];
+        let mut expected = vec![Told::Stretch(pass), Told::GameRecords(stretch_of(4, 11))];
         expected.extend(told_to(&[4]));
         expected.extend([Told::Draw(told), draws, Told::Recorded(pass, true)]);
         assert_eq!(*TOLD.lock().unwrap(), expected);

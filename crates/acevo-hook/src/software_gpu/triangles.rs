@@ -14,18 +14,19 @@ use acevo_sys::d3d12::{
     D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_SRV_DIMENSION_BUFFER,
     D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12BufferViewDesc,
-    D3d12CopyPlace, D3d12HeapProperties, D3d12Message, D3d12PlacedFootprint, D3d12ResourceDesc,
-    D3d12TextureCopyLocation, D3d12TransitionBarrier, DXGI_FORMAT_R32_FLOAT,
-    DXGI_FORMAT_R32_TYPELESS, DxgiSampleDesc, GetDebugInterface, ID3d12DebugVtbl, ID3d12DeviceVtbl,
-    ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl, IID_ID3D12_DEBUG, IID_ID3D12_INFO_QUEUE,
-    IID_ID3D12_RESOURCE,
+    D3d12ConstantBufferViewDesc, D3d12CopyPlace, D3d12HeapProperties, D3d12Message,
+    D3d12PlacedFootprint, D3d12ResourceDesc, D3d12TextureCopyLocation, D3d12TransitionBarrier,
+    DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_TYPELESS, DxgiSampleDesc, GetDebugInterface,
+    ID3d12DebugVtbl, ID3d12DeviceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl,
+    IID_ID3D12_DEBUG, IID_ID3D12_INFO_QUEUE, IID_ID3D12_RESOURCE,
 };
+use acevo_sys::game::layout::MATERIAL_WIND;
 
 use super::samples::Filling;
 use super::{Buffer, RawEntry, SoftwareGpuError, buffer, d3d12_entry, device, execute, made};
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
 use crate::pass_draws::{Draw, Indices, Pass, Vertices};
-use crate::visible_triangles::{Card, Place, Room, Shaders, Totals, Values, View};
+use crate::visible_triangles::{Card, Place, Room, Shaders, Tables, Totals, Values, View};
 
 /// The bytes of one of the game's commands.
 const COMMAND: usize = 32;
@@ -61,6 +62,13 @@ pub struct Model {
     pub in_main: [u32; 8],
     /// Whether its pixels take their samples by the number of a triangle.
     pub by_number: bool,
+    /// The model's own values, whose address each command starts with. A test
+    /// marks the two words there, and finds its marks in the check's commands
+    /// where these have the address.
+    pub values: Vec<u8>,
+    /// What the wind does to its material, where the game's program for it
+    /// bends it.
+    pub wind: Option<Vec<u8>>,
 }
 
 /// A command of the check's own, with the corners it draws.
@@ -107,10 +115,10 @@ impl Held {
             && self.model.indices == other.indices
     }
 
-    /// The draw of it whose command stands at this number and whose things
-    /// stand in the list at this address. It says it has as many triangles as
-    /// the check asks for, whatever the model has.
-    fn draw(&self, list: u64, number: usize) -> Draw {
+    /// The draw of it whose command stands at this number, whose things stand
+    /// in the list at this address and whose material has this table. It says
+    /// it has as many triangles as the check asks for, whatever the model has.
+    fn draw(&self, list: u64, number: usize, wind: Option<u64>) -> Draw {
         let [vertices, indices] = &*self.buffers;
         Draw {
             pass: Pass {
@@ -135,6 +143,32 @@ impl Held {
             at: (number * COMMAND) as u64,
             most: 1,
             by_number: self.model.by_number,
+            wind,
+        }
+    }
+}
+
+/// The commands of all models, the depth pass's and then the main one's, with
+/// the address of the model's values where the test has its marks. Each has
+/// the values once for either pass.
+fn commands(models: &[Model], values: &[[Buffer; 2]]) -> Vec<u8> {
+    let with = |[_, _, rest @ ..]: [u32; 8], values: &Buffer| {
+        let address = values.address.to_le_bytes();
+        let rest = rest.map(u32::to_le_bytes);
+        [address.as_slice(), rest.as_flattened()].concat()
+    };
+    let own = || models.iter().zip(values);
+    let depth = own().flat_map(|(model, [values, _])| with(model.in_depth, values));
+    let main = own().flat_map(|(model, [_, values])| with(model.in_main, values));
+    depth.chain(main).collect()
+}
+
+/// Puts the marks of the game's command back into the ones of the check's own
+/// that have the address of these values.
+fn mark(commands: &mut [OwnCommand], values: &Buffer, [first, second, ..]: [u32; 8]) {
+    for ([low, high, ..], _) in commands {
+        if u64::from(*low) | u64::from(*high) << 32 == values.address {
+            (*low, *high) = (first, second);
         }
     }
 }
@@ -167,19 +201,23 @@ impl Checker {
         let view = com::description(so_far.as_ptr());
         let view = View::of(&view, scene.part, 0, scene.both_eyes)
             .map_err(|rest| SoftwareGpuError::Wrong(format!("the check rests, {rest:?}")))?;
-        let heap = self.heap(&things)?;
-        let commands: Vec<u8> = scene
-            .models
-            .iter()
-            .map(|model| model.in_depth)
-            .chain(scene.models.iter().map(|model| model.in_main))
-            .flatten()
-            .flat_map(u32::to_le_bytes)
-            .collect();
-        let commands = buffer(&commands)?;
+        let winds = scene.models.iter().map(|model| model.wind.as_deref());
+        let winds = winds
+            .map(|wind| wind.map(buffer).transpose())
+            .collect::<Result<Vec<Option<Buffer>>, _>>()?;
+        let (heap, materials) = self.heap(&things, &winds)?;
+        let tables = Tables {
+            start: heap.gpu_start,
+            step: u64::from(heap.step),
+        };
+        let own_values = scene.models.iter().map(|model| &model.values);
+        let own_values = own_values
+            .map(|values| Ok([buffer(values)?, buffer(values)?]))
+            .collect::<Result<Vec<_>, SoftwareGpuError>>()?;
+        let commands = buffer(&commands(scene.models, &own_values))?;
         let (frame, totals) = self
             .card
-            .open(view, so_far.as_ptr())
+            .open(view, so_far.as_ptr(), tables)
             .ok_or(failed("opening a frame"))?;
 
         let mut models: Vec<Held> = Vec::new();
@@ -196,9 +234,9 @@ impl Checker {
         }
         let take = |is_depth: bool| {
             let first = if is_depth { 0 } else { models.len() };
-            let own = models.iter().zip(first..);
-            own.map(|(held, number)| {
-                let draw = held.draw(list.address, number);
+            let own = models.iter().zip(first..).zip(&materials);
+            own.map(|((held, number), &wind)| {
+                let draw = held.draw(list.address, number, wind);
                 frame.take(&draw, commands.object.as_ptr(), is_depth)
             })
             .collect::<Vec<Option<Place>>>()
@@ -209,6 +247,7 @@ impl Checker {
             pass: pass_values.address,
             things: heap.gpu_start,
             heap: heap.object.as_ptr(),
+            tables,
         };
         let recorded = self.card.record(&frame, &values);
         let lists = recorded.map_err(|error| {
@@ -224,7 +263,14 @@ impl Checker {
                 .sent(&frame, self.queue.as_ptr())
                 .map_err(|error| SoftwareGpuError::Wrong(error.to_string()))?;
         }
-        let left = self.read(&places)?;
+        let mut left = self.read(&places)?;
+        for ((left, model), [in_depth, in_main]) in
+            left.iter_mut().zip(scene.models).zip(&own_values)
+        {
+            mark(&mut left.guessed, in_depth, model.in_depth);
+            mark(&mut left.added, in_depth, model.in_depth);
+            mark(&mut left.main, in_main, model.in_main);
+        }
         self.models = models;
         match self.complaint() {
             Some(complaint) => Err(SoftwareGpuError::Wrong(complaint)),
@@ -376,9 +422,16 @@ impl Checker {
         execute(&self.device, &self.queue, &[list.as_ptr()])
     }
 
-    /// A heap with the things' places.
-    fn heap(&self, things: &Buffer) -> Result<Heap, SoftwareGpuError> {
-        let heap = com::create_shader_heap(self.device.as_ptr(), 1)
+    /// A heap with the things' places and a table for the material of each
+    /// model that has a wind, and the card's addresses of those.
+    fn heap(
+        &self,
+        things: &Buffer,
+        winds: &[Option<Buffer>],
+    ) -> Result<(Heap, Vec<Option<u64>>), SoftwareGpuError> {
+        let table_of = MATERIAL_WIND + 1;
+        let count = u32::try_from(winds.len()).unwrap_or(u32::MAX);
+        let heap = com::create_shader_heap(self.device.as_ptr(), 1 + count * table_of)
             .ok_or(SoftwareGpuError::Failed("CreateDescriptorHeap"))?;
         // SAFETY: the device is a live ID3D12Device.
         let table = unsafe { vtbl::<ID3d12DeviceVtbl>(self.device.as_ptr()) };
@@ -400,7 +453,21 @@ impl Checker {
                 heap.cpu_start,
             );
         }
-        Ok(heap)
+        let materials = winds.iter().zip((1_u32..).step_by(table_of as usize));
+        let materials = materials.map(|(wind, first)| {
+            let desc = D3d12ConstantBufferViewDesc {
+                at: wind.as_ref()?.address,
+                bytes: 256,
+            };
+            let place = heap.cpu_start + (first + MATERIAL_WIND) as usize * heap.step as usize;
+            // SAFETY: the description names a live buffer of 256 bytes, and the place is the heap's own.
+            unsafe {
+                (table.create_constant_buffer_view)(self.device.as_ptr(), &raw const desc, place);
+            }
+            Some(heap.gpu_start + u64::from(first) * u64::from(heap.step))
+        });
+        let materials = materials.collect();
+        Ok((heap, materials))
     }
 
     /// Copies the check's lists to where the processor reads them.

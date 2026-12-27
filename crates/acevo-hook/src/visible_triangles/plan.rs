@@ -8,12 +8,17 @@ use acevo_sys::d3d12::{
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3d12ResourceDesc, DXGI_FORMAT_D32_FLOAT,
     DXGI_FORMAT_R16_UINT, DXGI_FORMAT_R32_TYPELESS,
 };
+use acevo_sys::game::layout;
 
 use crate::pass_draws::Draw;
 
 /// The bytes of a corner in the game's two kinds of model that stand in many
 /// places, whose corner starts with its place.
 const CORNERS: [u32; 2] = [44, 60];
+
+/// Those of a plant's corner, whose colour stands where the shaders look for
+/// it.
+const PLANT: u32 = 44;
 
 /// The bytes of an entry in the list of things a draw is for.
 const THING: u32 = 8;
@@ -153,9 +158,34 @@ pub(super) struct DepthEntry {
     pub(super) most_guess: u32,
     pub(super) first_look: u32,
     pub(super) most_look: u32,
+    pub(super) wind: u32,
+    pub(super) unused: u32,
 }
 
-const _: () = assert!(size_of::<DepthEntry>() == 48);
+const _: () = assert!(size_of::<DepthEntry>() == 56);
+
+/// The entry of the heap a draw has that no program of the game's bends in
+/// the wind.
+const NO_WIND: u32 = u32::MAX;
+
+/// Where the entries of the game's heap lie, the card's address of the first
+/// and the bytes from one to the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Tables {
+    pub(crate) start: u64,
+    pub(crate) step: u64,
+}
+
+impl Tables {
+    /// The number of the entry with what the wind does to a material whose
+    /// own table lies at this address of the card's.
+    fn wind_of(self, material: u64) -> Option<u32> {
+        let number = material.checked_sub(self.start)?.checked_div(self.step)?;
+        u32::try_from(number)
+            .ok()?
+            .checked_add(layout::MATERIAL_WIND)
+    }
+}
 
 /// A draw of the main pass as they read it.
 #[repr(C)]
@@ -192,19 +222,25 @@ impl Place {
     }
 }
 
-/// The entry of a draw of the depth passes the check takes, or none where its
-/// command lies too far for it.
-pub(super) fn depth_entry(draw: &Draw, place: Place) -> Option<DepthEntry> {
+/// The entry of a draw of the depth passes the check takes, whose material
+/// lies in one of these tables, or none where its command lies too far for it.
+pub(super) fn depth_entry(draw: &Draw, tables: Tables, place: Place) -> Option<DepthEntry> {
+    let is_plant = draw.model.stride == PLANT;
+    let wind = draw.wind.filter(|_| is_plant);
+    let wind = wind.and_then(|material| tables.wind_of(material));
     Some(DepthEntry {
         vertices: draw.model.at,
         indices: draw.indices.at,
         list: draw.things.at,
         command: u32::try_from(draw.at).ok()?,
-        stride: draw.model.stride | if draw.by_number { BY_NUMBER } else { 0 },
+        // a checked draw's stride is one of two small ones, so the mark is only ever added to it
+        stride: draw.model.stride + if draw.by_number { BY_NUMBER } else { 0 },
         first_guess: place.first,
         most_guess: place.guess,
         first_look: place.first_look(),
         most_look: place.look,
+        wind: wind.unwrap_or(NO_WIND),
+        unused: 0,
     })
 }
 
@@ -485,6 +521,7 @@ mod tests {
         at: 640,
         most: 1,
         by_number: false,
+        wind: None,
     };
 
     fn with(change: impl Fn(&mut Draw)) -> bool {
@@ -548,7 +585,14 @@ mod tests {
             most_guess: 70,
             first_look: 270,
             most_look: 50,
+            wind: u32::MAX,
+            unused: 0,
         };
+        let tables = Tables {
+            start: 0x10_0000,
+            step: 32,
+        };
+        let depth_entry = |draw: &Draw, place| depth_entry(draw, tables, place);
         assert_eq!(depth_entry(&TREE, own), Some(depth));
         let leaves = Draw {
             by_number: true,
@@ -559,6 +603,27 @@ mod tests {
             ..depth
         };
         assert_eq!(depth_entry(&leaves, own), Some(marked));
+        // what the wind does stands third in a material's table, here the one from 700 on
+        for (material, wind) in [
+            (0x10_0000 + 700 * 32, 702),
+            (0x10_0000, 2),
+            (0xF_FFE0, u32::MAX),
+            (u64::MAX, u32::MAX),
+        ] {
+            let plant = Draw {
+                wind: Some(material),
+                ..TREE
+            };
+            let own = depth_entry(&plant, own);
+            assert_eq!(own, Some(DepthEntry { wind, ..depth }), "{material:#X}");
+        }
+        // a corner of the other kind may have its colour elsewhere
+        let mut other = Draw {
+            wind: Some(0x10_0000),
+            ..TREE
+        };
+        other.model.stride = 60;
+        assert_eq!(depth_entry(&other, own).unwrap().wind, u32::MAX);
         let main = MainEntry {
             indices: 0x1000,
             command: 640,

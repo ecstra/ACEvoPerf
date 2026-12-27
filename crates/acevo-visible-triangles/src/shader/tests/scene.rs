@@ -6,6 +6,7 @@ use acevo_hook::software_gpu::triangles::{Checker, Left, Model, OwnCommand, Scen
 use acevo_hook::visible_triangles::{Room, Totals};
 
 use super::CHECK;
+use super::wind::{Air, Bending};
 
 pub(super) type Point = [f32; 3];
 pub(super) type Triangle = [Point; 3];
@@ -20,7 +21,7 @@ const PIXELS_AT_ONE_METRE: f32 = 172.8;
 /// Where the game's wind ends.
 pub(super) const WIND_ENDS: f32 = 250.0;
 
-const CAMERA: Point = [1_000.0, 50.0, -2_000.0];
+pub(super) const CAMERA: Point = [1_000.0, 50.0, -2_000.0];
 
 /// How the game's projection makes a depth of a distance, the nearest the
 /// largest.
@@ -124,6 +125,12 @@ pub(super) struct Shape {
     /// Whether its pixels take their samples by the number of a triangle, as
     /// the game's leaves do.
     pub(super) by_number: bool,
+    /// What the wind does to it, where one of the game's programs bends it.
+    pub(super) bending: Option<Bending>,
+    /// The colour of all its corners.
+    pub(super) colour: [u8; 4],
+    /// The lowest and the highest of the box its model says it stands in.
+    pub(super) heights: [f32; 2],
 }
 
 impl Shape {
@@ -134,6 +141,9 @@ impl Shape {
             stride: 44,
             parted: false,
             by_number: false,
+            bending: None,
+            colour: [0xFF; 4],
+            heights: [0.0, 1.0],
         }
     }
 
@@ -153,6 +163,7 @@ pub(super) struct World {
     pub(super) shapes: Vec<Shape>,
     pub(super) wind: f32,
     pub(super) gusts: f32,
+    pub(super) air: Air,
     /// The samples of a pixel, and which of them have a hole through all of
     /// the camera's depth, by the pixel across and down and their number.
     pub(super) samples: u32,
@@ -190,6 +201,7 @@ impl World {
             shapes,
             wind: 0.0,
             gusts: 0.0,
+            air: Air::default(),
             samples: 1,
             holes: Vec::new(),
             right: None,
@@ -313,9 +325,12 @@ impl World {
 
     fn frame(&self) -> Vec<u8> {
         let mut values = vec![0; 2_048];
-        put(&mut values, 252, &[self.wind]);
-        put(&mut values, 260, &[self.gusts]);
-        put(&mut values, 276, &[WIND_ENDS]);
+        let air = &self.air;
+        put(&mut values, 240, &air.towards);
+        put(&mut values, 252, &[self.wind, air.time, self.gusts]);
+        // the time of the frame before stands between the turns and the end
+        let rest = [air.often, air.turns, 9_999.0, WIND_ENDS, 1.0 / air.fades];
+        put(&mut values, 264, &rest);
         values
     }
 }
@@ -363,6 +378,7 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         let start = vertices.len();
         vertices.resize(start + stride, 0xFF);
         put(&mut vertices, start, corner);
+        vertices[start + 20..start + 24].copy_from_slice(&shape.colour);
     }
     let corners = u16::try_from(shape.triangles.len() * 3).unwrap();
     // what stands before the model's own part belongs to another one
@@ -403,6 +419,10 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         entries.push([0, 0x50]);
     }
     let in_main = command(CONSTANTS[1], &entries);
+    let mut values = vec![0xFF; 192];
+    for (place, height) in [164, 180].into_iter().zip(shape.heights) {
+        put(&mut values, place, &[height]);
+    }
     let own = Model {
         vertices,
         stride: shape.stride,
@@ -410,6 +430,8 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         in_depth,
         in_main,
         by_number: shape.by_number,
+        values,
+        wind: shape.bending.as_ref().map(Bending::bytes),
     };
     (own, [in_depth[6], in_main[6]])
 }

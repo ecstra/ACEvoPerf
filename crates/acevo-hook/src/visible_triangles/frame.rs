@@ -10,7 +10,7 @@ use acevo_sys::d3d12::{D3D12_COMMAND_LIST_TYPE_DIRECT, D3d12IndexBufferView};
 
 use super::needs::Needs;
 use super::plan::{
-    COMMAND_BYTES, DepthEntry, Levels, MainEntry, Place, Room, Shares, View, depth_entry,
+    COMMAND_BYTES, DepthEntry, Levels, MainEntry, Place, Room, Shares, Tables, View, depth_entry,
     is_checked, main_entry,
 };
 use super::recorder::Recorder;
@@ -133,6 +133,8 @@ pub(crate) struct Frame {
     /// things. All draws of a frame share both.
     commands: AtomicPtr<c_void>,
     things: AtomicU64,
+    /// Where the tables of the game's materials lie.
+    tables: Tables,
     pub(super) picture: Option<Picture>,
     /// Which view it is of, and the texture its depth passes draw into, the
     /// game's own.
@@ -171,6 +173,7 @@ impl Frame {
             models: (0..room.draws).map(|_| AtomicU64::new(0)).collect(),
             commands: AtomicPtr::new(ptr::null_mut()),
             things: AtomicU64::new(0),
+            tables: Tables::default(),
             picture: None,
             view: View::default(),
             depth: ptr::null_mut(),
@@ -181,11 +184,18 @@ impl Frame {
         })
     }
 
-    /// Starts it anew for a view whose depth lies in this live texture.
-    pub(super) fn start(&mut self, picture: Picture, view: View, depth: *mut c_void) {
+    /// Starts it anew for a view whose depth lies in this live texture, with
+    /// the materials of its draws in these tables.
+    pub(super) fn start(
+        &mut self,
+        picture: Picture,
+        view: View,
+        (depth, tables): (*mut c_void, Tables),
+    ) {
         self.shares = Shares::default();
         self.commands = AtomicPtr::new(ptr::null_mut());
         self.things = AtomicU64::new(0);
+        self.tables = tables;
         self.picture = Some(picture);
         self.view = view;
         self.depth = depth;
@@ -296,7 +306,7 @@ impl Frame {
         let place = self.shares.take(is_depth, room, self.room)?;
         if is_depth {
             self.depth_table
-                .write(place.number, depth_entry(draw, place)?);
+                .write(place.number, depth_entry(draw, self.tables, place)?);
             let own = self.models.get(place.number as usize)?;
             own.store(model, Ordering::Release);
         } else {

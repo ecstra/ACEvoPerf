@@ -36,7 +36,7 @@ pub(crate) use card::{Card, Values};
 #[cfg(not(feature = "software-gpu"))]
 use card::{Card, Values};
 #[cfg(feature = "software-gpu")]
-pub(crate) use plan::Place;
+pub(crate) use plan::{Place, Tables};
 
 use crate::frame_end;
 use crate::gpu_timer::com;
@@ -336,7 +336,7 @@ impl Check {
                 if taken {
                     return None;
                 }
-                let (frame, totals) = card.open(view, depth)?;
+                let (frame, totals) = card.open(view, depth, values.tables)?;
                 if totals.is_some_and(|totals| totals.undone) {
                     stop(making, Stopped::Undone, &mut news);
                     return None;

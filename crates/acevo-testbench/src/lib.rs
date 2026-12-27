@@ -42,7 +42,7 @@ const LOG: Feature = Feature::new("testbench");
 /// jump test, a pass, the turns in a drive and the pairs of pictures, and the
 /// ones that turn the sleep of the physics off and on.
 const SLEEP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F4];
-const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F5];
+const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F3];
 const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 const TURN_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
 const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
@@ -86,7 +86,7 @@ pub fn install(session: Option<PathBuf>) {
     match replays::install(step) {
         Ok(()) => {
             LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F5 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the check take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
+                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F3 the pairs of pictures with and without the check, Ctrl+Shift+F6 has the check take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
             );
         }
         Err(error) => LOG.warning(&format!(

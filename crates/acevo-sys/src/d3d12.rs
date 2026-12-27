@@ -102,6 +102,7 @@ pub const DXGI_FORMAT_D32_FLOAT: u32 = 40;
 pub const D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT: i32 = 0x200;
 pub const D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH: i32 = 2;
 pub const D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT: i32 = 5;
+pub const D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT_BUFFER_VIEW: i32 = 6;
 pub const D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW: i32 = 7;
 pub const DXGI_FORMAT_R16_UINT: u32 = 57;
 pub const DXGI_FORMAT_R32_TYPELESS: u32 = 39;
@@ -151,6 +152,15 @@ pub struct D3d12BufferViewDesc {
     pub count: u32,
     pub stride: u32,
     pub flags: u32,
+}
+
+/// `D3D12_CONSTANT_BUFFER_VIEW_DESC`, whose place and size are multiples of
+/// 256 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct D3d12ConstantBufferViewDesc {
+    pub at: u64,
+    pub bytes: u32,
 }
 
 /// `D3D12SerializeRootSignature`, resolved from `d3d12.dll` at run time.
@@ -511,7 +521,11 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         signature: *mut *mut c_void,
     ) -> HRESULT,
-    pub create_constant_buffer_view: Unused,
+    pub create_constant_buffer_view: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12ConstantBufferViewDesc,
+        place: usize,
+    ),
     pub create_shader_resource_view: unsafe extern "system" fn(
         this: *mut c_void,
         resource: *mut c_void,
@@ -885,6 +899,8 @@ const _: () = assert!(size_of::<D3d12DescriptorHeapDesc>() == 16);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_compute_pipeline_state) == 11 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_descriptor_heap) == 14 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_root_signature) == 16 * SLOT);
+const _: () = assert!(size_of::<D3d12ConstantBufferViewDesc>() == 16);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_constant_buffer_view) == 17 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_shader_resource_view) == 18 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_graphics_pipeline_state) == 10 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_depth_stencil_view) == 21 * SLOT);
