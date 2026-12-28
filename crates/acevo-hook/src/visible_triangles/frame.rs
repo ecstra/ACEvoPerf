@@ -16,6 +16,7 @@ use super::plan::{
 };
 use super::recorder::Recorder;
 use crate::gpu_timer::com::{self, Owned};
+use crate::model_lists;
 use crate::pass_draws::{Call, Draw, Holder, Indices, One, OneCall};
 
 /// How many lists of the check's own a frame's depth passes may be told to.
@@ -154,6 +155,14 @@ const VALUES_REACH: u64 = 1 << 31;
 /// What each model needed lately in the guess and in the second look.
 pub(super) type BothNeeds = [Needs; 2];
 
+/// Which pass has a draw. For one of the depth passes, where the boxes around
+/// its triangles start behind its list, if they have any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum In {
+    Depth(Option<u32>),
+    Main,
+}
+
 /// The check's part of one frame.
 pub(crate) struct Frame {
     room: Room,
@@ -171,6 +180,8 @@ pub(crate) struct Frame {
     models: Box<[AtomicU64]>,
     /// And what the processor hands out for it.
     alone: Box<[Alone]>,
+    /// How many of them have boxes.
+    boxed: AtomicU32,
     /// The card's address of the own values of the first thing that stands
     /// once, and the lowest of all of them, nought as long as there is none.
     first_values: AtomicU64,
@@ -219,6 +230,7 @@ impl Frame {
             needs: Arc::clone(needs),
             models: (0..room.draws).map(|_| AtomicU64::new(0)).collect(),
             alone: (0..room.draws).map(|_| Alone::default()).collect(),
+            boxed: AtomicU32::new(0),
             first_values: AtomicU64::new(0),
             lowest_values: AtomicU64::new(u64::MAX),
             commands: AtomicPtr::new(ptr::null_mut()),
@@ -243,6 +255,7 @@ impl Frame {
         (depth, tables): (*mut c_void, Tables),
     ) {
         self.shares = Shares::default();
+        self.boxed = AtomicU32::new(0);
         self.commands = AtomicPtr::new(ptr::null_mut());
         self.things = AtomicU64::new(0);
         self.first_values = AtomicU64::new(0);
@@ -313,7 +326,8 @@ impl Frame {
 
     /// Records both parts of it, the second into this other open list.
     fn record_depth(&self, draw: &Draw, call: &Call, second: *mut c_void) -> bool {
-        let Some(place) = self.place_of(draw, call, true) else {
+        let boxes = model_lists::boxes(draw.indices, draw.model.at);
+        let Some(place) = self.place_of(draw, call, In::Depth(boxes)) else {
             return false;
         };
         let [guessed, looked, whole] = Room::depth_counts(place.number);
@@ -335,7 +349,7 @@ impl Frame {
     /// then the whole model, which the check turns off where it had room.
     /// Answers whether it did.
     pub(super) fn draw_main(&self, draw: &Draw, call: &Call) -> bool {
-        let Some(place) = self.place_of(draw, call, false) else {
+        let Some(place) = self.place_of(draw, call, In::Main) else {
             return false;
         };
         let [kept, whole] = self.room.main_counts(place.number);
@@ -350,7 +364,8 @@ impl Frame {
     /// As for a draw the card counts, by commands that hold nothing but a
     /// draw. The whole model is drawn by the numbers in the entry.
     fn record_depth_alone(&self, one: &One, call: &OneCall, second: *mut c_void) -> bool {
-        let Some(place) = self.place_alone(one, call, true) else {
+        let boxes = model_lists::boxes(one.indices, one.model.at);
+        let Some(place) = self.place_alone(one, call, In::Depth(boxes)) else {
             return false;
         };
         let [guessed, looked, whole] = Room::depth_counts(place.number);
@@ -371,7 +386,7 @@ impl Frame {
 
     /// The same as for a draw of the main pass, for a thing that stands once.
     pub(super) fn draw_main_alone(&self, one: &One, call: &OneCall) -> bool {
-        let Some(place) = self.place_alone(one, call, false) else {
+        let Some(place) = self.place_alone(one, call, In::Main) else {
             return false;
         };
         let [kept, whole] = self.room.main_counts(place.number);
@@ -386,34 +401,49 @@ impl Frame {
 
     /// The place in the lists of a thing that stands once, about to reach
     /// Direct3D.
-    fn place_alone(&self, one: &One, call: &OneCall, is_depth: bool) -> Option<Place> {
+    fn place_alone(&self, one: &One, call: &OneCall, pass: In) -> Option<Place> {
         (call.each_eye == self.view.both_eyes)
-            .then(|| self.take_alone(one, is_depth))
+            .then(|| self.take_alone(one, pass))
             .flatten()
     }
 
     /// Has the check look at the triangles of a thing that stands once. Each
     /// of its pieces has a command in each of the looks, so it always has the
     /// ones it needs.
-    pub(crate) fn take_alone(&self, one: &One, is_depth: bool) -> Option<Place> {
+    pub(crate) fn take_alone(&self, one: &One, pass: In) -> Option<Place> {
         let pieces = pieces_of(one, if self.view.both_eyes { 2 } else { 1 })?;
         if !self.reaches_values(one.values) {
             return None;
         }
-        if !is_depth {
+        let In::Depth(boxes) = pass else {
             let place = self.shares.take(false, [pieces; 2], self.room)?;
             self.main_table
                 .write(place.number, main_entry_alone(one, place));
             return Some(place);
-        }
+        };
         // the notes come first, since a draw that has a number needs its entry
         let first_piece = self.shares.take_pieces(pieces, self.room)?;
         let place = self.shares.take(true, [pieces; 2], self.room)?;
-        self.depth_table
-            .write(place.number, depth_entry_alone(one, place, first_piece));
+        let entry = depth_entry_alone(one, place, first_piece);
+        self.write_depth(place.number, entry, boxes);
         let (vertices, indices) = (one.model.at, one.indices.at);
         self.note(place.number, 0, (vertices, indices, pieces));
         Some(place)
+    }
+
+    /// Writes the entry of a draw of the depth passes, with its boxes where it
+    /// has any.
+    fn write_depth(&self, number: u32, entry: DepthEntry, boxes: Option<u32>) {
+        self.boxed
+            .fetch_add(u32::from(boxes.is_some()), Ordering::Relaxed);
+        let boxes = boxes.unwrap_or_default();
+        self.depth_table
+            .write(number, DepthEntry { boxes, ..entry });
+    }
+
+    /// How many of those have boxes.
+    pub(super) fn boxed(&self) -> u32 {
+        self.boxed.load(Ordering::Relaxed)
     }
 
     /// Keeps for a draw of the depth passes which model it draws and what the
@@ -470,30 +500,33 @@ impl Frame {
     /// The place in the lists of a draw about to reach Direct3D. Where both
     /// eyes are drawn at once the shaders count on two of each thing, so a
     /// draw with one of each stays the game's.
-    fn place_of(&self, draw: &Draw, call: &Call, is_depth: bool) -> Option<Place> {
+    fn place_of(&self, draw: &Draw, call: &Call, pass: In) -> Option<Place> {
         (call.each_eye == self.view.both_eyes)
-            .then(|| self.take(draw, call.commands, is_depth))
+            .then(|| self.take(draw, call.commands, pass))
             .flatten()
     }
 
     /// Has the check look at the triangles of this draw, whose commands lie
     /// in this buffer. Answers its place in the lists, or none where it does
     /// not.
-    pub(crate) fn take(&self, draw: &Draw, commands: *mut c_void, is_depth: bool) -> Option<Place> {
+    pub(crate) fn take(&self, draw: &Draw, commands: *mut c_void, pass: In) -> Option<Place> {
         if !is_checked(draw) || !self.shares_buffers(draw, commands) {
             return None;
         }
         let model = draw.indices.at;
         let [guess, look] = &*self.needs;
         let room = [guess.share(model), look.share(model)];
+        let is_depth = matches!(pass, In::Depth(_));
         let place = self.shares.take(is_depth, room, self.room)?;
-        if is_depth {
-            self.depth_table
-                .write(place.number, depth_entry(draw, self.tables, place)?);
-            self.note(place.number, model, (0, 0, 0));
-        } else {
-            self.main_table
-                .write(place.number, main_entry(draw, place)?);
+        match pass {
+            In::Depth(boxes) => {
+                let entry = depth_entry(draw, self.tables, place)?;
+                self.write_depth(place.number, entry, boxes);
+                self.note(place.number, model, (0, 0, 0));
+            }
+            In::Main => self
+                .main_table
+                .write(place.number, main_entry(draw, place)?),
         }
         Some(place)
     }

@@ -52,6 +52,11 @@ static const uint THREADS = 64;
 static const uint EACH = PART / THREADS;
 static const uint MASK_WORDS = PART / 32;
 
+// The triangles that share a box, counted from the start of the model's list.
+// A piece starts anywhere in there, so it may lie in one block more.
+static const uint BLOCK = 32;
+static const uint BOX_BYTES = 24;
+
 // The bytes of one of the game's commands and of the work of one draw.
 static const uint COMMAND_BYTES = 32;
 static const uint WORK_BYTES = 48;
@@ -148,6 +153,9 @@ static const float HALF_ACROSS = 0.7072;
 // How much nearer than the depth a triangle counts as lying on it.
 static const float ON_IT = 1.002;
 
+// What comes nearer to the camera than this many metres is drawn unasked.
+static const float NEAREST = 0.05;
+
 // How many texels wide and high a triangle is where it is held against them
 // one by one. In the lab's corn four won the most, and in its forest too.
 static const uint FINE = 4;
@@ -182,7 +190,9 @@ struct DepthDraw
     // For a thing that stands once, and which of all their pieces is its first.
     Asked asked;
     uint firstPiece;
-    uint unused;
+    // How far behind the start of its list the boxes around its triangles
+    // start, nought where it has none.
+    uint boxes;
 };
 
 struct MainDraw
@@ -709,54 +719,81 @@ bool reaches(float2 a, float2 b, float2 c, float beside, int2 first, int2 last, 
     return false;
 }
 
-// Whether any of the triangle may show to an eye, or nearly, its corners as
-// the vertex shader gives them out but for a sway of up to `room` metres.
-uint showsWith(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
+// How far something may lie beside where its corners say, in pixels, where it
+// is this near at the nearest and may sway by up to `room` metres.
+float2 roomInPixels(float room, float nearest, Eye own)
+{
+    float2 focal = float2(own.projects[0].x, own.projects[1].y) * own.size * 0.5;
+    return room * focal / nearest;
+}
+
+// The first and the last pixel of an eye's picture that something may cover
+// which lies between these two of its points, with the higher y above, and
+// reaches `grow` pixels farther. Answers whether there is any.
+bool pixelsOf(float2 low, float2 high, float2 grow, Eye own, out int2 first, out int2 last)
 {
     float2 size = own.size;
-    if (max(a.w, max(b.w, c.w)) + room < 0)
-        return 0;
-    float nearest = min(a.w, min(b.w, c.w)) - room;
-    if (nearest <= 0.05)
-        return MAY | NEARLY;
-    float2 p = a.xy / a.w;
-    float2 q = b.xy / b.w;
-    float2 r = c.xy / c.w;
-    float2 low = min(p, min(q, r));
-    float2 high = max(p, max(q, r));
-    float2 focal = float2(own.projects[0].x, own.projects[1].y) * size * 0.5;
-    float2 grow = room * focal / nearest + SNAP_PIXELS;
     float2 from = float2(low.x * 0.5 + 0.5, 0.5 - high.y * 0.5) * size - grow;
     float2 to = float2(high.x * 0.5 + 0.5, 0.5 - low.y * 0.5) * size + grow;
-    if (any(to < 0) || any(from > size))
-        return 0;
-    // the first and the last pixel whose middle lies in between, or any of it
-    // where there are several samples, which lie all over the pixel
-    int2 first = (int2)ceil(max(from, 0) - 0.5);
-    int2 last = (int2)floor(min(to, size) - 0.5);
+    // the ones whose middle lies in between, or any of it where there are
+    // several samples, which lie all over the pixel
+    first = (int2)ceil(max(from, 0) - 0.5);
+    last = (int2)floor(min(to, size) - 0.5);
     if (WAYS & SEVERAL_SAMPLES)
     {
         first = (int2)floor(max(from, 0));
         last = (int2)ceil(min(to, size)) - 1;
     }
-    if (any(first > last))
-        return 0;
+    bool isAny = !(any(to < 0) || any(from > size)) && !any(first > last);
     first.x += own.left;
     last.x += own.left;
+    return isAny;
+}
+
+// The farthest depth in all of these pixels and maybe some around them, or
+// less than any where they are more than the levels tell of.
+float farthestIn(int2 first, int2 last, uint2 whole)
+{
     uint span = (uint)max(last.x - first.x, last.y - first.y);
     uint level = span == 0 ? 0 : firstbithigh(span) + 1;
     if (level > mostLevels(whole))
-        return MAY | NEARLY;
+        return -1;
     uint2 f = (uint2)first >> level;
     uint2 l = (uint2)last >> level;
-    float farthest = min(min(depthOf(whole, level, f), depthOf(whole, level, l)),
+    return min(min(depthOf(whole, level, f), depthOf(whole, level, l)),
         min(depthOf(whole, level, uint2(f.x, l.y)), depthOf(whole, level, uint2(l.x, f.y))));
-    // the depth of a distance, as the projection makes it
-    float depth = (own.projects[2].z / own.projects[2].w + own.projects[3].z / nearest) * ON_IT;
+}
+
+// The depth of a distance, as the projection makes it, and a little nearer.
+float depthFrom(float nearest, Eye own)
+{
+    return (own.projects[2].z / own.projects[2].w + own.projects[3].z / nearest) * ON_IT;
+}
+
+// Whether any of the triangle may show to an eye, or nearly, its corners as
+// the vertex shader gives them out but for a sway of up to `room` metres.
+uint showsWith(float4 a, float4 b, float4 c, float room, Eye own, uint2 whole)
+{
+    if (max(a.w, max(b.w, c.w)) + room < 0)
+        return 0;
+    float nearest = min(a.w, min(b.w, c.w)) - room;
+    if (nearest <= NEAREST)
+        return MAY | NEARLY;
+    float2 p = a.xy / a.w;
+    float2 q = b.xy / b.w;
+    float2 r = c.xy / c.w;
+    float2 grow = roomInPixels(room, nearest, own);
+    int2 first, last;
+    if (!pixelsOf(min(p, min(q, r)), max(p, max(q, r)), grow + SNAP_PIXELS, own, first, last))
+        return 0;
+    float farthest = farthestIn(first, last, whole);
+    if (farthest < 0)
+        return MAY | NEARLY;
+    float depth = depthFrom(nearest, own);
     // most are hidden and end here, before the dearer question
     if (depth < farthest)
         return 0;
-    float beside = BESIDE + (room == 0 ? 0 : length(room * focal / nearest));
+    float beside = BESIDE + (room == 0 ? 0 : length(grow));
     bool shows = reaches(inPixels(p, own), inPixels(q, own), inPixels(r, own), beside, first, last, depth, whole);
     return shows ? MAY | NEARLY : NEARLY;
 }
@@ -797,6 +834,8 @@ static const uint CORNERS_A_THREAD = PART * 3 / 2 / THREADS;
 // the ones that surely show.
 groupshared uint noted[MASK_WORDS];
 groupshared uint showing[MASK_WORDS];
+// And one for each block it lies in, the ones whose box may show.
+groupshared uint openBlocks;
 
 // Empties what a group shares, but for the notes.
 void startGroup(uint thread)
@@ -807,6 +846,7 @@ void startGroup(uint thread)
         drawnOfIt = 0;
         lowest = NOWHERE;
         highest = 0;
+        openBlocks = 0;
     }
     if (thread < MASK_WORDS)
         showing[thread] = 0;
@@ -923,17 +963,15 @@ void guessMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     }
     GroupMemoryBarrierWithGroupSync();
 
-    uint first = thread * EACH;
-    uint notedHere = noted[first / 32] >> (first % 32);
     uint3 keep[EACH];
     uint numbers[EACH];
     uint kept = 0;
-    [unroll] for (uint i = 0; i < EACH; ++i)
-        // the notes may be another model's, which has more triangles
-        if ((notedHere >> i & 1) && first + i < piece.triangles)
+    // the notes may be another model's, which has more triangles
+    [loop] for (uint i = thread; i < piece.triangles; i += THREADS)
+        if (noted[i / 32] >> (i % 32) & 1)
         {
-            numbers[kept] = first + i;
-            keep[kept++] = cornersOf(piece, first + i);
+            numbers[kept] = i;
+            keep[kept++] = cornersOf(piece, i);
         }
     handOut(draw, piece, thread, keep, numbers, kept, keepsNumbers(draw), true);
     // what it has no room for is left to the second look
@@ -1042,8 +1080,61 @@ void bend(inout float3 stands[3], float3 at, float3 highs, uint3 colours, Bendin
     }
 }
 
+// How far `bend` may take a corner of a plant at most. A wave is 1 at the
+// highest, so a sway goes 1.35 of its strength along the wind and 0.6 beside
+// it, and a flutter 0.125 beside it and 0.2 up.
+float mostBent(Bending own)
+{
+    float sways = abs(own.sways) / (own.swaysBy == 4 ? 1 : 255);
+    float flutters = abs(own.flutters) / (own.fluttersBy == 4 ? 1 : 255);
+    float share = max(1, abs(1 - own.byHeight));
+    float strength = abs(own.strength * windStrength) * (1 + 2 * windGusts);
+    float far = strength * share * ((1.95 * sways + 0.125 * flutters) * max(1, length(windDirection)) + 0.2 * flutters);
+    // and as much lower as `bend` takes what leans over
+    return far + 0.5 * far * far;
+}
+
+// Whether a box that stands so may show to an eye, with this much room around
+// it. It covers all that is in it and is as near as the nearest of that, so it
+// never hides what would show by itself.
+bool boxMayShow(float3 low, float3 high, float3 rowX, float3 rowY, float3 rowZ, float3 at, float room, float4x4 sees, Eye own, uint2 whole)
+{
+    float nearest = 1e30;
+    float farthest = -1e30;
+    float2 from = 1e30;
+    float2 to = -1e30;
+    [unroll] for (uint i = 0; i < 8; ++i)
+    {
+        float3 corner = float3(i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z);
+        float3 stands = float3(dot(rowX, corner), dot(rowY, corner), dot(rowZ, corner)) + at;
+        float4 clip = mul(mul(float4(stands, 1), sees), own.projects);
+        nearest = min(nearest, clip.w);
+        farthest = max(farthest, clip.w);
+        from = min(from, clip.xy / clip.w);
+        to = max(to, clip.xy / clip.w);
+    }
+    nearest -= room;
+    if (farthest + room < 0)
+        return false;
+    if (nearest <= NEAREST)
+        return true;
+    int2 first, last;
+    if (!pixelsOf(from, to, roomInPixels(room, nearest, own) + SNAP_PIXELS, own, first, last))
+        return false;
+    return !(depthFrom(nearest, own) < farthestIn(first, last, whole));
+}
+
+// The number of the lowest bit that is set but for so many before it.
+uint setBit(uint bits, uint before)
+{
+    [loop] for (uint i = 0; i < before; ++i)
+        bits &= bits - 1;
+    return firstbitlow(bits);
+}
+
 // Holds all triangles of one piece against the depth so far, and draws the
-// ones that may show and the guess left out.
+// ones that may show and the guess left out. The boxes they lie in go first,
+// where the model has some, and what lies in a hidden one is not even read.
 [RootSignature(ROOT)]
 [numthreads(THREADS, 1, 1)]
 void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
@@ -1093,9 +1184,29 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     Eye left = { projection, 0, size };
     Eye right = { projectionRight, size.x, size };
 
-    uint first = thread * EACH;
-    uint notedHere = noted[first / 32] >> (first % 32);
-    uint showsHere = 0;
+    // the boxes are of the corners as the list itself numbers them
+    bool boxed = draw.boxes != 0 && !turns && piece.base == 0 && piece.firstIndex % 3 == 0;
+    uint firstTriangle = boxed ? piece.firstIndex / 3 : 0;
+    uint before = firstTriangle % BLOCK;
+    if (thread * BLOCK < before + piece.triangles)
+    {
+        bool opens = !boxed;
+        if (boxed)
+        {
+            uint box = draw.boxes + (firstTriangle / BLOCK + thread) * BOX_BYTES;
+            float3 low = asfloat(indices.Load3(box));
+            float3 high = asfloat(indices.Load3(box + 12));
+            float around = bends ? mostBent(bendings[draw.wind]) : room;
+            opens = boxMayShow(low, high, rowX, rowY, rowZ, at, around, view, left, whole);
+            if ((WAYS & BOTH_EYES) && !opens)
+                opens = boxMayShow(low, high, rowX, rowY, rowZ, at, around, viewRight, right, whole);
+        }
+        if (opens)
+            InterlockedOr(openBlocks, 1u << thread);
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    uint open = countbits(openBlocks) * BLOCK;
     uint stride = draw.stride & STRIDE;
     // what the second look adds stands in any order, so where that shows the
     // next frame's guess takes all that comes near to it
@@ -1103,9 +1214,16 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     uint3 keep[EACH];
     uint numbers[EACH];
     uint kept = 0;
-    [loop] for (uint i = 0; i < EACH && first + i < piece.triangles; ++i)
+    // Threads side by side take triangles side by side, which lie together in
+    // memory. With four in a row for each the look took a quarter longer.
+    [loop] for (uint nth = thread; nth < open; nth += THREADS)
     {
-        uint3 corner = cornersOf(piece, first + i);
+        uint i = setBit(openBlocks, nth / BLOCK) * BLOCK + nth % BLOCK - before;
+        // what the first and the last block have of others, which wraps below
+        // nought. The rest is no more than four for each thread.
+        if (i >= piece.triangles)
+            continue;
+        uint3 corner = cornersOf(piece, i);
         float3 stands[3];
         float3 highs;
         uint3 colours;
@@ -1124,14 +1242,12 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
             shows |= shownTo(stands, viewRight, right, room, whole);
         // the rest is not kept, so the next frame draws it behind what shows
         if (shows & guessed)
-            showsHere |= 1u << i;
-        if (!(shows & MAY) || (notedHere >> i & 1))
+            InterlockedOr(showing[i / 32], 1u << (i % 32));
+        if (!(shows & MAY) || (noted[i / 32] >> (i % 32) & 1))
             continue;
-        numbers[kept] = first + i;
+        numbers[kept] = i;
         keep[kept++] = corner;
     }
-    if (showsHere)
-        InterlockedOr(showing[first / 32], showsHere << (first % 32));
     handOut(draw, piece, thread, keep, numbers, kept, false, false);
     if (thread == 0)
         keepShown(piece);

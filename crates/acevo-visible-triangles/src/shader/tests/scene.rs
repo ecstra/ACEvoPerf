@@ -133,6 +133,8 @@ pub(super) struct Shape {
     pub(super) heights: [f32; 2],
     /// Whether it stands once, so the game draws it by numbers of its own.
     pub(super) alone: Option<Alone>,
+    /// The corners and the numbers of others before its own in the buffers.
+    pub(super) before: [u32; 2],
 }
 
 /// How the list of a thing that stands once numbers its corners.
@@ -194,7 +196,20 @@ impl Shape {
             colour: [0xFF; 4],
             heights: [0.0, 1.0],
             alone: None,
+            before: [CORNERS_BEFORE, INDICES_BEFORE],
         }
+    }
+
+    /// The numbers before its own, which name corners no model here has, or
+    /// where its corners stand first, a triangle with one corner three times.
+    fn numbers_before(&self) -> Vec<u32> {
+        let [corners, numbers] = self.before;
+        let own = if corners == 0 {
+            self.first_corner(0)
+        } else {
+            9_999
+        };
+        vec![own; numbers as usize]
     }
 
     pub(super) fn standing(self, things: &[Thing]) -> Shape {
@@ -231,7 +246,8 @@ pub(super) struct World {
 const CONSTANTS: [[u32; 2]; 2] = [[0xAB, 0xCD], [0xBC, 0xDE]];
 
 /// Entries before a draw's own in the list of things and in the model's
-/// corners and indices, as the game has them where models share a buffer.
+/// corners and indices, as the game has them where models share a buffer. A
+/// shape may have others of the last two.
 const THINGS_BEFORE: u32 = 3;
 const CORNERS_BEFORE: u32 = 5;
 const INDICES_BEFORE: u32 = 6;
@@ -432,7 +448,8 @@ fn put(values: &mut [u8], at: usize, floats: &[f32]) {
 /// own start in the list.
 fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
     let stride = shape.stride as usize;
-    let mut vertices = vec![0; CORNERS_BEFORE as usize * stride];
+    let [corners_before, indices_before] = shape.before;
+    let mut vertices = vec![0; corners_before as usize * stride];
     for corner in shape.triangles.as_flattened() {
         let start = vertices.len();
         vertices.resize(start + stride, 0xFF);
@@ -441,10 +458,8 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
     }
     let corners = u32::try_from(shape.triangles.len() * 3).unwrap();
     // what stands before the model's own part belongs to another one
-    let indices = (0..INDICES_BEFORE)
-        .map(|_| 9_999)
-        .chain(0..corners)
-        .collect();
+    let mut indices = shape.numbers_before();
+    indices.extend(0..corners);
     let mut entries: Vec<[u32; 2]> = Vec::new();
     for thing in &shape.things {
         let number = u32::try_from(shared.things.len() / 32).unwrap();
@@ -465,8 +480,8 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
             constants[1],
             corners,
             u32::try_from(entries.len()).unwrap() * eyes,
-            INDICES_BEFORE,
-            CORNERS_BEFORE,
+            indices_before,
+            corners_before,
             first,
             0,
         ]
@@ -507,17 +522,18 @@ fn model_alone(shape: &Shape, eyes: u32) -> Model {
     let mut triangles = shape.triangles.clone();
     triangles.resize(triangles.len().max(FEWEST_ALONE), FAR_AWAY);
     let mut vertices = Vec::new();
-    let mut indices: Vec<u32> = vec![9_999; INDICES_BEFORE as usize];
+    let [corners_before, indices_before] = shape.before;
+    let mut indices = shape.numbers_before();
     for (number, triangle) in triangles.iter().enumerate() {
         for (corner, place) in (shape.first_corner(number)..).zip(triangle) {
-            let start = (CORNERS_BEFORE + corner) as usize * stride;
+            let start = (corners_before + corner) as usize * stride;
             vertices.resize(vertices.len().max(start + stride), 0xFF);
             put(&mut vertices, start, place);
             indices.push(corner);
         }
     }
     let corners = u32::try_from(triangles.len() * 3).unwrap();
-    let asked = |corners| [0, 0, corners, eyes, INDICES_BEFORE, CORNERS_BEFORE, 0, 0];
+    let asked = |corners| [0, 0, corners, eyes, indices_before, corners_before, 0, 0];
     // a main pass that draws another part of it has a triangle less
     let less = if shape.parted { 3 } else { 0 };
     let mut values = vec![0xFF; 192];
@@ -660,7 +676,7 @@ fn keeps_numbers((command, corners): &OwnCommand, shape: &Shape, stay: bool) -> 
 /// where the game's has numbers of 32 bits.
 fn counted_from([.., base, _, _]: &[u32; 8], shape: &Shape) -> u32 {
     if matches!(shape.alone, Some(Alone::Wide(_))) {
-        base - CORNERS_BEFORE
+        base - shape.before[0]
     } else {
         0
     }
@@ -679,7 +695,7 @@ fn kept(
         assert_eq!([first, second], constants);
         let from = counted_from(command, shape);
         let base = base - from;
-        assert_eq!((times, base), (eyes, CORNERS_BEFORE));
+        assert_eq!((times, base), (eyes, shape.before[0]));
         assert_eq!(count as usize, corners.len());
         let thing = (thing - first_thing) as usize;
         assert!(thing < shape.things.len());

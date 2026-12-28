@@ -25,8 +25,9 @@ use acevo_sys::game::layout::MATERIAL_WIND;
 use super::samples::Filling;
 use super::{Buffer, RawEntry, SoftwareGpuError, buffer, d3d12_entry, device, execute, made};
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
+use crate::model_lists;
 use crate::pass_draws::{Asked, Draw, Indices, One, Pass, Vertices};
-use crate::visible_triangles::{Card, Place, Room, Shaders, Tables, Totals, Values, View};
+use crate::visible_triangles::{Card, In, Place, Room, Shaders, Tables, Totals, Values, View};
 
 /// The bytes of one of the game's commands.
 const COMMAND: usize = 32;
@@ -106,16 +107,23 @@ pub struct Checker {
     queue: Owned,
     card: Card,
     room: Room,
+    /// What puts boxes behind the list of a model, if anything does.
+    boxes: Option<Around>,
     /// The models of the frame before. One that comes again lies where it
     /// did, as in the game.
     models: Vec<Held>,
 }
 
-/// A model that lies on the card, its corners and its indices.
+/// The boxes of a model, or none.
+type Around = Box<dyn Fn(&model_lists::Model<u32>) -> Option<Vec<model_lists::Around>>>;
+
+/// A model that lies on the card, its corners and its indices, and how far
+/// behind the start of those its boxes start.
 #[derive(Clone)]
 struct Held {
     model: Model,
     buffers: Rc<[Buffer; 2]>,
+    boxes: Option<u32>,
 }
 
 impl Held {
@@ -241,8 +249,21 @@ impl Checker {
             queue,
             card,
             room,
+            boxes: None,
             models: Vec::new(),
         })
+    }
+
+    /// The same with the boxes this puts around the triangles of each model.
+    #[must_use]
+    pub fn with_boxes(
+        self,
+        around: impl Fn(&model_lists::Model<u32>) -> Option<Vec<model_lists::Around>> + 'static,
+    ) -> Checker {
+        Checker {
+            boxes: Some(Box::new(around)),
+            ..self
+        }
     }
 
     /// Runs the check of one frame. Answers what it leaves of each model's
@@ -282,6 +303,7 @@ impl Checker {
                 Some(held) => Held {
                     model: model.clone(),
                     buffers: Rc::clone(&held.buffers),
+                    boxes: held.boxes,
                 },
                 None => self.hold(model)?,
             };
@@ -291,16 +313,21 @@ impl Checker {
             let first = if is_depth { 0 } else { models.len() };
             let own = models.iter().zip(first..).zip(&materials).zip(&own_values);
             own.map(|(((held, number), &wind), &[in_depth, in_main])| {
+                let pass = if is_depth {
+                    In::Depth(held.boxes)
+                } else {
+                    In::Main
+                };
                 if held.model.alone {
                     let (asked, values) = if is_depth {
                         (held.model.in_depth, in_depth)
                     } else {
                         (held.model.in_main, in_main)
                     };
-                    return frame.take_alone(&held.one(asked, values), is_depth);
+                    return frame.take_alone(&held.one(asked, values), pass);
                 }
                 let draw = held.draw(list.address, number, wind);
-                frame.take(&draw, commands.object.as_ptr(), is_depth)
+                frame.take(&draw, commands.object.as_ptr(), pass)
             })
             .collect::<Vec<Option<Place>>>()
         };
@@ -344,19 +371,35 @@ impl Checker {
         }
     }
 
-    /// The corners and the indices of a model on the card.
+    /// The corners and the indices of a model on the card, its boxes behind
+    /// those.
     fn hold(&self, model: &Model) -> Result<Held, SoftwareGpuError> {
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
         // the lower half stands first
         let length = if model.wide { 4 } else { 2 };
         let numbers = model.indices.iter().map(|index| index.to_le_bytes());
-        let indices: Vec<u8> = numbers
+        let mut indices: Vec<u8> = numbers
             .flat_map(|bytes| bytes.into_iter().take(length))
             .collect();
+        let own = model_lists::Model {
+            list: &model.indices[..],
+            corners: &model.vertices,
+            corner_bytes: model.stride as usize,
+            outline: &[],
+        };
+        let boxes = self.boxes.as_ref().and_then(|around| around(&own));
+        let boxes = boxes.map(|boxes| {
+            indices.resize(indices.len().next_multiple_of(4), 0);
+            let at = indices.len();
+            let numbers = boxes.as_flattened().as_flattened();
+            indices.extend(numbers.iter().flat_map(|number| number.to_le_bytes()));
+            u32::try_from(at).unwrap_or(u32::MAX)
+        });
         let buffers = [buffer(&model.vertices)?, buffer(&indices)?];
         Ok(Held {
             model: model.clone(),
             buffers: Rc::new(buffers),
+            boxes,
         })
     }
 

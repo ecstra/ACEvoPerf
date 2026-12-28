@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use acevo_core::log::Feature;
-use acevo_hook::shared_corners::{self, Policy};
+use acevo_hook::model_lists::{self, Sharing};
 
 use crate::totals::Totals;
 
@@ -25,7 +25,7 @@ static TOTALS: Mutex<Totals> = Mutex::new(Totals::new());
 /// Has the models share their corners, where the build is one the mod holds
 /// the places of.
 pub fn install() {
-    let policy = Policy {
+    let sharing = Sharing {
         share: |model| {
             let start = Instant::now();
             let second = sharing::share(model);
@@ -37,7 +37,7 @@ pub fn install() {
         },
         gone: |bytes| totals().gone(bytes),
     };
-    match shared_corners::install(policy) {
+    match model_lists::install_sharing(sharing) {
         Ok(()) => LOG.info("the depth and the sun's shadows share the corners of a model"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the depth and the sun's shadows work out each corner of a plant several times"

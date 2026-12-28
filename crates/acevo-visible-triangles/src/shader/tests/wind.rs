@@ -380,6 +380,117 @@ fn it_is_so_for_any_plant_in_any_wind() {
     }
 }
 
+/// The moment of an hour at which the wind has the leaf of a world farthest
+/// along this axis from where it stands, one way or the other, and how far
+/// along each.
+fn farthest(world: &World, axis: usize) -> (f32, Point) {
+    let thing = world.shapes[0].things[0];
+    let mut world = world.clone();
+    let mut most = (0.0, [0.0_f32; 3]);
+    for moment in 0..20_000_u16 {
+        let time = f32::from(moment) * 0.17;
+        world.air.time = time;
+        let [corner, ..] = world.shapes[0].triangles[0];
+        let stands = bent(&world, &world.shapes[0], &thing, corner);
+        #[expect(clippy::cast_possible_truncation, reason = "a few metres")]
+        let far =
+            [0, 1, 2].map(|axis| (stands[axis] - f64::from(corner[axis] + thing.at[axis])) as f32);
+        // only what comes towards the camera is held against a wall
+        if far[axis].abs() > most.1[axis].abs() && (axis != 2 || far[2] > 0.0) {
+            most = (time, far);
+        }
+    }
+    most
+}
+
+/// A box is around the leaf where it stands, so it has to grow by all the wind
+/// may do to it. Each of these leaves goes far by one thing alone. It comes to
+/// a wall from behind, or into the picture from above or below.
+#[test]
+fn a_leaf_is_found_as_far_from_its_box_as_the_wind_takes_it() {
+    let still = Bending {
+        sways: (4, 0.0),
+        ..REED
+    };
+    let sways = |much| Bending {
+        sways: (4, much),
+        ..still
+    };
+    let by_its_foot = Bending {
+        by_height: 6.0,
+        ..sways(-0.1)
+    };
+    let by_its_green = Bending {
+        sways: (1, 0.35 * 255.0),
+        ..still
+    };
+    let flutters = |flutters| Bending { flutters, ..still };
+    // what it is, the wind's gusts, the axis it goes far along and how far away it stands
+    let cases = [
+        ("sways", sways(0.35), 0.0, (2, 5.0)),
+        ("sways the other way", sways(-0.35), 0.0, (2, 5.0)),
+        ("leans over far", sways(4.0), 0.0, (1, 50.0)),
+        ("sways in gusts", sways(0.2), 1.0, (2, 5.0)),
+        ("sways by its foot", by_its_foot, 0.0, (2, 5.0)),
+        ("sways by its green", by_its_green, 0.0, (2, 5.0)),
+        ("flutters", flutters((4, 1.5)), 0.0, (1, 2.5)),
+        (
+            "flutters by its alpha",
+            flutters((3, -1.5 * 255.0)),
+            0.0,
+            (1, 2.5),
+        ),
+    ];
+    let plain = &mut checker(PLENTY);
+    let boxed = &mut checker(PLENTY).with_boxes(crate::boxes::around);
+    for (name, bending, gusts, (axis, away)) in cases {
+        // three pixels wide, with its foot at the lowest of its model, and all 64 in one place
+        let half = away * 0.0075;
+        let shape = Shape {
+            before: [0, 0],
+            bending: Some(bending),
+            heights: [0.0, 100.0],
+            ..Shape::of(&[sized([0.0, -half, 0.0], half); 64])
+        };
+        let mut world = World {
+            wind: 1.0,
+            gusts,
+            air: Air {
+                towards: match name {
+                    // to the side, so it stays about as far away
+                    "leans over far" => [1.0, 0.0, 0.0],
+                    // and this one comes nearer in a wind that blows away
+                    "sways the other way" => [0.0, 0.0, -1.0],
+                    _ => [0.0, 0.0, 1.0],
+                },
+                often: 1.0,
+                ..Air::default()
+            },
+            ..World::new(
+                Depth::sky(),
+                vec![shape.standing(&[Thing::at([0.0, 0.0, -away])])],
+            )
+        };
+        let (time, [_, up, nearer]) = farthest(&world, axis);
+        let far = [up, nearer][axis - 1];
+        assert!(far.abs() > 0.25, "{name} goes {far} m");
+        world.air.time = time;
+        if axis == 2 {
+            world.depth = Depth::everywhere(away - nearer + 0.02);
+        } else {
+            // the picture ends 90 pixels from its middle, and the wind has all of it just inside
+            let edge = 90.0 / 172.8 * (away - nearer);
+            let ends = if up < 0.0 { edge } else { 2.0 * half - edge };
+            world.shapes[0].things[0].at[1] = ends - up;
+        }
+        for (boxes, checker) in [("no", &mut *plain), ("its", &mut *boxed)] {
+            world.run(checker);
+            let kept = world.run(checker).0[0].kept.len();
+            assert_eq!(kept, 64, "{name} by {far} m with {boxes} boxes");
+        }
+    }
+}
+
 #[test]
 fn both_eyes_and_several_samples_see_a_leaf_where_the_wind_has_it() {
     let calm = in_the_wind(leaf(Bending {

@@ -201,7 +201,9 @@ pub(super) struct DepthEntry {
     /// of all of them.
     pub(super) asked: Asked,
     pub(super) first_piece: u32,
-    pub(super) unused: u32,
+    /// How far behind the start of the list the boxes around its triangles
+    /// start, nought where it has none.
+    pub(super) boxes: u32,
 }
 
 const _: () = assert!(size_of::<DepthEntry>() == 80);
@@ -323,7 +325,7 @@ pub(super) fn depth_entry_alone(one: &One, place: Place, first_piece: u32) -> De
         wind: NO_WIND,
         asked: one.asked,
         first_piece,
-        unused: 0,
+        boxes: 0,
     }
 }
 
@@ -554,15 +556,18 @@ pub struct Totals {
     pub masks: u32,
     /// The commands set aside for all draws.
     pub commands: u32,
-    /// The draws of the depth passes that were of a thing that stands once.
+    /// The draws of the depth passes, the ones among them that were of a thing
+    /// that stands once, and the ones whose triangles have boxes.
+    pub draws: u32,
     pub once: u32,
+    pub boxed: u32,
     /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
 }
 
 impl Totals {
     /// Reads them as the shaders leave them, for a frame with so many
-    /// commands set aside. What stands once the shaders do not count.
+    /// commands set aside. The draws themselves the shaders do not count.
     pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4], commands: u32) -> Totals {
         let [
             words,
@@ -587,8 +592,8 @@ impl Totals {
             words,
             masks,
             commands,
-            once: 0,
             undone: in_guess != asked || in_look != asked,
+            ..Totals::default()
         }
     }
 }
@@ -736,7 +741,7 @@ mod tests {
             wind: u32::MAX,
             asked: HOUSE.asked,
             first_piece: 30,
-            unused: 0,
+            boxes: 0,
         };
         assert_eq!(depth_entry_alone(&HOUSE, own, 30), depth);
         let mut short = HOUSE;
@@ -1070,7 +1075,9 @@ mod tests {
             words: 900,
             masks: 80,
             commands: 700,
+            draws: 0,
             once: 0,
+            boxed: 0,
             undone: false,
         };
         assert_eq!(Totals::read(counted, 700), own);

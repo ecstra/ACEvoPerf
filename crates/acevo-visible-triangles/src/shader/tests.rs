@@ -2,6 +2,7 @@
 //! very lists and recording it has in the game.
 
 mod alone;
+mod blocks;
 mod nothing_seen_is_lost;
 mod scene;
 mod views;
@@ -518,6 +519,7 @@ fn without_room_for_the_corners_the_game_draws_all_of_a_model() {
         masks: 32,
         // 16 for the guess and 48 for the look, in the depth pass and in the main one
         commands: 128,
+        draws: 1,
         ..Totals::default()
     };
     assert_eq!(one, expected);

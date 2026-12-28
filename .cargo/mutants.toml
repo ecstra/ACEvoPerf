@@ -263,8 +263,8 @@ exclude_re = [
   # a session folder failing for a reason other than its name being taken,
   # after its parent folder was made, cannot be staged in a test on Windows
   "replace match guard error.kind\\(\\) == io::ErrorKind::AlreadyExists with true in create",
-  # the shared corners' install and its look at the game's bytes, which only
-  # the game's own exe can pass, beside the rest of the file, which its tests
-  # run against stand ins for the game's functions
-  "shared_corners\\.rs:.*(replace|in) (install|check)( |$)",
+  # the install at the making of the models' lists and its look at the game's
+  # bytes, which only the game's own exe can pass, beside the rest of the
+  # file, which its tests run against stand ins for the game's functions
+  "model_lists\\.rs:.*(replace|in) (install_sharing|install_boxing|patched|patch|check)( |$)",
 ]

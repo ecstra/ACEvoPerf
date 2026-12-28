@@ -912,11 +912,11 @@ pub struct ModelPieces {
 /// for each level of its detail, and lets go of it. The game keeps a holder
 /// for each list, and the corners stay in its memory while it is made.
 pub struct ModelLists {
-    /// The making of a list with numbers of 16 bits. The holder goes into
-    /// `rcx`, the renderer's memory into `rdx`, what loads it into `r8`, the
-    /// numbers into `r9`, and behind them their bytes, a zero for 16 bits and
-    /// the name. The level is in `rsi`.
-    pub make: CallSpot,
+    /// The making of a list with numbers of 16 bits and of one with 32. The
+    /// holder goes into `rcx`, the renderer's memory into `rdx`, what loads it
+    /// into `r8`, the numbers into `r9`, and behind them their bytes, a zero
+    /// for 16 bits or a one, and the name. The level is in `rsi`.
+    pub make: [CallSpot; 2],
     /// The function that makes it, and in there the writing of the bytes into
     /// the holder and the making of the view a draw is handed.
     pub made: Thunk,
@@ -945,6 +945,16 @@ pub struct ModelLists {
     /// How long one of each is, `add rdi,..`, `imul rcx,r13,..` and
     /// `shl rax,..`.
     pub steps: [(usize, [u8; 4]); 3],
+
+    /// Where a level is given the holder of its corners on the card, those
+    /// without bones and those with, `mov rdi,[rsi+..]`, `mov [rsi+..],rax`.
+    pub on_card: [(usize, [u8; 14]); 2],
+    /// Where the view a draw is handed is made in there, `lea rcx,[r14+..]`,
+    /// and the function that fills it, with the card's address in `rdx`.
+    pub corners_view: usize,
+    pub corners_view_bytes: [u8; 4],
+    pub corners_fill: usize,
+    pub corners_fill_bytes: [u8; 15],
 }
 
 /// The list of textures and buffers a shader finds by their number. As its
@@ -2414,24 +2424,48 @@ pub const V0_10_2: Build = Build {
         next_region_bytes: [0x48, 0x83, 0xC0, 0x20],
     }),
     model_lists: Some(ModelLists {
-        make: CallSpot {
-            run: 0x20E_3787,
-            bytes: &[
-                0x48, 0x63, 0x86, 0xBC, 0x00, 0x00, 0x00, // movsxd rax,[rsi+BCh], how many
-                0x48, 0x03, 0xC0, // add rax,rax
-                0x48, 0x8D, 0x4D, 0xF7, // lea rcx,[rbp-9]
-                0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
-                0xC7, 0x44, 0x24, 0x28, 0x00, 0x00, 0x00, 0x00, // mov dword ptr [rsp+28h],0
-                0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
-                0x4C, 0x8B, 0xCB, // mov r9,rbx
-                0x4D, 0x8B, 0xC4, // mov r8,r12
-                0x48, 0x8B, 0x16, // mov rdx,[rsi]
-                0x49, 0x8B, 0xCF, // mov rcx,r15
-                0xE8, 0x23, 0x11, 0x0B, 0xFE, // call
-            ],
-            call_at: 44,
-            thunk: 0x19_48DB,
-        },
+        make: [
+            CallSpot {
+                run: 0x20E_3787,
+                bytes: &[
+                    0x48, 0x63, 0x86, 0xBC, 0x00, 0x00,
+                    0x00, // movsxd rax,[rsi+BCh], how many
+                    0x48, 0x03, 0xC0, // add rax,rax
+                    0x48, 0x8D, 0x4D, 0xF7, // lea rcx,[rbp-9]
+                    0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
+                    0xC7, 0x44, 0x24, 0x28, 0x00, 0x00, 0x00,
+                    0x00, // mov dword ptr [rsp+28h],0
+                    0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+                    0x4C, 0x8B, 0xCB, // mov r9,rbx
+                    0x4D, 0x8B, 0xC4, // mov r8,r12
+                    0x48, 0x8B, 0x16, // mov rdx,[rsi]
+                    0x49, 0x8B, 0xCF, // mov rcx,r15
+                    0xE8, 0x23, 0x11, 0x0B, 0xFE, // call
+                ],
+                call_at: 44,
+                thunk: 0x19_48DB,
+            },
+            CallSpot {
+                run: 0x20E_3938,
+                bytes: &[
+                    0x48, 0x63, 0x86, 0xBC, 0x00, 0x00,
+                    0x00, // movsxd rax,[rsi+BCh], how many
+                    0x48, 0xC1, 0xE0, 0x02, // shl rax,2
+                    0x48, 0x8D, 0x4D, 0xF7, // lea rcx,[rbp-9]
+                    0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
+                    0xC7, 0x44, 0x24, 0x28, 0x01, 0x00, 0x00,
+                    0x00, // mov dword ptr [rsp+28h],1
+                    0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+                    0x4D, 0x8B, 0x8F, 0x40, 0x01, 0x00, 0x00, // mov r9,[r15+140h]
+                    0x4D, 0x8B, 0xC4, // mov r8,r12
+                    0x48, 0x8B, 0x16, // mov rdx,[rsi]
+                    0x48, 0x8B, 0xCB, // mov rcx,rbx
+                    0xE8, 0x6D, 0x0F, 0x0B, 0xFE, // call
+                ],
+                call_at: 49,
+                thunk: 0x19_48DB,
+            },
+        ],
         made: Thunk {
             at: 0x19_48DB,
             jump: [0xE9, 0xE0, 0xD9, 0xCF, 0x01],
@@ -2506,6 +2540,32 @@ pub const V0_10_2: Build = Build {
             (0x20E_289A, [0x48, 0x83, 0xC7, 0x2C]), // add rdi,2Ch
             (0x20E_28C0, [0x49, 0x6B, 0xCD, 0x3C]), // imul rcx,r13,3Ch
             (0x20E_35F4, [0x48, 0xC1, 0xE0, 0x04]), // shl rax,4
+        ],
+        on_card: [
+            (
+                0x20E_2AE9,
+                [
+                    0x48, 0x8B, 0xBE, 0xD0, 0x00, 0x00, 0x00, // mov rdi,[rsi+D0h]
+                    0x48, 0x89, 0x86, 0xD0, 0x00, 0x00, 0x00, // mov [rsi+D0h],rax
+                ],
+            ),
+            (
+                0x20E_2EDC,
+                [
+                    0x48, 0x8B, 0xBE, 0xD0, 0x00, 0x00, 0x00, // mov rdi,[rsi+D0h]
+                    0x48, 0x89, 0x86, 0xD0, 0x00, 0x00, 0x00, // mov [rsi+D0h],rax
+                ],
+            ),
+        ],
+        corners_view: 0x1E9_46D8,
+        corners_view_bytes: [0x49, 0x8D, 0x4E, 0x28], // lea rcx,[r14+28h]
+        corners_fill: 0x206_BAC0,
+        corners_fill_bytes: [
+            0x48, 0x89, 0x11, // mov [rcx],rdx
+            0x48, 0x8B, 0xC1, // mov rax,rcx
+            0x44, 0x89, 0x41, 0x08, // mov [rcx+8],r8d
+            0x44, 0x89, 0x49, 0x0C, // mov [rcx+0Ch],r9d
+            0xC3, // ret
         ],
     }),
     pass_draws: Some(PassDraws {
@@ -3299,6 +3359,12 @@ pub mod layout {
     pub const CORNER_BYTES: usize = 44;
     pub const CORNER_WITH_BONES_BYTES: usize = 60;
     pub const OUTLINE_BYTES: usize = 16;
+
+    /// The pointer to the holder of its corners on the card, which each level
+    /// has of its own, and in there the view a draw is handed, whose first
+    /// eight bytes are the card's address.
+    pub const LEVEL_ON_CARD: usize = 0xD0;
+    pub const CORNERS_VIEW: usize = 0x28;
 
     /// In the holder of a model's list of corners, its bytes, a `u64`, and
     /// the view a draw is handed.
@@ -4894,15 +4960,24 @@ mod tests {
                 let function = thunk.at + 5 + displacement(&thunk.jump, 1);
                 assert_eq!(function, thunk.function);
             }
-            let make = &lists.make;
-            assert_eq!(make.thunk, lists.made.at);
-            assert_eq!(make.bytes[make.call_at], 0xE8);
-            assert_eq!(make.call_at + 5, make.bytes.len());
-            let next = make.run + make.bytes.len();
-            // the thunk lies before the call, so the way there is a negative one
-            let way = i32::from_le_bytes(make.bytes[make.call_at + 1..].try_into().unwrap());
-            let to = i64::try_from(next).unwrap() + i64::from(way);
-            assert_eq!(usize::try_from(to).unwrap(), make.thunk);
+            for make in &lists.make {
+                assert_eq!(make.thunk, lists.made.at);
+                assert_eq!(make.bytes[make.call_at], 0xE8);
+                assert_eq!(make.call_at + 5, make.bytes.len());
+                let next = make.run + make.bytes.len();
+                // the thunk lies before the call, so the way there is a negative one
+                let way = i32::from_le_bytes(make.bytes[make.call_at + 1..].try_into().unwrap());
+                let to = i64::try_from(next).unwrap() + i64::from(way);
+                assert_eq!(usize::try_from(to).unwrap(), make.thunk);
+            }
+            for (_, bytes) in &lists.on_card {
+                assert_eq!(displacement(bytes, 3), layout::LEVEL_ON_CARD);
+                assert_eq!(displacement(bytes, 10), layout::LEVEL_ON_CARD);
+            }
+            let view = usize::from(lists.corners_view_bytes[3]);
+            assert_eq!(view, layout::CORNERS_VIEW);
+            // `mov [rcx],rdx` names no distance, so the address starts the view
+            assert_eq!(lists.corners_fill_bytes[..3], [0x48, 0x89, 0x11]);
 
             // `mov [rcx],rdx` names no distance, so the bytes start the holder
             assert_eq!(lists.bytes_bytes, [0x48, 0x89, 0x11]);

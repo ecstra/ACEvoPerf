@@ -9,7 +9,7 @@ use super::scene::{
 use acevo_hook::visible_triangles::Room;
 
 /// Numbers that look random and are the same in every run.
-struct Dice(u64);
+pub(super) struct Dice(pub(super) u64);
 
 impl Dice {
     /// Any of the 65,536 smallest numbers.
@@ -21,26 +21,26 @@ impl Dice {
         (self.0 >> 48) as u16
     }
 
-    fn below(&mut self, most: u16) -> usize {
+    pub(super) fn below(&mut self, most: u16) -> usize {
         usize::from(self.next() % most)
     }
 
     /// One from 0 to 1.
-    fn roll(&mut self) -> f32 {
+    pub(super) fn roll(&mut self) -> f32 {
         f32::from(self.next()) / 65_536.0
     }
 
-    fn between(&mut self, low: f32, high: f32) -> f32 {
+    pub(super) fn between(&mut self, low: f32, high: f32) -> f32 {
         low + (high - low) * self.roll()
     }
 
     /// A place up to this far from the middle, each way.
-    fn offset(&mut self, far: f32) -> Point {
+    pub(super) fn offset(&mut self, far: f32) -> Point {
         [(); 3].map(|()| self.between(-far, far))
     }
 }
 
-fn add(a: Point, b: Point) -> Point {
+pub(super) fn add(a: Point, b: Point) -> Point {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
@@ -120,7 +120,7 @@ fn is_seen_at(
 }
 
 /// Walls of all sizes in front of the sky.
-fn walls(dice: &mut Dice) -> Depth {
+pub(super) fn walls(dice: &mut Dice) -> Depth {
     let mut depth = Depth::sky();
     for _ in 0..25 {
         let (across, down) = (dice.below(300), dice.below(170));
@@ -218,7 +218,7 @@ fn loses_nothing(rounds: usize, change: impl Fn(usize, &mut Dice, &mut World)) {
 }
 
 /// A part of a larger depth, with something near all around it or nothing.
-fn a_part(dice: &mut Dice) -> Lies {
+pub(super) fn a_part(dice: &mut Dice) -> Lies {
     let at = [dice.below(700), dice.below(200)];
     Lies {
         at: at.map(|side| u32::try_from(side).unwrap()),
@@ -254,7 +254,7 @@ fn nor_in_a_part_of_the_depth_or_for_both_eyes_at_once() {
 
 /// Has the shape stand once, turned any way about its middle and a little
 /// larger or smaller, with numbers of either kind.
-fn stands_once(round: usize, dice: &mut Dice, world: &mut World) {
+pub(super) fn stands_once(round: usize, dice: &mut Dice, world: &mut World) {
     let shape = world.shapes.remove(0);
     let middle = [0.0, 0.0, -30.0];
     let mut thing = shape.things[0];

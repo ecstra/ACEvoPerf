@@ -1,7 +1,7 @@
 //! Which corners of a model are alike in all the depth and the shadows can
 //! see, and the list of corners that names one of them for all.
 
-use acevo_hook::shared_corners::Model;
+use acevo_hook::model_lists::Model;
 
 /// Where a corner's tangent lies in both of the game's kinds of corner, which
 /// only the light of a pixel needs.
@@ -9,6 +9,12 @@ const TANGENT: std::ops::Range<usize> = 16..20;
 
 /// The bytes of a corner of the outline some models have for their shadow.
 pub const OUTLINE: usize = 16;
+
+/// How many slots are tried for a corner before the model is left with its
+/// own list. Half of all slots stay free, so some dozens are the most a model
+/// ever needs. One whose corners all fell together would hold its loading for
+/// a minute and a half without an end to it.
+const MOST_TRIED: usize = 256;
 
 /// The second list of a model, as long as its own and with the same triangles
 /// in the same order. None where it would name more than nine corners for
@@ -83,8 +89,7 @@ impl Firsts {
         let own = seen(model, corner)?;
         let last = self.slots.len().checked_sub(1)?;
         let mut at = usize::try_from(hash(&own) & u64::try_from(last).ok()?).ok()?;
-        // a free slot ends the search long before all of them were seen
-        for _ in 0..self.slots.len() {
+        for _ in 0..MOST_TRIED {
             let slot = self.slots.get_mut(at)?;
             match *slot {
                 None => {
@@ -261,8 +266,38 @@ mod tests {
         assert!(shared.iter().zip(&list).all(|(&to, &from)| to == from & !1));
     }
 
-    /// Corners whose hashes fall together are looked at one by one, and with
-    /// all of them on one slot a large model took a minute and a half.
+    #[test]
+    fn a_model_whose_corners_all_fall_together_is_given_up() {
+        // so many kinds that want the first of 2,048 slots, each there twice but for the tangent
+        let shares = |kinds: usize| {
+            let own = |number: u32, tangent: u8| {
+                let mut corner = corner(44, 0, tangent, 0);
+                corner[..4].copy_from_slice(&number.to_le_bytes());
+                corner
+            };
+            let wants_the_first = |number: &u32| {
+                let corner = own(*number, 0);
+                hash(&[&corner[..TANGENT.start], &corner[TANGENT.end..], &[]]).is_multiple_of(2_048)
+            };
+            // one number in 2,048 does, and a hash that never gets there has to end too
+            let corners: Vec<u8> = (0..2_000_000)
+                .filter(wants_the_first)
+                .take(kinds)
+                .flat_map(|number| [own(number, 1), own(number, 2)].concat())
+                .collect();
+            let count = u16::try_from(kinds * 2).unwrap();
+            // for 511 corners to 1,022 there are 2,048 slots
+            assert!((511..1_023).contains(&count));
+            let list: Vec<u16> = (0..count).collect();
+            share(&model(&list, &corners, 44)).is_some()
+        };
+        assert!(shares(MOST_TRIED));
+        // the last kind of one more finds all of those slots taken
+        assert!(!shares(MOST_TRIED + 1));
+    }
+
+    /// Corners whose hashes fall together are looked at one by one, which
+    /// costs time and in the end the second list.
     #[test]
     fn the_corners_of_a_large_model_spread_over_the_slots() {
         let mut slots = vec![false; 1 << 17];

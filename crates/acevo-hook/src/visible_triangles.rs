@@ -36,6 +36,8 @@ pub(crate) use card::{Card, Values};
 #[cfg(not(feature = "software-gpu"))]
 use card::{Card, Values};
 #[cfg(feature = "software-gpu")]
+pub(crate) use frame::In;
+#[cfg(feature = "software-gpu")]
 pub(crate) use plan::{Place, Tables};
 
 use crate::frame_end;

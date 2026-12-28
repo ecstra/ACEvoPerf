@@ -23,8 +23,8 @@ use std::time::{Duration, Instant};
 use acevo_sys::game::{self, PassDraws, Thunk, layout};
 
 use crate::guard::guard;
+use crate::model_lists;
 use crate::patch::{Cave, Image, PatchError, code, overwrite};
-use crate::shared_corners;
 
 /// Records a stretch of a pass's draws.
 type Record = unsafe extern "system-unwind" fn(
@@ -366,7 +366,7 @@ fn second_list() -> Option<Indices> {
     if !depth || BY_TANGENT.get() {
         return None;
     }
-    shared_corners::second(INDICES.get())
+    model_lists::second(INDICES.get())
 }
 
 /// The holder that is told what the game tells this one, if there is one.
@@ -1458,7 +1458,15 @@ mod tests {
         ];
         // as long as the model has none
         assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
-        shared_corners::remember(INDICES_OF_IT.at, INDICES_OF_IT.bytes);
+        let own = INDICES_OF_IT.bytes;
+        let with = |second| model_lists::Behind {
+            own,
+            second,
+            boxes: None,
+        };
+        model_lists::remember(INDICES_OF_IT.at, with(false));
+        assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
+        model_lists::remember(INDICES_OF_IT.at, with(true));
         // the depth, the sun's shadows and nothing else, the main pass, the
         // mirrors and the pictures for the reflections among it
         for kind in 0..=20 {
@@ -1483,9 +1491,9 @@ mod tests {
             let told = drawn_with(list, 6, other_kind << 13 | 2 << 16);
             assert_eq!(told, by_the_second, "the kind {other_kind}");
         }
-        shared_corners::rest(true);
+        model_lists::rest(true);
         assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
-        shared_corners::rest(false);
+        model_lists::rest(false);
         assert_eq!(drawn_with(list, 6, 0), by_the_second);
         a_house_is_offered_where_its_program_is_the_plain_one(list);
     }

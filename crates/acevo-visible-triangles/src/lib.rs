@@ -5,12 +5,15 @@
 //! has so far, and draws the ones that may show. The main pass draws the same
 //! ones again. Houses and all else that stands once go the same way.
 
+pub mod boxes;
 pub mod shader;
 pub mod tally;
 
 use std::sync::LazyLock;
+use std::time::Instant;
 
 use acevo_core::log::Feature;
+use acevo_hook::model_lists::{self, Around, Boxing, Model};
 use acevo_hook::visible_triangles::{self, News};
 
 use crate::tally::Tally;
@@ -20,6 +23,8 @@ const LOG: Feature = Feature::new("visible-triangles");
 
 static TALLY: LazyLock<Tally> = LazyLock::new(Tally::default);
 
+static BOXES: LazyLock<boxes::Totals> = LazyLock::new(boxes::Totals::default);
+
 /// Puts the check in place, where the build is one the mod holds the places
 /// of.
 pub fn install() {
@@ -27,8 +32,29 @@ pub fn install() {
         Ok(()) => LOG.info(
             "the game's depth and main drawing steps are to leave out the triangles hidden in the same frame",
         ),
-        Err(error) => LOG.warning(&format!("{error}, so the game draws hidden triangles too")),
+        Err(error) => {
+            LOG.warning(&format!("{error}, so the game draws hidden triangles too"));
+            return;
+        }
     }
+    let boxing = Boxing {
+        short: timed,
+        long: timed,
+        gone: |bytes| BOXES.gone(bytes),
+    };
+    if let Err(error) = model_lists::install_boxing(boxing) {
+        LOG.warning(&format!(
+            "{error}, so the check asks every triangle and never 32 at once"
+        ));
+    }
+}
+
+/// The boxes of a model the game loads, on its own thread.
+fn timed<Number: Copy + Into<u32>>(model: &Model<Number>) -> Option<Vec<Around>> {
+    let start = Instant::now();
+    let boxes = boxes::around(model);
+    BOXES.looked(boxes.as_deref(), start.elapsed());
+    boxes
 }
 
 /// Called on the game's own threads, a line at most and that rarely.
@@ -61,4 +87,8 @@ pub fn write_summary() {
     if let Some(houses) = TALLY.summary_of_houses() {
         LOG.info(&houses);
     }
+    if let Some(boxes) = TALLY.summary_of_boxes() {
+        LOG.info(&boxes);
+    }
+    LOG.info(&BOXES.summary());
 }

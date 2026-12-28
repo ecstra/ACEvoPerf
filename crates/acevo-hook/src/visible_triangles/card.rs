@@ -178,7 +178,10 @@ impl Slot {
         let counted = unsafe { std::slice::from_raw_parts(self.words.as_ptr(), self.count) };
         self.frame.learn(counted);
         let totals = counted.first_chunk().copied()?;
+        let [draws, _] = self.frame.draws();
         Some(Totals {
+            draws,
+            boxed: self.frame.boxed(),
             once: u32::try_from(self.frame.alone_work().count()).unwrap_or(u32::MAX),
             ..Totals::read(totals, self.frame.commands())
         })

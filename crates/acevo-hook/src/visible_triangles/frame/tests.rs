@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use acevo_sys::d3d12::{D3d12IndirectArgumentDesc, ID3d12GraphicsCommandListVtbl};
 
 use super::*;
+use crate::model_lists::{Behind, Boxes};
 use crate::pass_draws::{Asked, Indices, Pass, Vertices};
 use crate::software_gpu;
 use crate::visible_triangles::needs::{FEWEST_GUESS, FEWEST_LOOK};
@@ -409,6 +410,54 @@ fn a_house_in_the_main_pass_draws_what_both_looks_found_and_then_the_whole() {
     assert_eq!(bench.frame.alone(), (Some(0x9100), [0, 0]));
     assert!(!bench.frame.draw_main_alone(&HOUSE, &one_call(&list)));
     assert_eq!(told(), []);
+}
+
+#[test]
+fn the_entry_of_a_draw_says_where_the_boxes_of_its_triangles_start() {
+    let list = List::new();
+    // no other test has lists here
+    let (mut tree, mut house) = (TREE, HOUSE);
+    (tree.indices.at, house.indices.at) = (0x77_0000, 0x78_0000);
+    for (own, at, corners) in [
+        (tree.indices, 1_800, tree.model.at),
+        (house.indices, 90_004, house.model.at),
+    ] {
+        let boxes = Boxes {
+            at,
+            bytes: 240,
+            corners,
+        };
+        let behind = Behind {
+            own: own.bytes,
+            second: false,
+            boxes: Some(boxes),
+        };
+        model_lists::remember(own.at, behind);
+    }
+    let entries = |tree: &Draw, house: &One| {
+        let frame = Bench::new().frame;
+        assert_eq!(frame.boxed(), 0);
+        assert!(frame.record_depth(tree, &call(&list, COMMANDS), list.as_ptr()));
+        assert!(frame.record_depth_alone(house, &one_call(&list), list.as_ptr()));
+        told();
+        // SAFETY: the table has room for two entries in a row, and both were just written.
+        let own = unsafe { frame.depth_table.entries.cast::<[DepthEntry; 2]>().read() };
+        let written = own.map(|entry| (entry.indices, entry.boxes));
+        (written, frame.boxed())
+    };
+    let [first, second] = [tree.indices.at, house.indices.at];
+    assert_eq!(
+        entries(&tree, &house),
+        ([(first, 1_800), (second, 90_004)], 2)
+    );
+    // drawn with other corners than the boxes are of
+    house.model.at += 0x100;
+    assert_eq!(entries(&tree, &house), ([(first, 1_800), (second, 0)], 1));
+    // and a model that has none
+    assert_eq!(
+        entries(&TREE, &house),
+        ([(TREE.indices.at, 0), (second, 0)], 0)
+    );
 }
 
 #[test]

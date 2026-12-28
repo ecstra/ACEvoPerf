@@ -27,6 +27,9 @@ pub struct Tally {
     /// The draws of things that stand once, and the most in a frame.
     once: AtomicU64,
     most_once: AtomicU32,
+    /// All draws of the depth passes, and the ones whose triangles have boxes.
+    draws: AtomicU64,
+    boxed: AtomicU64,
     /// The frames the check rested for, by why.
     other_kind: AtomicU64,
     outside: AtomicU64,
@@ -74,6 +77,8 @@ impl Tally {
         add(&self.sent_back, totals.sent_back);
         add(&self.alone, totals.alone);
         add(&self.once, totals.once);
+        add(&self.draws, totals.draws);
+        add(&self.boxed, totals.boxed);
         self.most_once.fetch_max(totals.once, Ordering::Relaxed);
         self.most_words.fetch_max(totals.words, Ordering::Relaxed);
         self.most_masks.fetch_max(totals.masks, Ordering::Relaxed);
@@ -109,6 +114,20 @@ impl Tally {
         Some(format!(
             "{each} parts of houses and other things that stand once were checked in a frame, {} at most",
             self.most_once.load(Ordering::Relaxed),
+        ))
+    }
+
+    /// The line on the draws whose triangles have boxes, for the end of the
+    /// log, or none where no frame was checked.
+    pub fn summary_of_boxes(&self) -> Option<String> {
+        let each = |count: &AtomicU64| {
+            let frames = self.frames.load(Ordering::Relaxed);
+            count.load(Ordering::Relaxed).checked_div(frames)
+        };
+        Some(format!(
+            "{} of {} draws checked in a frame had boxes around their triangles",
+            each(&self.boxed)?,
+            each(&self.draws)?,
         ))
     }
 
@@ -157,9 +176,30 @@ mod tests {
         words: 400,
         masks: 32,
         commands: 192,
+        draws: 300,
         once: 40,
+        boxed: 280,
         undone: false,
     };
+
+    #[test]
+    fn the_draws_with_boxes_are_told_against_all_of_a_frame() {
+        let tally = Tally::default();
+        assert_eq!(tally.summary_of_boxes(), None);
+        tally.add(&FRAME);
+        let none = Totals { boxed: 0, ..FRAME };
+        tally.add(&none);
+        let more = Totals {
+            draws: 900,
+            boxed: 800,
+            ..FRAME
+        };
+        tally.add(&more);
+        assert_eq!(
+            tally.summary_of_boxes().unwrap(),
+            "360 of 500 draws checked in a frame had boxes around their triangles"
+        );
+    }
 
     #[test]
     fn the_houses_of_a_frame_are_told_by_themselves() {

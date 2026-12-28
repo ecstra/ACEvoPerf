@@ -30,6 +30,7 @@ pub mod imports;
 pub mod jobs;
 pub mod menu_pictures;
 pub mod mirrors;
+pub mod model_lists;
 pub mod model_pieces;
 pub mod old_ground;
 pub mod old_memory;
@@ -45,7 +46,6 @@ pub mod process;
 pub mod renderer_remake;
 pub mod replays;
 pub mod shader_handover;
-pub mod shared_corners;
 #[cfg(any(test, feature = "software-gpu"))]
 pub mod software_gpu;
 pub mod system;

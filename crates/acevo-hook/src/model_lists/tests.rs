@@ -27,16 +27,17 @@ unsafe extern "system-unwind" fn make(
     holder: *mut Holder,
     memory: *const c_void,
     loads: *const c_void,
-    numbers: *const u16,
+    numbers: *const c_void,
     bytes: u64,
     wide: u32,
     name: *const c_void,
 ) -> *mut Holder {
-    assert_eq!((memory, loads, name, wide), (MEMORY, LOADS, NAME, 0));
+    assert_eq!((memory, loads, name), (MEMORY, LOADS, NAME));
     let count = usize::try_from(bytes).unwrap() / 2;
     // SAFETY: the tests hand over as many numbers as they say.
-    let numbers = unsafe { std::slice::from_raw_parts(numbers, count) };
-    done(format!("made {numbers:?}"));
+    let numbers = unsafe { std::slice::from_raw_parts(numbers.cast::<u16>(), count) };
+    let kind = if wide == 0 { "" } else { "wide " };
+    done(format!("made {kind}{numbers:?}"));
     let made = Holder {
         bytes,
         format: wide,
@@ -77,6 +78,25 @@ fn share(model: &Model) -> Option<Vec<u16>> {
     }
 }
 
+/// The box of every block, whose numbers the card would have in these four
+/// halves of words.
+const ONE_BOX: Around = [[1.0; 3], [2.0; 3]];
+const ONE: [u16; 2] = [0, 0x3F80];
+const TWO: [u16; 2] = [0, 0x4000];
+
+/// Puts boxes around by the second byte of the first corner, right ones, one
+/// too many, none in a row, or none for a feature that fails.
+fn around<Number>(model: &Model<Number>) -> Option<Vec<Around>> {
+    let blocks = (model.list.len() / 3).div_ceil(32);
+    match *model.corners.get(1)? {
+        50 => Some(vec![ONE_BOX; blocks]),
+        51 => Some(vec![ONE_BOX; blocks + 1]),
+        52 => Some(Vec::new()),
+        53 => panic!("a feature that fails"),
+        _ => None,
+    }
+}
+
 /// A level of a model, as much of it as the mod reads.
 struct MadeUp([*const u8; layout::LEVEL_SOURCE / 8 + 1]);
 
@@ -99,10 +119,27 @@ impl MadeUp {
     fn with_bones(self) -> MadeUp {
         self.points(layout::LEVEL_HAS_BONES, ptr::without_provenance(1))
     }
+
+    /// With this holder of its corners on the card.
+    fn on_card(self, holder: &[u64; 7]) -> MadeUp {
+        self.points(layout::LEVEL_ON_CARD, holder.as_ptr().cast())
+    }
+}
+
+/// The holder of corners that lie at this address of the card.
+fn corners_at(address: u64) -> [u64; 7] {
+    let mut holder = [0xDEAD; 7];
+    holder[layout::CORNERS_VIEW / 8] = address;
+    holder
 }
 
 /// Has the game make a list at this address of the card.
 fn made(at: u64, list: &[u16], level: Level) -> Holder {
+    made_with(at, (list, 0), level)
+}
+
+/// The same with numbers of this kind.
+fn made_with<Number>(at: u64, (list, wide): (&[Number], u32), level: Level) -> Holder {
     ADDRESS.store(at, Ordering::Relaxed);
     let mut holder = std::mem::MaybeUninit::uninit();
     let bytes = u64::try_from(size_of_val(list)).unwrap();
@@ -112,9 +149,9 @@ fn made(at: u64, list: &[u16], level: Level) -> Holder {
             holder.as_mut_ptr(),
             MEMORY,
             LOADS,
-            list.as_ptr(),
+            list.as_ptr().cast(),
             bytes,
-            0,
+            wide,
             NAME,
             level,
         )
@@ -133,12 +170,18 @@ const LIST: [u16; 3] = [4, 5, 7];
 
 #[test]
 fn a_model_s_second_list_lies_behind_its_own_until_the_game_lets_go() {
-    let policy = Policy {
+    let sharing = Sharing {
         share,
         gone: |bytes| done(format!("gone {bytes}")),
     };
-    let installed = Installed { make, gone, policy };
-    assert!(INSTALLED.set(installed).is_ok());
+    let boxing = Boxing {
+        short: around,
+        long: around,
+        gone: |bytes| done(format!("{bytes} bytes of boxes gone")),
+    };
+    assert!(INSTALLED.set(Installed { make, gone }).is_ok());
+    assert!(SHARING.set(sharing).is_ok());
+    assert!(BOXING.set(boxing).is_ok());
 
     let corners = [1_u8; 2 * 44];
     let level = MadeUp::new().with(layout::LEVEL_CORNERS, &corners);
@@ -173,6 +216,108 @@ fn a_model_s_second_list_lies_behind_its_own_until_the_game_lets_go() {
     a_list_at_an_address_used_again_has_only_what_it_was_made_with(own);
     the_corners_are_found_where_the_game_has_them();
     a_model_without_a_second_list_is_made_as_the_game_has_it();
+    a_model_s_boxes_lie_behind_all_of_its_numbers();
+    a_long_list_has_boxes_and_no_second_one();
+    boxes_that_may_not_fit_are_left_out();
+}
+
+/// The corners of a model the first two bytes ask for this of.
+fn asking(second: u8, boxes: u8) -> [u8; 44] {
+    let mut corners = [0; 44];
+    corners[..2].copy_from_slice(&[second, boxes]);
+    corners
+}
+
+fn a_model_s_boxes_lie_behind_all_of_its_numbers() {
+    let (address, card) = (0x40_0000, corners_at(0x99_0000));
+    // alone, and behind a second list
+    for (first, numbers) in [(0, &[4, 5, 7, 0][..]), (1, &[4, 5, 7, 0, 1, 1])] {
+        let corners = asking(first, 50);
+        let level = MadeUp::new()
+            .with(layout::LEVEL_CORNERS, &corners)
+            .on_card(&card);
+        let mut holder = made(address, &LIST, level.0.as_ptr());
+        let with_boxes = [numbers, &[ONE; 3].concat(), &[TWO; 3].concat()].concat();
+        assert_eq!(taken()[1..], [format!("made {with_boxes:?}")]);
+        // the game reads back what it asked for
+        assert_eq!((holder.bytes, holder.view.bytes), (6, 6));
+        let own = holder.view;
+        let behind = u32::try_from(numbers.len() * 2).unwrap();
+        assert_eq!(boxes(own, 0x99_0000), Some(behind));
+        assert_eq!(second(own).is_some(), first == 1);
+        rest_boxes(true);
+        assert_eq!(boxes(own, 0x99_0000), None);
+        rest_boxes(false);
+        // the same list with other corners, and other lists
+        assert_eq!(boxes(own, 0x99_0100), None);
+        let [elsewhere, longer] = [(address + 6, 6), (address, 12)];
+        for (at, bytes) in [elsewhere, longer] {
+            assert_eq!(boxes(Indices { at, bytes, ..own }, 0x99_0000), None);
+        }
+
+        let_go(&mut holder);
+        let mut told = vec!["24 bytes of boxes gone", "let go of 0x400000"];
+        if first == 1 {
+            told.insert(0, "gone 6");
+        }
+        assert_eq!(taken(), told);
+        assert_eq!(boxes(own, 0x99_0000), None);
+    }
+}
+
+fn a_long_list_has_boxes_and_no_second_one() {
+    let (corners, card) = (asking(1, 50), corners_at(0x99_0000));
+    let level = MadeUp::new()
+        .with(layout::LEVEL_CORNERS, &corners)
+        .on_card(&card);
+    // 33 triangles are two blocks
+    let list = [70_000_u32; 99];
+    let mut holder = made_with(0x50_0000, (&list, 1), level.0.as_ptr());
+    let own = [0x1170_u16, 1].repeat(99);
+    let one_box = [[ONE; 3].concat(), [TWO; 3].concat()].concat();
+    let all = [own, one_box.repeat(2)].concat();
+    assert_eq!(taken(), [format!("made wide {all:?}")]);
+    assert_eq!((holder.bytes, holder.view.bytes), (396, 396));
+    assert_eq!(boxes(holder.view, 0x99_0000), Some(396));
+    assert_eq!(second(holder.view), None);
+    let_go(&mut holder);
+    assert_eq!(taken(), ["48 bytes of boxes gone", "let go of 0x500000"]);
+    // a kind of numbers the mod does not know
+    made_with(0x50_0000, (&LIST, 2), level.0.as_ptr());
+    assert_eq!(taken(), ["made wide [4, 5, 7]"]);
+}
+
+fn boxes_that_may_not_fit_are_left_out() {
+    let (somewhere, nowhere) = (corners_at(0x99_0000), corners_at(0));
+    // too many, none in a row, a feature that fails, and none at all
+    for asks in [51, 52, 53, 54] {
+        let corners = asking(0, asks);
+        let level = MadeUp::new()
+            .with(layout::LEVEL_CORNERS, &corners)
+            .on_card(&somewhere);
+        let holder = made(0x60_0000, &LIST, level.0.as_ptr());
+        assert_eq!(taken()[1..], ["made [4, 5, 7]"], "{asks}");
+        assert_eq!(boxes(holder.view, 0x99_0000), None);
+    }
+    // corners the card does not have
+    let corners = asking(0, 50);
+    let level = || MadeUp::new().with(layout::LEVEL_CORNERS, &corners);
+    for level in [level(), level().on_card(&nowhere)] {
+        let holder = made(0x60_0000, &LIST, level.0.as_ptr());
+        assert_eq!(taken()[1..], ["made [4, 5, 7]"]);
+        assert_eq!(boxes(holder.view, 0), None);
+    }
+    // one feature's fault takes nothing from the other
+    for (first, asks) in [(1, 53), (3, 50)] {
+        let corners = asking(first, asks);
+        let level = MadeUp::new()
+            .with(layout::LEVEL_CORNERS, &corners)
+            .on_card(&somewhere);
+        let holder = made(0x60_0000, &LIST, level.0.as_ptr());
+        taken();
+        assert_eq!(second(holder.view).is_some(), first == 1);
+        assert_eq!(boxes(holder.view, 0x99_0000).is_some(), asks == 50);
+    }
 }
 
 fn a_list_at_an_address_used_again_has_only_what_it_was_made_with(own: Indices) {
@@ -252,6 +397,9 @@ fn the_level_reaches_the_mod_behind_the_game_s_seven_arguments() {
     let made =
         made as extern "system" fn(usize, usize, usize, usize, usize, u32, usize, usize) -> usize;
     let code = with_level(made as usize);
+    // wrong code is not run, since Windows shows a crash of it on the screen
+    assert_eq!(code[..5], [0x48, 0x89, 0x74, 0x24, 0x40]);
+    assert_eq!(code[5..], code::jump(made as usize));
     let cave = Cave::reserve(Image::main().unwrap(), code.len()).unwrap();
     cave.fill(&code).unwrap();
     let answered: usize;
