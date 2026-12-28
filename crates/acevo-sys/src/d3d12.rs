@@ -1,5 +1,5 @@
-//! The few Direct3D 12 entries the development build's GPU timer and the
-//! shader tests' software graphics card call, written by hand since
+//! The few Direct3D 12 entries the mod, the development build's GPU timer and
+//! the shader tests' software graphics card call, written by hand since
 //! `windows-sys` carries no D3D12. Slot positions and layouts follow
 //! `d3d12.h`, and the assertions below hold them.
 
@@ -12,6 +12,7 @@ use crate::dxgi::IUnknownVtbl;
 use drawing::{D3d12DepthViewDesc, D3d12GraphicsPipelineStateDesc};
 
 pub mod drawing;
+pub mod pipelines;
 
 pub const IID_ID3D12_DEVICE: GUID = GUID::from_u128(0x1898_19f1_1db6_4b57_be54_1821_339b_85f7);
 pub const IID_ID3D12_COMMAND_QUEUE: GUID =

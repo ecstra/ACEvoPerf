@@ -40,6 +40,7 @@ pub mod patch;
 pub mod physics_steps;
 pub mod physics_wait;
 pub mod pictures;
+pub mod pipelines;
 pub mod pool_remake;
 pub mod pools;
 pub mod process;

@@ -54,8 +54,9 @@ impl Owned {
         NonNull::new(out).map(Owned)
     }
 
-    /// Gives the reference up without releasing it, for a static to keep.
-    pub(super) fn leak(self) -> *mut c_void {
+    /// Gives the reference up without releasing it, for a static or the game
+    /// to keep.
+    pub(crate) fn leak(self) -> *mut c_void {
         std::mem::ManuallyDrop::new(self).0.as_ptr()
     }
 

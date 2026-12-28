@@ -3,6 +3,7 @@
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
 mod frame_calls;
+pub mod pipelines;
 
 /// The patch spots of one game build, each read from that build's exe.
 pub struct Build {
@@ -137,6 +138,9 @@ pub struct Build {
 
     /// How the game plans the pictures in the car's mirrors.
     pub mirrors: Option<Mirrors>,
+
+    /// How the game has its pipelines made.
+    pub pipelines: Option<pipelines::Pipelines>,
 }
 
 /// Once a frame the game goes over the car's mirrors and asks its planner
@@ -1342,6 +1346,7 @@ pub const V0_10_1: Build = Build {
     frame_calls: &[],
     jobs: None,
     mirrors: None,
+    pipelines: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -3225,6 +3230,7 @@ pub const V0_10_2: Build = Build {
         ground: 0xF_22A7,
         ground_calls: frame_calls::GROUND_0_10_2,
     }),
+    pipelines: Some(pipelines::BUILD_0_10_2),
     mirrors: Some(Mirrors {
         round: CallSpot {
             run: 0x202_8375,

@@ -63,6 +63,7 @@ dependencies = [
  "acevo-ground",
  "acevo-ground-room",
  "acevo-hook",
+ "acevo-kept-shaders",
  "acevo-model-pieces",
  "acevo-old-ground",
  "acevo-old-memory",
@@ -112,6 +113,15 @@ version = "0.0.0"
 dependencies = [
  "acevo-core",
  "acevo-sys",
+ "thiserror",
+]
+
+[[package]]
+name = "acevo-kept-shaders"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
  "thiserror",
 ]
 

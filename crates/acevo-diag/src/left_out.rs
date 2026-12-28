@@ -2,7 +2,8 @@
 //! stand in `acevo_leave_out.txt` in `%LOCALAPPDATA%\ACEvoPerf`, one a line,
 //! by the name each has in the mod's log. The recorders that slow the
 //! game's threads rest unless they are named there. A line may also ask for
-//! the views of a headset or of three screens on a normal one.
+//! the views of a headset or of three screens on a normal one, and for the
+//! start without the finished shaders the graphics driver keeps.
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -14,7 +15,8 @@ use crate::LOG;
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 23] = [
+const FIXES: [&str; 24] = [
+    "kept-shaders",
     "shared-corners",
     "far-mirrors",
     "draw-threads",
@@ -47,6 +49,10 @@ const RECORDERS: [&str; 2] = ["passes", "places"];
 /// The ways to draw more views than one, by the names the game has for them.
 const VIEWS: [&str; 3] = ["stereo", "triple", "quad"];
 
+/// The start a player has whose graphics driver has lost its finished
+/// shaders.
+const SLOW_START: &str = "slow-start";
+
 /// What a launch goes without, what it records on top and how it draws.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LeftOut {
@@ -54,6 +60,7 @@ pub struct LeftOut {
     recorders: Vec<&'static str>,
     /// The last one named.
     views: Option<&'static str>,
+    slow_start: bool,
     /// The lines that name no fix, as written.
     unknown: Vec<String>,
 }
@@ -73,6 +80,8 @@ impl LeftOut {
                 left_out.recorders.push(own);
             } else if let Some(own) = VIEWS.into_iter().find(|&own| own == line) {
                 left_out.views = Some(own);
+            } else if line == SLOW_START {
+                left_out.slow_start = true;
             } else {
                 left_out.unknown.push(line.to_owned());
             }
@@ -88,6 +97,11 @@ impl LeftOut {
     /// The game's name for the views the launch asks for, if it does.
     pub fn views(&self) -> Option<&'static str> {
         self.views
+    }
+
+    /// Whether the launch asks for the slow start.
+    pub fn slow_start(&self) -> bool {
+        self.slow_start
     }
 
     /// Whether the launch goes without the fix of this name.
@@ -112,6 +126,9 @@ impl LeftOut {
         }
         if let Some(views) = self.views {
             parts.push(format!("this launch asks for the {views} views"));
+        }
+        if self.slow_start {
+            parts.push("this launch asks for the slow start".to_owned());
         }
         if !self.unknown.is_empty() {
             parts.push(format!(
@@ -231,6 +248,17 @@ mod tests {
         assert_eq!(
             own.describe().unwrap(),
             "this launch goes without culling, this launch asks for the triple views"
+        );
+    }
+
+    #[test]
+    fn a_launch_may_ask_for_the_slow_start() {
+        assert!(!LeftOut::parse("kept-shaders\nstereo").slow_start());
+        let own = LeftOut::parse("stereo\nslow-start");
+        assert!(own.slow_start() && !own.has("slow-start"));
+        assert_eq!(
+            own.describe().unwrap(),
+            "this launch asks for the stereo views, this launch asks for the slow start"
         );
     }
 

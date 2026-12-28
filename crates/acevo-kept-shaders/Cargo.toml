@@ -1,0 +1,18 @@
+[package]
+name = "acevo-kept-shaders"
+description = "Keeps the game's finished shaders in a file from one start to the next, since the graphics driver loses them and makes every one anew"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

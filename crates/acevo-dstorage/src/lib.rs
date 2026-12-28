@@ -71,6 +71,10 @@ fn setup() -> Option<Core> {
         acevo_testbench::draw_views(views);
     }
     #[cfg(feature = "diag")]
+    if asked.slow_start() {
+        acevo_testbench::start_slowly();
+    }
+    #[cfg(feature = "diag")]
     install_recorders(&diag, &asked);
     #[cfg(feature = "diag")]
     let session = diag.session.clone();
@@ -111,6 +115,9 @@ fn setup() -> Option<Core> {
 /// development build is told to leave out.
 fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     acevo_tile_wait::install();
+    if !left_out("kept-shaders") {
+        acevo_kept_shaders::install();
+    }
     if !left_out("pool-sizing") {
         acevo_pool_sizing::install();
     }
@@ -280,6 +287,7 @@ fn write_summary() {
     acevo_draw_threads::write_summary();
     acevo_physics_rest::write_summary();
     acevo_far_mirrors::write_summary();
+    acevo_kept_shaders::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::steps_recorder::write_summary();
     #[cfg(feature = "diag")]

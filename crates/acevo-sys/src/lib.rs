@@ -42,10 +42,11 @@ pub mod win32 {
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{
         CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CRITICAL_SECTION, CreateWaitableTimerExW,
-        EnterCriticalSection, GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId,
-        GetProcessAffinityMask, GetProcessId, GetProcessIdOfThread, GetThreadDescription,
-        GetThreadTimes, InitializeCriticalSection, LeaveCriticalSection, OpenThread, ResumeThread,
-        SetWaitableTimer, SuspendThread, THREAD_GET_CONTEXT, THREAD_QUERY_INFORMATION,
+        EnterCriticalSection, GetCurrentProcess, GetCurrentProcessId, GetCurrentThread,
+        GetCurrentThreadId, GetProcessAffinityMask, GetProcessId, GetProcessIdOfThread,
+        GetThreadDescription, GetThreadTimes, InitializeCriticalSection, LeaveCriticalSection,
+        OpenThread, ResumeThread, SetThreadPriority, SetWaitableTimer, SuspendThread,
+        THREAD_GET_CONTEXT, THREAD_PRIORITY_LOWEST, THREAD_QUERY_INFORMATION,
         THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME, TIMER_ALL_ACCESS,
         WaitForSingleObject,
     };

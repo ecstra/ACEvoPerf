@@ -441,7 +441,7 @@ fn d3d12_entry(name: &std::ffi::CStr) -> Option<RawEntry> {
 
 /// The constants, the texture's table, the buffers and the outputs, in that
 /// order.
-fn root_signature(device: &Owned, layout: Layout) -> Result<Owned, SoftwareGpuError> {
+pub(crate) fn root_signature(device: &Owned, layout: Layout) -> Result<Owned, SoftwareGpuError> {
     let range = D3d12DescriptorRange {
         kind: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
         count: 1,

@@ -6,9 +6,10 @@
 //! about in one the same way each time, a fourth has the fix under test take
 //! turns with the game's own way in a drive, a fifth holds the pictures with
 //! and without it against each other, and a sixth turns
-//! the sleep of the physics off and on. Only the entry crate depends
-//! on this one, behind its `diag` feature, so a player build never carries
-//! it.
+//! the sleep of the physics off and on. It can also have the game start as
+//! slowly as it does where the graphics driver has lost its finished shaders.
+//! Only the entry crate depends on this one, behind its `diag` feature, so a
+//! player build never carries it.
 
 pub mod jump_test;
 mod loads;
@@ -26,7 +27,7 @@ use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, physics_wait, pictures, pools, texture_loads};
+use acevo_hook::{clock, physics_wait, pictures, pipelines, pools, texture_loads};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
@@ -124,6 +125,22 @@ fn renderer_made(made: &Made) {
         "a renderer was made for view mode {:?}, the window had {:?} before, and the app asks for one view, {:?}",
         made.mode, made.before, made.alone
     ));
+}
+
+/// Has the graphics driver go without its finished shaders for this launch,
+/// which is the slow start a player has whenever it has lost them. It happens
+/// at the first shader the mod sees, so not where its kept shaders are left
+/// out.
+pub fn start_slowly() {
+    pipelines::go_without_the_driver_s_store(|gone| {
+        if gone {
+            LOG.info("the graphics driver goes without its own finished shaders this time");
+        } else {
+            LOG.warning(
+                "the graphics driver kept its own finished shaders, which Windows lets go of only in its developer mode",
+            );
+        }
+    });
 }
 
 /// Once a frame, on the game's own thread.

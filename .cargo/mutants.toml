@@ -197,6 +197,14 @@ exclude_globs = [
   # the install of the mirrors' plan and its answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-far-mirrors/src/lib.rs",
+  # the install at the making of the shaders and the callback the game calls
+  # there, whose test runs it against a stand in for the game's function,
+  # beside pipelines/name.rs and pipelines/library.rs, and what they ask for
+  "crates/acevo-hook/src/pipelines.rs",
+  "crates/acevo-hook/src/pipelines/sample.rs",
+  # the kept shaders' install and the thread with their file inside the game,
+  # beside the five files with what they do, which its tests run
+  "crates/acevo-kept-shaders/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",
