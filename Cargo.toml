@@ -29,6 +29,7 @@ acevo-own-moment = { path = "crates/acevo-own-moment" }
 acevo-physics-rest = { path = "crates/acevo-physics-rest" }
 acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
 acevo-shared-corners = { path = "crates/acevo-shared-corners" }
+acevo-smooth-resume = { path = "crates/acevo-smooth-resume" }
 acevo-testbench = { path = "crates/acevo-testbench" }
 acevo-texture-entries = { path = "crates/acevo-texture-entries" }
 acevo-texture-loads = { path = "crates/acevo-texture-loads" }

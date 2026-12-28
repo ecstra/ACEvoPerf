@@ -23,8 +23,9 @@ type Done = unsafe extern "system-unwind" fn(renderer: usize);
 static DONE: OnceLock<Done> = OnceLock::new();
 
 /// Who is called, the pictures, the ground, the remaking of the renderer, the
-/// watch over what is drawn and the check of single triangles.
-static LISTENERS: [OnceLock<Listener>; 5] = [const { OnceLock::new() }; 5];
+/// watch over what is drawn, the check of single triangles and the pause of
+/// the world.
+static LISTENERS: [OnceLock<Listener>; 6] = [const { OnceLock::new() }; 6];
 
 /// Whether the spot is patched. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);

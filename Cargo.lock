@@ -72,6 +72,7 @@ dependencies = [
  "acevo-physics-rest",
  "acevo-pool-sizing",
  "acevo-shared-corners",
+ "acevo-smooth-resume",
  "acevo-testbench",
  "acevo-texture-entries",
  "acevo-texture-loads",
@@ -183,6 +184,14 @@ dependencies = [
 
 [[package]]
 name = "acevo-shared-corners"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "acevo-smooth-resume"
 version = "0.0.0"
 dependencies = [
  "acevo-core",
