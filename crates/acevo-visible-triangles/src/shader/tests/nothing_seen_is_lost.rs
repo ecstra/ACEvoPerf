@@ -4,7 +4,7 @@
 //! the frame before looked like.
 
 use super::scene::{
-    Depth, Lies, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel,
+    Alone, Depth, Lies, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel, rows,
 };
 use acevo_hook::visible_triangles::Room;
 
@@ -42,6 +42,11 @@ impl Dice {
 
 fn add(a: Point, b: Point) -> Point {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+/// Where the corner of a model stands whose place is this.
+fn stands(place: &[[f32; 4]; 3], [x, y, z]: Point) -> Point {
+    place.map(|[a, b, c, at]| a * x + b * y + c * z + at)
 }
 
 /// Where the samples of a pixel lie, from its corner on, as Direct3D has them.
@@ -173,7 +178,7 @@ fn loses_nothing(rounds: usize, change: impl Fn(usize, &mut Dice, &mut World)) {
         };
         let moved = dice.offset(3.0);
         // the thing stands beyond the wind in half of the rounds, so it does not sway
-        let still = round % 8 >= 4;
+        let still = round % 8 >= 4 && world.shapes[0].alone.is_none();
         if still {
             let away = [0.0, 0.0, -WIND_ENDS - 1.0];
             world.shapes[0].things[0].at = away;
@@ -188,11 +193,14 @@ fn loses_nothing(rounds: usize, change: impl Fn(usize, &mut Dice, &mut World)) {
         left_out += 1_000 - drawn.kept.len();
         guessed += drawn.guessed.len();
         added += drawn.added.len();
-        let at = world.shapes[0].things[0].at;
-        for (number, own) in world.shapes[0].triangles.iter().enumerate() {
+        let shape = &world.shapes[0];
+        let place = rows(&shape.things[0]);
+        // what stands once never sways
+        let still = still || shape.alone.is_some();
+        for (number, own) in shape.triangles.iter().enumerate() {
             // the length of a sway this far each way stays below the room
             let far = if still { 0.0 } else { sway / 1.8 };
-            let moved = own.map(|corner| add(add(corner, at), dice.offset(far)));
+            let moved = own.map(|corner| add(stands(&place, corner), dice.offset(far)));
             if is_seen(moved, &world) {
                 seen += 1;
                 assert!(
@@ -241,5 +249,46 @@ fn nor_in_a_part_of_the_depth_or_for_both_eyes_at_once() {
         world.lies = (round % 4 != 3).then(|| a_part(dice));
         world.right = (round % 3 != 0).then(|| walls(dice));
         world.samples = if round % 2 == 0 { 1 } else { 4 };
+    });
+}
+
+/// Has the shape stand once, turned any way about its middle and a little
+/// larger or smaller, with numbers of either kind.
+fn stands_once(round: usize, dice: &mut Dice, world: &mut World) {
+    let shape = world.shapes.remove(0);
+    let middle = [0.0, 0.0, -30.0];
+    let mut thing = shape.things[0];
+    let turned = [(); 4].map(|()| dice.between(-1.0, 1.0));
+    let long = turned.iter().map(|part| part * part).sum::<f32>().sqrt();
+    thing.turned = turned.map(|part| part / long);
+    thing.size = [(); 3].map(|()| dice.between(0.8, 1.25));
+    thing.at = middle;
+    // the triangles lie close around its middle, so most stay in view once it is turned
+    let mut shape = shape.standing(&[thing]);
+    for triangle in &mut shape.triangles {
+        let [own, _, _] = *triangle;
+        let closer = [0, 1, 2].map(|axis| (own[axis] - middle[axis]) * 0.3 - own[axis]);
+        *triangle = triangle.map(|corner| add(corner, closer));
+    }
+    let numbers = match round % 3 {
+        0 => Alone::Short,
+        1 => Alone::Wide([0, 3_000]),
+        _ => Alone::Wide([75_000, 69_000]),
+    };
+    world.shapes.push(shape.alone(numbers));
+}
+
+#[test]
+fn nor_is_one_of_a_house() {
+    loses_nothing(12, stands_once);
+}
+
+#[test]
+fn nor_of_a_house_with_several_samples_or_for_both_eyes() {
+    loses_nothing(8, |round, dice, world| {
+        stands_once(round, dice, world);
+        world.samples = if round % 4 == 0 { 1 } else { 4 };
+        world.right = (round % 2 == 0).then(|| walls(dice));
+        world.lies = (round % 3 == 0).then(|| a_part(dice));
     });
 }

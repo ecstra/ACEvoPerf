@@ -83,7 +83,8 @@ impl Firsts {
         let own = seen(model, corner)?;
         let last = self.slots.len().checked_sub(1)?;
         let mut at = usize::try_from(hash(&own) & u64::try_from(last).ok()?).ok()?;
-        loop {
+        // a free slot ends the search long before all of them were seen
+        for _ in 0..self.slots.len() {
             let slot = self.slots.get_mut(at)?;
             match *slot {
                 None => {
@@ -94,6 +95,7 @@ impl Firsts {
                 Some(_) => at = at.wrapping_add(1) & last,
             }
         }
+        None
     }
 }
 

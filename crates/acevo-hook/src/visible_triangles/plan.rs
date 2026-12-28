@@ -1,16 +1,17 @@
 //! Which draws the check takes, how much room it has, and what it says about
 //! a frame, as `check.hlsl` reads and writes them.
 
+use std::mem::offset_of;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use acevo_sys::d3d12::drawing::D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
 use acevo_sys::d3d12::{
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3d12ResourceDesc, DXGI_FORMAT_D32_FLOAT,
-    DXGI_FORMAT_R16_UINT, DXGI_FORMAT_R32_TYPELESS,
+    DXGI_FORMAT_R16_UINT, DXGI_FORMAT_R32_TYPELESS, DXGI_FORMAT_R32_UINT,
 };
 use acevo_sys::game::layout;
 
-use crate::pass_draws::Draw;
+use crate::pass_draws::{Asked, Draw, One};
 
 /// The bytes of a corner in the game's two kinds of model that stand in many
 /// places, whose corner starts with its place.
@@ -29,6 +30,19 @@ const FEWEST_TRIANGLES: u32 = 64;
 
 /// The ground, whose corners the game's shader lifts to their height itself.
 const GROUND_TRIANGLES: u32 = 8_192;
+
+/// The same as the fewest for a thing that stands once. In one city
+/// the 166 draws of 727 that have more hold 9 in 10 of the triangles, and
+/// with the smaller ones too the check costs what they win.
+const FEWEST_ALONE: u32 = 512;
+
+/// The triangles a group of the check looks at, and the most groups a
+/// dispatch may have.
+const PIECE: u32 = 256;
+const MOST_PIECES: u32 = 65_535;
+
+/// The words of the notes on what the guess drew of one of them.
+const PIECE_WORDS: u32 = PIECE / 32;
 
 /// The bytes of one command and of the totals. Behind those stand the counts
 /// of each draw of the depth passes, then of each one of the main pass, then
@@ -72,9 +86,9 @@ impl Room {
     /// a headset asked for 3.72 million words. Where leaves keep their number
     /// a forest takes a third more. With less room the fullest frames of a
     /// forest are drawn whole in part, which are the very ones that need the
-    /// check.
+    /// check. The city has the most draws, 1,900 in a frame of the owner's.
     pub const SHIPPED: Room = Room {
-        draws: 2_048,
+        draws: 3_072,
         commands: 768 << 10,
         words: 5_120 << 10,
         masks: 384 << 10,
@@ -141,9 +155,31 @@ pub(super) fn is_checked(draw: &Draw) -> bool {
         && u32::try_from(draw.at).is_ok()
 }
 
+/// The pieces of a thing that stands once, or none where the check does not
+/// look at its triangles. A game that asks for each thing more often than the
+/// view has eyes has something else in mind.
+pub(super) fn pieces_of(one: &One, eyes: u32) -> Option<u32> {
+    let Asked { corners, times, .. } = one.asked;
+    let triangles = corners / 3;
+    let known = [DXGI_FORMAT_R16_UINT, DXGI_FORMAT_R32_UINT].contains(&one.indices.format)
+        && CORNERS.contains(&one.model.stride)
+        && times == eyes
+        && triangles >= FEWEST_ALONE
+        // the shaders read words
+        && [one.indices.at, one.model.at, one.values].iter().all(|at| at.is_multiple_of(4));
+    let pieces = triangles.div_ceil(PIECE);
+    (known && pieces <= MOST_PIECES).then_some(pieces)
+}
+
 /// Set in the bytes between two corners where a draw's pixels take their
 /// samples by the number of a triangle, so each has to keep its own.
 const BY_NUMBER: u32 = 1 << 31;
+
+/// Set there where the numbers of its list have 32 bits.
+const WIDE: u32 = 1 << 30;
+
+/// The place of the command of a thing that stands once, which has none.
+const NO_COMMAND: u32 = u32::MAX;
 
 /// A draw of the depth passes as the check's shaders read it.
 #[repr(C)]
@@ -151,6 +187,7 @@ const BY_NUMBER: u32 = 1 << 31;
 pub(super) struct DepthEntry {
     pub(super) vertices: u64,
     pub(super) indices: u64,
+    /// The list of things, or the own values of the one that stands once.
     pub(super) list: u64,
     pub(super) command: u32,
     pub(super) stride: u32,
@@ -159,10 +196,16 @@ pub(super) struct DepthEntry {
     pub(super) first_look: u32,
     pub(super) most_look: u32,
     pub(super) wind: u32,
+    /// For a thing that stands once, which the card draws whole from here
+    /// where the check had no room, and the first of its pieces among those
+    /// of all of them.
+    pub(super) asked: Asked,
+    pub(super) first_piece: u32,
     pub(super) unused: u32,
 }
 
-const _: () = assert!(size_of::<DepthEntry>() == 56);
+const _: () = assert!(size_of::<DepthEntry>() == 80);
+const _: () = assert!(offset_of!(DepthEntry, asked) == 52);
 
 /// The entry of the heap a draw has that no program of the game's bends in
 /// the wind.
@@ -192,13 +235,15 @@ impl Tables {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct MainEntry {
     pub(super) indices: u64,
+    pub(super) values: u64,
     pub(super) command: u32,
     pub(super) first: u32,
     pub(super) most: u32,
-    pub(super) unused: [u32; 3],
+    pub(super) asked: Asked,
 }
 
-const _: () = assert!(size_of::<MainEntry>() == 32);
+const _: () = assert!(size_of::<MainEntry>() == 48);
+const _: () = assert!(offset_of!(MainEntry, asked) == 28);
 
 /// Where a draw has its counts and its commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,7 +285,7 @@ pub(super) fn depth_entry(draw: &Draw, tables: Tables, place: Place) -> Option<D
         first_look: place.first_look(),
         most_look: place.look,
         wind: wind.unwrap_or(NO_WIND),
-        unused: 0,
+        ..DepthEntry::default()
     })
 }
 
@@ -251,8 +296,47 @@ pub(super) fn main_entry(draw: &Draw, place: Place) -> Option<MainEntry> {
         command: u32::try_from(draw.at).ok()?,
         first: place.first,
         most: place.commands(),
-        unused: [0; 3],
+        ..MainEntry::default()
     })
+}
+
+/// The entry of a thing that stands once in the depth passes, whose notes
+/// start with this piece.
+pub(super) fn depth_entry_alone(one: &One, place: Place, first_piece: u32) -> DepthEntry {
+    let mut stride = one.model.stride;
+    for (is_set, mark) in [
+        (one.by_number, BY_NUMBER),
+        (one.indices.format == DXGI_FORMAT_R32_UINT, WIDE),
+    ] {
+        stride |= if is_set { mark } else { 0 };
+    }
+    DepthEntry {
+        vertices: one.model.at,
+        indices: one.indices.at,
+        list: one.values,
+        command: NO_COMMAND,
+        stride,
+        first_guess: place.first,
+        most_guess: place.guess,
+        first_look: place.first_look(),
+        most_look: place.look,
+        wind: NO_WIND,
+        asked: one.asked,
+        first_piece,
+        unused: 0,
+    }
+}
+
+/// And in the main one.
+pub(super) fn main_entry_alone(one: &One, place: Place) -> MainEntry {
+    MainEntry {
+        indices: one.indices.at,
+        values: one.values,
+        command: NO_COMMAND,
+        first: place.first,
+        most: place.commands(),
+        asked: one.asked,
+    }
 }
 
 /// Gives out the room of one frame, on several threads at once.
@@ -263,9 +347,25 @@ pub(super) struct Shares {
     depth: AtomicU32,
     main: AtomicU32,
     commands: AtomicU32,
+    /// How many pieces of things that stand once have notes.
+    pieces: AtomicU32,
 }
 
 impl Shares {
+    /// The first of so many pieces in a row that have a place for their
+    /// notes, or none where the room for those is out.
+    pub(super) fn take_pieces(&self, pieces: u32, room: Room) -> Option<u32> {
+        let (order, other) = (Ordering::AcqRel, Ordering::Acquire);
+        let most = room.masks / PIECE_WORDS;
+        let next = |taken: u32| taken.checked_add(pieces).filter(|&end| end <= most);
+        self.pieces.try_update(order, other, next).ok()
+    }
+
+    /// How many of them have one.
+    pub(super) fn pieces(&self) -> u32 {
+        self.pieces.load(Ordering::Acquire)
+    }
+
     /// A place for a draw of the depth passes or of the main one, with so
     /// many commands for the guess and for the second look, or none where the
     /// room is out.
@@ -454,13 +554,15 @@ pub struct Totals {
     pub masks: u32,
     /// The commands set aside for all draws.
     pub commands: u32,
+    /// The draws of the depth passes that were of a thing that stands once.
+    pub once: u32,
     /// Whether there was work and the graphics driver left some of it out.
     pub undone: bool,
 }
 
 impl Totals {
     /// Reads them as the shaders leave them, for a frame with so many
-    /// commands set aside.
+    /// commands set aside. What stands once the shaders do not count.
     pub(super) fn read(words: [u32; TOTALS_BYTES as usize / 4], commands: u32) -> Totals {
         let [
             words,
@@ -485,6 +587,7 @@ impl Totals {
             words,
             masks,
             commands,
+            once: 0,
             undone: in_guess != asked || in_look != asked,
         }
     }
@@ -556,6 +659,116 @@ mod tests {
         }
     }
 
+    /// A house whose list has numbers of 32 bits and a part of 1,000
+    /// triangles for this draw.
+    const HOUSE: One = One {
+        pass: TREE.pass,
+        indices: Indices {
+            at: 0x1000,
+            bytes: 90_000,
+            format: 42,
+        },
+        model: Vertices {
+            at: 0x2000,
+            bytes: 8_800,
+            stride: 44,
+        },
+        asked: Asked {
+            corners: 3_000,
+            times: 1,
+            first: 600,
+            base: 7,
+            first_time: 0,
+        },
+        values: 0x9100,
+        by_number: false,
+    };
+
+    fn pieces_with(change: impl Fn(&mut One)) -> Option<u32> {
+        let mut one = HOUSE;
+        change(&mut one);
+        pieces_of(&one, 1)
+    }
+
+    #[test]
+    fn a_house_is_checked_in_pieces_where_the_shaders_can_read_it() {
+        assert_eq!(pieces_of(&HOUSE, 1), Some(4));
+        assert_eq!(pieces_with(|one| one.model.stride = 60), Some(4));
+        assert_eq!(pieces_with(|one| one.indices.format = 57), Some(4));
+        assert_eq!(pieces_with(|one| one.model.stride = 16), None);
+        assert_eq!(pieces_with(|one| one.indices.format = 0), None);
+        assert_eq!(pieces_with(|one| one.indices.at = 0x1002), None);
+        assert_eq!(pieces_with(|one| one.model.at = 0x2001), None);
+        assert_eq!(pieces_with(|one| one.values = 0x9102), None);
+        // a dispatch has no more than 65,535 groups
+        let long = |triangles: u32| pieces_with(|one| one.asked.corners = triangles * 3);
+        assert_eq!(long(65_535 * 256), Some(65_535));
+        assert_eq!(long(65_535 * 256 + 1), None);
+        for (triangles, pieces) in [(0, None), (511, None), (512, Some(2)), (513, Some(3))] {
+            assert_eq!(long(triangles), pieces, "{triangles} triangles");
+        }
+    }
+
+    #[test]
+    fn a_house_is_drawn_once_for_each_eye_and_no_more() {
+        let own = |times, eyes| {
+            let mut one = HOUSE;
+            one.asked.times = times;
+            pieces_of(&one, eyes).is_some()
+        };
+        assert!(own(1, 1) && own(2, 2));
+        assert!(!own(2, 1) && !own(1, 2) && !own(0, 1) && !own(3, 2));
+    }
+
+    #[test]
+    fn a_house_s_entries_have_what_the_game_asks_for() {
+        let own = place(2, 200, [4, 4]);
+        let depth = DepthEntry {
+            vertices: 0x2000,
+            indices: 0x1000,
+            list: 0x9100,
+            command: u32::MAX,
+            stride: 0x4000_002C,
+            first_guess: 200,
+            most_guess: 4,
+            first_look: 204,
+            most_look: 4,
+            wind: u32::MAX,
+            asked: HOUSE.asked,
+            first_piece: 30,
+            unused: 0,
+        };
+        assert_eq!(depth_entry_alone(&HOUSE, own, 30), depth);
+        let mut short = HOUSE;
+        short.indices.format = 57;
+        assert_eq!(depth_entry_alone(&short, own, 30).stride, 44);
+        short.by_number = true;
+        assert_eq!(depth_entry_alone(&short, own, 30).stride, 0x8000_002C);
+        let main = MainEntry {
+            indices: 0x1000,
+            values: 0x9100,
+            command: u32::MAX,
+            first: 200,
+            most: 8,
+            asked: HOUSE.asked,
+        };
+        assert_eq!(main_entry_alone(&HOUSE, own), main);
+    }
+
+    #[test]
+    fn the_pieces_of_houses_have_notes_until_the_room_is_out() {
+        // 40 words are the notes of five pieces
+        let shares = Shares::default();
+        assert_eq!(shares.take_pieces(6, SMALL), None);
+        assert_eq!(shares.take_pieces(3, SMALL), Some(0));
+        assert_eq!(shares.take_pieces(3, SMALL), None);
+        // one that is refused leaves the rest to a smaller one
+        assert_eq!(shares.take_pieces(2, SMALL), Some(3));
+        assert_eq!(shares.take_pieces(1, SMALL), None);
+        assert_eq!(shares.pieces(), 5);
+        assert_eq!(shares.draws(SMALL), [0, 0]);
+    }
+
     const SMALL: Room = Room {
         draws: 3,
         commands: 100,
@@ -586,7 +799,7 @@ mod tests {
             first_look: 270,
             most_look: 50,
             wind: u32::MAX,
-            unused: 0,
+            ..DepthEntry::default()
         };
         let tables = Tables {
             start: 0x10_0000,
@@ -629,7 +842,7 @@ mod tests {
             command: 640,
             first: 200,
             most: 120,
-            unused: [0; 3],
+            ..MainEntry::default()
         };
         assert_eq!(main_entry(&TREE, own), Some(main));
         let far = Draw {
@@ -857,6 +1070,7 @@ mod tests {
             words: 900,
             masks: 80,
             commands: 700,
+            once: 0,
             undone: false,
         };
         assert_eq!(Totals::read(counted, 700), own);

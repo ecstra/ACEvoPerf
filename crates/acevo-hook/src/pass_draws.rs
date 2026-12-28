@@ -3,8 +3,10 @@
 //! each a stretch of its draws, so all that is kept here belongs to the
 //! thread that records.
 //!
-//! Only draws whose number the card works out itself are told of. They are
-//! what stands in many places, trees, grass and most props.
+//! Listeners are told of the draws whose number the card works out itself.
+//! They are what stands in many places, trees, grass and most props. What
+//! stands once, houses above all, the game draws by numbers of its own, and
+//! only the one who stands in hears of that.
 //!
 //! One part of the mod may stand in for the game at such draws, and put lists
 //! of its own among those the game hands the card for a frame. All else the
@@ -52,6 +54,15 @@ type DrawMany = unsafe extern "system-unwind" fn(
     most: u32,
 );
 
+type DrawOne = unsafe extern "system-unwind" fn(
+    list: usize,
+    corners: u32,
+    times: u32,
+    first: u32,
+    base: i32,
+    first_time: u32,
+);
+
 type SetIndices = unsafe extern "system-unwind" fn(list: usize, view: *const Indices);
 
 type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const Views);
@@ -60,9 +71,10 @@ type SetVertices = unsafe extern "system-unwind" fn(list: usize, views: *const V
 /// behind it, all of them whole numbers or pointers.
 type State = unsafe extern "system-unwind" fn(list: usize, a: usize, b: usize, c: usize) -> usize;
 
-/// How many kinds of it there are, and which of them sets a table and which
-/// the pipeline.
+/// How many kinds of it there are, and which of them sets a buffer of values,
+/// which a table and which the pipeline.
 const STATES: usize = 12;
+const VALUES: usize = 5;
 const TABLE: usize = 6;
 const PIPELINE: usize = 7;
 
@@ -169,6 +181,35 @@ pub struct Draw {
     pub wind: Option<u64>,
 }
 
+/// What Direct3D is told with a draw of the game's own numbers, as it takes
+/// them from a buffer too.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    pub corners: u32,
+    pub times: u32,
+    /// The first number of the list, and what is added to each.
+    pub first: u32,
+    pub base: i32,
+    pub first_time: u32,
+}
+
+/// A draw of a thing that stands once, whose program does nothing to its
+/// corners but put them where the thing stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct One {
+    pub pass: Pass,
+    pub indices: Indices,
+    /// The corners of the model.
+    pub model: Vertices,
+    pub asked: Asked,
+    /// The card's address of the thing's own values, which start with where
+    /// it stands from the camera, three rows of a matrix.
+    pub values: u64,
+    /// As for a draw of many.
+    pub by_number: bool,
+}
+
 /// Who hears of each stretch and each draw, on the game's own threads, so it
 /// answers at once.
 #[derive(Clone, Copy, Debug)]
@@ -210,6 +251,13 @@ pub(crate) struct Call {
     pub(crate) each_eye: bool,
 }
 
+/// The same for a draw of a thing that stands once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct OneCall {
+    pub(crate) list: *mut c_void,
+    pub(crate) each_eye: bool,
+}
+
 /// Who stands in for the game at some draws, on the game's own threads.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct StandIn {
@@ -221,6 +269,8 @@ pub(crate) struct StandIn {
     pub(crate) leave: fn(),
     /// Records something in a draw's place, or answers no and the game draws.
     pub(crate) draw: fn(&Draw, &Call) -> bool,
+    /// The same for a thing that stands once.
+    pub(crate) one: fn(&One, &OneCall) -> bool,
     /// These lists of Direct3D's go to the card. Answers the lists of its own
     /// in the order they go, each with the one of these it goes before.
     pub(crate) submit: fn(&[usize]) -> Vec<(usize, *mut c_void)>,
@@ -231,6 +281,7 @@ pub(crate) struct StandIn {
 struct Installed {
     record: Record,
     draw: DrawMany,
+    one: DrawOne,
     indices: SetIndices,
     vertices: SetVertices,
     states: [State; STATES],
@@ -269,6 +320,12 @@ thread_local! {
     /// signature, and the one of the material that is set, nought for none.
     static MATERIAL_NUMBER: Cell<u32> = const { Cell::new(0) };
     static MATERIAL: Cell<u64> = const { Cell::new(0) };
+    /// Whether that pipeline only puts a corner where its thing stands.
+    static PLAIN: Cell<bool> = const { Cell::new(false) };
+    /// The number a thing's own values have there, and the card's address of
+    /// the ones that are set, nought for none.
+    static OWN_NUMBER: Cell<u32> = const { Cell::new(0) };
+    static OWN_VALUES: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Whether a pipeline of this key takes a shader that does.
@@ -280,9 +337,19 @@ fn is_by_number(key: u64) -> bool {
 /// The number of the program for the corners one of this key takes, where it
 /// is one of the game's table.
 fn program(key: u64) -> Option<u64> {
-    let kind = key >> layout::KEY_CORNERS_FROM & layout::KEY_CORNERS;
     let program = key >> layout::KEY_PROGRAM_FROM & layout::KEY_PROGRAM;
-    (kind == layout::KEY_CORNERS_BY_PROGRAM).then_some(program)
+    (kind_of_program(key) == layout::KEY_CORNERS_BY_PROGRAM).then_some(program)
+}
+
+fn kind_of_program(key: u64) -> u64 {
+    key >> layout::KEY_CORNERS_FROM & layout::KEY_CORNERS
+}
+
+/// Whether the corners of one of this key go through the game's plain
+/// program, which knows no bones, no list of things and no wind.
+fn is_plain(key: u64) -> bool {
+    let kind = kind_of_program(key);
+    kind != layout::KEY_CORNERS_BY_PROGRAM && !layout::KEY_CORNERS_WITH_MORE.contains(&kind)
 }
 
 /// Whether that program knows the wind.
@@ -384,6 +451,8 @@ fn patch() -> Result<(), InstallError> {
         record: unsafe { std::mem::transmute::<usize, Record>(address(&draws.record)?) },
         // SAFETY: the start of the game's function, whose bytes checked above take these five values.
         draw: unsafe { std::mem::transmute::<usize, DrawMany>(address(&draws.draw)?) },
+        // SAFETY: as above. It jumps on to Direct3D's own with all it is handed, the list and these five values.
+        one: unsafe { std::mem::transmute::<usize, DrawOne>(address(&draws.one)?) },
         // SAFETY: as above, with the list and the view alone.
         indices: unsafe { std::mem::transmute::<usize, SetIndices>(address(&draws.indices)?) },
         // SAFETY: as above, with the list and the pointers' start and end.
@@ -396,7 +465,7 @@ fn patch() -> Result<(), InstallError> {
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let (record, draw): (Record, DrawMany) = (on_record, on_draw);
+    let (record, draw, one): (Record, DrawMany, DrawOne) = (on_record, on_draw, on_one);
     let (indices, vertices): (SetIndices, SetVertices) = (on_indices, on_vertices);
     let submit: Submit = on_submit;
     for (thunk, ours) in draws.states.iter().zip(ON_STATES) {
@@ -408,6 +477,7 @@ fn patch() -> Result<(), InstallError> {
         (&draws.indices, indices as usize),
         (&draws.vertices, vertices as usize),
         (&draws.draw, draw as usize),
+        (&draws.one, one as usize),
         (&draws.record, record as usize),
     ] {
         take_over(image, thunk, ours)?;
@@ -419,6 +489,7 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
     let thunks = [
         &draws.record,
         &draws.draw,
+        &draws.one,
         &draws.indices,
         &draws.vertices,
         &draws.submit,
@@ -453,7 +524,13 @@ fn check(image: Image, draws: &PassDraws) -> Result<(), PatchError> {
         (draws.corners, &draws.corners_bytes),
         (draws.program, &draws.program_bytes),
         (draws.material, &draws.material_bytes),
-    ])
+        (draws.own_values, &draws.own_values_bytes),
+        (draws.plain, &draws.plain_bytes),
+    ])?;
+    for (kind, bytes) in &draws.kinds {
+        image.check(&[(*kind, bytes)])?;
+    }
+    Ok(())
 }
 
 /// Points the thunk's jump at `ours`.
@@ -490,16 +567,20 @@ unsafe extern "system-unwind" fn on_record(
     let own = unsafe { read_pass(pass) };
     // SAFETY: as above.
     let (number, both_eyes) = unsafe { read_view(pass) };
-    let material = renderer.wrapping_add(layout::RENDERER_MATERIAL);
+    let number_at = |at| ptr::with_exposed_provenance::<u32>(renderer.wrapping_add(at));
     // SAFETY: the renderer is the game's, whose recording is about to read the number at the same place.
-    MATERIAL_NUMBER.set(unsafe { ptr::with_exposed_provenance::<u32>(material).read() });
+    MATERIAL_NUMBER.set(unsafe { number_at(layout::RENDERER_MATERIAL).read() });
+    // SAFETY: as above.
+    OWN_NUMBER.set(unsafe { number_at(layout::RENDERER_OWN_VALUES).read() });
     MATERIAL.set(0);
+    OWN_VALUES.set(0);
     PASS.set(Some(own));
     BOTH_EYES.set(both_eyes);
     EACH_EYE.set(false);
     BY_NUMBER.set(false);
     BENDS.set(false);
     BY_TANGENT.set(false);
+    PLAIN.set(false);
     let heard = installed.listener.get().map(|listener| {
         guard((), || (listener.stretch)(&own));
         (listener, Instant::now())
@@ -576,11 +657,15 @@ unsafe extern "system-unwind" fn on_state<const KIND: usize>(
         BY_NUMBER.set(is_by_number(key));
         BENDS.set(bends(key));
         BY_TANGENT.set(program(key) == Some(layout::PROGRAM_BY_TANGENT));
+        PLAIN.set(is_plain(key));
     }
     // the game hands the number on in the lower half alone
     let number = a & 0xFFFF_FFFF;
     if KIND == TABLE && PASS.get().is_some() && number == MATERIAL_NUMBER.get() as usize {
         MATERIAL.set(b as u64);
+    }
+    if KIND == VALUES && PASS.get().is_some() && number == OWN_NUMBER.get() as usize {
+        OWN_VALUES.set(b as u64);
     }
     // SAFETY: the game's own function with the arguments the game passed.
     let answer = unsafe { state(list, a, b, c) };
@@ -734,6 +819,54 @@ unsafe extern "system-unwind" fn on_draw(
     }
 }
 
+/// The draw of a thing that stands once, where the one who stands in may take
+/// it. One with a second stream of corners has bones or stands in many places.
+fn one_of(asked: Asked) -> Option<One> {
+    let pass = PASS.get()?;
+    let [model, more] = VERTICES.get();
+    let values = OWN_VALUES.get();
+    (PLAIN.get() && more.at == 0 && values != 0).then(|| One {
+        pass,
+        indices: INDICES.get(),
+        model,
+        asked,
+        values,
+        by_number: BY_NUMBER.get(),
+    })
+}
+
+unsafe extern "system-unwind" fn on_one(
+    list: usize,
+    corners: u32,
+    times: u32,
+    first: u32,
+    base: i32,
+    first_time: u32,
+) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    let asked = Asked {
+        corners,
+        times,
+        first,
+        base,
+        first_time,
+    };
+    if let (Some(one), Some(stand_in)) = (one_of(asked), STAND_IN.get()) {
+        let call = OneCall {
+            // SAFETY: the list is the game's, which its own function reads at the same place next.
+            list: ptr::with_exposed_provenance_mut(unsafe { held(list, layout::LIST_DIRECT) }),
+            each_eye: EACH_EYE.get(),
+        };
+        if guard(false, || (stand_in.one)(&one, &call)) {
+            return;
+        }
+    }
+    // SAFETY: the game's own function with the arguments the game passed.
+    unsafe { (installed.one)(list, corners, times, first, base, first_time) };
+}
+
 /// Lists of the game's go to the card.
 unsafe extern "system-unwind" fn on_submit(queue: usize, lists: *const Lists) -> usize {
     let Some(installed) = INSTALLED.get() else {
@@ -822,6 +955,8 @@ mod tests {
         Recorded(Pass, bool),
         GameRecords([usize; 11]),
         GameDraws(usize, usize, usize, u64, u32),
+        /// All it is handed but for what is added to each number, and that.
+        GameDrawsOne(usize, [u32; 4], i32),
         GameSetsIndices(usize),
         /// Another view of the indices than the one the game has.
         ModSetsIndices(usize, Indices),
@@ -834,6 +969,8 @@ mod tests {
         /// The list, the signature and the buffer of commands of a draw, and
         /// whether it draws each thing for each eye.
         Offered([usize; 3], bool),
+        /// A thing that stands once, with the list and the same.
+        OfferedOne(One, usize, bool),
         Submit(Vec<usize>),
         Submitted(usize),
     }
@@ -888,6 +1025,7 @@ mod tests {
             assert_eq!(answer, kind + 100, "the game's own answer");
         }
         draw_one(list);
+        draw_a_house(list);
     }
 
     unsafe extern "system-unwind" fn state<const KIND: usize>(
@@ -927,19 +1065,66 @@ mod tests {
     /// The number of the table a stretch sets, nought for the value above.
     static TABLE_NUMBER: AtomicUsize = AtomicUsize::new(0);
 
+    /// The same for a buffer of values.
+    static VALUES_NUMBER: AtomicUsize = AtomicUsize::new(0);
+
     fn first_value(kind: usize) -> usize {
-        let table = Some(TABLE_NUMBER.load(Ordering::Relaxed));
-        table
-            .filter(|&number| kind == 6 && number != 0)
-            .unwrap_or_else(|| FIRST_VALUE.load(Ordering::Relaxed))
+        let own = match kind {
+            5 => VALUES_NUMBER.load(Ordering::Relaxed),
+            6 => TABLE_NUMBER.load(Ordering::Relaxed),
+            _ => 0,
+        };
+        if own == 0 {
+            FIRST_VALUE.load(Ordering::Relaxed)
+        } else {
+            own
+        }
     }
 
-    /// The game's renderer, which has a material's table at the number 4.
+    /// The game's renderer, which has a material's table at the number 4 and
+    /// a thing's own values at 2.
     static RENDERER: [u32; layout::RENDERER_MATERIAL / 4 + 1] = {
         let mut renderer = [0; layout::RENDERER_MATERIAL / 4 + 1];
         renderer[layout::RENDERER_MATERIAL / 4] = 4;
+        renderer[layout::RENDERER_OWN_VALUES / 4] = 2;
         renderer
     };
+
+    /// How many streams of corners a house has that a stretch draws behind
+    /// its other draw, nought for no house.
+    static STREAMS: AtomicUsize = AtomicUsize::new(0);
+
+    fn draw_a_house(list: usize) {
+        let streams = STREAMS.load(Ordering::Relaxed);
+        let all = [&raw const MODEL, &raw const THINGS];
+        let range = all[..streams].as_ptr_range();
+        let views = Views {
+            start: range.start,
+            end: range.end,
+        };
+        if streams == 0 {
+            return;
+        }
+        // SAFETY: the stand in looks at nothing, and the mod at the values above.
+        unsafe { on_vertices(list, &raw const views) };
+        // SAFETY: as above, and all numbers are handed on as they are.
+        unsafe { on_one(list, 1_536, 1, 6, -5, 9) };
+    }
+
+    unsafe extern "system-unwind" fn one(
+        list: usize,
+        corners: u32,
+        times: u32,
+        first: u32,
+        base: i32,
+        first_time: u32,
+    ) {
+        tell(Told::GameDrawsOne(
+            list,
+            [corners, times, first, first_time],
+            base,
+        ));
+    }
 
     /// A pipeline's place in the game's table, its key in the middle, and
     /// one of a plain key.
@@ -1033,6 +1218,10 @@ mod tests {
                 objects.map(<*mut c_void>::addr),
                 call.each_eye,
             ));
+            TAKES.load(Ordering::Relaxed)
+        },
+        one: |one, call| {
+            tell(Told::OfferedOne(*one, call.list.addr(), call.each_eye));
             TAKES.load(Ordering::Relaxed)
         },
         submit: |lists| {
@@ -1298,6 +1487,96 @@ mod tests {
         assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
         shared_corners::rest(false);
         assert_eq!(drawn_with(list, 6, 0), by_the_second);
+        a_house_is_offered_where_its_program_is_the_plain_one(list);
+    }
+
+    /// Whether the house of a stretch is offered to the one who stands in,
+    /// and whether the game draws it itself. The stretch is of a pass that
+    /// draws both eyes at once or one, with a pipeline of this key.
+    fn house_with(list: usize, both_eyes: bool, key: u64) -> (Option<(One, bool)>, bool) {
+        let mut raw = a_pass();
+        raw[layout::PASS_BOTH_EYES / 4] = u32::from(both_eyes) << (layout::PASS_BOTH_EYES % 4 * 8);
+        let entry = [0x55, key, 0x66];
+        FIRST_VALUE.store(pipeline(&entry), Ordering::Relaxed);
+        let told = told_by(|| {
+            // SAFETY: the pass, the list's holder and the key have all that is looked at.
+            unsafe { record_a_stretch(raw.as_ptr(), list, 11) };
+        });
+        FIRST_VALUE.store(pipeline(&PLAIN), Ordering::Relaxed);
+        let offered = told.iter().find_map(|told| {
+            if let Told::OfferedOne(one, 0x71, each_eye) = told {
+                Some((*one, *each_eye))
+            } else {
+                None
+            }
+        });
+        let as_asked = Told::GameDrawsOne(list, [1_536, 1, 6, 9], -5);
+        (offered, told.contains(&as_asked))
+    }
+
+    fn a_house_is_offered_where_its_program_is_the_plain_one(list: usize) {
+        let house = One {
+            pass: Pass {
+                kind: 7,
+                picture: [1, 2, 1920, 1080],
+            },
+            indices: INDICES_OF_IT,
+            model: MODEL,
+            asked: Asked {
+                corners: 1_536,
+                times: 1,
+                first: 6,
+                base: -5,
+                first_time: 9,
+            },
+            values: 32,
+            by_number: false,
+        };
+        let is_the_game_s = (None, true);
+        STREAMS.store(1, Ordering::Relaxed);
+        // values under another number are none of a thing's own
+        assert_eq!(house_with(list, false, 0), is_the_game_s);
+        VALUES_NUMBER.store(3, Ordering::Relaxed);
+        assert_eq!(house_with(list, false, 0), is_the_game_s);
+        // the upper half of the number means nothing
+        VALUES_NUMBER.store(0x5_0000_0002, Ordering::Relaxed);
+        for takes in [true, false] {
+            TAKES.store(takes, Ordering::Relaxed);
+            let offered = Some((house, false));
+            assert_eq!(house_with(list, false, 0), (offered, !takes));
+        }
+        TAKES.store(true, Ordering::Relaxed);
+        // the kinds with bones, with a list of things and with a program of their own
+        for kind in 0..8 {
+            for beside in [0, 0x7F << 21 | 0x1FFF, 2 << 16] {
+                let (offered, by_the_game) = house_with(list, false, kind << 13 | beside);
+                let known = [0, 4, 5, 6].contains(&kind);
+                assert_eq!(offered.is_some(), known, "the kind {kind}");
+                assert_eq!(by_the_game, !known, "the kind {kind}");
+            }
+        }
+        let each_eye = |both_eyes, key| house_with(list, both_eyes, key).0.unwrap().1;
+        assert!(each_eye(true, layout::KEY_EACH_EYE));
+        assert!(!each_eye(true, 0) && !each_eye(false, layout::KEY_EACH_EYE));
+        let (leaf, _) = house_with(list, false, 8 << 21 | 2).0.unwrap();
+        let by_number = One {
+            by_number: true,
+            ..house
+        };
+        assert_eq!(leaf, by_number);
+        // a second stream has the bones of a car or a list of places
+        STREAMS.store(2, Ordering::Relaxed);
+        assert_eq!(house_with(list, false, 0), is_the_game_s);
+
+        // outside of a pass it is the game's too
+        STREAMS.store(1, Ordering::Relaxed);
+        let told = told_by(|| draw_a_house(list));
+        let as_asked = Told::GameDrawsOne(list, [1_536, 1, 6, 9], -5);
+        assert_eq!(told, [Told::GameSetsVertices(list), as_asked]);
+        // and what one stretch set is gone in the next
+        VALUES_NUMBER.store(0, Ordering::Relaxed);
+        assert_eq!(house_with(list, false, 0), is_the_game_s);
+        STREAMS.store(0, Ordering::Relaxed);
     }
 
     /// Records a stretch of a pass that draws both eyes at once or one, with
@@ -1346,6 +1625,7 @@ mod tests {
         let installed = Installed {
             record,
             draw,
+            one,
             indices,
             vertices,
             states: STATES_OF_IT,

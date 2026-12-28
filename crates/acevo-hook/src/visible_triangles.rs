@@ -40,7 +40,7 @@ pub(crate) use plan::{Place, Tables};
 
 use crate::frame_end;
 use crate::gpu_timer::com;
-use crate::pass_draws::{self, Call, Draw, StandIn, Stretch};
+use crate::pass_draws::{self, Call, Draw, One, OneCall, StandIn, Stretch};
 use crate::patch::{Cave, Image, PatchError, code, overwrite};
 use acevo_sys::game::{self, PassPieces};
 use card::Lists;
@@ -151,6 +151,16 @@ pub fn rest(resting: bool) {
     RESTING.store(resting, Ordering::Relaxed);
 }
 
+/// Whether it draws what stands once whole for now.
+static HOUSES_RESTING: AtomicBool = AtomicBool::new(false);
+
+/// The same for houses and all else that stands once alone. It may change in
+/// the middle of a frame, since a house one pass has checked and another has
+/// not is drawn whole there.
+pub fn rest_houses(resting: bool) {
+    HOUSES_RESTING.store(resting, Ordering::Relaxed);
+}
+
 /// The stretch a thread records.
 struct Own {
     frame: Arc<Frame>,
@@ -195,6 +205,7 @@ pub fn install(shaders: Shaders, listener: Listener) -> Result<(), InstallError>
         enter,
         leave,
         draw,
+        one,
         submit,
         submitted,
     })?;
@@ -261,6 +272,18 @@ fn draw(draw: &Draw, call: &Call) -> bool {
         own.as_ref().is_some_and(|own| match own.echo {
             Some(echo) => own.frame.draw_depth(draw, call, echo),
             None => own.frame.draw_main(draw, call),
+        })
+    })
+}
+
+fn one(one: &One, call: &OneCall) -> bool {
+    if HOUSES_RESTING.load(Ordering::Relaxed) {
+        return false;
+    }
+    OWN.with_borrow(|own| {
+        own.as_ref().is_some_and(|own| match own.echo {
+            Some(echo) => own.frame.draw_depth_alone(one, call, echo),
+            None => own.frame.draw_main_alone(one, call),
         })
     })
 }

@@ -25,11 +25,17 @@ use acevo_sys::game::layout::MATERIAL_WIND;
 use super::samples::Filling;
 use super::{Buffer, RawEntry, SoftwareGpuError, buffer, d3d12_entry, device, execute, made};
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
-use crate::pass_draws::{Draw, Indices, Pass, Vertices};
+use crate::pass_draws::{Asked, Draw, Indices, One, Pass, Vertices};
 use crate::visible_triangles::{Card, Place, Room, Shaders, Tables, Totals, Values, View};
 
 /// The bytes of one of the game's commands.
 const COMMAND: usize = 32;
+
+/// Which pass a draw is in means nothing here.
+const PASS: Pass = Pass {
+    kind: 10,
+    picture: [0; 4],
+};
 
 /// A frame, each part in the bytes the game has it in.
 #[derive(Clone, Debug)]
@@ -57,9 +63,15 @@ pub struct Scene<'a> {
 pub struct Model {
     pub vertices: Vec<u8>,
     pub stride: u32,
-    pub indices: Vec<u16>,
+    /// The numbers of its corners, and whether they have 32 bits on the card.
+    pub indices: Vec<u32>,
+    pub wide: bool,
     pub in_depth: [u32; 8],
     pub in_main: [u32; 8],
+    /// Whether it stands once, so the game draws it by the numbers in those
+    /// commands and has no command of the card's. Its own values then start
+    /// with its place.
+    pub alone: bool,
     /// Whether its pixels take their samples by the number of a triangle.
     pub by_number: bool,
     /// The model's own values, whose address each command starts with. A test
@@ -113,6 +125,34 @@ impl Held {
         parts(&self.model) == parts(other)
             && self.model.vertices == other.vertices
             && self.model.indices == other.indices
+            && self.model.wide == other.wide
+    }
+
+    /// The draw of it by the game's own numbers, with its values here.
+    fn one(&self, [_, _, corners, times, first, base, first_time, _]: [u32; 8], at: u64) -> One {
+        let [vertices, indices] = &*self.buffers;
+        One {
+            pass: PASS,
+            indices: Indices {
+                at: indices.address,
+                bytes: 0,
+                format: if self.model.wide { 42 } else { 57 },
+            },
+            model: Vertices {
+                at: vertices.address,
+                bytes: 0,
+                stride: self.model.stride,
+            },
+            asked: Asked {
+                corners,
+                times,
+                first,
+                base: base.cast_signed(),
+                first_time,
+            },
+            values: at,
+            by_number: self.model.by_number,
+        }
     }
 
     /// The draw of it whose command stands at this number, whose things stand
@@ -121,10 +161,7 @@ impl Held {
     fn draw(&self, list: u64, number: usize, wind: Option<u64>) -> Draw {
         let [vertices, indices] = &*self.buffers;
         Draw {
-            pass: Pass {
-                kind: 10,
-                picture: [0; 4],
-            },
+            pass: PASS,
             indices: Indices {
                 at: indices.address,
                 bytes: 600,
@@ -148,12 +185,30 @@ impl Held {
     }
 }
 
+/// The own values of all models one behind the other, as the game has them in
+/// one buffer, and how far in there each has its own, once for either pass.
+fn all_values(models: &[Model]) -> (Vec<u8>, Vec<[usize; 2]>) {
+    let mut all = Vec::new();
+    let mut put = |values: &[u8]| {
+        let start = all.len();
+        all.extend_from_slice(values);
+        // a shader takes them from every 256th byte on
+        all.resize(all.len().next_multiple_of(256), 0);
+        start
+    };
+    let starts = models
+        .iter()
+        .map(|model| [(); 2].map(|()| put(&model.values)));
+    let starts = starts.collect();
+    (all, starts)
+}
+
 /// The commands of all models, the depth pass's and then the main one's, with
 /// the address of the model's values where the test has its marks. Each has
 /// the values once for either pass.
-fn commands(models: &[Model], values: &[[Buffer; 2]]) -> Vec<u8> {
-    let with = |[_, _, rest @ ..]: [u32; 8], values: &Buffer| {
-        let address = values.address.to_le_bytes();
+fn commands(models: &[Model], values: &[[u64; 2]]) -> Vec<u8> {
+    let with = |[_, _, rest @ ..]: [u32; 8], values: &u64| {
+        let address = values.to_le_bytes();
         let rest = rest.map(u32::to_le_bytes);
         [address.as_slice(), rest.as_flattened()].concat()
     };
@@ -165,9 +220,9 @@ fn commands(models: &[Model], values: &[[Buffer; 2]]) -> Vec<u8> {
 
 /// Puts the marks of the game's command back into the ones of the check's own
 /// that have the address of these values.
-fn mark(commands: &mut [OwnCommand], values: &Buffer, [first, second, ..]: [u32; 8]) {
+fn mark(commands: &mut [OwnCommand], values: u64, [first, second, ..]: [u32; 8]) {
     for ([low, high, ..], _) in commands {
-        if u64::from(*low) | u64::from(*high) << 32 == values.address {
+        if u64::from(*low) | u64::from(*high) << 32 == values {
             (*low, *high) = (first, second);
         }
     }
@@ -210,10 +265,10 @@ impl Checker {
             start: heap.gpu_start,
             step: u64::from(heap.step),
         };
-        let own_values = scene.models.iter().map(|model| &model.values);
-        let own_values = own_values
-            .map(|values| Ok([buffer(values)?, buffer(values)?]))
-            .collect::<Result<Vec<_>, SoftwareGpuError>>()?;
+        let (all_values, starts) = all_values(scene.models);
+        let all_values = buffer(&all_values)?;
+        let address = |start: usize| all_values.address + start as u64;
+        let own_values: Vec<[u64; 2]> = starts.iter().map(|starts| starts.map(address)).collect();
         let commands = buffer(&commands(scene.models, &own_values))?;
         let (frame, totals) = self
             .card
@@ -234,8 +289,16 @@ impl Checker {
         }
         let take = |is_depth: bool| {
             let first = if is_depth { 0 } else { models.len() };
-            let own = models.iter().zip(first..).zip(&materials);
-            own.map(|((held, number), &wind)| {
+            let own = models.iter().zip(first..).zip(&materials).zip(&own_values);
+            own.map(|(((held, number), &wind), &[in_depth, in_main])| {
+                if held.model.alone {
+                    let (asked, values) = if is_depth {
+                        (held.model.in_depth, in_depth)
+                    } else {
+                        (held.model.in_main, in_main)
+                    };
+                    return frame.take_alone(&held.one(asked, values), is_depth);
+                }
                 let draw = held.draw(list.address, number, wind);
                 frame.take(&draw, commands.object.as_ptr(), is_depth)
             })
@@ -263,8 +326,11 @@ impl Checker {
                 .sent(&frame, self.queue.as_ptr())
                 .map_err(|error| SoftwareGpuError::Wrong(error.to_string()))?;
         }
-        let mut left = self.read(&places)?;
-        for ((left, model), [in_depth, in_main]) in
+        // a wrong call may have cost the whole card, so what Direct3D says of it comes first
+        let read = self.read(&places);
+        let complained = |error| self.complaint().map_or(error, SoftwareGpuError::Wrong);
+        let mut left = read.map_err(complained)?;
+        for ((left, model), &[in_depth, in_main]) in
             left.iter_mut().zip(scene.models).zip(&own_values)
         {
             mark(&mut left.guessed, in_depth, model.in_depth);
@@ -281,10 +347,11 @@ impl Checker {
     /// The corners and the indices of a model on the card.
     fn hold(&self, model: &Model) -> Result<Held, SoftwareGpuError> {
         let buffer = |bytes: &[u8]| buffer(&self.device, bytes, bytes.len());
-        let indices: Vec<u8> = model
-            .indices
-            .iter()
-            .flat_map(|index| index.to_le_bytes())
+        // the lower half stands first
+        let length = if model.wide { 4 } else { 2 };
+        let numbers = model.indices.iter().map(|index| index.to_le_bytes());
+        let indices: Vec<u8> = numbers
+            .flat_map(|bytes| bytes.into_iter().take(length))
             .collect();
         let buffers = [buffer(&model.vertices)?, buffer(&indices)?];
         Ok(Held {

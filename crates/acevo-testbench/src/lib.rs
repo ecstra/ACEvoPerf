@@ -26,7 +26,7 @@ use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
 use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, physics_wait, pictures, pools, shared_corners};
+use acevo_hook::{clock, physics_wait, pictures, pools, visible_triangles};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
@@ -190,7 +190,7 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
 /// The one fix the turns and the pairs of pictures hold against the game's
 /// own way, which is the newest one. All others stay on.
 fn put_under_test(on: bool) {
-    shared_corners::rest(!on);
+    visible_triangles::rest_houses(!on);
 }
 
 /// Turns what is under test on or off. Only the start and the end are heard,

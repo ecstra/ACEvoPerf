@@ -3,7 +3,7 @@
 //! check of our own on the graphics card draws first what showed in the frame
 //! before, then holds every other triangle against the depth this very frame
 //! has so far, and draws the ones that may show. The main pass draws the same
-//! ones again.
+//! ones again. Houses and all else that stands once go the same way.
 
 pub mod shader;
 pub mod tally;
@@ -58,4 +58,7 @@ fn hear(news: News) {
 /// Writes the session's totals, for the summary at the end of the log.
 pub fn write_summary() {
     LOG.info(&TALLY.summary());
+    if let Some(houses) = TALLY.summary_of_houses() {
+        LOG.info(&houses);
+    }
 }

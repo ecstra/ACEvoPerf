@@ -3,14 +3,14 @@
 //! nothing here can be out of step with its corners.
 
 use std::ffi::c_void;
-use std::ptr::NonNull;
+use std::ptr::{self, NonNull};
 use std::sync::Arc;
 
 use acevo_sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT,
     D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT_BUFFER_VIEW, D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH,
-    D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW, D3D12_RESOURCE_STATE_COMMON,
-    D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE,
+    D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED, D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW,
+    D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE,
     D3D12_RESOURCE_STATE_DEPTH_WRITE, D3D12_RESOURCE_STATE_INDEX_BUFFER,
     D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3d12IndirectArgumentDesc,
@@ -18,7 +18,9 @@ use acevo_sys::d3d12::{
 
 use super::frame::{Frame, Picture, Shared};
 use super::needs::{FEWEST_GUESS, FEWEST_LOOK, Needs};
-use super::plan::{KEY_PLACES, Levels, Room, SHOWN_BYTES, Tables, Totals, View, packed, row_bytes};
+use super::plan::{
+    COMMAND_BYTES, KEY_PLACES, Levels, Room, SHOWN_BYTES, Tables, Totals, View, packed, row_bytes,
+};
 use super::recorder::{CONSTANTS, Recorder};
 use crate::gpu_timer::com::{self, Heap, Owned};
 
@@ -46,6 +48,8 @@ const THINGS: u32 = 18;
 /// The values of the model one draw has, and all entries of the game's heap.
 const MODEL_VALUES: u32 = 19;
 const TABLES: u32 = 20;
+/// The own values of the things that stand once.
+const OWN_VALUES: u32 = 21;
 
 /// Where the one in `gather.hlsl` has the rows it writes and the depth it
 /// reads, and the pixels one of its groups goes over on each side.
@@ -83,6 +87,10 @@ pub struct Shaders {
     /// sample a pixel and one eye, and for all else.
     pub look: &'static [u8],
     pub look_ways: &'static [u8],
+    /// The guess and both kinds of look for the things that stand once.
+    pub guess_alone: &'static [u8],
+    pub look_alone: &'static [u8],
+    pub look_alone_ways: &'static [u8],
     /// Sends back what had no room.
     pub settle: &'static [u8],
     /// Hands what was found on to the main pass.
@@ -170,7 +178,10 @@ impl Slot {
         let counted = unsafe { std::slice::from_raw_parts(self.words.as_ptr(), self.count) };
         self.frame.learn(counted);
         let totals = counted.first_chunk().copied()?;
-        Some(Totals::read(totals, self.frame.commands()))
+        Some(Totals {
+            once: u32::try_from(self.frame.alone_work().count()).unwrap_or(u32::MAX),
+            ..Totals::read(totals, self.frame.commands())
+        })
     }
 }
 
@@ -181,6 +192,9 @@ struct Pipelines {
     levels: Owned,
     look: Owned,
     look_ways: Owned,
+    guess_alone: Owned,
+    look_alone: Owned,
+    look_alone_ways: Owned,
     settle: Owned,
     carry: Owned,
 }
@@ -263,6 +277,12 @@ impl Card {
             levels: pipeline(shaders.levels, "the shader for the levels of the depth")?,
             look: pipeline(shaders.look, "the shader that looks at the triangles")?,
             look_ways: pipeline(shaders.look_ways, "the shader that looks with both eyes")?,
+            guess_alone: pipeline(shaders.guess_alone, "the shader that guesses at a house")?,
+            look_alone: pipeline(shaders.look_alone, "the shader that looks at a house")?,
+            look_alone_ways: pipeline(
+                shaders.look_alone_ways,
+                "the shader that looks at a house with both eyes",
+            )?,
             settle: pipeline(shaders.settle, "the shader that sends draws back")?,
             carry: pipeline(shaders.carry, "the shader that hands them on")?,
         };
@@ -282,10 +302,12 @@ impl Card {
         };
         let each =
             work_signature(at, &signature).ok_or(CardError("the work's command signature"))?;
+        let plain = plain_signature(at).ok_or(CardError("a plain draw's command signature"))?;
         let shared = Shared {
             corners: &buffers.corners,
             drawn: &buffers.drawn,
             counts: &buffers.counts,
+            plain: &plain,
         };
         let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
         let slots = (0..SLOTS)
@@ -393,6 +415,7 @@ impl Card {
         let failed = CardError("the lists of a frame's check");
         let own = |slot: &&Slot| Arc::ptr_eq(&slot.frame, frame);
         let slot = self.slots.iter().find(own).ok_or(failed)?;
+        let (own_values, pieces) = frame.alone();
         let work = Work {
             card: self,
             frame,
@@ -402,6 +425,8 @@ impl Card {
             depth_draws,
             main_draws,
             place: slot.number * self.gather.depths.step,
+            own_values,
+            pieces,
         };
         if !frame.view.is_copied() {
             let place = self.gather.depths.cpu_start + work.place as usize;
@@ -478,6 +503,16 @@ struct Work<'a> {
     main_draws: u32,
     /// How far into the heap of depths its own lies, in bytes.
     place: u32,
+    /// The lowest of the own values of the things that stand once, where
+    /// there are any, and how many of their pieces have notes and are handed
+    /// out.
+    own_values: Option<u64>,
+    pieces: [u32; 2],
+}
+
+/// The lower half of an address.
+fn lower_half(address: u64) -> u32 {
+    u32::try_from(address & u64::from(u32::MAX)).unwrap_or_default()
 }
 
 impl Work<'_> {
@@ -486,20 +521,27 @@ impl Work<'_> {
     fn bind(&self, list: Recorder) {
         let (card, values) = (self.card, self.values);
         let own = &card.buffers;
+        let depth_table = self.frame.depth_table.address();
+        // where one of these is null nothing reads it, and it still has to name something
         let (commands, things) = self.frame.buffers();
+        let (commands, things) = if commands.is_null() {
+            (depth_table, depth_table)
+        } else {
+            (com::gpu_address(commands), things)
+        };
         list.set_heap(values.heap);
         list.set_root(card.signature.as_ptr());
         self.set_constants(list);
         list.set_values(FRAME_VALUES, values.frame);
         list.set_values(PASS_VALUES, values.pass);
-        let depth_table = self.frame.depth_table.address();
         list.set_input(DEPTH_DRAWS, depth_table);
-        list.set_input(COMMANDS, com::gpu_address(commands));
+        list.set_input(COMMANDS, commands);
         // the work of a draw names its own ones, and all draws have one list of things
         let [vertices, indices, all_things] = OF_A_DRAW;
         list.set_input(vertices, depth_table);
         list.set_input(indices, depth_table);
         list.set_input(all_things, things);
+        list.set_input(OWN_VALUES, self.own_values.unwrap_or(depth_table));
         list.set_input(ROWS, depth_table);
         list.set_input(MAIN_DRAWS, self.frame.main_table.address());
         let outputs = [
@@ -525,6 +567,9 @@ impl Work<'_> {
         let room = self.card.room;
         // eight bits of it are enough to tell the last frame from older ones
         let [frame_number, ..] = self.card.asked.to_le_bytes();
+        // the shaders reckon with the lower half of an address alone
+        let own_values = lower_half(self.own_values.unwrap_or_default());
+        let [noted, handed_out] = self.pieces;
         list.set_constants(&[
             0,
             self.depth_draws,
@@ -534,7 +579,33 @@ impl Work<'_> {
             packed(self.picture.size),
             u32::from(frame_number),
             self.frame.view.ways(),
+            own_values,
+            noted,
+            handed_out,
         ]);
+    }
+
+    /// Runs this shader for all pieces of each thing that stands once. The
+    /// second look has the rows of the depth so far.
+    fn go_over_what_stands_once(&self, list: Recorder, shader: &Owned, rows: Option<u64>) {
+        let mut works = self.frame.alone_work().peekable();
+        if works.peek().is_none() {
+            return;
+        }
+        // what the work of the others set is gone after it
+        self.bind(list);
+        if let Some(rows) = rows {
+            list.set_input(ROWS, rows);
+        }
+        list.set_pipeline(shader);
+        let [vertices, indices, _] = OF_A_DRAW;
+        for work in works {
+            list.set_constants(&[work.number]);
+            list.set_input(vertices, work.vertices);
+            list.set_input(indices, work.indices);
+            list.dispatch(work.pieces, 1);
+        }
+        list.wait_for_writes();
     }
 
     /// Asks for what showed lately of all draws of the depth passes.
@@ -583,6 +654,7 @@ impl Work<'_> {
                 (found.as_ptr(), (FILLED, ASKED)),
             ]);
             self.go_over_the_work(list, &pipelines.guess);
+            self.go_over_what_stands_once(list, &pipelines.guess_alone, None);
         }
         self.hand_out(list, (WRITTEN, DRAWN), (WRITTEN, ASKED));
     }
@@ -610,12 +682,13 @@ impl Work<'_> {
             list.dispatch(across, down);
             list.wait_for_writes();
         }
-        let look = if self.frame.view.ways() == 0 {
-            &pipelines.look
+        let [look, look_alone] = if self.frame.view.ways() == 0 {
+            [&pipelines.look, &pipelines.look_alone]
         } else {
-            &pipelines.look_ways
+            [&pipelines.look_ways, &pipelines.look_alone_ways]
         };
         self.go_over_the_work(list, look);
+        self.go_over_what_stands_once(list, look_alone, Some(com::gpu_address(rows)));
         // what the work set is gone after it, the first constant among them
         self.set_constants(list);
         list.set_pipeline(&pipelines.settle);
@@ -679,6 +752,16 @@ impl Work<'_> {
             (own.counts.as_ptr(), rest),
         ]);
     }
+}
+
+/// Commands of the check's that are a draw and change nothing else, so every
+/// driver runs them as they are.
+fn plain_signature(device: *mut c_void) -> Option<Owned> {
+    let draw = D3d12IndirectArgumentDesc {
+        kind: D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED,
+        ..D3d12IndirectArgumentDesc::default()
+    };
+    com::create_command_signature(device, ptr::null_mut(), COMMAND_BYTES, &[draw])
 }
 
 /// A draw's work is its number, where its corners, indices and things and its

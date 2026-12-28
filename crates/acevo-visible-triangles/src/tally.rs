@@ -24,6 +24,9 @@ pub struct Tally {
     most_commands: AtomicU32,
     /// The draws of the main pass that found none before them to go by.
     alone: AtomicU64,
+    /// The draws of things that stand once, and the most in a frame.
+    once: AtomicU64,
+    most_once: AtomicU32,
     /// The frames the check rested for, by why.
     other_kind: AtomicU64,
     outside: AtomicU64,
@@ -70,6 +73,8 @@ impl Tally {
         add(&self.short, u32::from(totals.sent_back > 0));
         add(&self.sent_back, totals.sent_back);
         add(&self.alone, totals.alone);
+        add(&self.once, totals.once);
+        self.most_once.fetch_max(totals.once, Ordering::Relaxed);
         self.most_words.fetch_max(totals.words, Ordering::Relaxed);
         self.most_masks.fetch_max(totals.masks, Ordering::Relaxed);
         self.most_commands
@@ -94,6 +99,17 @@ impl Tally {
             ),
         };
         (count.fetch_add(1, Ordering::Relaxed) == 0).then_some(why)
+    }
+
+    /// The line on houses and all else that stands once, for the end of the
+    /// log, or none where no frame was checked.
+    pub fn summary_of_houses(&self) -> Option<String> {
+        let of = |count: &AtomicU64| count.load(Ordering::Relaxed);
+        let each = of(&self.once).checked_div(of(&self.frames))?;
+        Some(format!(
+            "{each} parts of houses and other things that stand once were checked in a frame, {} at most",
+            self.most_once.load(Ordering::Relaxed),
+        ))
     }
 
     /// The line for the end of the log.
@@ -141,8 +157,23 @@ mod tests {
         words: 400,
         masks: 32,
         commands: 192,
+        once: 40,
         undone: false,
     };
+
+    #[test]
+    fn the_houses_of_a_frame_are_told_by_themselves() {
+        let tally = Tally::default();
+        assert_eq!(tally.summary_of_houses(), None);
+        tally.add(&FRAME);
+        let city = Totals { once: 161, ..FRAME };
+        tally.add(&city);
+        tally.add(&FRAME);
+        assert_eq!(
+            tally.summary_of_houses().unwrap(),
+            "80 parts of houses and other things that stand once were checked in a frame, 161 at most"
+        );
+    }
 
     #[test]
     fn each_way_a_view_is_drawn_is_told_once() {

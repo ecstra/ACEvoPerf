@@ -1,6 +1,7 @@
 //! The check the mod ships, run on Windows' software graphics card with the
 //! very lists and recording it has in the game.
 
+mod alone;
 mod nothing_seen_is_lost;
 mod scene;
 mod views;
@@ -643,6 +644,9 @@ fn the_compiled_shaders_belong_to_their_source() {
         ("look_ways.dxil", CHECK.look_ways),
         ("settle.dxil", CHECK.settle),
         ("carry.dxil", CHECK.carry),
+        ("guess_alone.dxil", CHECK.guess_alone),
+        ("look_alone.dxil", CHECK.look_alone),
+        ("look_alone_ways.dxil", CHECK.look_alone_ways),
     ];
-    assert_eq!(files.map(digest), [0; 12]);
+    assert_eq!(files.map(digest), [0; 15]);
 }

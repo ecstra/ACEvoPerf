@@ -14,6 +14,9 @@ pub static CHECK: Shaders = Shaders {
     levels: include_bytes!("levels.dxil"),
     look: include_bytes!("look.dxil"),
     look_ways: include_bytes!("look_ways.dxil"),
+    guess_alone: include_bytes!("guess_alone.dxil"),
+    look_alone: include_bytes!("look_alone.dxil"),
+    look_alone_ways: include_bytes!("look_alone_ways.dxil"),
     settle: include_bytes!("settle.dxil"),
     carry: include_bytes!("carry.dxil"),
 };

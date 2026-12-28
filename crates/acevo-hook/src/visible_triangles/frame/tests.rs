@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use acevo_sys::d3d12::{D3d12IndirectArgumentDesc, ID3d12GraphicsCommandListVtbl};
 
 use super::*;
-use crate::pass_draws::{Indices, Pass, Vertices};
+use crate::pass_draws::{Asked, Indices, Pass, Vertices};
 use crate::software_gpu;
 use crate::visible_triangles::needs::{FEWEST_GUESS, FEWEST_LOOK};
 
@@ -91,6 +91,46 @@ impl List {
 const SIGNATURE: usize = 0x700;
 const COMMANDS: usize = 0x800;
 
+/// A command of nothing but a draw, which needs no root signature.
+fn plain_signature(device: &Owned) -> Owned {
+    let draw = D3d12IndirectArgumentDesc {
+        kind: 1,
+        ..D3d12IndirectArgumentDesc::default()
+    };
+    com::create_command_signature(device.as_ptr(), ptr::null_mut(), 32, &[draw]).unwrap()
+}
+
+fn one_call(list: &List) -> OneCall {
+    OneCall {
+        list: list.as_ptr(),
+        each_eye: false,
+    }
+}
+
+/// A house of 600 triangles, which are three pieces.
+const HOUSE: One = One {
+    pass: TREE.pass,
+    indices: Indices {
+        at: 0x5000,
+        bytes: 90_000,
+        format: 42,
+    },
+    model: Vertices {
+        at: 0x6000,
+        bytes: 8_800,
+        stride: 44,
+    },
+    asked: Asked {
+        corners: 1_800,
+        times: 1,
+        first: 600,
+        base: 7,
+        first_time: 0,
+    },
+    values: 0x9100,
+    by_number: false,
+};
+
 fn call(list: &List, commands: usize) -> Call {
     Call {
         list: list.as_ptr(),
@@ -130,7 +170,8 @@ const ROOM: Room = Room {
     draws: 2,
     commands: 400,
     words: 50,
-    masks: 8,
+    // the notes of seven pieces
+    masks: 56,
 };
 
 const GAME_S: D3d12IndexBufferView = D3d12IndexBufferView {
@@ -143,9 +184,11 @@ struct Bench {
     frame: Frame,
     needs: Arc<BothNeeds>,
     corners: D3d12IndexBufferView,
-    /// The buffers of the commands and of the counts.
+    /// The buffers of the commands and of the counts, and the signature of a
+    /// plain draw.
     drawn: usize,
     counts: usize,
+    plain: usize,
 }
 
 impl Bench {
@@ -154,10 +197,12 @@ impl Bench {
         let [corners, drawn, counts] = [200, 12_800, 128]
             .map(|bytes| com::create_card_buffer(device.as_ptr(), bytes).unwrap());
         let needs = Arc::new([FEWEST_GUESS, FEWEST_LOOK].map(Needs::new));
+        let plain = plain_signature(&device);
         let shared = Shared {
             corners: &corners,
             drawn: &drawn,
             counts: &counts,
+            plain: &plain,
         };
         Bench {
             frame: Frame::new(device.as_ptr(), ROOM, shared, &needs).unwrap(),
@@ -169,7 +214,31 @@ impl Bench {
             },
             drawn: drawn.as_ptr().addr(),
             counts: counts.as_ptr().addr(),
+            plain: plain.as_ptr().addr(),
         }
+    }
+
+    /// The same as `own` and `whole` for a house, whose commands hold nothing
+    /// but a draw, eight bytes in, and whose numbers for the whole of it stand
+    /// in a table of the mod's.
+    fn own_plain(&self, list: &List, (most, first): (u32, u64), count: u64) -> [(usize, Told); 2] {
+        let own = first * 32 + 8;
+        let run = Told::Execute(self.plain, most, self.drawn, own, self.counts, count);
+        [Told::Indices(self.corners), run].map(|told| (list.as_ptr().addr(), told))
+    }
+
+    fn whole_plain(&self, list: &List, (table, at): (usize, u64), count: u64) -> (usize, Told) {
+        let run = Told::Execute(self.plain, 1, table, at, self.counts, count);
+        (list.as_ptr().addr(), run)
+    }
+
+    fn house_s(list: &List) -> (usize, Told) {
+        let own = D3d12IndexBufferView {
+            at: 0x5000,
+            bytes: 90_000,
+            format: 42,
+        };
+        (list.as_ptr().addr(), Told::Indices(own))
     }
 
     /// A draw of up to so many commands of the check's own from this one on,
@@ -255,6 +324,158 @@ fn a_draw_of_the_main_pass_draws_what_both_looks_found_and_then_the_whole() {
 }
 
 #[test]
+fn a_house_goes_into_both_lists_of_a_depth_pass() {
+    let bench = Bench::new();
+    let (list, second) = (List::new(), List::new());
+    let frame = &bench.frame;
+    let record = |one: &One| frame.record_depth_alone(one, &one_call(&list), second.as_ptr());
+    let table = frame.depth_table.object.as_ptr().addr();
+    // three commands for each look, and an entry of 80 bytes with the numbers 52 in
+    let expected = |number: u64, first: u64, counts: u64| {
+        let mut told = Vec::from(bench.own_plain(&list, (3, first), counts));
+        told.push(Bench::house_s(&list));
+        told.extend(bench.own_plain(&second, (3, first + 3), counts + 8));
+        told.push(Bench::house_s(&second));
+        let asked = (table, number * 80 + 52);
+        told.push(bench.whole_plain(&second, asked, counts + 12));
+        told
+    };
+    assert_eq!(frame.alone(), (None, [0, 0]));
+    assert!(record(&HOUSE));
+    assert_eq!(told(), expected(0, 0, 64));
+    let work = |number| AloneWork {
+        number,
+        vertices: 0x6000,
+        indices: 0x5000,
+        pieces: 3,
+    };
+    assert_eq!(frame.alone_work().collect::<Vec<_>>(), [work(0)]);
+
+    // one the check does not look at leaves the lists and the room alone
+    let mut small = HOUSE;
+    small.asked.corners = 1_533;
+    assert!(!record(&small));
+    // and so does one whose values lie out of a shader's reach
+    let far = |values| One { values, ..HOUSE };
+    assert!(!record(&far(0x9100 + (1 << 31))));
+    assert_eq!(told(), []);
+    assert_eq!((frame.draws(), frame.commands()), ([1, 0], 6));
+
+    assert!(record(&far(0x9000)));
+    assert_eq!(told(), expected(1, 6, 80));
+    assert_eq!(frame.alone(), (Some(0x9000), [6, 6]));
+    assert_eq!(frame.alone_work().collect::<Vec<_>>(), [work(0), work(1)]);
+    // there are notes for seven pieces, and this one wants the seventh and two more
+    assert!(!record(&HOUSE));
+    assert_eq!(told(), []);
+    assert_eq!(frame.draws(), [2, 0]);
+}
+
+#[test]
+fn a_house_goes_into_the_list_its_stretch_has() {
+    let bench = Bench::new();
+    let frame = &bench.frame;
+    let list = List::new();
+    let mut small = HOUSE;
+    small.asked.corners = 3;
+    let [none, one] = [(); 2].map(|()| frame.open_echo().unwrap());
+    assert!(!frame.draw_depth_alone(&small, &one_call(&list), none));
+    assert!(!frame.draw_depth_alone(&HOUSE, &one_call(&list), 16));
+    assert_eq!(told(), []);
+    assert!(frame.draw_depth_alone(&HOUSE, &one_call(&list), one));
+    // the guess's part alone, the rest went into the other list
+    assert_eq!(told().len(), 3);
+    frame.close_echo(none);
+    frame.close_echo(one);
+    let own = frame.echoes[one].list.as_ptr();
+    assert_eq!(frame.second_lists().unwrap(), [own]);
+}
+
+#[test]
+fn a_house_in_the_main_pass_draws_what_both_looks_found_and_then_the_whole() {
+    let bench = Bench::new();
+    let list = List::new();
+    let table = bench.frame.main_table.object.as_ptr().addr();
+    // an entry of 48 bytes has the numbers 28 in
+    for (number, first, counts) in [(0, 0, 96), (1, 6, 104)] {
+        assert!(bench.frame.draw_main_alone(&HOUSE, &one_call(&list)));
+        let mut expected = Vec::from(bench.own_plain(&list, (6, first), counts));
+        expected.push(Bench::house_s(&list));
+        let asked = (table, number * 48 + 28);
+        expected.push(bench.whole_plain(&list, asked, counts + 4));
+        assert_eq!(told(), expected);
+    }
+    // it asks for no notes, and nothing is handed out for it
+    assert_eq!(bench.frame.alone(), (Some(0x9100), [0, 0]));
+    assert!(!bench.frame.draw_main_alone(&HOUSE, &one_call(&list)));
+    assert_eq!(told(), []);
+}
+
+#[test]
+fn a_house_and_a_tree_share_the_room_and_keep_apart() {
+    let mut bench = Bench::new();
+    let list = List::new();
+    let frame = &bench.frame;
+    assert!(frame.record_depth_alone(&HOUSE, &one_call(&list), list.as_ptr()));
+    assert!(frame.record_depth(&TREE, &call(&list, COMMANDS), list.as_ptr()));
+    let own = |work: AloneWork| (work.number, work.pieces);
+    assert_eq!(frame.alone_work().map(own).collect::<Vec<_>>(), [(0, 3)]);
+    // only the tree's need is learned, a house has all it can ask for
+    let mut counted = vec![0; 32];
+    counted[28..].copy_from_slice(&[100, 200, 30, 40]);
+    frame.learn(&counted);
+    let shares = |model| bench.needs.each_ref().map(|needs| needs.share(model));
+    assert_eq!(shares(0x1000), [61, 76]);
+    for other in [0, 0x5000] {
+        assert_eq!(shares(other), [FEWEST_GUESS, FEWEST_LOOK]);
+    }
+
+    // in the next frame the first draw is a tree, and nothing of the house is left
+    let picture = Picture {
+        size: [16, 16],
+        levels: Levels::of([16, 16]).unwrap(),
+        levels_buffer: bench.frame.drawn.clone(),
+        rows: bench.frame.drawn.clone(),
+    };
+    let texture = ptr::without_provenance_mut(0x900);
+    let tables = Tables::default();
+    bench
+        .frame
+        .start(picture, View::default(), (texture, tables));
+    let frame = &bench.frame;
+    assert_eq!(frame.alone(), (None, [0, 0]));
+    assert!(frame.record_depth(&TREE, &call(&list, COMMANDS), list.as_ptr()));
+    assert_eq!(frame.alone_work().count(), 0);
+    told();
+}
+
+#[test]
+fn a_house_drawn_for_another_number_of_eyes_than_its_view_has_stays_the_game_s() {
+    let mut bench = Bench::new();
+    for both_eyes in [false, true] {
+        bench.frame.view.both_eyes = both_eyes;
+        for each_eye in [false, true] {
+            for times in [1, 2] {
+                bench.frame.shares = Shares::default();
+                let list = List::new();
+                let call = OneCall {
+                    each_eye,
+                    ..one_call(&list)
+                };
+                let mut house = HOUSE;
+                house.asked.times = times;
+                let own = each_eye == both_eyes && (times == 2) == both_eyes;
+                let drawn = bench.frame.draw_main_alone(&house, &call);
+                assert_eq!(drawn, own, "{both_eyes}, {each_eye}, {times}");
+                let drawn = bench.frame.record_depth_alone(&house, &call, list.as_ptr());
+                assert_eq!(drawn, own, "{both_eyes}, {each_eye}, {times}");
+                assert_eq!(told().is_empty(), !own);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_draw_that_counts_its_things_unlike_its_view_stays_the_game_s() {
     let mut bench = Bench::new();
     for both_eyes in [false, true] {
@@ -302,13 +523,7 @@ fn a_draw_goes_into_the_list_its_stretch_has() {
     let bench = Bench::new();
     let frame = &bench.frame;
     let device = software_gpu::device().unwrap();
-    // a command of nothing but a draw needs no root signature
-    let draws = [D3d12IndirectArgumentDesc {
-        kind: 1,
-        ..D3d12IndirectArgumentDesc::default()
-    }];
-    let signature = com::create_command_signature(device.as_ptr(), ptr::null_mut(), 32, &draws);
-    let signature = signature.unwrap();
+    let signature = plain_signature(&device);
     let list = List::new();
     let call = Call {
         list: list.as_ptr(),

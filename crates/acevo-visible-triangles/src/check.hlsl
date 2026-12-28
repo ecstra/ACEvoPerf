@@ -1,5 +1,6 @@
 // Leaves out the triangles of the depth pass and of the main pass that cannot
-// show, for the things that stand in many places.
+// show, for the things that stand in many places and for the ones that stand
+// once.
 //
 // Nothing knows what this frame hides before its depth is drawn. So the check
 // looks twice. First it guesses that what showed in the frame before shows
@@ -26,17 +27,24 @@
 // a leaf is held against the depth where it is drawn. How the wind goes stands
 // in the documentation.
 //
+// What stands once, a house above all, the game draws by numbers of its own and
+// not by a command the card fills. So the processor knows how large it is and
+// hands its pieces out itself, a dispatch for each draw, which costs the card a
+// tenth of what a dispatch does that it has to read first. The two looks at such
+// draws are compiled on their own, with ALONE set.
+//
 // The mod ships it compiled, one file for each entry point. How that is made
 // after a change here stands in the documentation.
 
 #define ROOT \
-    "RootConstants(num32BitConstants=8, b0)," \
+    "RootConstants(num32BitConstants=11, b0)," \
     "CBV(b1), CBV(b2)," \
     "SRV(t0), SRV(t1), SRV(t2), SRV(t3), SRV(t4), SRV(t5), SRV(t6)," \
     "UAV(u0), UAV(u1), UAV(u2), UAV(u3), UAV(u4), UAV(u5), UAV(u6), UAV(u7)," \
     "DescriptorTable(SRV(t0, space=1))," \
     "CBV(b3)," \
-    "DescriptorTable(CBV(b0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE))"
+    "DescriptorTable(CBV(b0, space=2, numDescriptors=unbounded, flags=DESCRIPTORS_VOLATILE))," \
+    "SRV(t7)"
 
 // The triangles one group looks at, and each of its threads.
 static const uint PART = 256;
@@ -91,6 +99,21 @@ static const uint BOTH_EYES = 2;
 // would have the leaf flicker.
 static const uint BY_NUMBER = 1u << 31;
 
+// Set there where a draw's list has numbers of 32 bits, which only a thing that
+// stands once may have. The bytes of a corner stand below.
+static const uint WIDE = 1u << 30;
+static const uint STRIDE = 0xffff;
+
+// What the numbers of one piece may lie apart, since the check's own list has 16
+// bits for each.
+static const uint FARTHEST_APART = 0xffff;
+
+#ifdef ALONE
+static const bool IS_ALONE = true;
+#else
+static const bool IS_ALONE = false;
+#endif
+
 // Where the colour of a corner stands behind the start of the corner.
 static const uint COLOUR = 20;
 
@@ -129,11 +152,24 @@ static const float ON_IT = 1.002;
 // one by one. In the lab's corn four won the most, and in its forest too.
 static const uint FINE = 4;
 
+// What the game asks for with a draw of a thing that stands once, as Direct3D
+// takes it.
+struct Asked
+{
+    uint corners;
+    uint times;
+    uint first;
+    uint base;
+    uint firstTime;
+};
+
 struct DepthDraw
 {
     uint2 vertices;
     uint2 indices;
+    // The things it is for, or the own values of the one that stands once.
     uint2 list;
+    // Where its command lies, or nowhere for a thing that stands once.
     uint command;
     uint stride;
     uint firstGuess;
@@ -143,16 +179,21 @@ struct DepthDraw
     // The entry of the game's heap that says what the wind does to it, or
     // nowhere.
     uint wind;
+    // For a thing that stands once, and which of all their pieces is its first.
+    Asked asked;
+    uint firstPiece;
     uint unused;
 };
 
 struct MainDraw
 {
     uint2 indices;
+    // As in the depth pass, for a thing that stands once.
+    uint2 values;
     uint command;
     uint first;
     uint most;
-    uint3 unused;
+    Asked asked;
 };
 
 cbuffer Own : register(b0)
@@ -172,6 +213,12 @@ cbuffer Own : register(b0)
     // Counts the frames, as far as eight bits go.
     uint frameNumber;
     uint ways;
+    // The lower half of the address the own values are read from, how many
+    // pieces have a place for their notes, and how many are looked at, of all
+    // things that stand once.
+    uint valuesFrom;
+    uint piecesAlone;
+    uint groupsAlone;
 };
 
 // The game's own values for the frame, as far as they are read here.
@@ -252,6 +299,9 @@ ByteAddressBuffer indices : register(t3);
 ByteAddressBuffer list : register(t4);
 ByteAddressBuffer rows : register(t5);
 StructuredBuffer<MainDraw> mainTable : register(t6);
+// The own values of all things that stand once, wherever they lie behind the
+// first of them.
+ByteAddressBuffer ownValues : register(t7);
 ByteAddressBuffer things : register(t0, space1);
 
 RWByteAddressBuffer corners : register(u0);
@@ -325,8 +375,10 @@ float depthOf(uint2 whole, uint level, uint2 texel)
 [numthreads(THREADS, 1, 1)]
 void startMain(uint3 id : SV_DispatchThreadID)
 {
-    if (id.x < TOTALS_BYTES / 4)
-        counts.Store(id.x * 4, 0);
+    uint at = id.x * 4;
+    if (at < TOTALS_BYTES)
+        // what the processor hands out itself is counted here
+        counts.Store(at, at == MASKS_TAKEN ? piecesAlone * MASK_WORDS : at == GROUPS_ASKED ? groupsAlone : 0);
     if (id.x < SLOTS)
         keys.Store(id.x * 4, 0);
 }
@@ -369,21 +421,51 @@ uint mixed(uint value)
     return value ^ (value >> 16);
 }
 
-// The key of a draw, worked out by a whole group.
-Key keyOf(uint2 indicesAt, uint command, uint thread)
+// How many corners a draw asks for and how often, which one is its first and
+// what is added to each. The card worked it out for a command.
+uint4 askedFor(uint command, Asked own)
 {
-    uint4 asked = commands.Load4(command + 8);
-    uint firstThing = commands.Load(command + 24);
+    if (command == NOWHERE)
+        return uint4(own.corners, own.times, own.first, own.base);
+    return commands.Load4(command + 8);
+}
+
+// Where the own values of a thing that stands once start with its place, the
+// first three rows of a matrix. Each pass has a copy of them.
+uint placeAt(uint2 values)
+{
+    return values.x - valuesFrom;
+}
+
+// The key of a draw, worked out by a whole group. A thing that stands once is
+// known by its place, to the last bit.
+Key keyOf(uint2 indicesAt, uint command, uint4 asked, uint2 values, uint thread)
+{
+    bool alone = command == NOWHERE;
+    uint firstThing = alone ? 0 : commands.Load(command + 24);
     if (thread == 0)
         sums = 0;
     GroupMemoryBarrierWithGroupSync();
     uint3 own = 0;
-    uint count = asked.y / eyesDrawn();
+    uint count = alone ? 0 : asked.y / eyesDrawn();
     [loop] for (uint nth = thread; nth < count; nth += THREADS)
     {
         uint2 entry = list.Load2((firstThing + nth) * 8);
         uint once = mixed(entry.x + mixed(entry.y));
         own += uint3(1, once, mixed(once ^ 0x9e3779b9));
+    }
+    if (alone && thread == 0)
+    {
+        own = uint3(1, 0, 0x9e3779b9);
+        [loop] for (uint row = 0; row < 3; ++row)
+        {
+            uint4 numbers = ownValues.Load4(placeAt(values) + row * 16);
+            [unroll] for (uint i = 0; i < 4; ++i)
+            {
+                own.y = mixed(own.y + numbers[i]);
+                own.z = (own.z ^ numbers[i]) * 0x01000193 + (own.z >> 15);
+            }
+        }
     }
     InterlockedAdd(sums.x, own.x);
     InterlockedAdd(sums.y, own.y);
@@ -413,15 +495,18 @@ uint keyAt(uint draw)
 void prepareMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
 {
     DepthDraw draw = depthTable[group.x];
-    Key key = keyOf(draw.indices, draw.command, thread);
+    bool alone = draw.command == NOWHERE;
+    uint4 asked = askedFor(draw.command, draw.asked);
+    Key key = keyOf(draw.indices, draw.command, asked, draw.list, thread);
     if (thread != 0)
         return;
-    uint2 indicesAndThings = commands.Load2(draw.command + 8);
+    uint2 indicesAndThings = asked.xy;
     indicesAndThings.y /= eyesDrawn();
     uint parts = (indicesAndThings.x / 3 + PART - 1) / PART;
     uint groups = parts * indicesAndThings.y;
-    uint maskFrom = 0;
-    if (groups != 0)
+    // a thing that stands once has its place for the notes already
+    uint maskFrom = draw.firstPiece * MASK_WORDS;
+    if (groups != 0 && !alone)
         counts.InterlockedAdd(MASKS_TAKEN, groups * MASK_WORDS, maskFrom);
     // the most groups a dispatch may have, and no more than there are masks for
     bool whole = groups > 65535 || maskFrom + groups * MASK_WORDS > mostMasks;
@@ -441,11 +526,14 @@ void prepareMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     }
     if (whole)
         return;
+    uint ignored;
+    counts.InterlockedAdd(TRIANGLES_SEEN, indicesAndThings.x / 3 * indicesAndThings.y, ignored);
+    // the processor hands that out
+    if (alone)
+        return;
     uint nth;
     counts.InterlockedAdd(WORK_FOUND, 1, nth);
-    uint ignored;
     counts.InterlockedAdd(GROUPS_ASKED, groups, ignored);
-    counts.InterlockedAdd(TRIANGLES_SEEN, indicesAndThings.x / 3 * indicesAndThings.y, ignored);
     work.Store4(nth * WORK_BYTES, uint4(group.x, draw.vertices, draw.indices.x));
     // the game's command starts with where the model's values lie
     uint2 model = commands.Load2(draw.command);
@@ -468,7 +556,10 @@ struct Piece
     // Where its first index stands, and how many triangles it has.
     uint firstIndex;
     uint triangles;
-    // The thing's number in the list and what stands there.
+    // Whether its numbers have 32 bits.
+    bool wide;
+    // The thing's number in the list and what stands there. One that stands
+    // once has a name of its own in the place of the first.
     uint thing;
     uint2 entry;
     // Where the guess notes what it draws of it.
@@ -478,19 +569,48 @@ struct Piece
     uint2 places;
 };
 
+// The place of a thing that stands once, from the camera as the game has it.
+float3 standsAt(DepthDraw draw)
+{
+    uint own = placeAt(draw.list);
+    return asfloat(uint3(ownValues.Load(own + 12), ownValues.Load(own + 28), ownValues.Load(own + 44)));
+}
+
+// What such a thing is known by from one frame to the next, the cube of 2 m it
+// stands in. Its place from the camera changes with every frame, and in the
+// world by a rounding. So no cube ends at a whole or half metre, where houses
+// like to stand. Two alike in one cube only guess worse.
+uint nameOf(DepthDraw draw)
+{
+    int3 cube = (int3)floor((standsAt(draw) + cameraInWorld) * 0.5 + 0.37);
+    return mixed(cube.x + mixed(cube.y + mixed(cube.z)));
+}
+
 Piece pieceOf(DepthDraw draw, uint group)
 {
-    uint4 asked = commands.Load4(draw.command + 8);
+    uint4 asked = askedFor(IS_ALONE ? NOWHERE : draw.command, draw.asked);
     uint triangles = asked.x / 3;
     uint parts = (triangles + PART - 1) / PART;
     uint part = group % parts;
     Piece piece;
-    piece.constants = commands.Load2(draw.command);
     piece.base = asked.w;
     piece.firstIndex = asked.z + part * PART * 3;
     piece.triangles = min(triangles - part * PART, PART);
-    piece.thing = commands.Load(draw.command + 24) + group / parts;
-    piece.entry = list.Load2(piece.thing * 8);
+    if (IS_ALONE)
+    {
+        // its command is a plain draw and carries nothing else
+        piece.constants = 0;
+        piece.wide = draw.stride & WIDE;
+        piece.thing = draw.asked.firstTime;
+        piece.entry = uint2(nameOf(draw) << 8, 0);
+    }
+    else
+    {
+        piece.constants = commands.Load2(draw.command);
+        piece.wide = false;
+        piece.thing = commands.Load(draw.command + 24) + group / parts;
+        piece.entry = list.Load2(piece.thing * 8);
+    }
     piece.maskAt = (keys.Load(keyAt(which) + 28) + group * MASK_WORDS) * 4;
     uint once = mixed((piece.entry.x >> 8) + mixed(draw.indices.x + mixed(piece.firstIndex)));
     // never nought, which is an empty place
@@ -502,6 +622,8 @@ Piece pieceOf(DepthDraw draw, uint group)
 uint3 cornersOf(Piece piece, uint triangle_)
 {
     uint index = piece.firstIndex + triangle_ * 3;
+    if (piece.wide)
+        return indices.Load3(index * 4);
     return uint3(cornerAt(index), cornerAt(index + 1), cornerAt(index + 2));
 }
 
@@ -658,7 +780,19 @@ groupshared uint found;
 groupshared uint drawnOfIt;
 groupshared uint firstWord;
 groupshared uint hasRoom;
-groupshared uint halves[PART * 3 / 2];
+// The lowest and the highest number of a corner that is kept, where a number may
+// have 32 bits.
+groupshared uint lowest;
+groupshared uint highest;
+// The corners that are kept, two to a word, or one where a number may have 32
+// bits.
+#ifdef ALONE
+groupshared uint numbered[PART * 3];
+static const uint CORNERS_A_THREAD = PART * 3 / THREADS;
+#else
+groupshared uint numbered[PART * 3 / 2];
+static const uint CORNERS_A_THREAD = PART * 3 / 2 / THREADS;
+#endif
 // A bit for each triangle of the piece, the ones the guess draws or drew, and
 // the ones that surely show.
 groupshared uint noted[MASK_WORDS];
@@ -671,11 +805,36 @@ void startGroup(uint thread)
     {
         found = 0;
         drawnOfIt = 0;
+        lowest = NOWHERE;
+        highest = 0;
     }
     if (thread < MASK_WORDS)
         showing[thread] = 0;
-    [unroll] for (uint clear = 0; clear < 6; ++clear)
-        halves[thread * 6 + clear] = 0;
+    [unroll] for (uint clear = 0; clear < CORNERS_A_THREAD; ++clear)
+        numbered[thread * CORNERS_A_THREAD + clear] = IS_ALONE ? NOWHERE : 0;
+}
+
+// Keeps the number of a corner at its place among those of the piece.
+void putCorner(uint place, uint corner)
+{
+#ifdef ALONE
+    numbered[place] = corner;
+#else
+    InterlockedOr(numbered[place >> 1], corner << ((place & 1) * 16));
+#endif
+}
+
+// Two of them as a word of the check's list, which counts from the lowest. Where
+// nothing was kept all three corners of a triangle are nought.
+uint twoCorners(uint word, uint low)
+{
+#ifdef ALONE
+    uint first = numbered[word * 2];
+    uint second = numbered[word * 2 + 1];
+    return (first == NOWHERE ? 0 : first - low) | (second == NOWHERE ? 0 : second - low) << 16;
+#else
+    return numbered[word];
+#endif
 }
 
 // Writes the triangles all threads of a group keep into the list of corners,
@@ -693,14 +852,26 @@ void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint nu
     }
     else if (kept)
         InterlockedAdd(found, kept, before);
+    uint least = NOWHERE;
+    uint most = 0;
     [loop] for (uint k = 0; k < kept * 3; ++k)
     {
-        uint half_ = (stay ? numbers[k / 3] : before + k / 3) * 3 + k % 3;
-        InterlockedOr(halves[half_ >> 1], keep[k / 3][k % 3] << ((half_ & 1) * 16));
+        uint own = (stay ? numbers[k / 3] : before + k / 3) * 3 + k % 3;
+        uint corner = keep[k / 3][k % 3];
+        putCorner(own, corner);
+        least = min(least, corner);
+        most = max(most, corner);
+    }
+    if (piece.wide && kept)
+    {
+        InterlockedMin(lowest, least);
+        InterlockedMax(highest, most);
     }
     GroupMemoryBarrierWithGroupSync();
 
     uint words = (found * 3 + 1) / 2;
+    // the check's list has 16 bits a number, so it starts at the lowest of them
+    uint low = piece.wide && found ? lowest : 0;
     uint ignored;
     if (thread == 0)
     {
@@ -714,13 +885,14 @@ void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint nu
             firstWord = taken;
             bool fits = taken + words <= mostWords;
             bool placed = slot < (guess ? draw.mostGuess : draw.mostLook);
-            hasRoom = fits && placed;
+            bool near = !piece.wide || highest - lowest <= FARTHEST_APART;
+            hasRoom = fits && placed && near;
             if (placed)
             {
                 // with no corners it draws nothing, where one of an older frame may stand
                 uint own = ((guess ? draw.firstGuess : draw.firstLook) + slot) * COMMAND_BYTES;
-                drawn.Store4(own, uint4(piece.constants, fits ? found * 3 : 0, eyesDrawn()));
-                drawn.Store4(own + 16, uint4(taken * 2, piece.base, piece.thing, 0));
+                drawn.Store4(own, uint4(piece.constants, hasRoom ? found * 3 : 0, eyesDrawn()));
+                drawn.Store4(own + 16, uint4(taken * 2, piece.base + low, piece.thing, 0));
             }
             if (!guess && !hasRoom)
                 counts.InterlockedOr(countsOf(which) + LOST, 1, ignored);
@@ -732,7 +904,7 @@ void handOut(DepthDraw draw, Piece piece, uint thread, uint3 keep[EACH], uint nu
 
     if (hasRoom)
         [loop] for (uint w = thread * 6; w < min(thread * 6 + 6, words); ++w)
-            corners.Store((firstWord + w) * 4, halves[w]);
+            corners.Store((firstWord + w) * 4, twoCorners(w, low));
 }
 
 // Draws of one piece what showed of it in the frame before, and notes that. It
@@ -882,24 +1054,38 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     if (thread < MASK_WORDS)
         noted[thread] = masks.Load(piece.maskAt + thread * 4);
     uint thing = (piece.entry.x >> 8) * 32;
-    uint4 place = things.Load4(thing);
-    float3 at = asfloat(place.xyz) - cameraInWorld;
+    uint4 place = IS_ALONE ? 0 : things.Load4(thing);
+    float3 at = IS_ALONE ? standsAt(draw) : asfloat(place.xyz) - cameraInWorld;
     float away = distance(at, eye);
     // a thing that turns to the camera by itself is drawn whole
-    bool turns = (piece.entry.y & 7) != 0;
-    bool bends = draw.wind != NOWHERE && !turns;
+    bool turns = !IS_ALONE && (piece.entry.y & 7) != 0;
+    bool bends = !IS_ALONE && draw.wind != NOWHERE && !turns;
     if (thread == 0 && bends)
         breeze = breezeAt(asfloat(place.xz), away, bendings[draw.wind]);
     GroupMemoryBarrierWithGroupSync();
 
-    uint4 shape = things.Load4(thing + 16);
-    float4 q = float4(f16tof32(shape.x >> 16), f16tof32(shape.x & 0xffff), f16tof32(shape.y >> 16), f16tof32(shape.y & 0xffff));
-    float3 scale = float3(f16tof32(shape.z >> 16), f16tof32(shape.z & 0xffff), f16tof32(shape.w >> 16));
-    float3 rowX = float3(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.w * q.z), 2 * (q.w * q.y + q.x * q.z)) * scale;
-    float3 rowY = float3(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)) * scale;
-    float3 rowZ = float3(2 * (q.x * q.z - q.w * q.y), 2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * scale;
+    float3 rowX;
+    float3 rowY;
+    float3 rowZ;
+    if (IS_ALONE)
+    {
+        uint own = placeAt(draw.list);
+        rowX = asfloat(ownValues.Load3(own));
+        rowY = asfloat(ownValues.Load3(own + 16));
+        rowZ = asfloat(ownValues.Load3(own + 32));
+    }
+    else
+    {
+        uint4 shape = things.Load4(thing + 16);
+        float4 q = float4(f16tof32(shape.x >> 16), f16tof32(shape.x & 0xffff), f16tof32(shape.y >> 16), f16tof32(shape.y & 0xffff));
+        float3 scale = float3(f16tof32(shape.z >> 16), f16tof32(shape.z & 0xffff), f16tof32(shape.w >> 16));
+        rowX = float3(1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y - q.w * q.z), 2 * (q.w * q.y + q.x * q.z)) * scale;
+        rowY = float3(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.x * q.x + q.z * q.z), 2 * (q.y * q.z - q.w * q.x)) * scale;
+        rowZ = float3(2 * (q.x * q.z - q.w * q.y), 2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) * scale;
+    }
 
-    bool sways = !bends && away < windEndsAt;
+    // what stands once has the program that puts a corner where its place says
+    bool sways = !IS_ALONE && !bends && away < windEndsAt;
     float room = sways ? max(SWAY_AT_LEAST, SWAY_BY_WIND * windStrength * (1 + 2 * windGusts)) : 0;
     uint2 size = pictureSize();
     uint2 whole = roundUp(size);
@@ -910,7 +1096,7 @@ void lookMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     uint first = thread * EACH;
     uint notedHere = noted[first / 32] >> (first % 32);
     uint showsHere = 0;
-    uint stride = draw.stride & ~BY_NUMBER;
+    uint stride = draw.stride & STRIDE;
     // what the second look adds stands in any order, so where that shows the
     // next frame's guess takes all that comes near to it
     uint guessed = keepsNumbers(draw) ? NEARLY : SURELY;
@@ -966,7 +1152,7 @@ void settleMain(uint3 id : SV_DispatchThreadID)
     uint groups = counts.Load(GROUPS_ASKED);
     bool undone = counts.Load(GROUPS_GUESSED) != groups || counts.Load(GROUPS_LOOKED) != groups;
     bool lost = own.y != 0 || own.z > draw.mostLook;
-    bool drawsAny = commands.Load(draw.command + 12) != 0;
+    bool drawsAny = askedFor(draw.command, draw.asked).y != 0;
     bool whole = drawsAny && (own.w != 0 || undone || lost);
     counts.Store4(countsOf(id.x), uint4(min(own.x, draw.mostGuess), 0, whole ? 0 : own.z, whole));
     uint ignored;
@@ -982,9 +1168,10 @@ void settleMain(uint3 id : SV_DispatchThreadID)
 void carryMain(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
 {
     MainDraw draw = mainTable[group.x];
-    uint2 constants = commands.Load2(draw.command);
-    bool drawsAny = commands.Load(draw.command + 12) != 0;
-    Key key = keyOf(draw.indices, draw.command, thread);
+    uint2 constants = draw.command == NOWHERE ? 0 : commands.Load2(draw.command);
+    uint4 asked = askedFor(draw.command, draw.asked);
+    bool drawsAny = asked.y != 0;
+    Key key = keyOf(draw.indices, draw.command, asked, draw.values, thread);
 
     uint partner = 0;
     if (drawsAny)

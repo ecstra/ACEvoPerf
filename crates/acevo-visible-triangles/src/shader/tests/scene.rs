@@ -131,9 +131,58 @@ pub(super) struct Shape {
     pub(super) colour: [u8; 4],
     /// The lowest and the highest of the box its model says it stands in.
     pub(super) heights: [f32; 2],
+    /// Whether it stands once, so the game draws it by numbers of its own.
+    pub(super) alone: Option<Alone>,
 }
 
+/// How the list of a thing that stands once numbers its corners.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Alone {
+    /// One after the other in 16 bits.
+    Short,
+    /// In 32 bits, the corners of every second triangle from the first number
+    /// on and those of the others from the second, both of them threes.
+    Wide([u32; 2]),
+}
+
+/// The fewest triangles the check looks at of a thing that stands once.
+const FEWEST_ALONE: usize = 512;
+
+/// What fills a small model up to so many, too far away to show from
+/// anywhere.
+const FAR_AWAY: Triangle = [[1e6, 1e6, 1e6]; 3];
+
 impl Shape {
+    /// The same as a thing that stands once.
+    pub(super) fn alone(self, numbers: Alone) -> Shape {
+        Shape {
+            alone: Some(numbers),
+            ..self
+        }
+    }
+
+    /// The number of the first corner of each triangle, the others behind it.
+    fn first_corner(&self, triangle: usize) -> u32 {
+        let own = u32::try_from(triangle * 3).unwrap();
+        match self.alone {
+            Some(Alone::Wide(starts)) => starts[triangle % 2] + own,
+            Some(Alone::Short) | None => own,
+        }
+    }
+
+    /// The triangle whose corners start with this number.
+    fn triangle_at(&self, corner: u32) -> usize {
+        let starts = match self.alone {
+            Some(Alone::Wide(starts)) => starts,
+            Some(Alone::Short) | None => [0; 2],
+        };
+        let own = starts.iter().filter_map(|start| {
+            let triangle = corner.checked_sub(*start)? as usize / 3;
+            (self.first_corner(triangle) == corner).then_some(triangle)
+        });
+        own.min().expect("a triangle's own first corner")
+    }
+
     pub(super) fn of(triangles: &[Triangle]) -> Shape {
         Shape {
             triangles: triangles.to_vec(),
@@ -144,6 +193,7 @@ impl Shape {
             bending: None,
             colour: [0xFF; 4],
             heights: [0.0, 1.0],
+            alone: None,
         }
     }
 
@@ -293,9 +343,17 @@ impl World {
         let models: Vec<(Model, [u32; 2])> = self
             .shapes
             .iter()
-            .map(|shape| model(shape, eyes, &mut shared))
+            .map(|shape| match shape.alone {
+                // it is the first thing of its draw, and there is no list for the main pass to have another part of
+                Some(_) => (model_alone(shape, eyes), [0, 1]),
+                None => model(shape, eyes, &mut shared),
+            })
             .collect();
         let (models, firsts): (Vec<_>, Vec<_>) = models.into_iter().unzip();
+        // the game has things in every world, and Direct3D takes no view of nothing
+        for bytes in [&mut shared.things, &mut shared.list] {
+            bytes.resize(bytes.len().max(32), 0);
+        }
         let (depth, part, so_far) = self.so_far();
         let (left, totals) = checker
             .run(&Scene {
@@ -314,6 +372,7 @@ impl World {
         let shapes = self.shapes.iter().zip(firsts);
         let drawn = left.iter().zip(shapes).map(|(left, (shape, firsts))| {
             let stay = shape.by_number && self.samples > 1;
+            let keeps_numbers = |own: &OwnCommand, stay| keeps_numbers(own, shape, stay);
             assert!(
                 left.guessed.iter().all(|own| keeps_numbers(own, stay)),
                 "a triangle drawn under another number, {left:?}"
@@ -380,7 +439,7 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         put(&mut vertices, start, corner);
         vertices[start + 20..start + 24].copy_from_slice(&shape.colour);
     }
-    let corners = u16::try_from(shape.triangles.len() * 3).unwrap();
+    let corners = u32::try_from(shape.triangles.len() * 3).unwrap();
     // what stands before the model's own part belongs to another one
     let indices = (0..INDICES_BEFORE)
         .map(|_| 9_999)
@@ -404,7 +463,7 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         [
             constants[0],
             constants[1],
-            u32::from(corners),
+            corners,
             u32::try_from(entries.len()).unwrap() * eyes,
             INDICES_BEFORE,
             CORNERS_BEFORE,
@@ -427,13 +486,82 @@ fn model(shape: &Shape, eyes: u32, shared: &mut Shared) -> (Model, [u32; 2]) {
         vertices,
         stride: shape.stride,
         indices,
+        wide: false,
         in_depth,
         in_main,
+        alone: false,
         by_number: shape.by_number,
         values,
         wind: shape.bending.as_ref().map(Bending::bytes),
     };
     (own, [in_depth[6], in_main[6]])
+}
+
+/// The model of a shape that stands once and what the game asks for with it,
+/// in the places a command has the same.
+fn model_alone(shape: &Shape, eyes: u32) -> Model {
+    let stride = shape.stride as usize;
+    let [thing] = shape.things[..] else {
+        panic!("it stands once");
+    };
+    let mut triangles = shape.triangles.clone();
+    triangles.resize(triangles.len().max(FEWEST_ALONE), FAR_AWAY);
+    let mut vertices = Vec::new();
+    let mut indices: Vec<u32> = vec![9_999; INDICES_BEFORE as usize];
+    for (number, triangle) in triangles.iter().enumerate() {
+        for (corner, place) in (shape.first_corner(number)..).zip(triangle) {
+            let start = (CORNERS_BEFORE + corner) as usize * stride;
+            vertices.resize(vertices.len().max(start + stride), 0xFF);
+            put(&mut vertices, start, place);
+            indices.push(corner);
+        }
+    }
+    let corners = u32::try_from(triangles.len() * 3).unwrap();
+    let asked = |corners| [0, 0, corners, eyes, INDICES_BEFORE, CORNERS_BEFORE, 0, 0];
+    // a main pass that draws another part of it has a triangle less
+    let less = if shape.parted { 3 } else { 0 };
+    let mut values = vec![0xFF; 192];
+    for (at, row) in [0, 16, 32].into_iter().zip(rows(&thing)) {
+        put(&mut values, at, &row);
+    }
+    Model {
+        vertices,
+        stride: shape.stride,
+        indices,
+        wide: matches!(shape.alone, Some(Alone::Wide(_))),
+        in_depth: asked(corners),
+        in_main: asked(corners - less),
+        alone: true,
+        by_number: shape.by_number,
+        values,
+        wind: None,
+    }
+}
+
+/// Where a thing stands from the camera as three rows of a matrix, turned and
+/// sized first.
+pub(super) fn rows(thing: &Thing) -> [[f32; 4]; 3] {
+    let [x, y, z, w] = thing.turned;
+    let turned = [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - w * z),
+            2.0 * (w * y + x * z),
+        ],
+        [
+            2.0 * (w * z + x * y),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - w * x),
+        ],
+        [
+            2.0 * (x * z - w * y),
+            2.0 * (w * x + y * z),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+    ];
+    let [wide, high, deep] = thing.size;
+    let mut at = thing.at.into_iter();
+    turned.map(|[a, b, c]| [a * wide, b * high, c * deep, at.next().unwrap()])
 }
 
 /// A thing's 32 bytes, its place in the world, then its turn and its size in
@@ -476,14 +604,20 @@ pub(super) struct Drawn {
 /// all the main pass draws and draw nothing twice.
 fn drawn(left: &Left, shape: &Shape, eyes: u32, [in_depth, in_main]: [u32; 2]) -> Drawn {
     let kept = |own: &[OwnCommand], constants| kept(own, shape, eyes, constants, in_depth);
-    let [guessed, added] = [&left.guessed, &left.added].map(|own| kept(own, CONSTANTS[0]));
+    // a plain draw carries no more than itself
+    let [of_depth, of_main] = if shape.alone.is_some() {
+        [[0; 2]; 2]
+    } else {
+        CONSTANTS
+    };
+    let [guessed, added] = [&left.guessed, &left.added].map(|own| kept(own, of_depth));
     let mut all = [guessed.clone(), added.clone()].concat();
     all.sort_unstable();
     let count = all.len();
     all.dedup();
     assert_eq!(all.len(), count, "a triangle was drawn twice");
     if left.main_whole == 0 {
-        let main = kept(&left.main, CONSTANTS[1]);
+        let main = kept(&left.main, of_main);
         assert_eq!(left.whole, 0);
         assert_eq!(main, all, "the main pass draws something else");
     } else {
@@ -510,14 +644,26 @@ const PIECE: usize = 256;
 /// Whether each triangle of a command has the number it has in its piece of
 /// the model, with nothing in the places between them, or where they need not
 /// stay, whether there is no such place.
-fn keeps_numbers((_, corners): &OwnCommand, stay: bool) -> bool {
+fn keeps_numbers((command, corners): &OwnCommand, shape: &Shape, stay: bool) -> bool {
     let (triangles, _) = corners.as_chunks::<3>();
     let mut places = triangles.iter().enumerate();
     if !stay {
         return places.all(|(_, own)| *own != NOTHING);
     }
-    places.all(|(place, own)| *own == NOTHING || usize::from(own[0] / 3) % PIECE == place)
-        && triangles.last().is_some_and(|last| *last != NOTHING)
+    let from = counted_from(command, shape);
+    places.all(|(place, own)| {
+        *own == NOTHING || shape.triangle_at(from + u32::from(own[0])) % PIECE == place
+    }) && triangles.last().is_some_and(|last| *last != NOTHING)
+}
+
+/// The number the check's list of a command counts from, which is nought but
+/// where the game's has numbers of 32 bits.
+fn counted_from([.., base, _, _]: &[u32; 8], shape: &Shape) -> u32 {
+    if matches!(shape.alone, Some(Alone::Wide(_))) {
+        base - CORNERS_BEFORE
+    } else {
+        0
+    }
 }
 
 fn kept(
@@ -531,6 +677,8 @@ fn kept(
     for (command, corners) in own {
         let [first, second, count, times, _, base, thing, _] = *command;
         assert_eq!([first, second], constants);
+        let from = counted_from(command, shape);
+        let base = base - from;
         assert_eq!((times, base), (eyes, CORNERS_BEFORE));
         assert_eq!(count as usize, corners.len());
         let thing = (thing - first_thing) as usize;
@@ -539,7 +687,7 @@ fn kept(
         assert_eq!(rest, []);
         for &[a, b, c] in triangles.iter().filter(|own| **own != NOTHING) {
             assert_eq!((a % 3, b, c), (0, a + 1, a + 2), "a triangle's own corners");
-            kept.push((thing, usize::from(a / 3)));
+            kept.push((thing, shape.triangle_at(from + u32::from(a))));
         }
     }
     kept.sort_unstable();

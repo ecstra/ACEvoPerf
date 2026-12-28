@@ -385,6 +385,22 @@ pub struct PassDraws {
     /// `mov edx,[rax+..]`, the number the table has in the root signature.
     pub material: usize,
     pub material_bytes: [u8; 11],
+    /// The drawing of one thing by the processor's own numbers, the list into
+    /// `rcx`, then how many corners, how many times, the first number of the
+    /// list, what is added to each and the first time.
+    pub one: Thunk,
+    /// In the recording, a thing's own values on their way into the list, the
+    /// renderer in `r9` and `mov edx,[r9+..]`, the number they have in the
+    /// root signature.
+    pub own_values: usize,
+    pub own_values_bytes: [u8; 7],
+    /// Where a pipeline is made from its key, the three kinds of program for
+    /// corners that are neither the plain one nor one of the table's, each
+    /// `cmp r12d,..`, and then the plain one, for both eyes and for one,
+    /// `test rcx,rcx` and `je`.
+    pub kinds: [(usize, [u8; 4]); 3],
+    pub plain: usize,
+    pub plain_bytes: [u8; 5],
     pub pieces: PassPieces,
 }
 
@@ -2840,6 +2856,26 @@ pub const V0_10_2: Build = Build {
             0x48, 0x8B, 0x44, 0x24, 0x78, // mov rax,[rsp+78h]
             0x8B, 0x90, 0xA4, 0x21, 0x00, 0x00, // mov edx,[rax+21A4h]
         ],
+        one: Thunk {
+            at: 0x14_E354,
+            jump: [0xE9, 0xA7, 0xE4, 0xF2, 0x01],
+            function: 0x207_C800,
+            bytes: &[
+                0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
+                0x48, 0x8B, 0x01, // mov rax,[rcx]
+                0x4C, 0x8B, 0x50, 0x68, // mov r10,[rax+68h]
+                0x49, 0xFF, 0xE2, // jmp r10
+            ],
+        },
+        own_values: 0x1FF_017F,
+        own_values_bytes: [0x41, 0x8B, 0x91, 0x9C, 0x21, 0x00, 0x00],
+        kinds: [
+            (0x1FA_CF71, [0x41, 0x83, 0xFC, 0x01]),
+            (0x1FA_CFA0, [0x41, 0x83, 0xFC, 0x02]),
+            (0x1FA_CFCC, [0x41, 0x83, 0xFC, 0x03]),
+        ],
+        plain: 0x1FA_CFF8,
+        plain_bytes: [0x48, 0x85, 0xC9, 0x74, 0x0F],
         pieces: PassPieces {
             run: 0x1FE_E07C,
             bytes: &[
@@ -3505,6 +3541,12 @@ pub mod layout {
     pub const KEY_PROGRAM_FROM: u32 = 16;
     pub const KEY_PROGRAM: u64 = 0x1F;
 
+    /// The kinds whose program looks at bones or at a list of things. All
+    /// that are neither one of these nor out of the table have the plain one,
+    /// which puts a corner where the first matrix of the thing's own values
+    /// says, three rows of four numbers, told from the camera's place.
+    pub const KEY_CORNERS_WITH_MORE: [u64; 3] = [1, 2, 3];
+
     /// The programs of that table that bend a plant in the wind, grass and
     /// all else. Both work the wind out the same way, and no other one of the
     /// game's knows it.
@@ -3522,6 +3564,9 @@ pub mod layout {
     /// In a renderer, the number the table with a material's own values has
     /// in the root signature of a pass's draws, a `u32`.
     pub const RENDERER_MATERIAL: usize = 0x21A4;
+
+    /// The one a thing's own values have there, a `u32`.
+    pub const RENDERER_OWN_VALUES: usize = 0x219C;
 
     /// Which entry of that table has the values of the programs above. It
     /// starts with `b3` in the shaders and they stand in `b5`.
@@ -4815,6 +4860,24 @@ mod tests {
             assert_eq!(u64::from(program[15]), layout::KEY_PROGRAM);
             let material = displacement(&draws.material_bytes, 7);
             assert_eq!(material, layout::RENDERER_MATERIAL);
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_a_draw_of_one_thing_name_the_places_the_mod_reads() {
+        let places = BUILDS.iter().filter_map(|build| build.pass_draws.as_ref());
+        for draws in places {
+            let one = &draws.one;
+            assert_eq!(one.jump[0], 0xE9);
+            let function = one.at + 5 + displacement(&one.jump, 1);
+            assert_eq!(function, one.function);
+            assert_eq!(usize::from(one.bytes[3]), layout::LIST_DIRECT);
+            // Direct3D's own function for it is the 13th of a list's
+            assert_eq!(usize::from(one.bytes[10]), 13 * size_of::<usize>());
+            let values = displacement(&draws.own_values_bytes, 3);
+            assert_eq!(values, layout::RENDERER_OWN_VALUES);
+            let kinds = draws.kinds.map(|(_, bytes)| u64::from(bytes[3]));
+            assert_eq!(kinds, layout::KEY_CORNERS_WITH_MORE);
         }
     }
 
