@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-/// How long each turn lasts.
+/// How long a turn lasts for what shows in the very next frame.
 const TURN: Duration = Duration::from_secs(4);
 
 /// What a frame has to say about the turns.
@@ -22,8 +22,9 @@ pub enum News {
 }
 
 /// The key and the turn under way.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Turns {
+    lasts: Duration,
     held: bool,
     turn: Option<Turn>,
 }
@@ -37,7 +38,14 @@ struct Turn {
 impl Turns {
     #[must_use]
     pub const fn new() -> Turns {
+        Turns::of(TURN)
+    }
+
+    /// Turns that last this long, for what takes seconds to show.
+    #[must_use]
+    pub const fn of(lasts: Duration) -> Turns {
         Turns {
+            lasts,
             held: false,
             turn: None,
         }
@@ -61,7 +69,7 @@ impl Turns {
             self.turn = None;
             return Some(News::Stopped);
         }
-        if now.saturating_duration_since(turn.since) < TURN {
+        if now.saturating_duration_since(turn.since) < self.lasts {
             return None;
         }
         self.go_on(now)
@@ -75,6 +83,12 @@ impl Turns {
             on: !turn.on,
         };
         Some(News::Turn { on: turn.on })
+    }
+}
+
+impl Default for Turns {
+    fn default() -> Turns {
+        Turns::new()
     }
 }
 
@@ -145,5 +159,16 @@ mod tests {
         assert_eq!(turns.step(at(9_010), true), None);
         assert_eq!(turns.step(at(60_000), false), None);
         assert_eq!(turns.step(at(60_010), true), Some(News::Started));
+    }
+
+    #[test]
+    fn a_turn_lasts_as_long_as_it_is_told_to() {
+        let start = Instant::now();
+        let at = |millis| start + Duration::from_millis(millis);
+        let mut turns = Turns::of(Duration::from_secs(20));
+        assert_eq!(turns.step(start, true), Some(News::Started));
+        assert_eq!(turns.step(at(19_999), false), None);
+        assert_eq!(turns.step(at(20_000), false), Some(News::Turn { on: true }));
+        assert_eq!(turns.step(at(39_999), false), None);
     }
 }

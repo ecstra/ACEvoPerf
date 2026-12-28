@@ -2,7 +2,9 @@
 //! a second a pass of the game's texture streamer loads what came into view,
 //! and only where not one load of any kind is open. A third of the passes
 //! came with two or three open, so textures that had their room stayed blurry
-//! for another second. Here a few open loads no longer count.
+//! for another second. Here a few open loads no longer count, and the passes
+//! come four times as often, since most blurry textures only waited for the
+//! next one.
 
 pub mod passes;
 
@@ -16,16 +18,28 @@ use crate::passes::Passes;
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("texture-loads");
 
+/// How many milliseconds after the end of a pass the next one is due, in
+/// place of the game's 1,000. A pass keeps one of the loading threads busy
+/// for some 15 ms, so more of them would win a tenth of a second at most for
+/// more than twice the work.
+const EVERY: u32 = 250;
+
 /// Counted by the one thread that draws the game's frames, and read once as
 /// the game exits.
 static PASSES: Mutex<Passes> = Mutex::new(Passes::new());
 
 /// Puts the rule in, where the build is one the mod holds the place of.
 pub fn install() {
-    match texture_loads::install(Policy { may_load }) {
-        Ok(()) => LOG.info("textures load while a few other loads are open"),
+    let policy = Policy {
+        may_load,
+        every: EVERY,
+    };
+    match texture_loads::install(policy) {
+        Ok(()) => LOG.info(&format!(
+            "textures load while a few other loads are open, and the game looks for the ones that need more detail every {EVERY} ms in place of once a second"
+        )),
         Err(error) => LOG.warning(&format!(
-            "{error}, so one open load of any kind holds up all textures for a second"
+            "{error}, so the game looks for textures that need more detail once a second, and one open load of any kind holds them all up"
         )),
     }
 }

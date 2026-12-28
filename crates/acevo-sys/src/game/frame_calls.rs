@@ -2,8 +2,8 @@
 //! recorder of a development build. Each two numbers are where the five byte
 //! call stands and the thunk it goes to.
 
-/// Of the 0.10.2 exe. The frame loop `0x79D200`, the drawing step `0x8FD650`
-/// behind it, the update of the world `0x9E40E0` and `0x9CEC90`, the look
+/// Of the 0.10.2 exe. The frame loop `0x79D200`, the start of a frame
+/// `0x1F1C0D0` with its waits, the drawing step `0x8FD650`, the update of the world `0x9E40E0` and `0x9CEC90`, the look
 /// for what shows `0x1FB7AE0`, the handing out of the passes `0x1FBCD40`,
 /// the player's part `0x712C60`, the mode's `0x7E7370` and what stands
 /// between the world and the passes, `0x9D7780`, `0x9D9900` and `0xBE0B10`.
@@ -37,7 +37,9 @@ pub(super) const BUILD_0_10_2: &[usize] = &[
     0x79_F7C8, 0x16_6981, 0x79_F82F, 0x15_1A18, 0x79_F94D, 0xF_2491, 0x79_F96F, 0xF_2491,
     0x79_F9A5, 0x15_A29E, 0x79_FA6F, 0xF_F5DD, 0x79_FAEA, 0x10_457E, 0x79_FB03, 0x16_6981,
     0x79_FBC1, 0xE_68AD, 0x79_FC3F, 0x1A_113F, 0x79_FC5B, 0x9BE7, 0x79_FC6A, 0x15_5B4F,
-    // the drawing step
+    // the start of a frame, Reflex and what is behind it, the wait for the screen's queue and the one for the card
+    0x1F1_C0FD, 0x7_5E37, 0x1F1_C105, 0xB_C472, 0x1F1_C144, 0x15_B1C1, 0x1F1_C285, 0x11_9140,
+    0x1F1_C291, 0x1A_FDDE, // the drawing step
     0x8F_D691, 0xF_4BB0, 0x8F_D6A8, 0x7_EA23, 0x8F_D6C4, 0x6_0C71, 0x8F_D6CF, 0x13_7695, 0x8F_D6DF,
     0x15_CE86, 0x8F_D6E8, 0xD_0E1D, 0x8F_D6F1, 0x8_4130, 0x8F_D6FA, 0x7_EA23, 0x8F_D705, 0x7_EA23,
     0x8F_D715, 0x16_2354, 0x8F_D730, 0x1_49B6, 0x8F_D753, 0x15_D92B, 0x8F_D75C, 0xD_0E1D,

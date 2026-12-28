@@ -9,8 +9,9 @@ use acevo_hook::texture_order::{Asked, Sight};
 
 use crate::rule::{STEPS, steps_needed};
 
-/// The passes on the screen a need holds for, about one a second.
-const PASSES: usize = 8;
+/// The passes on the screen a need holds for, about eight seconds of the four
+/// a second that `acevo-texture-loads` has the game make.
+const PASSES: usize = 32;
 
 /// The levels a texture gets beyond the card's word. The card goes by the
 /// direction a surface is squashed in most, while the game filters along
@@ -170,12 +171,12 @@ mod tests {
     }
 
     #[test]
-    fn a_need_holds_for_eight_passes_on_the_screen() {
+    fn a_need_holds_for_eight_seconds_of_passes_on_the_screen() {
         let mut needs = Needs::new();
         assert_eq!(sight(&mut needs, now(128)), down(3));
         // one look at the ground right before the car
         assert_eq!(sight(&mut needs, now(512)), down(1));
-        for _ in 0..7 {
+        for _ in 0..31 {
             assert_eq!(sight(&mut needs, now(128)), down(1));
         }
         assert_eq!(sight(&mut needs, now(128)), down(3));
@@ -191,7 +192,7 @@ mod tests {
                 ..now(texels)
             })
         };
-        for _ in 0..7 {
+        for _ in 0..31 {
             let steady = needs.steady(&levels(128).collect::<Vec<_>>());
             assert!(steady.iter().all(|asked| asked.sight == down(1)));
             let levels: Vec<u8> = steady.iter().map(|asked| asked.level).collect();

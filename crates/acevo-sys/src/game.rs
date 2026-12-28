@@ -744,6 +744,14 @@ pub struct TextureLoads {
     /// Where it goes, the reading of `layout::JOBS_UNFINISHED`.
     pub count: usize,
     pub count_bytes: [u8; 24],
+    /// The instruction that sets `layout::STREAMER_EVERY` as the streamer is
+    /// made, and what to.
+    pub set: usize,
+    pub set_bytes: [u8; 10],
+    pub every: u32,
+    /// The two places that read it, as a pass ends and as one is called off,
+    /// each up to where it becomes nanoseconds.
+    pub reads: [(usize, &'static [u8]); 2],
 }
 
 /// The start of every load of a world and the game's own emptying of the
@@ -2068,6 +2076,30 @@ pub const V0_10_2: Build = Build {
             0x90, // nop
             0x48, 0x83, 0xC4, 0x28, // add rsp,28h
             0xC3, // ret
+        ],
+        set: 0x217_8DDE,
+        // mov dword ptr [rdi+0E0h],3E8h
+        set_bytes: [0xC7, 0x87, 0xE0, 0x00, 0x00, 0x00, 0xE8, 0x03, 0x00, 0x00],
+        every: 1_000,
+        reads: [
+            (
+                0x218_1166,
+                &[
+                    0x49, 0x63, 0x9E, 0xE0, 0x00, 0x00, 0x00, // movsxd rbx,[r14+0E0h]
+                    0x48, 0x8D, 0x4C, 0x24, 0x40, // lea rcx,[rsp+40h]
+                    0xE8, 0x60, 0x8A, 0xF8, 0xFD, // call the clock
+                    0x48, 0x69, 0xCB, 0x40, 0x42, 0x0F, 0x00, // imul rcx,rbx,0F4240h
+                ],
+            ),
+            (
+                0x218_BA5F,
+                &[
+                    0x48, 0x63, 0x9F, 0xE0, 0x00, 0x00, 0x00, // movsxd rbx,[rdi+0E0h]
+                    0x48, 0x8D, 0x4C, 0x24, 0x30, // lea rcx,[rsp+30h]
+                    0xE8, 0x67, 0xE1, 0xF7, 0xFD, // call the clock
+                    0x48, 0x69, 0xCB, 0x40, 0x42, 0x0F, 0x00, // imul rcx,rbx,0F4240h
+                ],
+            ),
         ],
     }),
     physics_steps: Some(PhysicsSteps {
@@ -3422,6 +3454,11 @@ pub mod layout {
     /// 2 while one runs.
     pub const STREAMER_STATE: usize = 0x20;
 
+    /// In the texture streamer, how many milliseconds after the end of a pass
+    /// the next one comes due. The thread that draws the game's frames alone
+    /// reads it.
+    pub const STREAMER_EVERY: usize = 0xE0;
+
     /// In the texture streamer, how many textures it looks after.
     pub const STREAMER_TEXTURES: usize = 0x48;
 
@@ -4403,6 +4440,24 @@ mod tests {
     }
 
     #[test]
+    fn the_bytes_of_the_texture_loads_name_the_time_between_two_passes() {
+        for loads in BUILDS
+            .iter()
+            .filter_map(|build| build.texture_loads.as_ref())
+        {
+            // where the game sets it, and the two places that read it
+            assert_eq!(displacement(&loads.set_bytes, 2), layout::STREAMER_EVERY);
+            let own = u32::try_from(displacement(&loads.set_bytes, 6)).unwrap();
+            assert_eq!(own, loads.every);
+            for (_, bytes) in loads.reads {
+                assert_eq!(displacement(bytes, 3), layout::STREAMER_EVERY);
+                // it counts in milliseconds, since a million of its clock's steps make one
+                assert_eq!(displacement(bytes, 20), 1_000_000);
+            }
+        }
+    }
+
+    #[test]
     fn the_bytes_of_the_physics_steps_name_the_places_the_mod_reads() {
         let places: Vec<_> = BUILDS
             .iter()
@@ -4646,7 +4701,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(V0_10_2.frame_calls.len(), 2 * 325);
+        assert_eq!(V0_10_2.frame_calls.len(), 2 * 330);
     }
 
     #[test]
