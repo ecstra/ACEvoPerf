@@ -12,6 +12,8 @@ pub struct Tally {
     pictures: u64,
     /// The ones the map asked for and never got.
     left_out: u64,
+    /// How many times the store began to fill.
+    filled: u64,
 }
 
 impl Tally {
@@ -21,7 +23,17 @@ impl Tally {
             drives: 0,
             pictures: 0,
             left_out: 0,
+            filled: 0,
         }
+    }
+
+    /// Counts a filling of the store, and answers with a line for the log
+    /// where it is the session's first.
+    pub fn make_room(&mut self) -> Option<&'static str> {
+        self.filled = self.filled.saturating_add(1);
+        (self.filled == 1).then_some(
+            "the game loads the pictures of all cars, so the world's textures give up their room for them at once",
+        )
     }
 
     /// Counts a picture left out for the map, and answers with a line for the
@@ -67,14 +79,20 @@ impl Tally {
             drives,
             pictures,
             left_out,
+            filled,
         } = self;
+        let room = if *filled > 0 {
+            format!(", and {filled} times the world's textures gave up their room for them at once")
+        } else {
+            String::new()
+        };
         if *worlds == 0 && *drives == 0 {
             return format!(
-                "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and {left_out} were left out for the map"
+                "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and {left_out} were left out for the map{room}"
             );
         }
         format!(
-            "{pictures} car pictures let go of, before a world loaded {worlds} times and as a drive began {drives} times, and {left_out} left out for the map"
+            "{pictures} car pictures let go of, before a world loaded {worlds} times and as a drive began {drives} times, and {left_out} left out for the map{room}"
         )
     }
 }
@@ -123,6 +141,25 @@ mod tests {
                 format!("the game let go of 275 car pictures and kept 3, {when}")
             );
         }
+    }
+
+    #[test]
+    fn the_first_filling_of_the_store_gets_a_line_and_the_summary_says_how_many() {
+        let mut tally = Tally::new();
+        assert_eq!(
+            tally.make_room().unwrap(),
+            "the game loads the pictures of all cars, so the world's textures give up their room for them at once"
+        );
+        assert_eq!(
+            tally.summary(),
+            "the game kept no car pictures when a world loaded or a drive began, so there was nothing to let go of, and 0 were left out for the map, and 1 times the world's textures gave up their room for them at once"
+        );
+        assert_eq!(tally.make_room(), None);
+        tally.count(emptied(Occasion::Drive, 278, 0));
+        assert_eq!(
+            tally.summary(),
+            "278 car pictures let go of, before a world loaded 0 times and as a drive began 1 times, and 0 left out for the map, and 2 times the world's textures gave up their room for them at once"
+        );
     }
 
     #[test]

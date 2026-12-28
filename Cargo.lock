@@ -64,6 +64,7 @@ dependencies = [
  "acevo-ground-room",
  "acevo-hook",
  "acevo-kept-shaders",
+ "acevo-maker-logos",
  "acevo-model-pieces",
  "acevo-old-ground",
  "acevo-old-memory",
@@ -124,6 +125,14 @@ dependencies = [
  "acevo-core",
  "acevo-hook",
  "thiserror",
+]
+
+[[package]]
+name = "acevo-maker-logos"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
 
 mod frame_calls;
 pub mod pipelines;
+pub mod texture_making;
 pub mod world_pause;
 
 /// The patch spots of one game build, each read from that build's exe.
@@ -145,6 +146,9 @@ pub struct Build {
 
     /// How the game stops the world and lets it go on.
     pub world_pause: Option<world_pause::WorldPause>,
+
+    /// Where the game makes a texture from the description in its file.
+    pub texture_making: Option<texture_making::TextureMaking>,
 }
 
 /// Once a frame the game goes over the car's mirrors and asks its planner
@@ -760,6 +764,13 @@ pub struct TextureLoads {
     /// The two places that read it, as a pass ends and as one is called off,
     /// each up to where it becomes nanoseconds.
     pub reads: [(usize, &'static [u8]); 2],
+    /// The instruction that sets `layout::STREAMER_KEEP` as the streamer is
+    /// made, and what to, and where a pass reads it, up to where a time below
+    /// none becomes none.
+    pub keep_set: usize,
+    pub keep_set_bytes: [u8; 10],
+    pub keep: u32,
+    pub keep_read: (usize, &'static [u8]),
 }
 
 /// The start of every load of a world and the game's own emptying of the
@@ -1352,6 +1363,7 @@ pub const V0_10_1: Build = Build {
     mirrors: None,
     pipelines: None,
     world_pause: None,
+    texture_making: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -2111,6 +2123,19 @@ pub const V0_10_2: Build = Build {
                 ],
             ),
         ],
+        keep_set: 0x217_8E06,
+        // mov dword ptr [rdi+0F0h],7D0h
+        keep_set_bytes: [0xC7, 0x87, 0xF0, 0x00, 0x00, 0x00, 0xD0, 0x07, 0x00, 0x00],
+        keep: 2_000,
+        keep_read: (
+            0x218_9CF9,
+            &[
+                0x41, 0x8B, 0x8D, 0xF0, 0x00, 0x00, 0x00, // mov ecx,[r13+0F0h]
+                0x41, 0x8B, 0xC6, // mov eax,r14d
+                0x85, 0xC9, // test ecx,ecx
+                0x0F, 0x4F, 0xC1, // cmovg eax,ecx
+            ],
+        ),
     }),
     physics_steps: Some(PhysicsSteps {
         frame: CallSpot {
@@ -3237,6 +3262,7 @@ pub const V0_10_2: Build = Build {
     }),
     pipelines: Some(pipelines::BUILD_0_10_2),
     world_pause: Some(world_pause::BUILD_0_10_2),
+    texture_making: Some(texture_making::BUILD_0_10_2),
     mirrors: Some(Mirrors {
         round: CallSpot {
             run: 0x202_8375,
@@ -3470,6 +3496,10 @@ pub mod layout {
     /// the next one comes due. The thread that draws the game's frames alone
     /// reads it.
     pub const STREAMER_EVERY: usize = 0xE0;
+
+    /// In the texture streamer, for how many milliseconds a texture that is
+    /// no longer granted its place keeps it. Each pass reads it once.
+    pub const STREAMER_KEEP: usize = 0xF0;
 
     /// In the texture streamer, how many textures it looks after.
     pub const STREAMER_TEXTURES: usize = 0x48;
@@ -4466,6 +4496,22 @@ mod tests {
                 // it counts in milliseconds, since a million of its clock's steps make one
                 assert_eq!(displacement(bytes, 20), 1_000_000);
             }
+        }
+    }
+
+    #[test]
+    fn the_bytes_of_the_texture_loads_name_the_time_a_texture_keeps_its_place() {
+        for loads in BUILDS
+            .iter()
+            .filter_map(|build| build.texture_loads.as_ref())
+        {
+            assert_eq!(
+                displacement(&loads.keep_set_bytes, 2),
+                layout::STREAMER_KEEP
+            );
+            let own = u32::try_from(displacement(&loads.keep_set_bytes, 6)).unwrap();
+            assert_eq!(own, loads.keep);
+            assert_eq!(displacement(loads.keep_read.1, 3), layout::STREAMER_KEEP);
         }
     }
 

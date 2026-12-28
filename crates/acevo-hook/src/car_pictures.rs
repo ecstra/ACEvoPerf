@@ -53,6 +53,8 @@ pub struct Policy {
     pub emptied: fn(Emptied),
     /// One picture the map asked for was left out.
     pub left_out: fn(),
+    /// The game is about to load one, as it does for all its cars in a row.
+    pub loads: fn(),
 }
 
 /// What the store was emptied for.
@@ -260,6 +262,7 @@ unsafe extern "system-unwind" fn on_picture(client: usize, asked: usize) {
         guard((), || (installed.policy.left_out)());
         return;
     }
+    guard((), || (installed.policy.loads)());
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.picture)(client, asked) };
 }
@@ -362,6 +365,21 @@ mod tests {
         assert_ne!(before, 1, "the mod's own work failed");
     }
 
+    /// How many pictures the feature was told are loaded. It fails on the
+    /// second.
+    static LOADS: AtomicUsize = AtomicUsize::new(0);
+
+    fn loads() {
+        let before = LOADS.fetch_add(1, Ordering::SeqCst);
+        assert_ne!(before, 1, "the mod's own work failed");
+    }
+
+    const POLICY: Policy = Policy {
+        emptied,
+        left_out,
+        loads,
+    };
+
     /// The count the feature fails on.
     const FAILS: u64 = 13;
 
@@ -386,7 +404,7 @@ mod tests {
             picture,
             empty,
             table: TABLE,
-            policy: Policy { emptied, left_out },
+            policy: POLICY,
         });
         turn
     }
@@ -434,13 +452,15 @@ mod tests {
         shows("freeroam-map");
         says(0);
         assert_eq!(one_picture(), loaded);
+        // the feature hears of each one that is loaded and of none that is left out
+        assert_eq!(LOADS.load(Ordering::SeqCst), 4);
     }
 
     #[test]
     fn the_store_is_emptied_where_it_has_pictures_as_a_world_loads_and_as_a_drive_begins() {
         let _turn = stand_in();
         assert!(matches!(
-            install(Policy { emptied, left_out }),
+            install(POLICY),
             Err(InstallError::AlreadyInstalled)
         ));
         let cave = Cave::reserve(Image::main().unwrap(), code::JUMP_LEN).unwrap();

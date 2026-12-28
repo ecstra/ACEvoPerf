@@ -7,9 +7,14 @@
 //! The question comes at the start of every pass, on the thread that also
 //! reads how long after its end the next one is due. So this is where that
 //! time becomes the feature's.
+//!
+//! A texture a pass no longer grants its place keeps it for two seconds. That
+//! time lies beside the other, and a feature may have it be none for a while,
+//! where something large needs the room at once.
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use acevo_sys::game::{self, layout};
 
@@ -37,6 +42,8 @@ struct Installed {
     policy: Policy,
     /// The game's own time between two passes, in milliseconds.
     own: u32,
+    /// The game's own time a texture keeps its place, in milliseconds.
+    keep: u32,
 }
 
 /// Set before any call reaches the mod.
@@ -49,6 +56,29 @@ static RESTING: AtomicBool = AtomicBool::new(false);
 /// again. It holds from the end of the next pass on.
 pub fn rest(resting: bool) {
     RESTING.store(resting, Ordering::Relaxed);
+}
+
+/// The first time anybody asked for room, and until when the last one did, in
+/// milliseconds after that.
+static FIRST: OnceLock<Instant> = OnceLock::new();
+static ROOM_UNTIL: AtomicU64 = AtomicU64::new(0);
+
+/// Has every texture that loses its place in the next while give its room
+/// back at once. Answers whether that is news, or was so already.
+pub fn free_at_once(lasting: Duration) -> bool {
+    let now = since_first();
+    let lasting = u64::try_from(lasting.as_millis()).unwrap_or(u64::MAX);
+    ROOM_UNTIL.swap(now.saturating_add(lasting), Ordering::Relaxed) <= now
+}
+
+/// Whether textures give their room back at once right now.
+fn frees_at_once() -> bool {
+    since_first() < ROOM_UNTIL.load(Ordering::Relaxed)
+}
+
+fn since_first() -> u64 {
+    let first = FIRST.get_or_init(Instant::now);
+    u64::try_from(first.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 /// Why the question is left as the game has it.
@@ -91,6 +121,8 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (loads.set, &loads.set_bytes),
         ended,
         called_off,
+        (loads.keep_set, &loads.keep_set_bytes),
+        loads.keep_read,
     ])?;
     let count = image.address(ask.thunk).ok_or(PatchError::OutOfReach)?;
     let installed = Installed {
@@ -98,6 +130,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         count: unsafe { std::mem::transmute::<usize, Count>(count) },
         policy,
         own: loads.every,
+        keep: loads.keep,
     };
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
@@ -136,6 +169,11 @@ unsafe extern "system-unwind" fn on_count(jobs: usize, streamer: usize) -> i32 {
             let every = unsafe { AtomicU32::from_ptr(every as *mut u32) };
             set_time(every, installed, RESTING.load(Ordering::Relaxed));
         }
+        if let Some(keep) = streamer.checked_add(layout::STREAMER_KEEP) {
+            // SAFETY: as above, and the pass that reads this number begins only after the question.
+            let keep = unsafe { AtomicU32::from_ptr(keep as *mut u32) };
+            set_keep(keep, installed.keep, frees_at_once());
+        }
         answer(installed.policy, open)
     })
 }
@@ -148,6 +186,16 @@ fn set_time(every: &AtomicU32, installed: &Installed, resting: bool) {
     let held = every.load(Ordering::Relaxed);
     if held != wanted && (held == own || held == ours) {
         every.store(wanted, Ordering::Relaxed);
+    }
+}
+
+/// Puts the time a texture keeps its place where the game has it, none or the
+/// game's `own`. A time that is neither stays.
+fn set_keep(keep: &AtomicU32, own: u32, at_once: bool) {
+    let wanted = if at_once { 0 } else { own };
+    let held = keep.load(Ordering::Relaxed);
+    if held != wanted && (held == own || held == 0) {
+        keep.store(wanted, Ordering::Relaxed);
     }
 }
 
@@ -185,11 +233,20 @@ mod tests {
     };
     const OWN: u32 = 900;
 
+    /// How long a texture keeps its place in the made up streamer.
+    const KEEP: u32 = 1_700;
+
     /// A made up streamer of the game with this time between two passes.
     fn streamer(every: u32) -> Vec<u32> {
-        let mut streamer = vec![0; layout::STREAMER_EVERY / 4 + 1];
+        let mut streamer = vec![0; layout::STREAMER_KEEP / 4 + 1];
         streamer[layout::STREAMER_EVERY / 4] = every;
+        streamer[layout::STREAMER_KEEP / 4] = KEEP;
         streamer
+    }
+
+    /// The two times it has now.
+    fn times(streamer: &[u32]) -> [u32; 2] {
+        [layout::STREAMER_EVERY, layout::STREAMER_KEEP].map(|at| streamer[at / 4])
     }
 
     /// Asks through the mod's code as the game does, with the streamer in
@@ -218,6 +275,7 @@ mod tests {
             count,
             policy: POLICY,
             own: OWN,
+            keep: KEEP,
         };
         assert!(INSTALLED.set(installed).is_ok());
         assert!(matches!(
@@ -233,7 +291,7 @@ mod tests {
         for (open, heard) in [(0, 0), (1, 0), (20, 0), (21, 21), (5_395, 5_395)] {
             let mut streamer = streamer(OWN);
             assert_eq!(asked(through, open, &mut streamer), heard, "with {open}");
-            assert_eq!(streamer.last(), Some(&70), "with {open} open");
+            assert_eq!(times(&streamer), [70, KEEP], "with {open} open");
         }
         // the mod's own failure leaves the game its own answer
         assert_eq!(asked(through, 13, &mut streamer(OWN)), 13);
@@ -244,17 +302,45 @@ mod tests {
         let mut looked_after = streamer(70);
         rest(true);
         asked(through, 0, &mut looked_after);
-        assert_eq!(looked_after.last(), Some(&OWN));
+        assert_eq!(times(&looked_after), [OWN, KEEP]);
         asked(through, 0, &mut looked_after);
-        assert_eq!(looked_after.last(), Some(&OWN));
+        assert_eq!(times(&looked_after), [OWN, KEEP]);
         rest(false);
         asked(through, 0, &mut looked_after);
-        assert_eq!(looked_after.last(), Some(&70));
+        assert_eq!(times(&looked_after), [70, KEEP]);
+
+        // with room asked for, a texture keeps its place no longer, and as before once that is over
+        assert!(free_at_once(Duration::from_secs(3_600)));
+        assert!(!free_at_once(Duration::from_secs(3_600)));
+        for _ in 0..2 {
+            asked(through, 0, &mut looked_after);
+            assert_eq!(times(&looked_after), [70, 0]);
+        }
+        // a while of nothing ends the one before
+        assert!(!free_at_once(Duration::ZERO));
+        asked(through, 0, &mut looked_after);
+        assert_eq!(times(&looked_after), [70, KEEP]);
+        assert!(free_at_once(Duration::from_secs(3_600)));
+
         // a time that is neither is somebody else's
         let mut other = streamer(400);
+        other[layout::STREAMER_KEEP / 4] = 500;
         asked(through, 0, &mut other);
-        assert_eq!(other.last(), Some(&400));
+        assert_eq!(times(&other), [400, 500]);
+        free_at_once(Duration::ZERO);
+        asked(through, 0, &mut other);
+        assert_eq!(times(&other), [400, 500]);
+        // a while ends by itself
+        assert!(free_at_once(Duration::from_millis(30)));
+        let asked_at = Instant::now();
+        while frees_at_once() && asked_at.elapsed() < Duration::from_secs(5) {
+            std::thread::yield_now();
+        }
+        assert!(!frees_at_once());
+        asked(through, 0, &mut looked_after);
+        assert_eq!(times(&looked_after), [70, KEEP]);
         // and nothing else in the streamer is touched
-        assert!(looked_after.iter().rev().skip(1).all(|&word| word == 0));
+        let all: u32 = looked_after.iter().sum();
+        assert_eq!(all, 70 + KEEP);
     }
 }

@@ -52,6 +52,7 @@ pub mod software_gpu;
 pub mod system;
 pub mod texture_entries;
 pub mod texture_loads;
+pub mod texture_making;
 pub mod texture_order;
 pub mod thread_stacks;
 pub mod tile_placing;

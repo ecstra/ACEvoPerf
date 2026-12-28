@@ -187,6 +187,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     if !left_out("smooth-resume") {
         acevo_smooth_resume::install();
     }
+    if !left_out("maker-logos") {
+        acevo_maker_logos::install();
+    }
 }
 
 /// Starts what only a development build writes down, after every fix is in.
@@ -292,6 +295,7 @@ fn write_summary() {
     acevo_far_mirrors::write_summary();
     acevo_kept_shaders::write_summary();
     acevo_smooth_resume::write_summary();
+    acevo_maker_logos::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::steps_recorder::write_summary();
     #[cfg(feature = "diag")]

@@ -210,6 +210,9 @@ exclude_globs = [
   "crates/acevo-hook/src/world_pause.rs",
   # its answers inside the game, beside wait.rs, which its tests run
   "crates/acevo-smooth-resume/src/lib.rs",
+  # the makers' logos' install and its answers inside the game, beside
+  # rule.rs, which its tests run
+  "crates/acevo-maker-logos/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",
