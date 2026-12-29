@@ -319,8 +319,10 @@ the session, 2 frames over 25 ms in 0.0 minutes of steady driving, 182.4 a minut
     fn a_millisecond_more_and_five_beside_it_are_enough_to_be_named() {
         let mut drives = Drives::new();
         drives.frame(4.05, [30.0, 5.0, 2.5], 1.0);
+        drives.frame(5.05, [28.0, 4.0, 20.0], 2.0);
         writeln!(drives.ground, "{},5000,1,", counter(4.055)).unwrap();
         let text = drives.said("hitches-least", 25.0);
+        assert!(text.contains("whose sky took longer\n"), "{text}");
         let line = "  10:00:04    30 ms  1.0 more waiting for the ground, beside it the ground was laid out for 5 ms\n";
         assert!(text.contains(line), "{text}");
     }

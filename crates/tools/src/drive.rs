@@ -381,12 +381,11 @@ eifel, 10:00:02 to 10:00:02, 50 frames in 1 s
         let text = said(
             &folder,
             &["all=10:00:01-10:00:04", "none=11:00:00-11:01:00"],
-            Some(1.0),
+            Some(1.5),
         );
         assert!(text.starts_with("all, 10:00:01 to 10:00:03, 150 frames in 3 s\n"));
         let parts = "    10:00:01   50.0 in the middle   47.2 on average  the longest  50 ms\n\
                      \x20   10:00:02   50.0 in the middle   47.2 on average  the longest  50 ms\n\
-                     \x20   10:00:03   50.0 in the middle   47.2 on average  the longest  50 ms\n\
                      none has no frame\n";
         assert!(text.ends_with(parts), "{text}");
     }
