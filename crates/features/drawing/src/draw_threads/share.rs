@@ -49,16 +49,12 @@ impl Share {
 
     /// Looks at the group as a frame starts, and answers how many threads to
     /// start, or none where it stays as it is. While the game loads it lends
-    /// its drawing threads out and leaves one, which stays. `rests` asks for
-    /// the game's own number.
-    pub fn frame(&mut self, now: usize, rests: bool) -> Option<usize> {
+    /// its drawing threads out and leaves one, which stays.
+    pub fn frame(&mut self, now: usize) -> Option<usize> {
         if now > 1 && now != self.ours() {
             self.games = Some(now);
         }
-        let wanted = match self.games {
-            Some(games) if rests => games,
-            _ => self.ours(),
-        };
+        let wanted = self.ours();
         let threads = (now > 1 && wanted != now).then_some(wanted);
         self.changes += u64::from(threads.is_some());
         threads
@@ -91,45 +87,32 @@ mod tests {
     fn the_group_grows_once_and_comes_back_after_each_loading() {
         let mut share = Share::new(10);
         assert_eq!(share.games(), None);
-        assert_eq!(share.frame(5, false), Some(10));
+        assert_eq!(share.frame(5), Some(10));
         assert_eq!(share.games(), Some(5));
-        assert_eq!(share.frame(10, false), None);
+        assert_eq!(share.frame(10), None);
         // the game lends the threads to its loading and takes them back
-        assert_eq!(share.frame(1, false), None);
-        assert_eq!(share.frame(1, false), None);
-        assert_eq!(share.frame(5, false), Some(10));
+        assert_eq!(share.frame(1), None);
+        assert_eq!(share.frame(1), None);
+        assert_eq!(share.frame(5), Some(10));
         assert_eq!(share.changes, 2);
     }
 
     #[test]
     fn the_one_thread_left_while_loading_is_not_the_game_s_number() {
         let mut share = Share::new(10);
-        share.frame(1, false);
+        share.frame(1);
         assert_eq!(share.games(), None);
-        share.frame(5, false);
-        share.frame(1, false);
+        share.frame(5);
+        share.frame(1);
         assert_eq!(share.games(), Some(5));
-    }
-
-    #[test]
-    fn a_rest_gives_the_game_its_own_number_back() {
-        let mut share = Share::new(10);
-        // nothing to go back to before the game's own number was seen
-        assert_eq!(share.frame(10, true), None);
-        share.frame(5, false);
-        assert_eq!(share.frame(10, true), Some(5));
-        assert_eq!(share.frame(5, true), None);
-        assert_eq!(share.frame(1, true), None);
-        assert_eq!(share.frame(5, false), Some(10));
     }
 
     #[test]
     fn a_game_with_more_threads_keeps_them() {
         let mut share = Share::new(6);
-        assert_eq!(share.frame(8, false), None);
+        assert_eq!(share.frame(8), None);
         assert_eq!(share.ours(), 8);
-        assert_eq!(share.frame(8, false), None);
-        assert_eq!(share.frame(8, true), None);
+        assert_eq!(share.frame(8), None);
         assert_eq!(share.changes, 0);
     }
 }

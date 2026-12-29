@@ -11,7 +11,7 @@ pub mod share;
 use std::sync::{Mutex, PoisonError, TryLockError};
 
 use acevo_core::log::Feature;
-use acevo_hook::draw_threads::{self, Group};
+use acevo_hook::draw_threads;
 use acevo_hook::process;
 
 use self::share::{Share, threads};
@@ -50,18 +50,17 @@ pub fn install() {
 }
 
 /// Once a frame, on the game's own thread.
-fn frame(group: Group) -> Option<usize> {
+fn frame(now: usize) -> Option<usize> {
     let mut share = match SHARE.try_lock() {
         Ok(share) => share,
         Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
         Err(TryLockError::WouldBlock) => return None,
     };
     let share = share.as_mut()?;
-    let threads = share.frame(group.threads, group.rests)?;
+    let threads = share.frame(now)?;
     if share.changes == 1 {
         LOG.info(&format!(
-            "{threads} threads draw now, where the game had {}",
-            group.threads
+            "{threads} threads draw now, where the game had {now}"
         ));
     }
     Some(threads)

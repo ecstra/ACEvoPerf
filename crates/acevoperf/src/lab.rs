@@ -9,7 +9,6 @@ use acevo_diag::{
     car_steps_recorder, experiment_apply, gpu_timing, ground_watch, load_looks_recorder, passes,
     places_recorder, placings_recorder, stalls_recorder, steps_recorder,
 };
-use acevo_hook::dstorage::Core;
 use acevo_hook::guard::guard;
 
 use crate::settings::Settings;
@@ -63,9 +62,9 @@ impl Lab {
     }
 
     /// Before the game asks its DirectStorage for anything.
-    pub(crate) fn start_at_the_core(&self, core: &Core) {
+    pub(crate) fn start_at_the_core(&self) {
         if let Some(home) = &self.folders.home {
-            experiment_apply::apply(home, core);
+            experiment_apply::apply(home);
         }
     }
 }

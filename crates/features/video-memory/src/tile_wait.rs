@@ -19,13 +19,10 @@ use acevo_hook::tile_wait::{self, SlotWait};
 use acevo_hook::window;
 
 use self::long_wait::LongWait;
-use self::rule::{Note, Rule, Watch};
+use self::rule::{Note, Watch};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("tile-wait");
-
-/// The rule this build cancels by.
-const RULE: Rule = Rule::PLAYER;
 
 /// The thread whose window says whether the game has stopped, the game's
 /// main thread, which draws the frames.
@@ -57,13 +54,14 @@ pub fn write_summary() {
     ));
 }
 
-/// Watches the tile pool's slot wait, where the game is 0.10.1.
+/// Watches the tile pool's slot wait, where the build is one the mod holds
+/// the places of.
 pub fn install() {
     match tile_wait::install(on_wait) {
         Ok(installed) => {
             LOG.info(&format!(
                 "watching the texture tile pool's wait, cancelling a stuck load once frames stop for {:.1} s and the game thread's window reads as hung",
-                RULE.stopped_after.as_secs_f64()
+                rule::STOPPED_AFTER.as_secs_f64()
             ));
             if !installed.unwind_registered {
                 LOG.warning(
@@ -96,9 +94,7 @@ fn on_wait(wait: &SlotWait) {
     let now = Instant::now();
     let mut watch = WATCH.lock().unwrap_or_else(PoisonError::into_inner);
     let (frames, pool) = &mut *watch;
-    let step = frames.observe(&RULE, now, counter, || {
-        window::thread_window_hung(GAME_THREAD)
-    });
+    let step = frames.observe(now, counter, || window::thread_window_hung(GAME_THREAD));
     let stopped_ms = frames.stopped_for(now).map_or(0, |stopped| {
         u64::try_from(stopped.as_millis()).unwrap_or(u64::MAX)
     });

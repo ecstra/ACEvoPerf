@@ -109,7 +109,7 @@ impl Started {
     fn go_on(&self, core: &Core) {
         fixes::start_at_the_core(self.settings, core);
         #[cfg(feature = "diag")]
-        self.lab.start_at_the_core(core);
+        self.lab.start_at_the_core();
     }
 }
 

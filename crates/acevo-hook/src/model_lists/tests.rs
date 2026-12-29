@@ -245,9 +245,6 @@ fn a_model_s_boxes_lie_behind_all_of_its_numbers() {
         let behind = u32::try_from(numbers.len() * 2).unwrap();
         assert_eq!(boxes(own, 0x99_0000), Some(behind));
         assert_eq!(second(own).is_some(), first == 1);
-        rest_boxes(true);
-        assert_eq!(boxes(own, 0x99_0000), None);
-        rest_boxes(false);
         // the same list with other corners, and other lists
         assert_eq!(boxes(own, 0x99_0100), None);
         let [elsewhere, longer] = [(address + 6, 6), (address, 12)];

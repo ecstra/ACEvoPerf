@@ -135,11 +135,6 @@ pub(crate) struct Boxes {
 /// ones that record draws read, and no call is made while it is held.
 static LISTS: RwLock<Option<HashMap<u64, Behind>>> = RwLock::new(None);
 
-/// Whether every draw goes by the game's list for now, and whether none is
-/// checked by its boxes.
-static RESTING: AtomicBool = AtomicBool::new(false);
-static BOXES_RESTING: AtomicBool = AtomicBool::new(false);
-
 /// Why the models' lists have nothing behind them.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
@@ -246,17 +241,6 @@ fn check(image: Image, lists: &ModelLists) -> Result<(), PatchError> {
     image.check(&runs)
 }
 
-/// Has every draw go by the game's list from now on, or by the second ones
-/// again. A development build holds the two against each other.
-pub fn rest(resting: bool) {
-    RESTING.store(resting, Ordering::Relaxed);
-}
-
-/// The same for the boxes, which nobody asks while they rest.
-pub fn rest_boxes(resting: bool) {
-    BOXES_RESTING.store(resting, Ordering::Relaxed);
-}
-
 /// The list at this address of the card has this behind it.
 pub(crate) fn remember(at: u64, behind: Behind) {
     let mut lists = LISTS.write().unwrap_or_else(PoisonError::into_inner);
@@ -272,9 +256,6 @@ fn behind(list: Indices) -> Option<Behind> {
 
 /// The second list behind this one, where it has one.
 pub(crate) fn second(first: Indices) -> Option<Indices> {
-    if RESTING.load(Ordering::Relaxed) {
-        return None;
-    }
     let own = behind(first).filter(|own| own.second)?.own;
     let at = first.at.checked_add(u64::from(own))?;
     Some(Indices { at, ..first })
@@ -283,9 +264,6 @@ pub(crate) fn second(first: Indices) -> Option<Indices> {
 /// How far behind the start of this list its boxes start, where it has any
 /// and they are around the corners at this address of the card.
 pub(crate) fn boxes(list: Indices, corners: u64) -> Option<u32> {
-    if BOXES_RESTING.load(Ordering::Relaxed) {
-        return None;
-    }
     let boxes = behind(list)?.boxes?;
     (boxes.corners == corners).then_some(boxes.at)
 }

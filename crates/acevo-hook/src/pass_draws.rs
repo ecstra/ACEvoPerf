@@ -1491,10 +1491,6 @@ mod tests {
             let told = drawn_with(list, 6, other_kind << 13 | 2 << 16);
             assert_eq!(told, by_the_second, "the kind {other_kind}");
         }
-        model_lists::rest(true);
-        assert_eq!(drawn_with(list, 6, 0), by_the_game_s);
-        model_lists::rest(false);
-        assert_eq!(drawn_with(list, 6, 0), by_the_second);
         a_house_is_offered_where_its_program_is_the_plain_one(list);
     }
 

@@ -21,7 +21,7 @@ fn far(look: &Look) -> Option<f32> {
 /// How often a second the mirrors are drawn, never more often than the game
 /// has them.
 pub fn rate(look: &Look) -> f32 {
-    if look.rests || far(look).is_none() {
+    if far(look).is_none() {
         look.rate
     } else {
         look.rate.min(OFTEN)
@@ -45,11 +45,10 @@ pub struct Tally {
     pub from: f32,
     pub to: f32,
     /// Those the game's own number stood in, by why. A mirror was near, the
-    /// distance made no sense, there was none, or a test asked for it.
+    /// distance made no sense, or there was none.
     pub near: u64,
     pub strange: u64,
     pub without: u64,
-    pub rested: u64,
 }
 
 impl Tally {
@@ -62,17 +61,12 @@ impl Tally {
             near: 0,
             strange: 0,
             without: 0,
-            rested: 0,
         }
     }
 
     /// Counts a frame that drew `drawn` mirrors, and answers what there is
     /// to say of it.
     pub fn frame(&mut self, look: &Look, drawn: i32) -> Option<News> {
-        if look.rests {
-            self.rested += 1;
-            return None;
-        }
         let Some(distance) = look.distance else {
             self.without += 1;
             return None;
@@ -108,13 +102,12 @@ impl Tally {
             near,
             strange,
             without,
-            rested,
         } = self;
         if *self == Tally::new() {
             return None;
         }
         Some(format!(
-            "far mirrors were drawn in {drawn} of {far} frames, {from:.1} to {to:.1} m away, and the game had its own way in {near} frames with one near, {strange} with a distance that makes no sense, {without} with none in use and {rested} of a test"
+            "far mirrors were drawn in {drawn} of {far} frames, {from:.1} to {to:.1} m away, and the game had its own way in {near} frames with one near, {strange} with a distance that makes no sense and {without} with none in use"
         ))
     }
 }
@@ -124,11 +117,7 @@ mod tests {
     use super::*;
 
     fn look(distance: Option<f32>, rate: f32) -> Look {
-        Look {
-            distance,
-            rate,
-            rests: false,
-        }
+        Look { distance, rate }
     }
 
     #[test]
@@ -152,12 +141,6 @@ mod tests {
             let is = rate(&look(distance, own));
             assert!((is - wanted).abs() < f32::EPSILON, "{distance:?} {own}");
         }
-        // a test holds the game's own against it
-        let resting = Look {
-            rests: true,
-            ..look(Some(5.5), 60.0)
-        };
-        assert!((rate(&resting) - 60.0).abs() < f32::EPSILON);
     }
 
     #[test]
@@ -175,23 +158,14 @@ mod tests {
         assert_eq!(tally.frame(&look(Some(6.0), 60.0), 2), None);
         assert_eq!(
             tally.summary().unwrap(),
-            "far mirrors were drawn in 3 of 5 frames, 3.0 to 7.3 m away, and the game had its own way in 0 frames with one near, 0 with a distance that makes no sense, 0 with none in use and 0 of a test"
+            "far mirrors were drawn in 3 of 5 frames, 3.0 to 7.3 m away, and the game had its own way in 0 frames with one near, 0 with a distance that makes no sense and 0 with none in use"
         );
     }
 
     #[test]
     fn the_summary_says_why_the_game_had_its_own_way() {
-        let resting = |distance| Look {
-            rests: true,
-            ..look(distance, 60.0)
-        };
         let mut tally = Tally::new();
         for (look, news) in [
-            // a test counts as one wherever the mirrors are
-            (resting(Some(50.0)), None),
-            (resting(Some(0.6)), None),
-            (resting(Some(5_000.0)), None),
-            (resting(None), None),
             (look(Some(0.6), 60.0), None),
             (look(Some(2.99), 60.0), None),
             (look(Some(0.4), 60.0), None),
@@ -204,7 +178,7 @@ mod tests {
         }
         assert_eq!(
             tally.summary().unwrap(),
-            "far mirrors were drawn in 0 of 0 frames, 0.0 to 0.0 m away, and the game had its own way in 3 frames with one near, 2 with a distance that makes no sense, 1 with none in use and 4 of a test"
+            "far mirrors were drawn in 0 of 0 frames, 0.0 to 0.0 m away, and the game had its own way in 3 frames with one near, 2 with a distance that makes no sense and 1 with none in use"
         );
     }
 }

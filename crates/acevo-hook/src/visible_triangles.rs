@@ -24,7 +24,6 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 use std::io;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
 
@@ -144,25 +143,6 @@ struct Check {
 /// Set before any call reaches the mod.
 static CHECK: OnceLock<Check> = OnceLock::new();
 
-/// Whether the game draws every triangle itself for now.
-static RESTING: AtomicBool = AtomicBool::new(false);
-
-/// Has the game draw every triangle itself from the next frame on, or the
-/// check go on. A development build holds the two against each other.
-pub fn rest(resting: bool) {
-    RESTING.store(resting, Ordering::Relaxed);
-}
-
-/// Whether it draws what stands once whole for now.
-static HOUSES_RESTING: AtomicBool = AtomicBool::new(false);
-
-/// The same for houses and all else that stands once alone. It may change in
-/// the middle of a frame, since a house one pass has checked and another has
-/// not is drawn whole there.
-pub fn rest_houses(resting: bool) {
-    HOUSES_RESTING.store(resting, Ordering::Relaxed);
-}
-
 /// The stretch a thread records.
 struct Own {
     frame: Arc<Frame>,
@@ -279,9 +259,6 @@ fn draw(draw: &Draw, call: &Call) -> bool {
 }
 
 fn one(one: &One, call: &OneCall) -> bool {
-    if HOUSES_RESTING.load(Ordering::Relaxed) {
-        return false;
-    }
     OWN.with_borrow(|own| {
         own.as_ref().is_some_and(|own| match own.echo {
             Some(echo) => own.frame.draw_depth_alone(one, call, echo),
@@ -350,7 +327,7 @@ impl Check {
             let mut state = self.state.lock().ok()?;
             let State { flow, making, .. } = &mut *state;
             let making = making.get_mut(view.number)?;
-            let taken = flow.is_taken(view.number) || RESTING.load(Ordering::Relaxed);
+            let taken = flow.is_taken(view.number);
             let target = Target {
                 view: view.number,
                 texture: depth.addr(),

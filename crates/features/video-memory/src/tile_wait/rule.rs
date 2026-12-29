@@ -7,29 +7,10 @@ use std::time::{Duration, Instant};
 
 use acevo_core::log::Level;
 
-/// How long frames must stand still, and whether the window must read as
-/// hung, before a wait is cancelled.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rule {
-    pub stopped_after: Duration,
-    pub needs_hung_window: bool,
-}
-
-impl Rule {
-    /// Loads stop frames for up to 7.2 s on the reference machine, so ten
-    /// seconds and a hung window leave every load alone.
-    pub const PLAYER: Rule = Rule {
-        stopped_after: Duration::from_secs(10),
-        needs_hung_window: true,
-    };
-
-    /// The development build's rule for the safety launch, which cancels some
-    /// first tiers during normal loads on purpose.
-    pub const SAFETY_TEST: Rule = Rule {
-        stopped_after: Duration::from_millis(500),
-        needs_hung_window: false,
-    };
-}
+/// How long frames must stand still before a wait is cancelled. Loads stop
+/// them for up to 7.2 s on the reference machine, so ten seconds and a hung
+/// window leave every load alone.
+pub const STOPPED_AFTER: Duration = Duration::from_secs(10);
 
 /// What to do with one wait, and what to log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,7 +116,6 @@ impl Watch {
     /// enough.
     pub fn observe(
         &mut self,
-        rule: &Rule,
         now: Instant,
         counter: u32,
         hung: impl FnOnce() -> Option<bool>,
@@ -167,21 +147,19 @@ impl Watch {
             };
         }
         let stopped = now.saturating_duration_since(since);
-        if stopped < rule.stopped_after {
+        if stopped < STOPPED_AFTER {
             return Step::WAIT;
         }
-        if rule.needs_hung_window {
-            match hung() {
-                Some(true) => {}
-                Some(false) => return Step::WAIT,
-                None if self.no_window_noted => return Step::WAIT,
-                None => {
-                    self.no_window_noted = true;
-                    return Step {
-                        cancel: false,
-                        note: Some(Note::NoWindow),
-                    };
-                }
+        match hung() {
+            Some(true) => {}
+            Some(false) => return Step::WAIT,
+            None if self.no_window_noted => return Step::WAIT,
+            None => {
+                self.no_window_noted = true;
+                return Step {
+                    cancel: false,
+                    note: Some(Note::NoWindow),
+                };
             }
         }
         self.cancelled = Some(1);
@@ -222,31 +200,14 @@ mod tests {
     }
 
     #[test]
-    fn the_player_rule_waits_ten_seconds_for_a_hung_window() {
-        assert_eq!(
-            Rule::PLAYER,
-            Rule {
-                stopped_after: TEN_SECONDS,
-                needs_hung_window: true,
-            }
-        );
-    }
-
-    #[test]
-    fn the_safety_rule_cancels_after_half_a_second_without_the_window() {
-        assert_eq!(
-            Rule::SAFETY_TEST,
-            Rule {
-                stopped_after: Duration::from_millis(500),
-                needs_hung_window: false,
-            }
-        );
+    fn frames_have_to_stand_still_for_ten_seconds() {
+        assert_eq!(STOPPED_AFTER, TEN_SECONDS);
     }
 
     #[test]
     fn the_first_wait_seen_is_left_to_the_game() {
         let mut watch = Watch::new();
-        let step = watch.observe(&Rule::PLAYER, Instant::now(), 7, hung);
+        let step = watch.observe(Instant::now(), 7, hung);
         assert_eq!(step, Step::WAIT);
     }
 
@@ -257,7 +218,7 @@ mod tests {
         for second in 0..30 {
             let now = start + Duration::from_secs(second);
             let counter = u32::try_from(second).unwrap();
-            assert_eq!(watch.observe(&Rule::PLAYER, now, counter, hung), Step::WAIT);
+            assert_eq!(watch.observe(now, counter, hung), Step::WAIT);
         }
     }
 
@@ -266,16 +227,11 @@ mod tests {
         let start = Instant::now();
         let asked = Cell::new(0);
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        let step = watch.observe(
-            &Rule::PLAYER,
-            start + Duration::from_millis(9_999),
-            7,
-            || {
-                asked.set(asked.get() + 1);
-                Some(true)
-            },
-        );
+        watch.observe(start, 7, hung);
+        let step = watch.observe(start + Duration::from_millis(9_999), 7, || {
+            asked.set(asked.get() + 1);
+            Some(true)
+        });
         assert_eq!(step, Step::WAIT);
         assert_eq!(asked.get(), 0);
     }
@@ -284,8 +240,8 @@ mod tests {
     fn ten_seconds_stopped_with_a_hung_window_cancels_and_notes_the_stop() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        let step = watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
+        watch.observe(start, 7, hung);
+        let step = watch.observe(start + TEN_SECONDS, 7, hung);
         assert_eq!(
             step,
             Step {
@@ -299,8 +255,8 @@ mod tests {
     fn a_window_that_still_answers_keeps_the_wait() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, answering);
-        let step = watch.observe(&Rule::PLAYER, start + Duration::from_secs(60), 7, answering);
+        watch.observe(start, 7, answering);
+        let step = watch.observe(start + Duration::from_secs(60), 7, answering);
         assert_eq!(step, Step::WAIT);
     }
 
@@ -308,9 +264,9 @@ mod tests {
     fn no_window_found_keeps_the_wait_and_says_so_once() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, no_window);
-        let first = watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, no_window);
-        let second = watch.observe(&Rule::PLAYER, start + TEN_SECONDS * 2, 7, no_window);
+        watch.observe(start, 7, no_window);
+        let first = watch.observe(start + TEN_SECONDS, 7, no_window);
+        let second = watch.observe(start + TEN_SECONDS * 2, 7, no_window);
         assert_eq!(
             first,
             Step {
@@ -326,9 +282,9 @@ mod tests {
         let start = Instant::now();
         let asked = Cell::new(0);
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
-        let step = watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, || {
+        watch.observe(start, 7, hung);
+        watch.observe(start + TEN_SECONDS, 7, hung);
+        let step = watch.observe(start + TEN_SECONDS, 7, || {
             asked.set(asked.get() + 1);
             Some(false)
         });
@@ -346,11 +302,11 @@ mod tests {
     fn moving_frames_end_the_stop_with_its_length_and_count() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
-        watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
-        watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
-        let step = watch.observe(&Rule::PLAYER, start + Duration::from_secs(12), 8, hung);
+        watch.observe(start, 7, hung);
+        watch.observe(start + TEN_SECONDS, 7, hung);
+        watch.observe(start + TEN_SECONDS, 7, hung);
+        watch.observe(start + TEN_SECONDS, 7, hung);
+        let step = watch.observe(start + Duration::from_secs(12), 8, hung);
         assert_eq!(
             step,
             Step {
@@ -367,10 +323,10 @@ mod tests {
     fn after_a_stop_ends_the_next_wait_is_left_to_the_game() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        watch.observe(&Rule::PLAYER, start + TEN_SECONDS, 7, hung);
-        watch.observe(&Rule::PLAYER, start + Duration::from_secs(11), 8, hung);
-        let step = watch.observe(&Rule::PLAYER, start + Duration::from_secs(12), 8, hung);
+        watch.observe(start, 7, hung);
+        watch.observe(start + TEN_SECONDS, 7, hung);
+        watch.observe(start + Duration::from_secs(11), 8, hung);
+        let step = watch.observe(start + Duration::from_secs(12), 8, hung);
         assert_eq!(step, Step::WAIT);
     }
 
@@ -378,29 +334,10 @@ mod tests {
     fn the_stop_is_timed_from_the_counter_s_first_sighting() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        watch.observe(&Rule::PLAYER, start + Duration::from_secs(4), 7, hung);
-        let step = watch.observe(&Rule::PLAYER, start + Duration::from_secs(10), 7, hung);
+        watch.observe(start, 7, hung);
+        watch.observe(start + Duration::from_secs(4), 7, hung);
+        let step = watch.observe(start + Duration::from_secs(10), 7, hung);
         assert!(step.cancel);
-    }
-
-    #[test]
-    fn the_safety_rule_cancels_after_half_a_second_and_never_asks_the_window() {
-        let start = Instant::now();
-        let asked = Cell::new(0);
-        let mut watch = Watch::new();
-        watch.observe(&Rule::SAFETY_TEST, start, 7, hung);
-        let step = watch.observe(
-            &Rule::SAFETY_TEST,
-            start + Duration::from_millis(500),
-            7,
-            || {
-                asked.set(asked.get() + 1);
-                None
-            },
-        );
-        assert!(step.cancel);
-        assert_eq!(asked.get(), 0);
     }
 
     #[test]
@@ -412,13 +349,13 @@ mod tests {
     fn the_stop_so_far_runs_from_the_counter_s_first_sighting() {
         let start = Instant::now();
         let mut watch = Watch::new();
-        watch.observe(&Rule::PLAYER, start, 7, hung);
-        watch.observe(&Rule::PLAYER, start + Duration::from_secs(2), 7, hung);
+        watch.observe(start, 7, hung);
+        watch.observe(start + Duration::from_secs(2), 7, hung);
         assert_eq!(
             watch.stopped_for(start + Duration::from_millis(3_700)),
             Some(Duration::from_millis(3_700))
         );
-        watch.observe(&Rule::PLAYER, start + Duration::from_secs(4), 8, hung);
+        watch.observe(start + Duration::from_secs(4), 8, hung);
         assert_eq!(
             watch.stopped_for(start + Duration::from_secs(5)),
             Some(Duration::from_secs(1))

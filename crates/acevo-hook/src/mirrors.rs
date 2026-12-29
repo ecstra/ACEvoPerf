@@ -6,7 +6,7 @@
 
 use std::ptr;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use acevo_sys::game::{self, CallSpot, Mirrors, layout};
 
@@ -35,8 +35,6 @@ pub struct Look {
     pub distance: Option<f32>,
     /// How often a second the game has them drawn, for all together.
     pub rate: f32,
-    /// Whether a test holds the game's own number against the feature's.
-    pub rests: bool,
 }
 
 /// What a feature answers and hears, on the game's own thread, each at once.
@@ -62,9 +60,6 @@ static INSTALLED: OnceLock<Installed> = OnceLock::new();
 /// and what stands there else, which is no number.
 static NEAREST: AtomicU32 = AtomicU32::new(NONE);
 const NONE: u32 = u32::MAX;
-
-/// Whether a test asks for the game's own number.
-static RESTS: AtomicBool = AtomicBool::new(false);
 
 /// Why the mirrors are drawn as often as the game says.
 #[derive(Debug, thiserror::Error)]
@@ -151,12 +146,6 @@ fn stub(ours: usize) -> Vec<u8> {
     code
 }
 
-/// Has the game's own number stand, or the feature's again, for a test that
-/// holds one against the other.
-pub fn rest(rests: bool) {
-    RESTS.store(rests, Ordering::Relaxed);
-}
-
 /// The game goes over all mirrors of a frame.
 unsafe extern "system-unwind" fn on_round(all: usize, seconds: f32, car: usize, view: usize) {
     let Some(installed) = INSTALLED.get() else {
@@ -184,7 +173,6 @@ unsafe extern "system-unwind" fn on_plan(planner: usize, slot: usize, seconds: f
     let look = Look {
         distance: Some(distance).filter(|distance| !distance.is_nan()),
         rate: own,
-        rests: RESTS.load(Ordering::Relaxed),
     };
     let wanted = guard(own, || (installed.policy.rate)(&look));
     if wanted > 0.0 && wanted < own {
@@ -431,7 +419,6 @@ mod tests {
             plan,
             policy: Policy {
                 rate: |look| match look.distance {
-                    _ if look.rests => look.rate,
                     None => panic!("the mod's own work failed"),
                     Some(far) if far > 90.0 => -1.0,
                     Some(far) if far > 50.0 => 600.0,
@@ -472,9 +459,7 @@ mod tests {
         assert_eq!(ask(&[at(95.0)]), (60.0, 1, Some(95.0)));
         assert_eq!(ask(&[]), (60.0, 1, None));
         assert_eq!(ask(&[at(f32::NAN)]), (60.0, 1, None));
-        rest(true);
-        assert_eq!(ask(&[at(5.0)]), (60.0, 1, Some(5.0)));
-        rest(false);
+        // and the feature's number is back right after a failure
         assert_eq!(ask(&[at(5.0)]), (20.0, 0, Some(5.0)));
     }
 

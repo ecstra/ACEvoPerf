@@ -4,7 +4,6 @@
 //! the function the game itself uses while it loads.
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use acevo_sys::game::{self, layout};
 
@@ -24,18 +23,10 @@ struct List([*const u64; 3]);
 /// The processors a thread may run on, all of them, as the game has it.
 const ANY: u64 = u64::MAX;
 
-/// What the group looks like as a frame starts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Group {
-    /// How many threads it has.
-    pub threads: usize,
-    /// Whether the game's own number is asked for.
-    pub rests: bool,
-}
-
-/// Says how many threads the group is to have, or nothing where it stays as
-/// it is. It is asked once a frame on the game's own thread.
-pub type Policy = fn(Group) -> Option<usize>;
+/// Hears how many threads the group has as a frame starts, and says how many
+/// it is to have, or nothing where it stays as it is. It is asked once a
+/// frame on the game's own thread.
+pub type Policy = fn(usize) -> Option<usize>;
 
 struct Installed {
     ask: Ask,
@@ -45,9 +36,6 @@ struct Installed {
 
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
-
-/// Whether the game's own number is asked for.
-static RESTS: AtomicBool = AtomicBool::new(false);
 
 /// Why the game keeps its own number of threads.
 #[derive(Debug, thiserror::Error)]
@@ -108,12 +96,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
-/// Asks for the game's own number, or for the mod's again, for a test that
-/// holds one against the other. The policy hears of it with the next frame.
-pub fn rest(rests: bool) {
-    RESTS.store(rests, Ordering::Relaxed);
-}
-
 /// The frame loop asks for the group.
 unsafe extern "system-unwind" fn on_ask(holder: usize) -> usize {
     let Some(installed) = INSTALLED.get() else {
@@ -134,24 +116,23 @@ unsafe extern "system-unwind" fn on_ask(holder: usize) -> usize {
     group
 }
 
+/// How many threads the group has.
+///
 /// # Safety
 ///
 /// `group` is the drawing group of a renderer of the game's.
-unsafe fn look(group: usize) -> Group {
+unsafe fn look(group: usize) -> usize {
     let threads = group.wrapping_add(layout::GROUP_THREADS);
     let threads = std::ptr::with_exposed_provenance::<[usize; 2]>(threads);
     // SAFETY: the start and the end of the group's threads stand there, as the caller's contract says.
     let [start, end] = unsafe { threads.read() };
-    Group {
-        threads: end.saturating_sub(start) / layout::GROUP_THREAD_LEN,
-        rests: RESTS.load(Ordering::Relaxed),
-    }
+    end.saturating_sub(start) / layout::GROUP_THREAD_LEN
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
 
@@ -160,7 +141,7 @@ mod tests {
 
     static TOLD: Mutex<Vec<(usize, Vec<u64>)>> = Mutex::new(Vec::new());
     static WANTED: AtomicUsize = AtomicUsize::new(0);
-    static SEEN: Mutex<Vec<Group>> = Mutex::new(Vec::new());
+    static SEEN: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
     /// The holder is the renderer itself here.
     unsafe extern "system-unwind" fn ask(holder: usize) -> usize {
@@ -177,8 +158,8 @@ mod tests {
         TOLD.lock().unwrap().push((group, masks.to_vec()));
     }
 
-    fn policy(group: Group) -> Option<usize> {
-        SEEN.lock().unwrap().push(group);
+    fn policy(threads: usize) -> Option<usize> {
+        SEEN.lock().unwrap().push(threads);
         match WANTED.load(Ordering::Relaxed) {
             99 => panic!("the policy fails"),
             wanted => (wanted < 90).then_some(wanted),
@@ -199,20 +180,18 @@ mod tests {
         renderer[threads + 1] = 0x5000 + 5 * layout::GROUP_THREAD_LEN;
         let holder = renderer.as_ptr().expose_provenance();
         let group = holder + layout::RENDERER_DRAW_GROUP;
-        for (wanted, rests, told) in [
-            (90, false, vec![]),
-            (0, true, vec![]),
-            (3, true, vec![(group, vec![u64::MAX; 3])]),
+        for (wanted, told) in [
+            (90, vec![]),
+            (0, vec![]),
+            (3, vec![(group, vec![u64::MAX; 3])]),
             // a policy that fails changes nothing
-            (99, false, vec![]),
+            (99, vec![]),
         ] {
-            let own = Group { threads: 5, rests };
-            rest(rests);
             WANTED.store(wanted, Ordering::Relaxed);
             // SAFETY: the stand ins and the look only read the renderer above.
             assert_eq!(unsafe { on_ask(holder) }, group);
             assert_eq!(std::mem::take(&mut *TOLD.lock().unwrap()), told);
-            assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), [own]);
+            assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), [5]);
         }
     }
 }

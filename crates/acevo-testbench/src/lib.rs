@@ -68,7 +68,7 @@ struct Bench {
 static BENCH: Mutex<Bench> = Mutex::new(Bench {
     save: SaveKey::new(),
     jumps: JumpTest::new(),
-    pass: Pass::of(pass::SHADES),
+    pass: Pass::of(pass::WHOLE),
     turns: Turns::new(),
     sleep: Switch::new(),
     pairs: Pairs::new(),
