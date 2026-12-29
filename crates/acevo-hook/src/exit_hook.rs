@@ -12,15 +12,11 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
 use acevo_core::game_build::known_build;
-use acevo_sys::win32::{
-    BOOL, GetCurrentProcess, GetCurrentProcessId, GetModuleHandleW, GetProcAddress, GetProcessId,
-    HANDLE, PAGE_READWRITE, VirtualProtect,
-};
+use acevo_sys::win32::{BOOL, GetCurrentProcess, GetCurrentProcessId, GetProcessId, HANDLE};
 
 use crate::guard::guard;
-use crate::imports::import_slot;
+use crate::import_calls::{Import, ImportError};
 use crate::patch::Image;
-use crate::process;
 
 const KERNEL32: &str = "KERNEL32.dll";
 const CRT_RUNTIME: &str = "api-ms-win-crt-runtime-l1-1-0.dll";
@@ -36,12 +32,8 @@ pub enum ExitHookError {
     AlreadyCaught,
     #[error("the game's exe imports none of the exit calls")]
     NoExitCall,
-    #[error("the import slot for {0} holds another address than the function")]
-    SlotDiffers(&'static str),
-    #[error("Windows refused to make the import slot for {0} writable")]
-    Protect(&'static str),
-    #[error("the import slot for {0} could not be written")]
-    Write(&'static str),
+    #[error(transparent)]
+    Import(#[from] ImportError),
 }
 
 /// What runs once as the game exits.
@@ -111,84 +103,20 @@ pub fn install(on_exit: fn()) -> Result<Vec<&'static str>, ExitHookError> {
             original: &QUICK_EXIT,
         },
     ];
-    let read = |rva: u32, len: usize| {
-        let mut bytes = vec![0; len];
-        image
-            .address(usize::try_from(rva).ok()?)
-            .filter(|&address| process::read_memory(address, &mut bytes))
-            .map(|_| bytes)
-    };
     let mut caught = Vec::new();
     for hook in &hooks {
-        let name = hook.function.to_str().unwrap_or_default();
-        let Some(slot) = import_slot(&read, hook.dll, name) else {
+        let Some(import) = Import::find(image, hook.dll, hook.function)? else {
             continue;
         };
-        let address = usize::try_from(slot)
-            .ok()
-            .and_then(|slot| image.address(slot))
-            .ok_or(ExitHookError::SlotDiffers(name))?;
-        point(address, hook, name)?;
-        caught.push(name);
+        hook.original.store(import.held(), Ordering::Release);
+        import.point(hook.replacement)?;
+        caught.push(hook.function.to_str().unwrap_or_default());
     }
     if caught.is_empty() {
         Err(ExitHookError::NoExitCall)
     } else {
         Ok(caught)
     }
-}
-
-/// Points the slot at `address` at the hook, after checking it holds the
-/// function the DLL exports under that name.
-fn point(address: usize, hook: &Hook, name: &'static str) -> Result<(), ExitHookError> {
-    let expected = exported(hook.dll, hook.function).ok_or(ExitHookError::SlotDiffers(name))?;
-    let mut held = [0; size_of::<usize>()];
-    if !process::read_memory(address, &mut held) || usize::from_le_bytes(held) != expected.addr() {
-        return Err(ExitHookError::SlotDiffers(name));
-    }
-    hook.original.store(expected, Ordering::Release);
-    let mut old = 0;
-    // SAFETY: the eight bytes are the exe's import slot checked above, inside its loaded image.
-    let writable = unsafe {
-        VirtualProtect(
-            ptr::without_provenance(address),
-            size_of::<usize>(),
-            PAGE_READWRITE,
-            &raw mut old,
-        )
-    };
-    if writable == 0 {
-        return Err(ExitHookError::Protect(name));
-    }
-    let written = process::write_memory(address, &hook.replacement.addr().to_le_bytes());
-    let mut ignored = 0;
-    // SAFETY: puts back the protection read above on the same eight bytes. Where it fails the slot stays writable, which changes nothing it does.
-    unsafe {
-        VirtualProtect(
-            ptr::without_provenance(address),
-            size_of::<usize>(),
-            old,
-            &raw mut ignored,
-        )
-    };
-    if written {
-        Ok(())
-    } else {
-        Err(ExitHookError::Write(name))
-    }
-}
-
-/// The address `dll` exports `function` at, where the DLL is loaded.
-fn exported(dll: &str, function: &CStr) -> Option<*mut c_void> {
-    let wide: Vec<u16> = dll.encode_utf16().chain(Some(0)).collect();
-    // SAFETY: the name is a NUL terminated wide string that outlives the call.
-    let module = unsafe { GetModuleHandleW(wide.as_ptr()) };
-    if module.is_null() {
-        return None;
-    }
-    // SAFETY: the module is loaded, and the name is NUL terminated and outlives the call.
-    let address = unsafe { GetProcAddress(module, function.as_ptr().cast()) }?;
-    Some(address as *mut c_void)
 }
 
 /// Runs what waits for the exit, once, a panic in it caught.

@@ -14,6 +14,7 @@ software-gpu = []
 [dependencies]
 acevo-core.workspace = true
 acevo-sys.workspace = true
+libmimalloc-sys.workspace = true
 thiserror.workspace = true
 
 [lints]

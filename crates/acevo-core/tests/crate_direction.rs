@@ -13,7 +13,7 @@ const ENTRY: &str = "acevo-dstorage";
 fn allowed(from: &str, to: &str) -> bool {
     match to {
         "windows-sys" => from == "acevo-sys",
-        "acevo-sys" => from == "acevo-hook",
+        "acevo-sys" | "libmimalloc-sys" => from == "acevo-hook",
         "acevo-core" | "acevo-hook" => true,
         own if own.starts_with("acevo-") => from == ENTRY,
         _ => true,

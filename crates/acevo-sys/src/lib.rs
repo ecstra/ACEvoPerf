@@ -38,7 +38,8 @@ pub mod win32 {
         QueryPerformanceCounter, QueryPerformanceFrequency,
     };
     pub use windows_sys::Win32::System::ProcessStatus::{
-        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+        K32EnumProcessModules, K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+        PROCESS_MEMORY_COUNTERS_EX,
     };
     pub use windows_sys::Win32::System::SystemInformation::GetLocalTime;
     pub use windows_sys::Win32::System::Threading::{

@@ -15,7 +15,8 @@ use crate::{LOG, load_looks_recorder};
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 27] = [
+const FIXES: [&str; 28] = [
+    "game-memory",
     "load-threads",
     "maker-logos",
     "smooth-resume",

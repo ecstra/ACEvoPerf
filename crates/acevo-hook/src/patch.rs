@@ -62,6 +62,11 @@ impl Image {
         })
     }
 
+    /// A library's image, in place of the exe's.
+    pub fn of(library: &process::Loaded) -> Image {
+        Image { base: library.base }
+    }
+
     /// The address of an RVA in the exe.
     pub fn address(self, rva: usize) -> Option<usize> {
         self.base.checked_add(rva)

@@ -7,11 +7,11 @@ use acevo_sys::win32::{
     CloseHandle, CreateToolhelp32Snapshot, FILETIME, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetCurrentProcessId,
     GetCurrentThread, GetModuleFileNameW, GetModuleHandleExW, GetProcessAffinityMask,
-    GetThreadDescription, GetThreadTimes, HMODULE, INVALID_HANDLE_VALUE, K32GetProcessMemoryInfo,
-    LocalFree, OpenThread, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PWSTR,
-    ReadProcessMemory, SetThreadPriority, TH32CS_SNAPTHREAD, THREAD_PRIORITY_LOWEST,
-    THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First, Thread32Next,
-    WriteProcessMemory,
+    GetThreadDescription, GetThreadTimes, HMODULE, INVALID_HANDLE_VALUE, K32EnumProcessModules,
+    K32GetProcessMemoryInfo, LocalFree, OpenThread, PROCESS_MEMORY_COUNTERS,
+    PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory, SetThreadPriority, TH32CS_SNAPTHREAD,
+    THREAD_PRIORITY_LOWEST, THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First,
+    Thread32Next, WriteProcessMemory,
 };
 
 /// The longest module path or thread name read, in UTF-16 units.
@@ -134,6 +134,60 @@ pub fn module_at(address: usize) -> Option<Module> {
         name: name.to_owned(),
         base: module.addr(),
     })
+}
+
+/// A module loaded in the process, with the whole path of its file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Loaded {
+    pub path: String,
+    pub base: usize,
+}
+
+impl Loaded {
+    /// The file name, without its folder.
+    pub fn name(&self) -> &str {
+        self.path
+            .rsplit_once('\\')
+            .map_or(&self.path, |(_, name)| name)
+    }
+
+    /// The folder, with the stroke behind it.
+    pub fn folder(&self) -> &str {
+        self.path.strip_suffix(self.name()).unwrap_or_default()
+    }
+}
+
+/// All modules loaded in the process, the exe first.
+pub fn modules() -> Vec<Loaded> {
+    /// More than any game loads.
+    const MOST: usize = 1_024;
+    let mut handles: Vec<HMODULE> = vec![ptr::null_mut(); MOST];
+    let room = u32::try_from(size_of_val(handles.as_slice())).unwrap_or(0);
+    let mut needed = 0;
+    // SAFETY: GetCurrentProcess only hands back the pseudo handle for this process.
+    let this_process = unsafe { GetCurrentProcess() };
+    // SAFETY: the list has room for so many bytes and the call writes no more.
+    let answered =
+        unsafe { K32EnumProcessModules(this_process, handles.as_mut_ptr(), room, &raw mut needed) };
+    if answered == 0 {
+        return Vec::new();
+    }
+    let count = usize::try_from(needed).unwrap_or(0) / size_of::<HMODULE>();
+    handles.truncate(count);
+    handles
+        .into_iter()
+        .filter_map(|module| {
+            let mut path = [0_u16; LONGEST_TEXT];
+            let room = u32::try_from(path.len()).ok()?;
+            // SAFETY: the buffer holds `room` UTF-16 units and the call writes no more. A module that is gone by now has no name.
+            let length = unsafe { GetModuleFileNameW(module, path.as_mut_ptr(), room) };
+            let path = path.get(..usize::try_from(length).ok()?)?;
+            (!path.is_empty()).then(|| Loaded {
+                path: String::from_utf16_lossy(path),
+                base: module.addr(),
+            })
+        })
+        .collect()
 }
 
 /// The name a thread was given, where it still runs and has one.

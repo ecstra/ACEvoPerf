@@ -114,6 +114,10 @@ fn setup() -> Option<Core> {
 /// Puts every fix in place that needs no DirectStorage, all but the ones a
 /// development build is told to leave out.
 fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
+    // the sooner it stands there, the fewer holes Windows' heap gets
+    if !left_out("game-memory") {
+        acevo_game_memory::install();
+    }
     acevo_tile_wait::install();
     if !left_out("kept-shaders") {
         acevo_kept_shaders::install();
@@ -279,6 +283,7 @@ fn catch_exit() {
 /// What each part did this session, written once as the game exits.
 fn write_summary() {
     MOD.info("the game is exiting, so here is what each part did this session");
+    acevo_game_memory::write_summary();
     acevo_tile_wait::write_summary();
     acevo_ground::write_summary();
     acevo_ground::in_parts::write_summary();

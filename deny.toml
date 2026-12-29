@@ -50,6 +50,12 @@ allow = [
   "quote",
   "syn",
   "unicode-ident",
+  # Microsoft's memory allocator, and what builds its C code
+  "libmimalloc-sys",
+  "cc",
+  "find-msvc-tools",
+  "rustversion",
+  "shlex",
 ]
 
 [sources]

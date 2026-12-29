@@ -213,6 +213,12 @@ exclude_globs = [
   # the makers' logos' install and its answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-maker-logos/src/lib.rs",
+  # the install of the game's memory and the thread that looks for new
+  # libraries inside the game, beside summary.rs, which its tests run
+  "crates/acevo-game-memory/src/lib.rs",
+  # the exe's import slots found and pointed through Windows, whose way
+  # through is run by the tests of game_memory.rs
+  "crates/acevo-hook/src/import_calls.rs",
   # the install at the threads of a load, which only the game's own exe can
   # pass, beside its places in acevo-sys, which their tests check
   "crates/acevo-load-threads/src/lib.rs",

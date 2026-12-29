@@ -26,6 +26,7 @@ acevo-decompression.workspace = true
 acevo-diag = { workspace = true, optional = true }
 acevo-draw-threads.workspace = true
 acevo-far-mirrors.workspace = true
+acevo-game-memory.workspace = true
 acevo-ground.workspace = true
 acevo-ground-room.workspace = true
 acevo-hook.workspace = true
