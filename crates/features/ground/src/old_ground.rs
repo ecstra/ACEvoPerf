@@ -1,8 +1,8 @@
 //! Keeps a frame from waiting while the game cleans up behind the car. Some
 //! twice a minute of a drive it drops a square of ground that is no longer
-//! near, and the job every frame waits for gave the square's file back to
-//! Windows right there, tens of megabytes at once, which took 7 to 24 ms. Here
-//! a thread of the mod's own does.
+//! near, and the job every frame waits for freed the square's file right
+//! there, tens of megabytes at once, which took 7 to 24 ms. Here a thread of
+//! the mod's own does.
 
 pub mod summary;
 

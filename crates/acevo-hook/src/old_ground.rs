@@ -21,7 +21,7 @@ type End = unsafe extern "system-unwind" fn(count: usize);
 
 /// A square's share of the file it was loaded from, a plain block of memory.
 /// The share is given up as this is dropped, on whichever thread that is,
-/// and whoever gives up the last one gives the block back to Windows.
+/// and whoever gives up the last one frees the block.
 #[derive(Debug)]
 pub struct File {
     /// The shared count, as Microsoft's C++ library lays it out.

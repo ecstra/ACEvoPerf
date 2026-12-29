@@ -1,8 +1,12 @@
 //! Keeps the free roam ground from running the texture pool over. Near a new
-//! square of the ground the game loads its finest level, 72 MB at once,
-//! without a look at the pool, where the texture streamer keeps 64 MB free.
-//! Here the square waits until its level fits, and the streamer keeps that
-//! much more free until then.
+//! square of the ground the game loads its finer levels whole, without a look
+//! at the pool, where the texture streamer keeps 64 MB free. The finest is
+//! 72 MB. Here the square waits until its level fits, and the streamer keeps
+//! that much more free until then.
+//!
+//! With `ground_detail` the two finest levels come in parts, which fit. They
+//! come whole where that one is switched off or has stepped aside, and there
+//! this is what keeps the pool from running over.
 
 pub mod rule;
 
