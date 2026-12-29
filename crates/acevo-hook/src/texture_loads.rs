@@ -10,7 +10,9 @@
 //!
 //! A texture a pass no longer grants its place keeps it for two seconds. That
 //! time lies beside the other, and a feature may have it be none for a while,
-//! where something large needs the room at once.
+//! where something large needs the room at once. It may do so whether or not
+//! another says when a pass loads, so the first of the two to ask changes the
+//! game's call, and each has only its own part of the answer.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -39,7 +41,6 @@ pub struct Policy {
 
 struct Installed {
     count: Count,
-    policy: Policy,
     /// The game's own time between two passes, in milliseconds.
     own: u32,
     /// The game's own time a texture keeps its place, in milliseconds.
@@ -49,14 +50,11 @@ struct Installed {
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
 
-/// Whether the passes come as often as the game has them, for now.
-static RESTING: AtomicBool = AtomicBool::new(false);
+/// Whether the game's call goes to the mod.
+static PATCHED: AtomicBool = AtomicBool::new(false);
 
-/// Has the passes come as often as the game has them, or as the feature says
-/// again. It holds from the end of the next pass on.
-pub fn rest(resting: bool) {
-    RESTING.store(resting, Ordering::Relaxed);
-}
+/// Without one the passes load as the game has it.
+static POLICY: OnceLock<Policy> = OnceLock::new();
 
 /// The first time anybody asked for room, and until when the last one did, in
 /// milliseconds after that.
@@ -64,11 +62,15 @@ static FIRST: OnceLock<Instant> = OnceLock::new();
 static ROOM_UNTIL: AtomicU64 = AtomicU64::new(0);
 
 /// Has every texture that loses its place in the next while give its room
-/// back at once. Answers whether that is news, or was so already.
-pub fn free_at_once(lasting: Duration) -> bool {
+/// back at once. Answers whether that is news or was so already, and nothing
+/// where the mod does not hear of the passes and so can give no room.
+pub fn free_at_once(lasting: Duration) -> Option<bool> {
+    if !PATCHED.load(Ordering::Acquire) {
+        return None;
+    }
     let now = since_first();
     let lasting = u64::try_from(lasting.as_millis()).unwrap_or(u64::MAX);
-    ROOM_UNTIL.swap(now.saturating_add(lasting), Ordering::Relaxed) <= now
+    Some(ROOM_UNTIL.swap(now.saturating_add(lasting), Ordering::Relaxed) <= now)
 }
 
 /// Whether textures give their room back at once right now.
@@ -101,10 +103,28 @@ pub enum InstallError {
 /// Checks the build and every byte, then has `policy` say when a pass may
 /// load.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
-    // the first install changed the bytes checked below
-    if INSTALLED.get().is_some() {
+    listen()?;
+    if POLICY.set(policy).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
+    Ok(())
+}
+
+/// Has the mod hear of each pass, so that `free_at_once` can give room. The
+/// game's call is taken over by the first who asks for it.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
+pub fn listen() -> Result<(), InstallError> {
+    if INSTALLED.get().is_none() {
+        patch()?;
+        PATCHED.store(true, Ordering::Release);
+    }
+    // where the patching failed half way the bytes are no longer the game's
+    let whole = PATCHED.load(Ordering::Acquire);
+    whole.then_some(()).ok_or(InstallError::AlreadyInstalled)
+}
+
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
+fn patch() -> Result<(), InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
     let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
@@ -128,7 +148,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let installed = Installed {
         // SAFETY: the thunk goes to the game's count, whose bytes checked above take the jobs alone and answer in `eax`.
         count: unsafe { std::mem::transmute::<usize, Count>(count) },
-        policy,
         own: loads.every,
         keep: loads.keep,
     };
@@ -164,28 +183,27 @@ unsafe extern "system-unwind" fn on_count(jobs: usize, streamer: usize) -> i32 {
     // SAFETY: the game's own function with the argument the game passed.
     let open = unsafe { (installed.count)(jobs) };
     guard(open, || {
-        if let Some(every) = streamer.checked_add(layout::STREAMER_EVERY) {
+        let policy = POLICY.get();
+        let every = streamer.checked_add(layout::STREAMER_EVERY);
+        if let (Some(policy), Some(every)) = (policy, every) {
             // SAFETY: the game's own streamer, which asks right now and whose thread is the only one that reads this number, and the bytes checked before the patch show it there.
             let every = unsafe { AtomicU32::from_ptr(every as *mut u32) };
-            set_time(every, installed, RESTING.load(Ordering::Relaxed));
+            set_time(every, installed.own, policy.every);
         }
         if let Some(keep) = streamer.checked_add(layout::STREAMER_KEEP) {
             // SAFETY: as above, and the pass that reads this number begins only after the question.
             let keep = unsafe { AtomicU32::from_ptr(keep as *mut u32) };
             set_keep(keep, installed.keep, frees_at_once());
         }
-        answer(installed.policy, open)
+        policy.map_or(open, |policy| answer(*policy, open))
     })
 }
 
-/// Puts the time until the next pass where the game keeps it. A time that is
-/// neither the game's own nor the feature's stays.
-fn set_time(every: &AtomicU32, installed: &Installed, resting: bool) {
-    let (own, ours) = (installed.own, installed.policy.every);
-    let wanted = if resting { own } else { ours };
-    let held = every.load(Ordering::Relaxed);
-    if held != wanted && (held == own || held == ours) {
-        every.store(wanted, Ordering::Relaxed);
+/// Puts the feature's time until the next pass where the game keeps its
+/// `own`. Any other time stays.
+fn set_time(every: &AtomicU32, own: u32, ours: u32) {
+    if every.load(Ordering::Relaxed) == own {
+        every.store(ours, Ordering::Relaxed);
     }
 }
 
@@ -271,23 +289,37 @@ mod tests {
 
     #[test]
     fn the_game_hears_of_no_open_load_and_looks_again_when_the_feature_says() {
+        // nobody hears of the passes yet, so no room can be given
+        assert_eq!(free_at_once(Duration::from_secs(3_600)), None);
         let installed = Installed {
             count,
-            policy: POLICY,
             own: OWN,
             keep: KEEP,
         };
         assert!(INSTALLED.set(installed).is_ok());
-        assert!(matches!(
-            install(POLICY),
-            Err(InstallError::AlreadyInstalled)
-        ));
+        PATCHED.store(true, Ordering::Release);
         let ours: Asked = on_count;
         let code = stub(ours as usize);
         let cave = Cave::reserve(Image::main().unwrap(), code.len()).unwrap();
         cave.fill(&code).unwrap();
         let through = cave.address();
 
+        // where only room is asked for, the count and the passes stay the game's
+        let mut own = streamer(OWN);
+        assert_eq!(asked(through, 1, &mut own), 1);
+        assert_eq!(times(&own), [OWN, KEEP]);
+        assert_eq!(free_at_once(Duration::from_secs(3_600)), Some(true));
+        assert_eq!(asked(through, 20, &mut own), 20);
+        assert_eq!(times(&own), [OWN, 0]);
+        assert_eq!(free_at_once(Duration::ZERO), Some(false));
+        assert_eq!(asked(through, 0, &mut own), 0);
+        assert_eq!(times(&own), [OWN, KEEP]);
+
+        assert!(install(POLICY).is_ok());
+        assert!(matches!(
+            install(POLICY),
+            Err(InstallError::AlreadyInstalled)
+        ));
         for (open, heard) in [(0, 0), (1, 0), (20, 0), (21, 21), (5_395, 5_395)] {
             let mut streamer = streamer(OWN);
             assert_eq!(asked(through, open, &mut streamer), heard, "with {open}");
@@ -298,29 +330,25 @@ mod tests {
         // a count below none is no count, and the game takes it as a no
         assert_eq!(answer(POLICY, -1), -1);
 
-        // at rest the game gets its own time back, and after it the feature's
-        let mut looked_after = streamer(70);
-        rest(true);
-        asked(through, 0, &mut looked_after);
-        assert_eq!(times(&looked_after), [OWN, KEEP]);
-        asked(through, 0, &mut looked_after);
-        assert_eq!(times(&looked_after), [OWN, KEEP]);
-        rest(false);
-        asked(through, 0, &mut looked_after);
-        assert_eq!(times(&looked_after), [70, KEEP]);
+        // the feature's time stays from one pass to the next
+        let mut looked_after = streamer(OWN);
+        for _ in 0..2 {
+            asked(through, 0, &mut looked_after);
+            assert_eq!(times(&looked_after), [70, KEEP]);
+        }
 
         // with room asked for, a texture keeps its place no longer, and as before once that is over
-        assert!(free_at_once(Duration::from_secs(3_600)));
-        assert!(!free_at_once(Duration::from_secs(3_600)));
+        assert_eq!(free_at_once(Duration::from_secs(3_600)), Some(true));
+        assert_eq!(free_at_once(Duration::from_secs(3_600)), Some(false));
         for _ in 0..2 {
             asked(through, 0, &mut looked_after);
             assert_eq!(times(&looked_after), [70, 0]);
         }
         // a while of nothing ends the one before
-        assert!(!free_at_once(Duration::ZERO));
+        assert_eq!(free_at_once(Duration::ZERO), Some(false));
         asked(through, 0, &mut looked_after);
         assert_eq!(times(&looked_after), [70, KEEP]);
-        assert!(free_at_once(Duration::from_secs(3_600)));
+        assert_eq!(free_at_once(Duration::from_secs(3_600)), Some(true));
 
         // a time that is neither is somebody else's
         let mut other = streamer(400);
@@ -331,7 +359,7 @@ mod tests {
         asked(through, 0, &mut other);
         assert_eq!(times(&other), [400, 500]);
         // a while ends by itself
-        assert!(free_at_once(Duration::from_millis(30)));
+        assert_eq!(free_at_once(Duration::from_millis(30)), Some(true));
         let asked_at = Instant::now();
         while frees_at_once() && asked_at.elapsed() < Duration::from_secs(5) {
             std::thread::yield_now();

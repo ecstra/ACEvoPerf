@@ -42,13 +42,19 @@ pub fn install() {
         left_out,
         loads,
     };
-    match car_pictures::install(policy) {
-        Ok(()) => LOG.info(
-            "the pictures of the car selection are let go of before every world loads and as every drive begins, as the game does before a race",
-        ),
-        Err(error) => LOG.warning(&format!(
+    if let Err(error) = car_pictures::install(policy) {
+        LOG.warning(&format!(
             "{error}, so the car selection's pictures stay in texture memory once it was opened"
-        )),
+        ));
+        return;
+    }
+    LOG.info(
+        "the pictures of the car selection are let go of before every world loads and as every drive begins, as the game does before a race",
+    );
+    if let Err(error) = texture_loads::listen() {
+        LOG.warning(&format!(
+            "{error}, so in free roam the pictures wait two seconds for the room of the world's textures"
+        ));
     }
 }
 
@@ -77,7 +83,7 @@ fn left_out() {
 
 /// The game loads one of the pictures, as it does for all cars in a row.
 fn loads() {
-    if !texture_loads::free_at_once(ROOM_FOR) {
+    if texture_loads::free_at_once(ROOM_FOR) != Some(true) {
         return;
     }
     if let Some(line) = tally().and_then(|mut tally| tally.make_room()) {
