@@ -11,6 +11,7 @@ use acevo_sys::game::{self, layout};
 
 use crate::gpu_timer::com;
 use crate::guard::guard;
+use crate::listeners::Listeners;
 use crate::patch::{Cave, Image, PatchError, code, redirect_call};
 use crate::process::read_pointer;
 
@@ -22,10 +23,7 @@ type Done = unsafe extern "system-unwind" fn(renderer: usize);
 /// Set before any call reaches the mod.
 static DONE: OnceLock<Done> = OnceLock::new();
 
-/// Who is called, the pictures, the ground, the remaking of the renderer, the
-/// watch over what is drawn, the check of single triangles and the pause of
-/// the world.
-static LISTENERS: [OnceLock<Listener>; 6] = [const { OnceLock::new() }; 6];
+static LISTENERS: Listeners<Listener> = Listeners::new();
 
 /// Whether the spot is patched. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);
@@ -43,8 +41,6 @@ pub enum InstallError {
     OtherBuild(u32),
     #[error("the mod does not know where {0} ends a frame")]
     NotOnThisBuild(&'static str),
-    #[error("the end of a frame has no place for another listener")]
-    Full,
     #[error(transparent)]
     Patch(#[from] PatchError),
 }
@@ -89,11 +85,8 @@ pub(crate) fn listen(listener: Listener) -> Result<(), InstallError> {
         *patched = true;
     }
     drop(patched);
-    if LISTENERS.iter().any(|place| place.set(listener).is_ok()) {
-        Ok(())
-    } else {
-        Err(InstallError::Full)
-    }
+    LISTENERS.add(listener);
+    Ok(())
 }
 
 fn patch() -> Result<(), InstallError> {
@@ -128,7 +121,7 @@ fn patch() -> Result<(), InstallError> {
 
 unsafe extern "system-unwind" fn on_done(renderer: usize) {
     let end = FrameEnd { renderer };
-    for listener in LISTENERS.iter().filter_map(OnceLock::get) {
+    for listener in LISTENERS.iter() {
         guard((), || listener(&end));
     }
     if let Some(done) = DONE.get() {

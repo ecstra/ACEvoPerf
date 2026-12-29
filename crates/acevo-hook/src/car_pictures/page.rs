@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acevo_sys::game::{DRIVING_PAGE, MAP_PAGE, layout};
+use acevo_sys::game::{MAP_PAGE, layout};
 
 use crate::process::{read_memory, read_pointer, read_words};
 
@@ -14,13 +14,10 @@ static OPENED: AtomicBool = AtomicBool::new(false);
 /// Whether the menu shows the map of free roam.
 static MAP: AtomicBool = AtomicBool::new(false);
 
-/// A page of this address has loaded. It says by itself which part of it it
-/// shows, so until then it is not the map.
-pub(super) fn loaded(address: &[u8]) {
+/// A page has loaded, the driving screen where it `drives`. It says by itself
+/// which part of it it shows, so until then it is not the map.
+pub(super) fn loaded(drives: bool) {
     MAP.store(false, Ordering::Release);
-    let drives = address
-        .windows(DRIVING_PAGE.len())
-        .any(|part| part == DRIVING_PAGE);
     if drives {
         OPENED.store(true, Ordering::Release);
     }

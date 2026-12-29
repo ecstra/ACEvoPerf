@@ -11,13 +11,12 @@
 mod page;
 mod store;
 
-use std::ptr;
-use std::slice;
 use std::sync::OnceLock;
 
 use acevo_sys::game::{self, CarPictures};
 
 use crate::guard::guard;
+use crate::menu_pages;
 use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 
 /// The game's first call in the load of a world, with the platform object,
@@ -25,13 +24,8 @@ use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
 /// exception of its own passes through the mod's frame to the game's handler.
 type Load = unsafe extern "system-unwind" fn(platform: usize, world: usize, asked: usize);
 
-/// The game's keeping of the address of a page that has loaded, `length`
-/// bytes at `address`, in a string of its own, which it answers. It may throw
-/// as the call above.
-type Keep = unsafe extern "system-unwind" fn(string: usize, address: usize, length: usize) -> usize;
-
 /// A step of the game's main loop, with the client and two of the loop's
-/// times. It may throw as the calls above.
+/// times. It may throw as the call above.
 type Frame = unsafe extern "system-unwind" fn(client: usize, passed: usize, now: usize);
 
 /// The game's copying of the state its menu tells into the one it keeps. It
@@ -79,7 +73,6 @@ pub struct Emptied {
 
 struct Installed {
     load: Load,
-    keep: Keep,
     frame: Frame,
     copy: Copy,
     picture: Picture,
@@ -106,6 +99,8 @@ pub enum InstallError {
     #[error("the car pictures are already looked after")]
     AlreadyInstalled,
     #[error(transparent)]
+    MenuPages(#[from] menu_pages::InstallError),
+    #[error(transparent)]
     Patch(#[from] PatchError),
 }
 
@@ -127,7 +122,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     check(image, places)?;
     let address = |rva: usize| image.address(rva).ok_or(PatchError::OutOfReach);
     let load = address(places.load.thunk)?;
-    let keep = address(places.page.thunk)?;
     let frame = address(places.frame.thunk)?;
     let copy = address(places.state_thunk)?;
     let picture = address(places.picture.thunk)?;
@@ -135,8 +129,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let installed = Installed {
         // SAFETY: the thunk goes to the first call of a world's load, and the bytes checked before it show its arguments.
         load: unsafe { std::mem::transmute::<usize, Load>(load) },
-        // SAFETY: the thunk goes to the string's own taking over of bytes, and the bytes checked at the call show the string, the bytes and how many.
-        keep: unsafe { std::mem::transmute::<usize, Keep>(keep) },
         // SAFETY: the thunk goes to a step of the main loop, and the bytes checked at the call show its three arguments and that nothing reads an answer.
         frame: unsafe { std::mem::transmute::<usize, Frame>(frame) },
         // SAFETY: the thunk goes to the copying of a state, and the bytes checked before the jump to it show the two states.
@@ -151,14 +143,14 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let (load, keep, frame): (Load, Keep, Frame) = (on_load, on_keep, on_frame);
+    menu_pages::listen(page::loaded)?;
+    let (load, frame): (Load, Frame) = (on_load, on_frame);
     let (copy, picture): (Copy, Picture) = (on_copy, on_picture);
     // the state first, so no picture is asked for before the page is known
     take_over(image, places, copy as usize)?;
     for (spot, ours) in [
         (&places.load, load as usize),
         (&places.frame, frame as usize),
-        (&places.page, keep as usize),
         (&places.picture, picture as usize),
     ] {
         let cave = Cave::reserve(image, code::JUMP_LEN)?;
@@ -197,8 +189,6 @@ fn check(image: Image, places: &CarPictures) -> Result<(), PatchError> {
         (places.entry, &places.entry_bytes),
         (places.interface, &places.interface_bytes),
         (places.count, &places.count_bytes),
-        (places.page.run, places.page.bytes),
-        (places.name, &places.name_bytes),
         (places.frame.run, places.frame.bytes),
         (places.state, &places.state_bytes),
         (places.menu_name, &places.menu_name_bytes),
@@ -216,21 +206,6 @@ unsafe extern "system-unwind" fn on_load(platform: usize, world: usize, asked: u
     );
     // SAFETY: the game's own function with the arguments the game passed.
     unsafe { (installed.load)(platform, world, asked) };
-}
-
-/// On the game's helper that runs the menu's engine, so it only takes note.
-unsafe extern "system-unwind" fn on_keep(string: usize, address: usize, length: usize) -> usize {
-    let Some(installed) = INSTALLED.get() else {
-        return string;
-    };
-    if address != 0 {
-        // SAFETY: the game just counted these bytes and is about to copy them.
-        let bytes =
-            unsafe { slice::from_raw_parts(ptr::with_exposed_provenance::<u8>(address), length) };
-        page::loaded(bytes);
-    }
-    // SAFETY: the game's own function with the arguments the game passed.
-    unsafe { (installed.keep)(string, address, length) }
 }
 
 unsafe extern "system-unwind" fn on_frame(client: usize, passed: usize, now: usize) {
@@ -305,7 +280,6 @@ mod tests {
         Empty(usize),
         Feature(Emptied),
         Load(usize, usize, usize),
-        Keep(usize, String),
         Frame(usize, usize, usize),
         Copy(usize, usize),
         Picture(usize, usize),
@@ -323,20 +297,6 @@ mod tests {
 
     unsafe extern "system-unwind" fn load(platform: usize, world: usize, asked: usize) {
         tell(Told::Load(platform, world, asked));
-    }
-
-    unsafe extern "system-unwind" fn keep(string: usize, address: usize, length: usize) -> usize {
-        let bytes = if address == 0 {
-            &[]
-        } else {
-            // SAFETY: the test hands over an address of this length.
-            unsafe { slice::from_raw_parts(ptr::with_exposed_provenance(address), length) }
-        };
-        tell(Told::Keep(
-            string,
-            String::from_utf8(bytes.to_vec()).unwrap(),
-        ));
-        string
     }
 
     unsafe extern "system-unwind" fn frame(client: usize, passed: usize, now: usize) {
@@ -398,7 +358,6 @@ mod tests {
         let turn = TURN.lock().unwrap();
         INSTALLED.get_or_init(|| Installed {
             load,
-            keep,
             frame,
             copy,
             picture,
@@ -407,16 +366,6 @@ mod tests {
             policy: POLICY,
         });
         turn
-    }
-
-    /// A page of this address loads, which the game keeps the address of.
-    fn page_loads(address: &str) {
-        let on_page: Keep = on_keep;
-        let at = address.as_ptr().expose_provenance();
-        // SAFETY: the address outlives the call.
-        assert_eq!(unsafe { on_page(5, at, address.len()) }, 5);
-        let told = std::mem::take(&mut *TOLD.lock().unwrap());
-        assert_eq!(told, [Told::Keep(5, address.to_owned())]);
     }
 
     #[test]
@@ -447,7 +396,7 @@ mod tests {
         assert_eq!(one_picture(), loaded);
         // a page that has just loaded has not said yet what it shows, and a state that is none says nothing
         shows("freeroam-map");
-        page_loads("coui://uiresources/ingame.html");
+        page::loaded(false);
         assert_eq!(one_picture(), loaded);
         shows("freeroam-map");
         says(0);
@@ -512,7 +461,7 @@ mod tests {
             [Told::Empty(client), gone(FAILS), loaded(platform)]
         );
 
-        let (on_page, on_frame): (Keep, Frame) = (on_keep, on_frame);
+        let on_frame: Frame = on_frame;
         let next_frame = |client: usize, pictures: usize| {
             PICTURES.store(pictures, Ordering::SeqCst);
             // SAFETY: the objects above live past the call and are laid out as the game's.
@@ -521,34 +470,20 @@ mod tests {
         };
         let went_on = |client: usize| Told::Frame(client, 6, 7);
         let began = |before: u64| went(Occasion::Drive, before);
-        // as the game's own log has them
-        for (address, drives) in [
-            ("coui://uiresources/hud.html", true),
-            ("coui://uiresources/ingame.html", false),
-            ("coui://uiresources/menu.html", false),
-            ("coui://uiresources/custom/hud/display", false),
-            ("/hud.htm", false),
-            ("", false),
-        ] {
-            page_loads(address);
+        for drives in [true, false, true] {
+            page::loaded(drives);
             if drives {
                 let wanted = [Told::Empty(client), began(278), went_on(client)];
                 assert_eq!(next_frame(client, 278), wanted);
             }
             // once for each opening
-            assert_eq!(next_frame(client, 278), [went_on(client)], "{address}");
+            assert_eq!(next_frame(client, 278), [went_on(client)], "{drives}");
         }
-        // SAFETY: nothing is read where there is no address.
-        assert_eq!(unsafe { on_page(5, 0, 27) }, 5);
-        assert_eq!(
-            next_frame(client, 278),
-            [Told::Keep(5, String::new()), went_on(client)]
-        );
-        page_loads("coui://uiresources/hud.html");
+        page::loaded(true);
         assert_eq!(next_frame(client, 0), [went_on(client)]);
-        page_loads("coui://uiresources/hud.html");
+        page::loaded(true);
         assert_eq!(next_frame(0, 278), [went_on(0)]);
-        page_loads("coui://uiresources/hud.html");
+        page::loaded(true);
         assert_eq!(
             next_frame(client, 13),
             [Told::Empty(client), began(FAILS), went_on(client)]

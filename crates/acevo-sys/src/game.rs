@@ -6,6 +6,7 @@ pub mod corner_shaders;
 mod frame_calls;
 pub mod ground_pieces;
 pub mod load_threads;
+pub mod menu_pages;
 pub mod pipelines;
 pub mod texture_making;
 pub mod world_pause;
@@ -150,6 +151,9 @@ pub struct Build {
 
     /// How the game has its pipelines made.
     pub pipelines: Option<pipelines::Pipelines>,
+
+    /// Where the game hears that a page of its menu has loaded.
+    pub menu_pages: Option<menu_pages::MenuPages>,
 
     /// How the game stops the world and lets it go on.
     pub world_pause: Option<world_pause::WorldPause>,
@@ -826,13 +830,6 @@ pub struct CarPictures {
     /// Setting the count of the emptied store to none, `mov [rsi+..],rdi`.
     pub count: usize,
     pub count_bytes: [u8; 7],
-    /// Where the menu's engine says that a page has loaded. The game keeps
-    /// the page's address, with its bytes into `rdx` and how many into `r8`,
-    /// and then looks for the driving screen's name in it, nine bytes into
-    /// `r9` and the name into `r8`. A helper of the game's runs it.
-    pub page: CallSpot,
-    pub name: usize,
-    pub name_bytes: [u8; 16],
     /// In the game's main loop, a call it makes in each frame, with the
     /// client into `rcx`.
     pub frame: CallSpot,
@@ -1155,9 +1152,6 @@ pub struct FrameEnd {
 /// Where the platform object lies in the object the game's bar finds it from.
 pub const PLATFORM_IN_CLIENT: usize = 0xB0;
 
-/// What the game looks for in a page's address to tell the driving screen.
-pub const DRIVING_PAGE: &[u8] = b"/hud.html";
-
 /// The name of the menu's page with the map of free roam.
 pub const MAP_PAGE: [u8; 12] = *b"freeroam-map";
 
@@ -1381,6 +1375,7 @@ pub const V0_10_1: Build = Build {
     jobs: None,
     mirrors: None,
     pipelines: None,
+    menu_pages: None,
     world_pause: None,
     texture_making: None,
     load_threads: None,
@@ -1978,23 +1973,6 @@ pub const V0_10_2: Build = Build {
         interface_bytes: [0x48, 0x8B, 0x09, 0xE9, 0xE9, 0xF5, 0x2A, 0xFF],
         count: 0xE7_230C,
         count_bytes: [0x48, 0x89, 0xBE, 0x88, 0x05, 0x00, 0x00],
-        page: CallSpot {
-            run: 0xE5_C6B4,
-            bytes: &[
-                0x4C, 0x8B, 0xC0, // mov r8,rax
-                0x48, 0x8B, 0xCE, // mov rcx,rsi
-                0x48, 0x8B, 0xD3, // mov rdx,rbx
-                0xE8, 0x33, 0xD5, 0x25, 0xFF, // call
-            ],
-            call_at: 9,
-            thunk: 0xB_9BF5,
-        },
-        name: 0xE5_C6DA,
-        name_bytes: [
-            0x41, 0xB9, 0x09, 0x00, 0x00, 0x00, // mov r9d,9
-            0x48, 0x8B, 0xD3, // mov rdx,rbx
-            0x4C, 0x8D, 0x05, 0x86, 0x97, 0x69, 0x02, // lea r8,[..], "/hud.html"
-        ],
         frame: CallSpot {
             run: 0x79_E39E,
             bytes: &[
@@ -3295,6 +3273,7 @@ pub const V0_10_2: Build = Build {
         ground_calls: frame_calls::GROUND_0_10_2,
     }),
     pipelines: Some(pipelines::BUILD_0_10_2),
+    menu_pages: Some(menu_pages::BUILD_0_10_2),
     world_pause: Some(world_pause::BUILD_0_10_2),
     texture_making: Some(texture_making::BUILD_0_10_2),
     load_threads: Some(load_threads::BUILD_0_10_2),
@@ -4444,7 +4423,7 @@ mod tests {
             assert_eq!(displacement(&store.menu_bytes, 3), layout::PARTS_MENU);
             assert_eq!(displacement(&store.entry_bytes, 3), layout::MENU_HOLDER);
             assert_eq!(displacement(&store.count_bytes, 3), layout::CAR_PICTURES);
-            for spot in [&store.page, &store.frame, &store.picture] {
+            for spot in [&store.frame, &store.picture] {
                 assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
             }
             // the state's jump goes to its thunk, which stands before it
@@ -4458,9 +4437,6 @@ mod tests {
                 usize::from(store.menu_name_bytes[10]),
                 layout::STRING_LENGTH
             );
-            // the game looks for the name in the address it just kept
-            assert!(store.page.run + store.page.bytes.len() < store.name);
-            assert_eq!(displacement(&store.name_bytes, 2), DRIVING_PAGE.len());
         }
     }
 

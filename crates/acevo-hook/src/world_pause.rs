@@ -5,17 +5,16 @@
 //! whether it goes on now. The game's own function then lets it go on, on the
 //! game's own thread, as it would have before.
 
-use std::ffi::{CStr, c_char};
-use std::ptr;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use acevo_sys::game::world_pause::layout as place;
-use acevo_sys::game::{self, DRIVING_PAGE, layout};
+use acevo_sys::game::{self, layout};
 
 use crate::frame_end::{self, FrameEnd};
 use crate::guard::guard;
+use crate::menu_pages;
 use crate::pass_draws::take_over;
 use crate::patch::{Cave, Image, PatchError, code, redirect_call};
 use crate::process::{read_memory, read_pointer};
@@ -27,9 +26,6 @@ type Set = unsafe extern "system-unwind" fn(platform: usize, stand: u8);
 /// Waits until all open jobs of a count are done, and does others meanwhile.
 /// It may throw as the call above.
 type Jobs = unsafe extern "system-unwind" fn(jobs: usize, open: usize) -> usize;
-
-/// Counts the letters of a text.
-type Letters = unsafe extern "system-unwind" fn(text: usize) -> usize;
 
 /// What a feature is asked and told, on the game's own thread, so it answers
 /// at once.
@@ -71,13 +67,14 @@ pub enum InstallError {
     #[error(transparent)]
     FrameEnd(#[from] frame_end::InstallError),
     #[error(transparent)]
+    MenuPages(#[from] menu_pages::InstallError),
+    #[error(transparent)]
     Patch(#[from] PatchError),
 }
 
 struct Installed {
     set: Set,
     menu: Jobs,
-    letters: Letters,
     policy: Policy,
 }
 
@@ -114,31 +111,27 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         (places.set.at, &places.set.jump),
         (places.set.function, places.set.bytes),
         (places.menu.run, places.menu.bytes),
-        (places.loaded.run, places.loaded.bytes),
     ])?;
     let address = |rva: usize| image.address(rva).ok_or(PatchError::OutOfReach);
     let (set, menu) = (address(places.set.function)?, address(places.menu.thunk)?);
-    let letters = address(places.loaded.thunk)?;
     let installed = Installed {
         // SAFETY: the start of the game's function, whose bytes checked above take these two values and answer nothing.
         set: unsafe { std::mem::transmute::<usize, Set>(set) },
         // SAFETY: the thunk goes to the game's waiting for its jobs, and the bytes checked at the call show its two values.
         menu: unsafe { std::mem::transmute::<usize, Jobs>(menu) },
-        // SAFETY: the jump goes to the C runtime's strlen, and the bytes checked at the call show the text.
-        letters: unsafe { std::mem::transmute::<usize, Letters>(letters) },
         policy,
     };
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
+    menu_pages::listen(on_loaded)?;
     frame_end::listen(on_frame_end)?;
     let (go_on, set): (Set, Set) = (on_go_on, on_set);
-    let (menu, letters): (Jobs, Letters) = (on_menu, on_loaded);
+    let menu: Jobs = on_menu;
     // the going on comes last, since the others only look on until then
     take_over(image, &places.set, set as usize)?;
     for (spot, ours) in [
         (&places.menu, menu as usize),
-        (&places.loaded, letters as usize),
         (&places.go_on, go_on as usize),
     ] {
         let cave = Cave::reserve(image, code::JUMP_LEN)?;
@@ -202,18 +195,11 @@ unsafe extern "system-unwind" fn on_menu(jobs: usize, open: usize) -> usize {
     answer
 }
 
-/// A page has loaded. On the game's helper that runs the menu's engine, so it
-/// only takes note.
-unsafe extern "system-unwind" fn on_loaded(address: usize) -> usize {
-    let Some(own) = INSTALLED.get() else {
-        return 0;
-    };
-    // SAFETY: the game is about to count the letters of this very text.
-    if unsafe { drives(address) } {
+/// A page has loaded, the driving screen where it `drives`.
+fn on_loaded(drives: bool) {
+    if drives {
         LOADED.store(true, Ordering::Relaxed);
     }
-    // SAFETY: the game's own function with the argument the game passed.
-    unsafe { (own.letters)(address) }
 }
 
 fn on_frame_end(_: &FrameEnd) {
@@ -263,23 +249,6 @@ fn mode(platform: usize) -> Option<usize> {
     read_pointer(platform.checked_add(place::PLATFORM_MODE)?)
 }
 
-/// Whether the page at this address is the driving screen.
-///
-/// # Safety
-///
-/// A text that ends with a nought lives there, or it is nought.
-unsafe fn drives(address: usize) -> bool {
-    let text = ptr::with_exposed_provenance::<c_char>(address);
-    if text.is_null() {
-        return false;
-    }
-    // SAFETY: as the caller's contract says.
-    let text = unsafe { CStr::from_ptr(text) };
-    text.to_bytes()
-        .windows(DRIVING_PAGE.len())
-        .any(|part| part == DRIVING_PAGE)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -292,7 +261,6 @@ mod tests {
     enum Told {
         Set(usize, u8),
         Menu(usize, usize),
-        Letters(String),
         Asked,
         Frame { menu: bool, loaded: bool },
         Forgotten,
@@ -320,13 +288,6 @@ mod tests {
         }
         tell(Told::Menu(jobs, open));
         jobs + open
-    }
-
-    unsafe extern "system-unwind" fn letters(text: usize) -> usize {
-        // SAFETY: the test hands over a text that ends with a nought.
-        let text = unsafe { CStr::from_ptr(ptr::with_exposed_provenance::<c_char>(text)) };
-        tell(Told::Letters(text.to_str().unwrap().to_owned()));
-        text.count_bytes()
     }
 
     /// What the feature answers next, a nought for no, one for yes and two for
@@ -394,16 +355,6 @@ mod tests {
         told()
     }
 
-    fn page(address: &CStr) {
-        // SAFETY: the text outlives the call.
-        let letters = unsafe { on_loaded(address.as_ptr().expose_provenance()) };
-        assert_eq!(letters, address.count_bytes());
-        let address = address.to_str().unwrap().to_owned();
-        assert_eq!(told(), [Told::Letters(address)]);
-    }
-
-    const HUD: &CStr = c"coui://uiresources/hud.html";
-
     fn seen(menu: bool, loaded: bool) -> Told {
         Told::Frame { menu, loaded }
     }
@@ -413,7 +364,6 @@ mod tests {
         INSTALLED.get_or_init(|| Installed {
             set,
             menu,
-            letters,
             policy: POLICY,
         });
         assert!(matches!(
@@ -425,12 +375,12 @@ mod tests {
         // nobody is asked before the player goes on
         assert_eq!(frame(0), []);
         // a page from before says nothing
-        page(HUD);
+        on_loaded(true);
         assert_eq!(goes_on(at), [Told::Asked]);
         assert_eq!(frame(0), [seen(false, false)]);
-        page(c"coui://uiresources/ingame.html");
+        on_loaded(false);
         assert_eq!(frame(4), [seen(true, false)]);
-        page(HUD);
+        on_loaded(true);
         assert_eq!(frame(4), [seen(true, true)]);
         // each frame has a time of its own, also one that waits for no menu
         frame_ends();
@@ -484,23 +434,6 @@ mod tests {
             assert_eq!(goes_on(nowhere), [Told::Set(nowhere, 0)]);
         }
         assert_eq!(frame(0), []);
-    }
-
-    #[test]
-    fn only_the_driving_screen_is_one() {
-        for (address, own) in [
-            (HUD, true),
-            (c"coui://uiresources/hud.html?lang=en", true),
-            (c"coui://uiresources/ingame.html", false),
-            (c"coui://uiresources/custom/hud/display", false),
-            (c"", false),
-        ] {
-            // SAFETY: the text outlives the call.
-            let drives = unsafe { drives(address.as_ptr().expose_provenance()) };
-            assert_eq!(drives, own, "{address:?}");
-        }
-        // SAFETY: nothing is read where there is no text.
-        assert!(!unsafe { drives(0) });
     }
 
     #[test]

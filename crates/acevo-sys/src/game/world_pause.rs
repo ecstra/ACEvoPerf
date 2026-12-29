@@ -18,9 +18,6 @@ pub struct WorldPause {
     /// The end of a frame's waiting for the menu's engine, with what runs
     /// the game's jobs into `rcx` and the count of open ones into `rdx`.
     pub menu: CallSpot,
-    /// The menu's engine says that a page has loaded, and the game counts
-    /// the letters of its address, in `rcx`.
-    pub loaded: CallSpot,
 }
 
 /// Where the platform object keeps what the mod reads.
@@ -77,16 +74,6 @@ pub(super) const BUILD_0_10_2: WorldPause = WorldPause {
         call_at: 18,
         thunk: 0x7_9866,
     },
-    loaded: CallSpot {
-        run: 0xE5_C69E,
-        bytes: &[
-            0x48, 0x8B, 0xCB, // mov rcx,rbx
-            0xC6, 0x87, 0x11, 0x01, 0x00, 0x00, 0x01, // mov byte ptr [rdi+111h],1
-            0xE8, 0xC5, 0xAF, 0x2E, 0x02, // call
-        ],
-        call_at: 10,
-        thunk: 0x314_7672,
-    },
 };
 
 #[cfg(test)]
@@ -110,7 +97,7 @@ mod tests {
     #[test]
     fn each_call_and_the_thunk_go_where_they_are_said_to() {
         for place in places() {
-            for spot in [&place.go_on, &place.menu, &place.loaded] {
+            for spot in [&place.go_on, &place.menu] {
                 assert_eq!(spot.bytes[spot.call_at], 0xE8);
                 assert_eq!(spot.call_at + 5, spot.bytes.len());
                 let next = i64::try_from(spot.run + spot.call_at + 5).unwrap();
