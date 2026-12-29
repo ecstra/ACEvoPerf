@@ -67,6 +67,7 @@ pub struct Ground<F> {
     squares: HashMap<Square, Option<Entry>>,
 }
 
+// #[gamma::skip(reason = "only the game's own package can be opened, which the tests run by hand read")]
 impl Files for Catalogue {
     fn find(&self, path: &str) -> Result<Option<Entry>, PackageError> {
         Catalogue::find(self, path)

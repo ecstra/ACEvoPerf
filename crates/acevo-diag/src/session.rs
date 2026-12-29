@@ -46,6 +46,7 @@ pub fn create(home: &Path, at: LocalDateTime) -> io::Result<PathBuf> {
         };
         match std::fs::create_dir(&folder) {
             Ok(()) => return Ok(folder),
+            // #[gamma::skip(match_guard, reason = "Windows fails here for no other reason a test can bring about, once the folder above is there")]
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
         }

@@ -395,6 +395,7 @@ fn rebuild(raw: &[RawField<'_>], number: u32, replacement: Option<&[u8]>) -> Vec
         let here = if present {
             field.number == number
         } else {
+            // #[gamma::skip(relational, reason = "no field has the number here, so >= finds the same place")]
             field.number > number
         };
         if here && !placed {

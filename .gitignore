@@ -1,10 +1,6 @@
 # Build output
 /target/
 
-# What cargo-mutants writes when it runs without --output
-/mutants.out/
-/mutants.out.old/
-
 # Logs and recordings from game sessions
 /logs/
 

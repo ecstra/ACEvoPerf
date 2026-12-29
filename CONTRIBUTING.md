@@ -84,7 +84,13 @@ cargo test --workspace --locked
 cargo deny --locked check
 ```
 
-New behaviour needs a test, and a bug fix needs one that fails without it. I also run [cargo-mutants](https://mutants.rs) over each change, which plants small bugs and looks whether a test notices.
+New behaviour needs a test, and a bug fix needs one that fails without it. I also run [cargo-gamma](https://crates.io/crates/cargo-gamma) over each change, which plants small bugs and looks whether a test notices. To run it over yours, commit it first, and put the branch you started from in the place of `main`.
+
+```bash
+git diff main | cargo gamma run --workspace --in-diff -
+```
+
+Where no test can ever notice a bug, a line `// #[gamma::skip(reason = "...")]` above the code says why.
 
 Then start the game with your build, and say in the pull request what you tried, on which hardware, and what the log said. Keep it to one thing for each pull request.
 

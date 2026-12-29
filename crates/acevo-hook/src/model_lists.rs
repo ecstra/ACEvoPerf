@@ -156,6 +156,7 @@ pub enum InstallError {
 
 /// Checks the build and every byte, then has each model get a second list
 /// from here on.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
 pub fn install_sharing(sharing: Sharing) -> Result<(), InstallError> {
     // without the draws a second list would only take memory
     pass_draws::listen()?;
@@ -167,6 +168,7 @@ pub fn install_sharing(sharing: Sharing) -> Result<(), InstallError> {
 }
 
 /// The same for the boxes.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
 pub fn install_boxing(boxing: Boxing) -> Result<(), InstallError> {
     patched()?;
     if BOXING.set(boxing).is_err() {
@@ -176,6 +178,7 @@ pub fn install_boxing(boxing: Boxing) -> Result<(), InstallError> {
 }
 
 /// The game's functions, taken over by the first who asks for them.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
 fn patched() -> Result<(), InstallError> {
     if INSTALLED.get().is_none() {
         patch()?;
@@ -186,6 +189,7 @@ fn patched() -> Result<(), InstallError> {
     whole.then_some(()).ok_or(InstallError::AlreadyInstalled)
 }
 
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
 fn patch() -> Result<(), InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
@@ -220,6 +224,7 @@ fn patch() -> Result<(), InstallError> {
     Ok(())
 }
 
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks")]
 fn check(image: Image, lists: &ModelLists) -> Result<(), PatchError> {
     let mut runs: Vec<(usize, &[u8])> = vec![
         (lists.bytes, &lists.bytes_bytes),

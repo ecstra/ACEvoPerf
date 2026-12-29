@@ -1,0 +1,134 @@
+# The settings of cargo-gamma, which plants small bugs in the code and looks
+# whether a test notices each of them.
+
+# The kinds of bugs worth a test of their own, one for a result, a comparison,
+# a sum, a condition, an arm of a match and a field.
+mutators = [
+  "fn_value",
+  "!fn_value.some",
+  "relational",
+  "logical.and_to_or",
+  "logical.or_to_and",
+  "@arithmetic",
+  "unary",
+  "match_arm",
+  "match_guard",
+  "struct_field",
+]
+
+# every one has to be caught, or carry a skip with its reason beside the line
+min-score = 100.0
+
+# The shader tests draw on the processor and take all of it, so a few at once
+# are the most, and each gets the time it takes on a busy machine.
+jobs = 4
+minimum-test-timeout = 180.0
+
+# Code that only calls into Windows, the game's DirectStorage core or the game
+# itself, which no test can reach. A launch of the game with the mod's log
+# proves it, as it does any change to the mod. What it decides stands in files
+# beside it, which their tests run.
+exclude-files = [
+  # the install of each fix and its answers inside the game, beside the folder
+  # of the same name with its rules
+  "crates/features/*/src/*.rs",
+
+  # both DLLs' exports and the mod's setup, called by the game alone, beside
+  # the loader's target.rs and the mod's settings.rs
+  "crates/loader/src/lib.rs",
+  "crates/acevoperf/src/lib.rs",
+  "crates/acevoperf/src/fixes.rs",
+  "crates/acevoperf/src/lab.rs",
+  "crates/acevoperf/src/unsupported.rs",
+  # asks git for the commit at build time
+  "crates/acevoperf/build.rs",
+
+  # what cargo xtask is told, and its builds of the whole mod, which take
+  # minutes, beside pack.rs
+  "xtask/src/main.rs",
+  "xtask/src/build.rs",
+
+  # calls into Windows, the clock, the adapters, the version, the threads and
+  # the modules, the windows, a box, a timer, an exception's trace, and the
+  # core's own functions
+  "crates/acevo-hook/src/clock.rs",
+  "crates/acevo-hook/src/dialog.rs",
+  "crates/acevo-hook/src/dstorage/loader.rs",
+  "crates/acevo-hook/src/dxgi.rs",
+  "crates/acevo-hook/src/exceptions.rs",
+  "crates/acevo-hook/src/fine_timer.rs",
+  "crates/acevo-hook/src/process.rs",
+  "crates/acevo-hook/src/system.rs",
+  "crates/acevo-hook/src/thread_stacks.rs",
+  "crates/acevo-hook/src/window.rs",
+  # the writes into the game's code and its import slots, and the hooks as the
+  # game ends
+  "crates/acevo-hook/src/exit_hook.rs",
+  "crates/acevo-hook/src/import_calls.rs",
+  "crates/acevo-hook/src/patch.rs",
+
+  # the installs at the game's functions and the callbacks it calls there,
+  # whose tests run them against stand ins for those functions, beside the
+  # files of the same name with what they work out
+  "crates/acevo-hook/src/car_pictures.rs",
+  "crates/acevo-hook/src/draw_threads.rs",
+  "crates/acevo-hook/src/drawn_things.rs",
+  "crates/acevo-hook/src/frame_end.rs",
+  "crates/acevo-hook/src/frame_steps.rs",
+  "crates/acevo-hook/src/ground_detail.rs",
+  "crates/acevo-hook/src/ground_loads.rs",
+  "crates/acevo-hook/src/ground_materials.rs",
+  "crates/acevo-hook/src/ground_tiles.rs",
+  "crates/acevo-hook/src/jobs.rs",
+  "crates/acevo-hook/src/menu_pictures.rs",
+  "crates/acevo-hook/src/model_pieces.rs",
+  "crates/acevo-hook/src/pass_draws.rs",
+  "crates/acevo-hook/src/physics_steps.rs",
+  "crates/acevo-hook/src/physics_wait.rs",
+  "crates/acevo-hook/src/pictures.rs",
+  "crates/acevo-hook/src/pipelines.rs",
+  "crates/acevo-hook/src/pools.rs",
+  "crates/acevo-hook/src/renderer_remake.rs",
+  "crates/acevo-hook/src/replays.rs",
+  "crates/acevo-hook/src/shader_handover.rs",
+  "crates/acevo-hook/src/texture_entries.rs",
+  "crates/acevo-hook/src/texture_order.rs",
+  "crates/acevo-hook/src/tile_wait.rs",
+  "crates/acevo-hook/src/views.rs",
+  "crates/acevo-hook/src/visible_triangles.rs",
+  "crates/acevo-hook/src/world_pause.rs",
+
+  # calls into Direct3D 12, which the tests of the crates with the shaders run
+  # on Windows' software graphics card with Direct3D's own checks on, and the
+  # harness they run it in
+  "crates/acevo-hook/src/gpu_timer.rs",
+  "crates/acevo-hook/src/gpu_timer/com.rs",
+  "crates/acevo-hook/src/pipelines/sample.rs",
+  "crates/acevo-hook/src/software_gpu.rs",
+  "crates/acevo-hook/src/software_gpu/painter.rs",
+  "crates/acevo-hook/src/software_gpu/samples.rs",
+  "crates/acevo-hook/src/software_gpu/triangles.rs",
+  "crates/acevo-hook/src/visible_triangles/card.rs",
+  "crates/acevo-hook/src/visible_triangles/recorder.rs",
+
+  # the threads and files of a test build inside the game, beside the files
+  # with what they write
+  "crates/acevo-diag/src/car_steps_recorder.rs",
+  "crates/acevo-diag/src/exception_log.rs",
+  "crates/acevo-diag/src/experiment_apply.rs",
+  "crates/acevo-diag/src/gpu_timing.rs",
+  "crates/acevo-diag/src/ground_watch.rs",
+  "crates/acevo-diag/src/load_looks_recorder.rs",
+  "crates/acevo-diag/src/passes.rs",
+  "crates/acevo-diag/src/places_recorder.rs",
+  "crates/acevo-diag/src/placings_recorder.rs",
+  "crates/acevo-diag/src/sampler.rs",
+  "crates/acevo-diag/src/session_start.rs",
+  "crates/acevo-diag/src/stalls_recorder.rs",
+  "crates/acevo-diag/src/steps_recorder.rs",
+  "crates/acevo-testbench/src/lib.rs",
+
+  # the command line tool's entry, and its work with a compiler and a player
+  "crates/acevo-tools/src/main.rs",
+  "crates/acevo-tools/src/bench/work.rs",
+]

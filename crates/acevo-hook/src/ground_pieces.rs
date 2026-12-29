@@ -72,6 +72,7 @@ pub enum InstallError {
 
 /// Checks the build and every byte, then has `policy` say when there is a
 /// hurry.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this checks and changes")]
 pub fn install(policy: Policy) -> Result<(), InstallError> {
     // the first install changed the bytes checked below
     if INSTALLED.get().is_some() {
@@ -140,6 +141,7 @@ fn check(image: Image, pieces: &GroundPieces) -> Result<(), PatchError> {
 }
 
 /// The cave for the three spots that need more than another number.
+// #[gamma::skip(reason = "only the game's own exe has the places this goes back to")]
 fn filled_cave(image: Image, pieces: &GroundPieces) -> Result<Cave, PatchError> {
     let address = |rva: Option<usize>| {
         rva.and_then(|rva| image.address(rva))
@@ -169,6 +171,7 @@ fn jump_target(next: usize, bytes: &[u8]) -> Option<usize> {
 }
 
 /// Makes a length or a walk as long as a hurry needs it.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
 fn longer(image: Image, number: &Number) -> Result<(), PatchError> {
     let with = with_number(number).ok_or(PatchError::OutOfReach)?;
     overwrite(image, number.at, number.bytes, &with)
@@ -182,6 +185,7 @@ fn with_number(number: &Number) -> Option<Vec<u8>> {
 }
 
 /// Puts a jump to the part of the cave at `part` in place of the instruction.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
 fn leave_for(image: Image, number: &Number, cave: usize, part: usize) -> Result<(), PatchError> {
     let from = image.address(number.at).ok_or(PatchError::OutOfReach)?;
     let to = cave.checked_add(part).ok_or(PatchError::OutOfReach)?;

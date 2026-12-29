@@ -62,6 +62,7 @@ static PAIRS: Mutex<[Option<Pair>; 3]> = Mutex::new([None; 3]);
 /// own made beside the one from `shaders`, which were handed over before, and
 /// one from `bare`, which stands in for the last where nothing is to be
 /// shaded.
+// #[gamma::skip(reason = "only the game's own exe has the calls this checks and changes")]
 pub fn keep_the_game_s(
     shaders: [&'static [u8]; 3],
     bare: &'static [u8],
@@ -110,6 +111,7 @@ pub fn keep_the_game_s(
 }
 
 /// The mod's own shader and the one of the game's it stands in for.
+// #[gamma::skip(reason = "only the game's own exe has the shaders this looks up")]
 fn both(
     image: Image,
     place: &CornerShader,
