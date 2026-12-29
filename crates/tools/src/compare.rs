@@ -255,7 +255,8 @@ pub(crate) mod tests {
         let places = [(1.5, 0.0), (2.5, 640.0), (3.5, 1280.0)];
         let old = session("compare-old", &frames, &places, "");
         let mut frames = alike(1.0, 25, [12.0, 5.0, 4.9]);
-        frames.extend(alike(2.0, 25, [13.0, 5.0, 6.5]));
+        // just enough of them
+        frames.extend(alike(2.0, 20, [13.0, 5.0, 6.5]));
         frames.extend(alike(3.0, 19, [10.0, 3.0, 5.0]));
         let new = session("compare-new", &frames, &places, "");
         let mut out = Vec::new();
@@ -263,7 +264,7 @@ pub(crate) mod tests {
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "\
-2 places driven the same way in both, 60 frames there in the old drive and 50 in the new
+2 places driven the same way in both, 60 frames there in the old drive and 45 in the new
   ms a frame                     old     new
   the frame in the middle      11.00   12.50  +1.50 give or take 0.50, more in 2 of 2
   the game's thread works      10.00   11.50  +1.50 give or take 0.50, more in 2 of 2

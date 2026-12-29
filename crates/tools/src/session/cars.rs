@@ -12,8 +12,9 @@ pub(super) const FILE: &str = "acevo_cars.bin";
 const PLACE: usize = 0x44;
 const SPEED: usize = 0x2C8;
 
-/// A car slower than this counts as standing, in kilometres an hour.
-const DRIVES: f64 = 20.0;
+/// A car no faster than this counts as standing, in metres a second, some 20
+/// kilometres an hour.
+const STANDS: f64 = 5.5;
 
 /// The side of a square of the map two drives are held against each other
 /// in, in metres.
@@ -122,7 +123,7 @@ impl Drive {
                 let eighth = std::f64::consts::FRAC_PI_4;
                 let way = whole((ahead_z.atan2(ahead_x) / eighth).round()).rem_euclid(8);
                 let second = Second {
-                    drives: own.pace() * 3.6 > DRIVES,
+                    drives: own.pace() > STANDS,
                     place: Place { x, z, way },
                 };
                 // the last step of a second stands for it
@@ -140,9 +141,8 @@ impl Drive {
     /// Whether it drives there and two seconds to either side, so nothing of
     /// a pause, a load or a start is near.
     pub fn drives_on(&self, at: f64) -> bool {
-        [-2.0, -1.0, 0.0, 1.0, 2.0]
-            .into_iter()
-            .all(|beside| self.drives(at + beside))
+        let first = at - 2.0;
+        (0..5).all(|second| self.drives(first + f64::from(second)))
     }
 
     /// Where it drives at this second of the day, and which way.
@@ -218,12 +218,12 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_car_drives_from_twenty_kilometres_an_hour_on() {
+    fn a_car_drives_once_it_is_faster_than_a_crawl() {
         let drive = Drive::of(&[
             step(10.1, along(0.0, 0.0)),
             // the last step of a second stands for it
-            step(10.9, along(0.0, 6.0)),
-            step(11.0, along(0.0, 5.0)),
+            step(10.9, along(0.0, 5.6)),
+            step(11.0, along(0.0, 5.5)),
         ]);
         assert!(drive.drives(10.0) && drive.drives(10.99));
         assert!(!drive.drives(11.5));

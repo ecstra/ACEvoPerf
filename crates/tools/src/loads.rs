@@ -181,10 +181,10 @@ mod tests {
         let mut clocks = "frame_counter,frame_ms,took_s,taken_counter,step_end_ms\n".to_owned();
         let mut steps = "counter,frame_us,all,steps\n".to_owned();
         for (at, end, us) in [
-            (2.4, 100.0, 70_000),
-            (2.6, 100.0, 60_000),
+            (2.4, 90.0, 70_000),
+            (2.5, 100.0, 60_000),
             (2.8, 100.5, 50_000),
-            (2.875, 103.0, 33_000),
+            (2.875, 100.75, 33_000),
             (3.8, 900.0, 31_000),
             (3.875, 900.0, 99_000),
         ] {

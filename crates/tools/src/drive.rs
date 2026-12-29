@@ -367,12 +367,12 @@ eifel, 10:00:02 to 10:00:02, 50 frames in 1 s
             ms: 10.0,
             steps: vec![(0x1F1_C285, ms)],
         };
-        let frames = [NO_WAIT, 4.0, 0.0].map(waited);
+        let frames = [NO_WAIT, 4.0, 5.0, 0.0].map(waited);
         let numbered: Vec<(usize, &Frame)> = frames.iter().enumerate().collect();
         let mut out = Vec::new();
         write_work(&numbered, None, &mut out).unwrap();
         let text = String::from_utf8(out).unwrap();
-        assert!(text.ends_with("sets the pace in 67 of 100\n"), "{text}");
+        assert!(text.ends_with("sets the pace in 75 of 100\n"), "{text}");
     }
 
     #[test]

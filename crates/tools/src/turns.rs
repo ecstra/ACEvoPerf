@@ -250,6 +250,26 @@ steps of the graphics card that changed the most
     }
 
     #[test]
+    fn a_turn_beside_one_of_its_own_kind_is_held_against_none() {
+        // the replay stood for its pictures, and the fix came on again behind them
+        let turns = [
+            ("is off", 1.0),
+            ("is on", 2.0),
+            ("waits", 3.0),
+            ("is on", 3.0),
+            ("is off", 4.0),
+        ];
+        let mut frames = alike(1.6, 35, [10.0, 3.0, 5.0]);
+        frames.extend(alike(2.6, 35, [10.0, 3.0, 5.0]));
+        frames.extend(alike(3.6, 35, [10.0, 3.0, 5.0]));
+        let folder = session("turns-twice", &frames, &[], &log(&turns));
+        let mut out = Vec::new();
+        run(&folder.0, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.starts_with("3 turns, 0 of them held"), "{text}");
+    }
+
+    #[test]
     fn a_drive_without_turns_says_how_to_start_them() {
         let folder = session("turns-none", &[], &[], "nothing\n");
         let mut out = Vec::new();
