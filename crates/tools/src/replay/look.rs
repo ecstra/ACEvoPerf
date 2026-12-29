@@ -5,7 +5,7 @@
 
 use base::bmp::{Picture, TEXEL};
 
-use crate::frames::amount;
+use crate::figures::{amount, mean};
 
 /// The side of a square, in texels.
 const SQUARE: usize = 16;
@@ -25,6 +25,9 @@ pub struct Look {
     pub changed: Vec<bool>,
     /// How many squares a row has.
     pub across: usize,
+    /// How far the brightness of a square lies from the other's on average,
+    /// of 255.
+    pub apart: f64,
 }
 
 impl Look {
@@ -109,12 +112,16 @@ pub fn compare(old: &Picture, new: &Picture) -> Option<Look> {
         return None;
     }
     let across = old.width.div_ceil(SQUARE);
-    let changed = squares(old, across)
-        .iter()
-        .zip(&squares(new, across))
-        .map(|(old, new)| old.differs(new))
+    let (old, new) = (squares(old, across), squares(new, across));
+    let pairs = || old.iter().zip(&new);
+    let apart: Vec<f64> = pairs()
+        .map(|(old, new)| (mean(&old.colours()) - mean(&new.colours())).abs())
         .collect();
-    Some(Look { changed, across })
+    Some(Look {
+        changed: pairs().map(|(old, new)| old.differs(new)).collect(),
+        across,
+        apart: mean(&apart),
+    })
 }
 
 /// The old picture, the new one, and the new one with everything dark that
@@ -203,6 +210,8 @@ mod tests {
         let look = compare(&old, &new).unwrap();
         assert_eq!(changed(&look), [6]);
         assert!((look.share() - 1.0 / 12.0).abs() < 1e-9);
+        // 100 of one colour of three in one square of twelve
+        assert!((look.apart - 100.0 / 36.0).abs() < 1e-9);
     }
 
     #[test]

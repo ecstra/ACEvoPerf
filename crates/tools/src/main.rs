@@ -15,27 +15,60 @@ use tools::cli::{
     self, BenchAction, Command, ExeAction, HangTarget, Invocation, PkgAction, SettingsAction,
     SortBy,
 };
+use tools::compare::Side;
 use tools::schema::Schema;
-use tools::{frames, game, hang, pe, pkg, replay, settings, steps, texture};
+use tools::session::Stretch;
+use tools::{
+    cars, compare, drive, game, hang, hitches, loads, pe, pkg, replay, settings, texture, turns,
+};
 
 type Failure = Box<dyn Error>;
 
 const USAGE: &str = "\
-usage: acevo-tools [--game DIR] <group> <command> ...
+usage: acevo-tools [--game DIR] <command> ...
+
+A session, the folder a test build leaves of a launch
+
+  drive SESSION [--every SECONDS] [NAME=HH:MM:SS-HH:MM:SS...]
+      one drive in short, the frame rate, the slow and the long frames, whether
+      the game's thread or the graphics card sets the pace, what the card spends
+      a frame on, the memory and the heat
+  compare OLD NEW
+      two drives at the places both went through the same way, and the steps
+      that changed the most. SESSION@HH:MM:SS-HH:MM:SS takes a part of one
+  turns SESSION
+      what the fix under test does, from the turns with it and without it
+  hitches SESSION [--over MS]
+      each long frame of a drive and what took longer in it than usual
+  loads SESSION...
+      how long the start, each load and each way out of a pause took
+  cars SESSION
+      whether the physics keeps up with the clock and the player's car jumps
+  replay OLD NEW [--again OLD] [--out DIR]
+      two passes of the same replay, SESSION/replay-1, by speed and by picture
+
+A captured frame
+
+  bench [--folder DIR] add CAPTURE NAME [--pix FILE] | run --swap SHADER=FILE [NAME...]
+      plays frames captured with PIX, with one of the game's shaders swapped
+
+The game's files, in --game or ACEVO_GAME_DIR
 
   pkg [--package FILE] info | list [--filter GLOB] [--sort path|size|offset]
       | extract GLOB... [--out DIR] [-v] | cat PATH | verify | stats
+      the game's package
   texture [--package FILE] NAME
+      what one of its textures is like
   settings [--exe FILE] [--file FILE] [--message NAME] show | set PATH=VALUE... | restore [BACKUP]
+      the settings the game keeps in a file
   exe [--exe FILE] stamp | strings TEXT | refs RVA | callers RVA | rtti RVA
       | flags [FILTER] | flag NAME | bytes RVA COUNT
-  frames SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
-  steps SESSION [--pid PID] [NAME=HH:MM:SS-HH:MM:SS...]
-  replay OLD NEW [--again OLD] [--out DIR]
-  hang [--pid PID | --dump FILE] [--out DIR] [--cdb FILE]
-  bench [--folder DIR] add CAPTURE NAME [--pix FILE] | run --swap SHADER=FILE [NAME...]
+      the game's exe, for finding a place in it again
 
-The game folder is --game or ACEVO_GAME_DIR.";
+The running game
+
+  hang [--pid PID | --dump FILE] [--out DIR] [--cdb FILE]
+      where its threads stand when it no longer answers";
 
 /// Where the Windows SDK puts the console debugger.
 const CDB: &str = r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe";
@@ -69,6 +102,7 @@ fn fail(message: &str) -> ExitCode {
 fn run(invocation: Invocation, out: &mut dyn Write) -> Result<(), Failure> {
     let game = invocation.game;
     match invocation.command {
+        Command::Help => Ok(writeln!(out, "{USAGE}")?),
         Command::Pkg { package, action } => {
             let package = package_path(game.as_deref(), package)?;
             run_pkg(&package, action, out)
@@ -103,30 +137,24 @@ fn run(invocation: Invocation, out: &mut dyn Write) -> Result<(), Failure> {
             let exe = pe::Exe::parse(read(&exe_path(game.as_deref(), exe)?)?)?;
             run_exe(&exe, action, out)
         }
-        Command::Frames {
+        Command::Drive {
             session,
-            pid,
+            every,
             stretches,
         } => {
             let stretches = stretches
                 .iter()
-                .map(|stretch| frames::parse_stretch(stretch))
+                .map(|stretch| Stretch::parse(stretch))
                 .collect::<Result<Vec<_>, _>>()?;
-            frames::run(&session, &stretches, pid, out)?;
-            Ok(())
+            Ok(drive::run(&session, &stretches, every.map(f64::from), out)?)
         }
-        Command::Steps {
-            session,
-            pid,
-            stretches,
-        } => {
-            let stretches = stretches
-                .iter()
-                .map(|stretch| frames::parse_stretch(stretch))
-                .collect::<Result<Vec<_>, _>>()?;
-            steps::run(&session, &stretches, pid, out)?;
-            Ok(())
+        Command::Compare { old, new } => {
+            Ok(compare::run(&Side::parse(&old)?, &Side::parse(&new)?, out)?)
         }
+        Command::Turns { session } => Ok(turns::run(&session, out)?),
+        Command::Hitches { session, over } => Ok(hitches::run(&session, f64::from(over), out)?),
+        Command::Loads { sessions } => Ok(loads::run(&sessions, out)?),
+        Command::Cars { session } => Ok(cars::run(&session, out)?),
         Command::Replay {
             old,
             new,

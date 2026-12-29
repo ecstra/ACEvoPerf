@@ -10,14 +10,18 @@ pub mod places;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
+use std::thread;
 
 use base::bmp::{self, BmpError, Picture};
 
-use crate::frames::{self, FramesError, Surroundings};
+use crate::figures::{Speed, middle, share_under, sorted};
+use crate::session::SessionError;
+use crate::session::around::{self, Surroundings};
 use look::Look;
 use pass::{Frame, PassError, view_at};
-use places::{Allowance, PLACE, Place, Whole};
+use places::{Allowance, PLACE, Place};
 
 /// The files of a pass in its folder, which lies in its launch's session
 /// folder.
@@ -49,7 +53,9 @@ pub enum ReplayError {
     #[error("{} holds no frame of a replay", .0.display())]
     Empty(PathBuf),
     #[error(transparent)]
-    Session(#[from] FramesError),
+    Session(#[from] SessionError),
+    #[error("a thread that compares pictures went down")]
+    Thread,
     #[error("could not write the comparison: {0}")]
     Write(#[from] io::Error),
 }
@@ -57,7 +63,8 @@ pub enum ReplayError {
 /// One pass, read from its folder.
 struct Pass {
     frames: Vec<Frame>,
-    whole: Whole,
+    whole: Speed,
+    under_80: f64,
     around: Surroundings,
     pictures: Option<Pictures>,
 }
@@ -101,13 +108,15 @@ impl Pass {
     fn read(folder: &Path) -> Result<Pass, ReplayError> {
         let frames = read_frames(&folder.join(FRAMES))?;
         let empty = || ReplayError::Empty(folder.to_owned());
-        let whole = places::whole(&frames).ok_or_else(empty)?;
+        let ms: Vec<f64> = frames.iter().filter_map(|frame| frame.ms).collect();
+        let whole = Speed::of(ms.iter().copied()).ok_or_else(empty)?;
         let (first, last) = frames.first().zip(frames.last()).ok_or_else(empty)?;
         let session = folder.parent().unwrap_or(folder);
         let ahead = first.ms.unwrap_or_default() / 1000.0;
-        let around = frames::surroundings(session, first.counter, ahead, last.counter)?;
+        let around = around::between(session, first.counter, ahead, last.counter)?;
         Ok(Pass {
             whole,
+            under_80: share_under(80.0, &ms),
             around,
             pictures: Pictures::read(folder)?,
             frames,
@@ -182,25 +191,30 @@ fn write_figures(passes: &[&Pass], out: &mut dyn Write) -> Result<(), ReplayErro
         _ => &["old", "new"],
     };
     write_line("", names.iter().map(|&name| name.to_owned()), out)?;
-    let whole = |figure: fn(&Whole) -> String| passes.iter().map(move |pass| figure(&pass.whole));
+    let whole = |figure: fn(&Pass) -> String| passes.iter().map(move |pass| figure(pass));
+    write_line(
+        "frame rate in the middle",
+        whole(|pass| format!("{:.1}", pass.whole.middle)),
+        out,
+    )?;
     write_line(
         "frames a second",
-        whole(|whole| format!("{:.1}", whole.fps)),
+        whole(|pass| format!("{:.1}", pass.whole.average)),
         out,
     )?;
     write_line(
         "1 percent low",
-        whole(|whole| format!("{:.1}", whole.low)),
+        whole(|pass| format!("{:.1}", pass.whole.low)),
         out,
     )?;
     write_line(
         "frames under 80 a second, %",
-        whole(|whole| format!("{:.0}", whole.under_80 * 100.0)),
+        whole(|pass| format!("{:.0}", pass.under_80 * 100.0)),
         out,
     )?;
     write_line(
         "longest frame, ms",
-        whole(|whole| format!("{:.0}", whole.longest_ms)),
+        whole(|pass| format!("{:.0}", pass.whole.longest_ms)),
         out,
     )?;
     let around = |figure: fn(&Surroundings) -> Option<u64>| {
@@ -223,8 +237,9 @@ fn write_figures(passes: &[&Pass], out: &mut dyn Write) -> Result<(), ReplayErro
         around(|around| around.waits),
         out,
     )?;
-    write_line("card clock, MHz", around(|around| around.clock), out)?;
-    let heat = |pass: &&Pass| pass.around.heat;
+    let clock = |around: &Surroundings| Some(around.card?.clock);
+    write_line("card clock, MHz", around(clock), out)?;
+    let heat = |pass: &&Pass| Some(pass.around.card?.heat);
     write_line(
         "card heat, C",
         passes
@@ -238,7 +253,7 @@ fn write_figures(passes: &[&Pass], out: &mut dyn Write) -> Result<(), ReplayErro
             "the passes are not held fairly, the game gave them {pools} MB of texture memory"
         )?;
     }
-    if let Some(clocks) = unlike(passes, SAME_CLOCK, |around| around.clock) {
+    if let Some(clocks) = unlike(passes, SAME_CLOCK, clock) {
         writeln!(
             out,
             "the passes are not held fairly, the card ran at {clocks} MHz"
@@ -317,22 +332,34 @@ fn write_pictures(
     beside: &Path,
     out: &mut dyn Write,
 ) -> Result<(), ReplayError> {
-    let shares = |other: &Pass| match old.pictures.as_ref().zip(other.pictures.as_ref()) {
+    let looks = |other: &Pass| match old.pictures.as_ref().zip(other.pictures.as_ref()) {
         Some((old, other)) => compare_pictures(old, other),
         None => Ok((BTreeMap::new(), 0)),
     };
+    let shares = |looks: BTreeMap<u64, Seen>| {
+        let shares = looks.into_iter().map(|(number, seen)| (number, seen.share));
+        shares.collect::<BTreeMap<u64, f64>>()
+    };
     let allowance = match again {
-        Some(again) => Allowance::new(shares(again)?.0),
+        Some(again) => Allowance::new(shares(looks(again)?.0)),
         None => Allowance::default(),
     };
-    let (shares, left_out) = shares(new)?;
+    let (looks, left_out) = looks(new)?;
     writeln!(
         out,
         "{} compared, {left_out} left out, by itself up to {:.1} % of one differs",
-        counted(shares.len(), "picture"),
+        counted(looks.len(), "picture"),
         allowance.usual * 100.0
     )?;
-    let mut changed: Vec<(u64, f64)> = shares
+    let apart = sorted(looks.values().map(|seen| seen.apart));
+    if let Some(furthest) = apart.last() {
+        writeln!(
+            out,
+            "the brightness of a place lies {:.2} of 255 apart in the picture in the middle, {furthest:.2} in the furthest",
+            middle(&apart)
+        )?;
+    }
+    let mut changed: Vec<(u64, f64)> = shares(looks)
         .into_iter()
         .filter(|&(number, share)| share > allowance.of(number))
         .collect();
@@ -357,24 +384,59 @@ fn write_pictures(
     Ok(())
 }
 
-/// The share of each picture that differs, and how many only one pass has or
-/// were seen from another place.
+/// What two pictures of one moment have come to, the share that differs and how
+/// far the brightness lies apart.
+#[derive(Clone, Copy, Debug)]
+struct Seen {
+    share: f64,
+    apart: f64,
+}
+
+/// What each picture comes to against the other pass's, and how many only one
+/// pass has or were seen from another place.
 fn compare_pictures(
     old: &Pictures,
     new: &Pictures,
-) -> Result<(BTreeMap<u64, f64>, usize), ReplayError> {
+) -> Result<(BTreeMap<u64, Seen>, usize), ReplayError> {
     let numbers: BTreeSet<&u64> = old.files.keys().chain(new.files.keys()).collect();
-    let mut shares = BTreeMap::new();
+    let mut pairs: Vec<(u64, &Path, &Path)> = Vec::new();
     for &&number in &numbers {
         if let Some((old_file, new_file)) = old.files.get(&number).zip(new.files.get(&number))
             && old.same_camera(new, number)
-            && let Some(look) = look_at(old_file, new_file)?.2
         {
-            shares.insert(number, look.share());
+            pairs.push((number, old_file, new_file));
         }
     }
-    let left_out = numbers.len().saturating_sub(shares.len());
-    Ok((shares, left_out))
+    // a pass has over a thousand pictures of six megabytes, so all cores but two look
+    let cores = thread::available_parallelism().map_or(1, NonZero::get);
+    let share = pairs.len().div_ceil(cores.saturating_sub(2).max(1)).max(1);
+    let parts = thread::scope(|scope| {
+        let threads: Vec<_> = pairs
+            .chunks(share)
+            .map(|pairs| scope.spawn(|| compare_some(pairs)))
+            .collect();
+        let joined = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap_or(Err(ReplayError::Thread)));
+        joined.collect::<Result<Vec<_>, _>>()
+    })?;
+    let looks: BTreeMap<u64, Seen> = parts.into_iter().flatten().collect();
+    let left_out = numbers.len().saturating_sub(looks.len());
+    Ok((looks, left_out))
+}
+
+fn compare_some(pairs: &[(u64, &Path, &Path)]) -> Result<Vec<(u64, Seen)>, ReplayError> {
+    let mut looks = Vec::new();
+    for (number, old, new) in pairs {
+        if let Some(look) = look_at(old, new)?.2 {
+            let seen = Seen {
+                share: look.share(),
+                apart: look.apart,
+            };
+            looks.push((*number, seen));
+        }
+    }
+    Ok(looks)
 }
 
 fn look_at(old: &Path, new: &Path) -> Result<(Picture, Picture, Option<Look>), ReplayError> {

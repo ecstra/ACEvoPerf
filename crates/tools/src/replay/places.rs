@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::frames::{amount, sorted};
+use crate::figures::{amount, sorted};
 use crate::replay::pass::{Frame, view_at};
 
 /// How long a place is, in seconds of the replay.
@@ -19,20 +19,6 @@ const NEAR: (f64, f64) = (2.0, 5.0);
 /// The share of a place's frames that may show another view, such as the one
 /// around a cut between two cameras.
 const ELSEWHERE: f64 = 0.1;
-
-/// The length of a frame at 80 frames a second.
-const AT_80: f64 = 12.5;
-
-/// The speed of a whole pass.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Whole {
-    pub fps: f64,
-    /// The frame rate over the slowest hundredth of the frames.
-    pub low: f64,
-    /// The share of the frames that took longer than one of 80 a second.
-    pub under_80: f64,
-    pub longest_ms: f64,
-}
 
 /// One place in both passes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,22 +72,6 @@ impl Allowance {
             .unwrap_or_default()
             .max(self.usual)
     }
-}
-
-/// The speed of a whole pass, nothing for one with no timed frame.
-pub fn whole(frames: &[Frame]) -> Option<Whole> {
-    let ms = sorted(frames.iter().filter_map(|frame| frame.ms));
-    let longest_ms = *ms.last()?;
-    let count = ms.len();
-    let slowest = ms.get(count.saturating_mul(99) / 100..).unwrap_or_default();
-    let rate = |ms: &[f64]| 1000.0 * amount(ms.len()) / ms.iter().sum::<f64>();
-    let under_80 = ms.iter().filter(|&&ms| ms > AT_80).count();
-    Some(Whole {
-        fps: rate(&ms),
-        low: rate(slowest),
-        under_80: amount(under_80) / amount(count),
-        longest_ms,
-    })
 }
 
 /// The frames of a pass by the place they show. One the pass drove less than
@@ -256,35 +226,6 @@ mod tests {
 
     fn close(one: f64, other: f64) -> bool {
         (one - other).abs() < 0.01
-    }
-
-    #[test]
-    fn the_whole_drive_s_figures_are_those_of_its_frames() {
-        // 198 frames of 10 ms and two of 60 and 40
-        let mut frames = pass(|_| 10.0);
-        frames.truncate(200);
-        frames[20].ms = Some(60.0);
-        frames[90].ms = Some(40.0);
-        let whole = whole(&frames).unwrap();
-        assert!(close(whole.fps, 200.0 / 2.08), "{whole:?}");
-        assert!(close(whole.low, 20.0), "{whole:?}");
-        assert!(close(whole.under_80, 0.01), "{whole:?}");
-        assert!(close(whole.longest_ms, 60.0), "{whole:?}");
-    }
-
-    #[test]
-    fn a_frame_of_exactly_80_a_second_is_not_under_it() {
-        let whole = whole(&pass(|at| if at < 30.0 { 12.5 } else { 12.6 })).unwrap();
-        assert!((whole.under_80 - 0.5).abs() < 0.01, "{whole:?}");
-    }
-
-    #[test]
-    fn a_pass_with_no_timed_frame_has_no_speed() {
-        assert_eq!(whole(&[]), None);
-        let mut first = pass(|_| 10.0);
-        first.truncate(1);
-        first[0].ms = None;
-        assert_eq!(whole(&first), None);
     }
 
     #[test]

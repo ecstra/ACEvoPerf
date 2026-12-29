@@ -13,6 +13,8 @@ pub struct Invocation {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
+    /// Says what there is.
+    Help,
     Pkg {
         package: Option<PathBuf>,
         action: PkgAction,
@@ -31,16 +33,23 @@ pub enum Command {
         exe: Option<PathBuf>,
         action: ExeAction,
     },
-    Frames {
+    /// A session's drives in short, or these stretches of it.
+    Drive {
         session: PathBuf,
-        pid: Option<u32>,
+        /// A line for each so many seconds.
+        every: Option<u32>,
         stretches: Vec<String>,
     },
-    Steps {
-        session: PathBuf,
-        pid: Option<u32>,
-        stretches: Vec<String>,
-    },
+    /// Two drives at the same places.
+    Compare { old: String, new: String },
+    /// The turns of a fix under test in one drive.
+    Turns { session: PathBuf },
+    /// The frames that took longer than so many milliseconds.
+    Hitches { session: PathBuf, over: u32 },
+    /// The start, the loads and the pauses of each session.
+    Loads { sessions: Vec<PathBuf> },
+    /// The pace of the physics and the player's car.
+    Cars { session: PathBuf },
     /// Holds two passes of one replay against each other.
     Replay {
         old: PathBuf,
@@ -145,12 +154,34 @@ pub enum CliError {
     Assignment(String),
 }
 
+const SESSION: &str = "a session folder";
+
+/// A frame is long from so many milliseconds on, where nobody says another
+/// number. A drive at 40 frames a second has none.
+const LONG_FRAME: u32 = 25;
+
 /// The words after a group, with its options taken out as they are asked for.
 struct Words {
     words: Vec<String>,
 }
 
 impl Words {
+    fn session(&mut self) -> Result<PathBuf, CliError> {
+        self.next(SESSION).map(PathBuf::from)
+    }
+
+    /// Takes `--name number` out of the words, where it is there. Nought is
+    /// refused.
+    fn count(&mut self, name: &str) -> Result<Option<u32>, CliError> {
+        let Some(text) = self.option(name)? else {
+            return Ok(None);
+        };
+        match number(&text, 10)? {
+            0 => Err(CliError::Number(text)),
+            count => Ok(Some(count)),
+        }
+    }
+
     /// Takes `--name value` out of the words, where it is there.
     fn option(&mut self, name: &str) -> Result<Option<String>, CliError> {
         let Some(at) = self.words.iter().position(|word| word == name) else {
@@ -247,21 +278,32 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Invocation, CliEr
         },
         "settings" => settings(&mut words)?,
         "exe" => exe(&mut words)?,
-        "frames" => Command::Frames {
-            pid: words
-                .option("--pid")?
-                .map(|pid| number(&pid, 10))
-                .transpose()?,
-            session: PathBuf::from(words.next("a session folder")?),
+        "help" | "--help" | "-h" => Command::Help,
+        "drive" => Command::Drive {
+            every: words.count("--every")?,
+            session: words.session()?,
             stretches: std::mem::take(&mut words.words),
         },
-        "steps" => Command::Steps {
-            pid: words
-                .option("--pid")?
-                .map(|pid| number(&pid, 10))
-                .transpose()?,
-            session: PathBuf::from(words.next("a session folder")?),
-            stretches: std::mem::take(&mut words.words),
+        "compare" => Command::Compare {
+            old: words.next("the old drive's session folder")?,
+            new: words.next("the new drive's session folder")?,
+        },
+        "turns" => Command::Turns {
+            session: words.session()?,
+        },
+        "hitches" => Command::Hitches {
+            over: words.count("--over")?.unwrap_or(LONG_FRAME),
+            session: words.session()?,
+        },
+        "loads" => Command::Loads {
+            sessions: words
+                .rest(SESSION)?
+                .into_iter()
+                .map(PathBuf::from)
+                .collect(),
+        },
+        "cars" => Command::Cars {
+            session: words.session()?,
         },
         "replay" => replay(&mut words)?,
         "hang" => hang(&mut words)?,
@@ -586,42 +628,91 @@ mod tests {
     }
 
     #[test]
-    fn frames_takes_a_folder_a_pid_and_stretches() {
+    fn drive_takes_a_session_its_stretches_and_how_often_it_speaks() {
         assert_eq!(
-            parse_words("frames logs\\pools-4 --pid 144964 fr=21:41:46-21:44:14")
+            parse_words("drive logs\\one --every 10 fr=21:41:46-21:44:14 b=21:50:00-21:52:00")
                 .unwrap()
                 .command,
-            Command::Frames {
-                session: PathBuf::from("logs\\pools-4"),
-                pid: Some(144_964),
-                stretches: vec!["fr=21:41:46-21:44:14".to_owned()],
-            }
-        );
-    }
-
-    #[test]
-    fn steps_takes_a_folder_a_pid_and_stretches() {
-        assert_eq!(
-            parse_words("steps logs\\timing-1 fr=21:41:46-21:44:14 nur=21:50:00-21:52:00 --pid 7")
-                .unwrap()
-                .command,
-            Command::Steps {
-                session: PathBuf::from("logs\\timing-1"),
-                pid: Some(7),
+            Command::Drive {
+                session: PathBuf::from("logs\\one"),
+                every: Some(10),
                 stretches: vec![
                     "fr=21:41:46-21:44:14".to_owned(),
-                    "nur=21:50:00-21:52:00".to_owned()
+                    "b=21:50:00-21:52:00".to_owned()
                 ],
             }
         );
         assert_eq!(
-            parse_words("steps logs\\timing-1").unwrap().command,
-            Command::Steps {
-                session: PathBuf::from("logs\\timing-1"),
-                pid: None,
+            parse_words("drive one").unwrap().command,
+            Command::Drive {
+                session: PathBuf::from("one"),
+                every: None,
                 stretches: Vec::new(),
             }
         );
+        assert!(matches!(
+            parse_words("drive one --every 0"),
+            Err(CliError::Number(text)) if text == "0"
+        ));
+    }
+
+    #[test]
+    fn each_command_over_a_session_takes_its_folder() {
+        let one = || PathBuf::from("one");
+        for (words, command) in [
+            ("turns one", Command::Turns { session: one() }),
+            ("cars one", Command::Cars { session: one() }),
+            (
+                "hitches one",
+                Command::Hitches {
+                    session: one(),
+                    over: 25,
+                },
+            ),
+            (
+                "hitches --over 40 one",
+                Command::Hitches {
+                    session: one(),
+                    over: 40,
+                },
+            ),
+            (
+                "loads one two",
+                Command::Loads {
+                    sessions: vec![one(), PathBuf::from("two")],
+                },
+            ),
+            (
+                "compare one two@10:00:00-10:01:00",
+                Command::Compare {
+                    old: "one".to_owned(),
+                    new: "two@10:00:00-10:01:00".to_owned(),
+                },
+            ),
+        ] {
+            assert_eq!(parse_words(words).unwrap().command, command, "{words}");
+        }
+        for words in ["drive", "turns", "cars", "hitches", "loads"] {
+            assert!(
+                matches!(parse_words(words), Err(CliError::Missing(what)) if what == SESSION),
+                "{words}"
+            );
+        }
+        assert!(matches!(
+            parse_words("compare one"),
+            Err(CliError::Missing("the new drive's session folder"))
+        ));
+        assert!(matches!(
+            parse_words("cars one two"),
+            Err(CliError::Unknown(word)) if word == "two"
+        ));
+    }
+
+    #[test]
+    fn help_is_there_by_any_of_its_names() {
+        for words in ["help", "--help", "-h"] {
+            assert_eq!(parse_words(words).unwrap().command, Command::Help);
+        }
     }
 
     #[test]

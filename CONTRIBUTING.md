@@ -43,11 +43,34 @@ A build with the recorders and test keys in it, which a player never gets, has a
 cargo xtask test-build
 ```
 
-`acevo-tools` is a command line tool that reads the game's package, textures, settings and exe. Set `ACEVO_GAME_DIR` to your game folder, or hand it over with `--game`.
+## Measuring
+
+A launch of the test build leaves a folder in `%LOCALAPPDATA%\ACEvoPerf\sessions` with everything it recorded. One tool reads it.
 
 ```bash
-cargo run --release --bin acevo-tools -- pkg info
+cargo tools drive SESSION
 ```
+
+| Command | What it tells you |
+|---|---|
+| `drive` | One drive in short, with the frame rate, the slow frames, the memory and what the graphics card spends a frame on |
+| `compare` | Two drives at the same places, and which steps changed the most |
+| `turns` | What the fix under test does, from the turns with it and without it |
+| `hitches` | Each long frame and what took longer in it than usual |
+| `loads` | How long the start, each load and each way out of a pause took |
+| `cars` | Whether the physics keeps up and the player's car jumps |
+| `replay` | Two passes of the same replay, by speed and by picture |
+
+`cargo tools help` has the rest, for the game's package, textures, settings and exe, for frames captured with PIX, and for a game that hangs. Set `ACEVO_GAME_DIR` to your game folder for those, or hand it over with `--game`.
+
+The test build has four keys, each together with Ctrl and Shift. A sound says that one has started or ended.
+
+- F6 holds the fix under test against the game's own way. In a drive the two take turns. In a replay you get pictures of the same moments too.
+- F7 plays a replay from its start, once for its speed and once for its pictures. Don't touch the game until the last sound.
+- F8 jumps about in a replay, to see that nothing breaks.
+- F9 saves the drive as a replay.
+
+`put_under_test` in `crates/lab/src/bench.rs` says which fix F6 tests.
 
 ## How the code is laid out
 
