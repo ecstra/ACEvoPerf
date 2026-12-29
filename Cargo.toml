@@ -3,6 +3,8 @@ resolver = "3"
 members = [
   "crates/acevo-*",
   "crates/acevoperf",
+  "crates/base",
+  "crates/engine",
   "crates/features/*",
   "crates/loader",
   "xtask",
@@ -19,7 +21,9 @@ publish = false
 [workspace.dependencies]
 acevo-sys = { path = "crates/acevo-sys" }
 acevo-hook = { path = "crates/acevo-hook" }
-acevo-core = { path = "crates/acevo-core" }
+acevo-core = { path = "crates/base", package = "base" }
+base = { path = "crates/base" }
+engine = { path = "crates/engine" }
 acevo-diag = { path = "crates/acevo-diag" }
 acevo-testbench = { path = "crates/acevo-testbench" }
 loading = { path = "crates/features/loading" }

@@ -4,7 +4,7 @@
 use std::ffi::c_void;
 use std::ptr;
 
-use acevo_sys::d3d12::{
+use crate::sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
     D3D12_DESCRIPTOR_RANGE_TYPE_UAV, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
     D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
@@ -18,7 +18,7 @@ use super::{
     ONE_SAMPLE, SoftwareGpuError, answered, buffer, checked_device, compute_pipeline, execute,
     resource, signature_of,
 };
-use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
+use crate::com::{self, Heap, Owned, vtbl};
 
 /// A picture of one or two floats a texel, row by row.
 #[derive(Clone, Debug, PartialEq)]

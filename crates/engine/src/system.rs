@@ -6,9 +6,10 @@
 use std::ffi::CStr;
 use std::ptr;
 
-use acevo_core::header::System;
-use acevo_sys::ntdll::{OSVERSIONINFOW, RtlGetVersion, WineGetHostVersion, WineGetVersion};
-use acevo_sys::win32::{FARPROC, GetModuleHandleW, GetProcAddress};
+use base::header::System;
+
+use crate::sys::ntdll::{OSVERSIONINFOW, RtlGetVersion, WineGetHostVersion, WineGetVersion};
+use crate::sys::win32::{FARPROC, GetModuleHandleW, GetProcAddress};
 
 /// Windows, or Wine and its host, as `ntdll.dll` reports them.
 pub fn system() -> System {

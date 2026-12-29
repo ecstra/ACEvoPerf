@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-windows-sys.workspace = true
+engine.workspace = true
 
 [lints]
 workspace = true

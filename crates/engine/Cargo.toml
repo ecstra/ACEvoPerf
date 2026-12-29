@@ -1,0 +1,20 @@
+[package]
+name = "engine"
+description = "Changing code in a running game, reading its memory, and safe wrappers over Windows and Direct3D, which know nothing of the game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Runs a compute shader on Windows' software graphics card, for the tests of
+# a crate that has one. No build of the mod turns it on.
+software-gpu = []
+
+[dependencies]
+base.workspace = true
+thiserror.workspace = true
+windows-sys.workspace = true
+
+[lints]
+workspace = true

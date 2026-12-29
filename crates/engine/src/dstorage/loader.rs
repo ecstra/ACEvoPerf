@@ -7,11 +7,11 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
 
-use acevo_sys::dstorage::{
+use crate::sys::dstorage::{
     CreateCompressionCodecCore, DStorageCompressionFormat, DStorageConfiguration,
     DStorageConfiguration1, GetFactoryCore, SetConfigurationCore,
 };
-use acevo_sys::win32::{GUID, GetLastError, GetProcAddress, HMODULE, HRESULT, LoadLibraryExW};
+use crate::sys::win32::{GUID, GetLastError, GetProcAddress, HMODULE, HRESULT, LoadLibraryExW};
 
 use super::widen;
 

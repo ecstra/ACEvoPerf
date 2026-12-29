@@ -24,9 +24,11 @@ const FOR_FIXES: &[&str] = &["acevo-core", "acevo-hook"];
 fn may_use(name: &str, groups: &[String]) -> Option<Vec<String>> {
     let named = |names: &[&str]| Some(names.iter().map(ToString::to_string).collect());
     match name {
-        "xtask" | "acevo-core" => named(&[]),
-        "loader" | "acevo-sys" => named(&["windows-sys"]),
-        "acevo-hook" => named(&["acevo-core", "acevo-sys", "libmimalloc-sys"]),
+        "xtask" | "acevo-core" | "base" => named(&[]),
+        "loader" => named(&["windows-sys"]),
+        "engine" => named(&["base", "windows-sys"]),
+        "acevo-sys" => named(&["engine"]),
+        "acevo-hook" => named(&["acevo-core", "acevo-sys", "engine", "libmimalloc-sys"]),
         "acevo-diag" | "acevo-testbench" | "acevo-tools" => named(FOR_FIXES),
         "acevoperf" => {
             let mut all = groups.to_vec();

@@ -4,13 +4,18 @@
 //! a live object of the interface its function names, which the caller holds
 //! a reference to or the game passes in a call it is still inside.
 
+#![expect(
+    clippy::not_unsafe_ptr_arg_deref,
+    reason = "the pointers come from the game's own calls or from an Owned, so the one promise above stands for every function here, and only code that may hold unsafe calls them"
+)]
+
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
-use acevo_sys::d3d12::drawing::{
+use crate::sys::d3d12::drawing::{
     D3D12_SRV_DIMENSION_TEXTURE2D, D3D12_SRV_DIMENSION_TEXTURE2DMS, D3d12TextureViewDesc,
 };
-use acevo_sys::d3d12::{
+use crate::sys::d3d12::{
     D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
     D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES,
     D3D12_HEAP_TYPE_DEFAULT, D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD,
@@ -29,39 +34,45 @@ use acevo_sys::d3d12::{
     IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
     WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
 };
-use acevo_sys::dxgi::IUnknownVtbl;
-use acevo_sys::win32::GUID;
+use crate::sys::dxgi::IUnknownVtbl;
+use crate::sys::win32::GUID;
 
-use super::plan;
 use crate::process;
 
 /// The longest debug name read, in bytes.
 const LONGEST_NAME: usize = 512;
 
+/// The GPU's timestamp clock and the performance counter, read together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Calibration {
+    pub gpu: u64,
+    pub counter: i64,
+}
+
 /// A reference of our own to a COM object, released when dropped.
-pub(crate) struct Owned(NonNull<c_void>);
+pub struct Owned(NonNull<c_void>);
 
 // SAFETY: Direct3D 12's device, queue, fence, heap, resource and list objects are free threaded, so a reference may move to and be released on any thread. Each allocator and list is only ever used by one thread at a time, under its queue timer's lock.
 unsafe impl Send for Owned {}
 
 impl Owned {
-    pub(crate) fn as_ptr(&self) -> *mut c_void {
+    pub fn as_ptr(&self) -> *mut c_void {
         self.0.as_ptr()
     }
 
     /// Takes the reference a creating call wrote into `out`, where it wrote one.
-    pub(crate) fn from_out(out: *mut c_void) -> Option<Owned> {
+    pub fn from_out(out: *mut c_void) -> Option<Owned> {
         NonNull::new(out).map(Owned)
     }
 
     /// Gives the reference up without releasing it, for a static or the game
     /// to keep.
-    pub(crate) fn leak(self) -> *mut c_void {
+    pub fn leak(self) -> *mut c_void {
         std::mem::ManuallyDrop::new(self).0.as_ptr()
     }
 
     /// Takes a new reference to a live object.
-    pub(crate) fn add_ref(object: NonNull<c_void>) -> Owned {
+    pub fn add_ref(object: NonNull<c_void>) -> Owned {
         // SAFETY: the object is live, so its vtable starts with IUnknown's entries.
         let vtbl = unsafe { vtbl::<IUnknownVtbl>(object.as_ptr()) };
         // SAFETY: as above, taking the reference this Owned gives back when dropped.
@@ -91,7 +102,7 @@ impl Drop for Owned {
 /// # Safety
 ///
 /// `object` is a live COM object whose vtable starts with the entries of `T`.
-pub(crate) unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
+pub unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
     // SAFETY: a COM object's first field is the pointer to its vtable.
     let vtable = unsafe { object.cast::<*const T>().read() };
     // SAFETY: the vtable lives as long as the module that made the object, never unloaded while its objects live.
@@ -101,7 +112,7 @@ pub(crate) unsafe fn vtbl<T>(object: *mut c_void) -> &'static T {
 /// Whether `object` looks like a COM object, by its structure alone: its
 /// first field points into a loaded module, and so does that vtable's first
 /// entry. Nothing is read that could fault.
-pub(crate) fn plausible(object: *mut c_void) -> bool {
+pub fn plausible(object: *mut c_void) -> bool {
     let word = |address: usize| {
         let mut bytes = [0; size_of::<usize>()];
         process::read_memory(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
@@ -113,13 +124,13 @@ pub(crate) fn plausible(object: *mut c_void) -> bool {
 }
 
 /// The address of `object`'s vtable, read without faulting.
-pub(super) fn vtable_address(object: *mut c_void) -> Option<usize> {
+pub fn vtable_address(object: *mut c_void) -> Option<usize> {
     let mut bytes = [0; size_of::<usize>()];
     process::read_memory(object.addr(), &mut bytes).then(|| usize::from_le_bytes(bytes))
 }
 
 /// A new reference to `object` through the interface `iid`.
-pub(crate) fn query(object: *mut c_void, iid: &GUID) -> Option<Owned> {
+pub fn query(object: *mut c_void, iid: &GUID) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the object is live, so its vtable starts with IUnknown's entries.
     let vtbl = unsafe { vtbl::<IUnknownVtbl>(object) };
@@ -134,7 +145,7 @@ pub(crate) fn query(object: *mut c_void, iid: &GUID) -> Option<Owned> {
 
 /// The object's debug name, the wide name `SetName` stores or else a narrow
 /// one set through `SetPrivateData`.
-pub(super) fn name(object: *mut c_void) -> Option<String> {
+pub fn name(object: *mut c_void) -> Option<String> {
     let mut wide = [0_u16; LONGEST_NAME / 2];
     if let Some(size) = private_data(
         object,
@@ -142,7 +153,7 @@ pub(super) fn name(object: *mut c_void) -> Option<String> {
         wide.as_mut_ptr().cast(),
         LONGEST_NAME,
     ) {
-        return plan::wide_name(wide.get(..size / 2).unwrap_or_default());
+        return wide_name(wide.get(..size / 2).unwrap_or_default());
     }
     let mut narrow = [0_u8; LONGEST_NAME];
     private_data(
@@ -151,7 +162,19 @@ pub(super) fn name(object: *mut c_void) -> Option<String> {
         narrow.as_mut_ptr().cast(),
         LONGEST_NAME,
     )
-    .and_then(|size| plan::narrow_name(narrow.get(..size).unwrap_or_default()))
+    .and_then(|size| narrow_name(narrow.get(..size).unwrap_or_default()))
+}
+
+/// The name a wide debug name holds, up to its first NUL.
+fn wide_name(units: &[u16]) -> Option<String> {
+    let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
+    (!name.is_empty()).then(|| String::from_utf16_lossy(name))
+}
+
+/// The name a narrow debug name holds, up to its first NUL.
+fn narrow_name(bytes: &[u8]) -> Option<String> {
+    let name = bytes.split(|&byte| byte == 0).next().unwrap_or_default();
+    (!name.is_empty()).then(|| String::from_utf8_lossy(name).into_owned())
 }
 
 /// Reads private data under `key` into the `room` bytes at `data`, and
@@ -170,7 +193,7 @@ fn private_data(object: *mut c_void, key: &GUID, data: *mut c_void, room: usize)
 }
 
 /// The device that made `child`.
-pub(crate) fn device_of(child: *mut c_void) -> Option<Owned> {
+pub fn device_of(child: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the child is a live object a device made.
     let vtbl = unsafe { vtbl::<ID3d12DeviceChildVtbl>(child) };
@@ -184,7 +207,7 @@ pub(crate) fn device_of(child: *mut c_void) -> Option<Owned> {
 }
 
 /// The queue's description.
-pub(crate) fn queue_desc(queue: *mut c_void) -> D3d12CommandQueueDesc {
+pub fn queue_desc(queue: *mut c_void) -> D3d12CommandQueueDesc {
     let mut desc = D3d12CommandQueueDesc::default();
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
@@ -194,7 +217,7 @@ pub(crate) fn queue_desc(queue: *mut c_void) -> D3d12CommandQueueDesc {
 }
 
 /// The rate the queue's timestamps count at.
-pub(super) fn timestamp_frequency(queue: *mut c_void) -> Option<u64> {
+pub fn timestamp_frequency(queue: *mut c_void) -> Option<u64> {
     let mut frequency = 0;
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
@@ -204,19 +227,19 @@ pub(super) fn timestamp_frequency(queue: *mut c_void) -> Option<u64> {
 }
 
 /// The queue's GPU clock and the performance counter, read together.
-pub(super) fn clock_calibration(queue: *mut c_void) -> Option<plan::Calibration> {
+pub fn clock_calibration(queue: *mut c_void) -> Option<Calibration> {
     let (mut gpu, mut cpu) = (0, 0);
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
     // SAFETY: both values outlive the call, which fills them.
     let result = unsafe { (vtbl.get_clock_calibration)(queue, &raw mut gpu, &raw mut cpu) };
     let counter = i64::try_from(cpu).ok()?;
-    (result >= 0).then_some(plan::Calibration { gpu, counter })
+    (result >= 0).then_some(Calibration { gpu, counter })
 }
 
 /// Has the queue set `fence` to `value` once the work handed to it before
 /// is done.
-pub(crate) fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool {
+pub fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool {
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
     // SAFETY: the fence is a live ID3D12Fence of the queue's own device.
@@ -224,7 +247,7 @@ pub(crate) fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool
 }
 
 /// A new command queue of `kind` on `device`.
-pub(crate) fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
+pub fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
     let desc = D3d12CommandQueueDesc {
         kind,
         ..D3d12CommandQueueDesc::default()
@@ -249,7 +272,7 @@ pub(crate) fn create_queue(device: *mut c_void, kind: i32) -> Option<Owned> {
 }
 
 /// A new command allocator of `kind` on `device`.
-pub(crate) fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> {
+pub fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -265,7 +288,7 @@ pub(crate) fn create_allocator(device: *mut c_void, kind: i32) -> Option<Owned> 
 }
 
 /// A new graphics command list of `kind` on `device`, closed at once.
-pub(crate) fn create_list(device: *mut c_void, kind: i32, allocator: *mut c_void) -> Option<Owned> {
+pub fn create_list(device: *mut c_void, kind: i32, allocator: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -290,7 +313,7 @@ pub(crate) fn create_list(device: *mut c_void, kind: i32, allocator: *mut c_void
 }
 
 /// A new heap of `count` timestamp queries on `device`.
-pub(super) fn create_timestamp_heap(device: *mut c_void, count: u32) -> Option<Owned> {
+pub fn create_timestamp_heap(device: *mut c_void, count: u32) -> Option<Owned> {
     let desc = D3d12QueryHeapDesc {
         kind: D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
         count,
@@ -317,7 +340,7 @@ pub(super) fn create_timestamp_heap(device: *mut c_void, count: u32) -> Option<O
 
 /// A new buffer of `bytes` the CPU reads back, in the copy destination
 /// state the query resolves write in.
-pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> {
+pub fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> {
     create_buffer(
         device,
         bytes,
@@ -329,7 +352,7 @@ pub(crate) fn create_readback(device: *mut c_void, bytes: u64) -> Option<Owned> 
 
 /// A new buffer of `bytes` in the card's own memory, which its shaders may
 /// write.
-pub(crate) fn create_card_buffer(device: *mut c_void, bytes: u64) -> Option<Owned> {
+pub fn create_card_buffer(device: *mut c_void, bytes: u64) -> Option<Owned> {
     create_buffer(
         device,
         bytes,
@@ -340,7 +363,7 @@ pub(crate) fn create_card_buffer(device: *mut c_void, bytes: u64) -> Option<Owne
 }
 
 /// A new buffer of `bytes` the CPU writes and the card copies from.
-pub(crate) fn create_upload(device: *mut c_void, bytes: u64) -> Option<Owned> {
+pub fn create_upload(device: *mut c_void, bytes: u64) -> Option<Owned> {
     create_buffer(
         device,
         bytes,
@@ -399,7 +422,7 @@ fn create_buffer(
 }
 
 /// New memory of `bytes` on the card for the blocks of textures.
-pub(crate) fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<Owned> {
+pub fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<Owned> {
     let desc = D3d12HeapDesc {
         bytes,
         properties: D3d12HeapProperties {
@@ -425,7 +448,7 @@ pub(crate) fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<O
 /// Tells Windows that nothing needs `heap` on the card any more, so its room
 /// goes to whoever asks next. It has to be a live `ID3D12Heap` whose last
 /// use on the card is over. Answers whether Windows took it.
-pub(crate) fn evict(heap: *mut c_void) -> bool {
+pub fn evict(heap: *mut c_void) -> bool {
     let Some(device) = device_of(heap) else {
         return false;
     };
@@ -436,7 +459,7 @@ pub(crate) fn evict(heap: *mut c_void) -> bool {
 }
 
 /// The description of a texture or buffer.
-pub(crate) fn description(resource: *mut c_void) -> D3d12ResourceDesc {
+pub fn description(resource: *mut c_void) -> D3d12ResourceDesc {
     let mut desc = D3d12ResourceDesc::default();
     // SAFETY: the resource is a live ID3D12Resource.
     let vtbl = unsafe { vtbl::<ID3d12ResourceVtbl>(resource) };
@@ -446,7 +469,7 @@ pub(crate) fn description(resource: *mut c_void) -> D3d12ResourceDesc {
 }
 
 /// A new fence on `device`, at zero.
-pub(crate) fn create_fence(device: *mut c_void) -> Option<Owned> {
+pub fn create_fence(device: *mut c_void) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -460,7 +483,7 @@ pub(crate) fn create_fence(device: *mut c_void) -> Option<Owned> {
 }
 
 /// Maps a buffer for the CPU for good, and answers where it lies.
-pub(crate) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
+pub fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
     let range = D3d12Range {
         begin: 0,
         end: bytes,
@@ -478,7 +501,7 @@ pub(crate) fn map(resource: *mut c_void, bytes: usize) -> Option<NonNull<u64>> {
 }
 
 /// Where a buffer lies on the card.
-pub(crate) fn gpu_address(buffer: *mut c_void) -> u64 {
+pub fn gpu_address(buffer: *mut c_void) -> u64 {
     // SAFETY: the buffer is a live ID3D12Resource.
     let vtbl = unsafe { vtbl::<ID3d12ResourceVtbl>(buffer) };
     // SAFETY: the call only reads the buffer's address.
@@ -486,17 +509,17 @@ pub(crate) fn gpu_address(buffer: *mut c_void) -> u64 {
 }
 
 /// A heap of descriptors.
-pub(crate) struct Heap {
-    pub(crate) object: Owned,
-    pub(crate) cpu_start: usize,
+pub struct Heap {
+    pub object: Owned,
+    pub cpu_start: usize,
     /// Nought where no shader sees it.
-    pub(crate) gpu_start: u64,
+    pub gpu_start: u64,
     /// The bytes from one place to the next.
-    pub(crate) step: u32,
+    pub step: u32,
 }
 
 /// A heap with this many places for buffers and textures that shaders read.
-pub(crate) fn create_shader_heap(device: *mut c_void, count: u32) -> Option<Heap> {
+pub fn create_shader_heap(device: *mut c_void, count: u32) -> Option<Heap> {
     let kind = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     let mut heap = create_heap(
         device,
@@ -512,11 +535,7 @@ pub(crate) fn create_shader_heap(device: *mut c_void, count: u32) -> Option<Heap
 }
 
 /// One of this kind and with these flags that no shader sees yet.
-pub(crate) fn create_heap(
-    device: *mut c_void,
-    (kind, flags): (i32, i32),
-    count: u32,
-) -> Option<Heap> {
+pub fn create_heap(device: *mut c_void, (kind, flags): (i32, i32), count: u32) -> Option<Heap> {
     let desc = D3d12DescriptorHeapDesc {
         kind,
         count,
@@ -555,7 +574,7 @@ pub(crate) fn create_heap(
 
 /// Has shaders read the finest level of a depth, one float for each sample,
 /// through this place of a heap of theirs that no list on its way reads.
-pub(crate) fn see_depth(device: *mut c_void, depth: *mut c_void, samples: u32, place: usize) {
+pub fn see_depth(device: *mut c_void, depth: *mut c_void, samples: u32, place: usize) {
     let desc = D3d12TextureViewDesc {
         format: DXGI_FORMAT_R32_FLOAT,
         dimension: if samples > 1 {
@@ -576,7 +595,7 @@ pub(crate) fn see_depth(device: *mut c_void, depth: *mut c_void, samples: u32, p
 }
 
 /// The root signature a compiled shader carries along.
-pub(crate) fn create_root_signature(device: *mut c_void, shader: &[u8]) -> Option<Owned> {
+pub fn create_root_signature(device: *mut c_void, shader: &[u8]) -> Option<Owned> {
     let mut out = ptr::null_mut();
     // SAFETY: the device is a live ID3D12Device.
     let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
@@ -599,7 +618,7 @@ pub(crate) fn create_root_signature(device: *mut c_void, shader: &[u8]) -> Optio
 }
 
 /// The compiled compute `shader` made ready to run with this root signature.
-pub(crate) fn create_compute_pipeline(
+pub fn create_compute_pipeline(
     device: *mut c_void,
     root_signature: *mut c_void,
     shader: &[u8],
@@ -638,7 +657,7 @@ pub(crate) fn create_compute_pipeline(
 
 /// What the card is to read out of each `stride` bytes of a buffer of
 /// commands that change parameters of this root signature.
-pub(crate) fn create_command_signature(
+pub fn create_command_signature(
     device: *mut c_void,
     root_signature: *mut c_void,
     stride: u32,
@@ -672,7 +691,7 @@ pub(crate) fn create_command_signature(
 
 /// Gives an object a name that tools show. It works without one too, so
 /// nothing depends on whether Direct3D took it.
-pub(crate) fn set_name(object: *mut c_void, name: &str) -> bool {
+pub fn set_name(object: *mut c_void, name: &str) -> bool {
     let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
     // SAFETY: every Direct3D 12 object starts with ID3D12Object's entries.
     let vtbl = unsafe { vtbl::<ID3d12ObjectVtbl>(object) };
@@ -681,7 +700,7 @@ pub(crate) fn set_name(object: *mut c_void, name: &str) -> bool {
 }
 
 /// The value the fence has reached.
-pub(crate) fn completed(fence: *mut c_void) -> u64 {
+pub fn completed(fence: *mut c_void) -> u64 {
     // SAFETY: the fence is a live ID3D12Fence.
     let vtbl = unsafe { vtbl::<ID3d12FenceVtbl>(fence) };
     // SAFETY: the call only reads the fence's value.
@@ -689,7 +708,7 @@ pub(crate) fn completed(fence: *mut c_void) -> u64 {
 }
 
 /// Frees the memory an allocator's lists used, once the GPU is done with it.
-pub(crate) fn reset_allocator(allocator: *mut c_void) -> bool {
+pub fn reset_allocator(allocator: *mut c_void) -> bool {
     // SAFETY: the allocator is a live ID3D12CommandAllocator.
     let vtbl = unsafe { vtbl::<ID3d12CommandAllocatorVtbl>(allocator) };
     // SAFETY: the caller resets it only once the GPU has finished every list recorded into it.
@@ -698,7 +717,7 @@ pub(crate) fn reset_allocator(allocator: *mut c_void) -> bool {
 
 /// Records one timestamp into a closed list, and with `resolve` the copy of
 /// the stamps into the readback buffer, then closes it again.
-pub(super) fn record_stamp(
+pub fn record_stamp(
     list: *mut c_void,
     allocator: *mut c_void,
     heap: *mut c_void,
@@ -731,15 +750,15 @@ pub(super) fn record_stamp(
 
 /// Where a list copies its stamps to.
 #[derive(Clone, Copy)]
-pub(super) struct Resolve {
-    pub(super) first: u32,
-    pub(super) count: u32,
-    pub(super) buffer: *mut c_void,
-    pub(super) offset: u64,
+pub struct Resolve {
+    pub first: u32,
+    pub count: u32,
+    pub buffer: *mut c_void,
+    pub offset: u64,
 }
 
 /// Has a closed list the GPU is done with record again, into `allocator`.
-pub(crate) fn reopen(list: *mut c_void, allocator: *mut c_void) -> bool {
+pub fn reopen(list: *mut c_void, allocator: *mut c_void) -> bool {
     // SAFETY: the list is a live ID3D12GraphicsCommandList.
     let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
     // SAFETY: the list is closed and not executing, and the allocator is of its kind with no other list recording into it.
@@ -747,7 +766,7 @@ pub(crate) fn reopen(list: *mut c_void, allocator: *mut c_void) -> bool {
 }
 
 /// Closes a recording list.
-pub(crate) fn close(list: *mut c_void) -> bool {
+pub fn close(list: *mut c_void) -> bool {
     // SAFETY: the list is a live ID3D12GraphicsCommandList.
     let vtbl = unsafe { vtbl::<ID3d12GraphicsCommandListVtbl>(list) };
     // SAFETY: the list is recording, opened by its creation or by reopen.
@@ -755,6 +774,36 @@ pub(crate) fn close(list: *mut c_void) -> bool {
 }
 
 /// A new reference to `object` as an `ID3D12Device`, confirming it is one.
-pub(super) fn as_device(object: *mut c_void) -> Option<Owned> {
+pub fn as_device(object: *mut c_void) -> Option<Owned> {
     query(object, &IID_ID3D12_DEVICE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_name_ends_at_its_nul() {
+        let units: Vec<u16> = "csmWrite\0junk".encode_utf16().collect();
+        assert_eq!(wide_name(&units).as_deref(), Some("csmWrite"));
+        let unterminated: Vec<u16> = "ZPrepass static".encode_utf16().collect();
+        assert_eq!(wide_name(&unterminated).as_deref(), Some("ZPrepass static"));
+    }
+
+    #[test]
+    fn an_empty_name_is_no_name() {
+        assert_eq!(wide_name(&[0, 65]), None);
+        assert_eq!(wide_name(&[]), None);
+        assert_eq!(narrow_name(b"\0x"), None);
+        assert_eq!(narrow_name(b""), None);
+    }
+
+    #[test]
+    fn a_narrow_name_ends_at_its_nul() {
+        assert_eq!(
+            narrow_name(b"volumetrics\0").as_deref(),
+            Some("volumetrics")
+        );
+        assert_eq!(narrow_name(b"AO").as_deref(), Some("AO"));
+    }
 }

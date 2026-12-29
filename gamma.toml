@@ -52,21 +52,21 @@ exclude-files = [
   # calls into Windows, the clock, the adapters, the version, the threads and
   # the modules, the windows, a box, a timer, an exception's trace, and the
   # core's own functions
-  "crates/acevo-hook/src/clock.rs",
-  "crates/acevo-hook/src/dialog.rs",
-  "crates/acevo-hook/src/dstorage/loader.rs",
-  "crates/acevo-hook/src/dxgi.rs",
   "crates/acevo-hook/src/exceptions.rs",
-  "crates/acevo-hook/src/fine_timer.rs",
-  "crates/acevo-hook/src/process.rs",
-  "crates/acevo-hook/src/system.rs",
   "crates/acevo-hook/src/thread_stacks.rs",
-  "crates/acevo-hook/src/window.rs",
+  "crates/engine/src/clock.rs",
+  "crates/engine/src/dialog.rs",
+  "crates/engine/src/dstorage/loader.rs",
+  "crates/engine/src/dxgi.rs",
+  "crates/engine/src/fine_timer.rs",
+  "crates/engine/src/process.rs",
+  "crates/engine/src/system.rs",
+  "crates/engine/src/window.rs",
   # the writes into the game's code and its import slots, and the hooks as the
   # game ends
-  "crates/acevo-hook/src/exit_hook.rs",
-  "crates/acevo-hook/src/import_calls.rs",
-  "crates/acevo-hook/src/patch.rs",
+  "crates/engine/src/exit_hook.rs",
+  "crates/engine/src/import_calls.rs",
+  "crates/engine/src/patch.rs",
 
   # the installs at the game's functions and the callbacks it calls there,
   # whose tests run them against stand ins for those functions, beside the
@@ -102,11 +102,11 @@ exclude-files = [
   # calls into Direct3D 12, which the tests of the crates with the shaders run
   # on Windows' software graphics card with Direct3D's own checks on, and the
   # harness they run it in
+  "crates/engine/src/com.rs",
+  "crates/engine/src/software_gpu.rs",
+  "crates/engine/src/software_gpu/painter.rs",
   "crates/acevo-hook/src/gpu_timer.rs",
-  "crates/acevo-hook/src/gpu_timer/com.rs",
   "crates/acevo-hook/src/pipelines/sample.rs",
-  "crates/acevo-hook/src/software_gpu.rs",
-  "crates/acevo-hook/src/software_gpu/painter.rs",
   "crates/acevo-hook/src/software_gpu/samples.rs",
   "crates/acevo-hook/src/software_gpu/triangles.rs",
   "crates/acevo-hook/src/visible_triangles/card.rs",

@@ -8,7 +8,7 @@ use core::mem::offset_of;
 
 use windows_sys::core::{GUID, HRESULT};
 
-use crate::dxgi::IUnknownVtbl;
+use super::dxgi::IUnknownVtbl;
 use drawing::{D3d12DepthViewDesc, D3d12GraphicsPipelineStateDesc};
 
 pub mod drawing;

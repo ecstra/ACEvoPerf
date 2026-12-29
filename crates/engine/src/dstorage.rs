@@ -3,10 +3,10 @@
 
 mod loader;
 
-pub use acevo_sys::dstorage::{
+pub use crate::sys::dstorage::{
     DStorageCompressionFormat, DStorageConfiguration, DStorageConfiguration1,
 };
-pub use acevo_sys::win32::{E_FAIL, GUID, HRESULT};
+pub use crate::sys::win32::{E_FAIL, GUID, HRESULT};
 pub use loader::{Core, CoreError};
 
 /// Widens the game's configuration to the struct the core takes, the way
@@ -27,7 +27,7 @@ pub fn widen(game: &DStorageConfiguration) -> DStorageConfiguration1 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acevo_sys::dstorage::DStorageConfiguration;
+    use crate::sys::dstorage::DStorageConfiguration;
 
     #[test]
     fn widening_copies_all_seven_fields_and_leaves_file_buffering_off() {

@@ -5,7 +5,7 @@
 use std::iter;
 use std::sync::OnceLock;
 
-pub(crate) struct Listeners<T: 'static> {
+pub struct Listeners<T: 'static> {
     first: OnceLock<Box<Node<T>>>,
 }
 
@@ -14,14 +14,20 @@ struct Node<T: 'static> {
     next: OnceLock<Box<Node<T>>>,
 }
 
+impl<T: Copy> Default for Listeners<T> {
+    fn default() -> Listeners<T> {
+        Listeners::new()
+    }
+}
+
 impl<T: Copy> Listeners<T> {
-    pub(crate) const fn new() -> Listeners<T> {
+    pub const fn new() -> Listeners<T> {
         Listeners {
             first: OnceLock::new(),
         }
     }
 
-    pub(crate) fn add(&self, listener: T) {
+    pub fn add(&self, listener: T) {
         let mut node = Box::new(Node {
             listener,
             next: OnceLock::new(),
@@ -40,7 +46,7 @@ impl<T: Copy> Listeners<T> {
         }
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = T> {
+    pub fn iter(&self) -> impl Iterator<Item = T> {
         let first = self.first.get();
         iter::successors(first, |node| node.next.get()).map(|node| node.listener)
     }

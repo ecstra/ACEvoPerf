@@ -4,7 +4,7 @@
 
 use std::ptr;
 
-use acevo_sys::win32::{
+use crate::sys::win32::{
     CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CloseHandle, CreateWaitableTimerExW, HANDLE,
     SetWaitableTimer, TIMER_ALL_ACCESS, WAIT_OBJECT_0, WaitForSingleObject,
 };

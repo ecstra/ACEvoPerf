@@ -1,14 +1,8 @@
 //! The GPU timer's arithmetic, apart from the calls into Direct3D 12 so
 //! tests can reach it: where the mod's timestamps go between the game's
-//! command lists, what a GPU timestamp is on the performance counter, and
-//! the names read back from a command list.
+//! command lists, and what a GPU timestamp is on the performance counter.
 
-/// The GPU's timestamp clock and the performance counter, read together.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Calibration {
-    pub gpu: u64,
-    pub counter: i64,
-}
+use engine::com::Calibration;
 
 /// How many of `lists` game command lists get timed with `stamps` stamp
 /// lists to hand, one more stamp than lists timed.
@@ -55,18 +49,6 @@ pub(crate) fn milliseconds(start: u64, end: u64, gpu_frequency: u64) -> Option<f
     }
     let ticks = end.checked_sub(start)?;
     Some(float(ticks) * 1000.0 / float(gpu_frequency))
-}
-
-/// The name a wide debug name holds, up to its first NUL.
-pub(crate) fn wide_name(units: &[u16]) -> Option<String> {
-    let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
-    (!name.is_empty()).then(|| String::from_utf16_lossy(name))
-}
-
-/// The name a narrow debug name holds, up to its first NUL.
-pub(crate) fn narrow_name(bytes: &[u8]) -> Option<String> {
-    let name = bytes.split(|&byte| byte == 0).next().unwrap_or_default();
-    (!name.is_empty()).then(|| String::from_utf8_lossy(name).into_owned())
 }
 
 #[expect(
@@ -157,30 +139,5 @@ mod tests {
     fn an_end_before_its_start_or_no_rate_gives_no_milliseconds() {
         assert_eq!(milliseconds(4_000, 1_000, 1_000_000), None);
         assert_eq!(milliseconds(1_000, 4_000, 0), None);
-    }
-
-    #[test]
-    fn a_wide_name_ends_at_its_nul() {
-        let units: Vec<u16> = "csmWrite\0junk".encode_utf16().collect();
-        assert_eq!(wide_name(&units).as_deref(), Some("csmWrite"));
-        let unterminated: Vec<u16> = "ZPrepass static".encode_utf16().collect();
-        assert_eq!(wide_name(&unterminated).as_deref(), Some("ZPrepass static"));
-    }
-
-    #[test]
-    fn an_empty_name_is_no_name() {
-        assert_eq!(wide_name(&[0, 65]), None);
-        assert_eq!(wide_name(&[]), None);
-        assert_eq!(narrow_name(b"\0x"), None);
-        assert_eq!(narrow_name(b""), None);
-    }
-
-    #[test]
-    fn a_narrow_name_ends_at_its_nul() {
-        assert_eq!(
-            narrow_name(b"volumetrics\0").as_deref(),
-            Some("volumetrics")
-        );
-        assert_eq!(narrow_name(b"AO").as_deref(), Some("AO"));
     }
 }

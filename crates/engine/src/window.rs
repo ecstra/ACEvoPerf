@@ -2,7 +2,7 @@
 
 use std::ptr;
 
-use acevo_sys::win32::{
+use crate::sys::win32::{
     BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
     GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
     MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F3, VK_F4, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,

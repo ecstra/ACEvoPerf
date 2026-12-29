@@ -3,26 +3,20 @@
 version = 4
 
 [[package]]
-name = "acevo-core"
-version = "0.0.0"
-dependencies = [
- "thiserror",
-]
-
-[[package]]
 name = "acevo-diag"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]
 name = "acevo-hook"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-sys",
+ "base",
+ "engine",
  "libmimalloc-sys",
  "thiserror",
 ]
@@ -31,23 +25,23 @@ dependencies = [
 name = "acevo-sys"
 version = "0.0.0"
 dependencies = [
- "windows-sys",
+ "engine",
 ]
 
 [[package]]
 name = "acevo-testbench"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]
 name = "acevo-tools"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
  "thiserror",
 ]
 
@@ -55,16 +49,23 @@ dependencies = [
 name = "acevoperf"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-diag",
  "acevo-hook",
  "acevo-testbench",
+ "base",
  "loading",
  "physics",
  "rendering",
  "terrain",
  "textures",
  "vram",
+]
+
+[[package]]
+name = "base"
+version = "0.0.0"
+dependencies = [
+ "thiserror",
 ]
 
 [[package]]
@@ -75,6 +76,15 @@ checksum = "7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4"
 dependencies = [
  "find-msvc-tools",
  "shlex",
+]
+
+[[package]]
+name = "engine"
+version = "0.0.0"
+dependencies = [
+ "base",
+ "thiserror",
+ "windows-sys",
 ]
 
 [[package]]
@@ -105,8 +115,8 @@ dependencies = [
 name = "loading"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
  "thiserror",
 ]
 
@@ -114,8 +124,8 @@ dependencies = [
 name = "physics"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]
@@ -140,8 +150,8 @@ dependencies = [
 name = "rendering"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]
@@ -171,8 +181,8 @@ dependencies = [
 name = "terrain"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
  "thiserror",
 ]
 
@@ -180,8 +190,8 @@ dependencies = [
 name = "textures"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]
@@ -214,8 +224,8 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "vram"
 version = "0.0.0"
 dependencies = [
- "acevo-core",
  "acevo-hook",
+ "base",
 ]
 
 [[package]]

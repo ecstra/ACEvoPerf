@@ -1,6 +1,6 @@
 [package]
-name = "acevo-core"
-description = "Settings, logging, game build checks and the events the diagnostics listen to"
+name = "base"
+description = "The log, the versions of the game the mod knows, its package, and the other plain parts everything shares"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

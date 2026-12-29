@@ -3,7 +3,7 @@
 
 use std::ptr;
 
-use acevo_sys::win32::{
+use crate::sys::win32::{
     CloseHandle, CreateToolhelp32Snapshot, FILETIME, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetCurrentProcess, GetCurrentProcessId,
     GetCurrentThread, GetModuleFileNameW, GetModuleHandleExW, GetProcessAffinityMask,
@@ -65,19 +65,19 @@ pub fn read_memory(address: usize, buffer: &mut [u8]) -> bool {
 }
 
 /// The pointer at `address`.
-pub(crate) fn read_pointer(address: usize) -> Option<usize> {
+pub fn read_pointer(address: usize) -> Option<usize> {
     let mut bytes = [0; size_of::<usize>()];
     read_memory(address, &mut bytes).then(|| usize::from_le_bytes(bytes))
 }
 
 /// `N` little endian words at `address`.
-pub(crate) fn read_words<const N: usize>(address: usize) -> Option<[u64; N]> {
+pub fn read_words<const N: usize>(address: usize) -> Option<[u64; N]> {
     let mut bytes = [[0_u8; 8]; N];
     read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u64::from_le_bytes))
 }
 
 /// `N` little endian counts at `address`.
-pub(crate) fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
+pub fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
     let mut bytes = [[0_u8; 4]; N];
     read_memory(address, bytes.as_flattened_mut()).then(|| bytes.map(u32::from_le_bytes))
 }
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn a_thread_that_works_has_a_time_that_grows() {
         // SAFETY: the call takes nothing and answers a number.
-        let own = unsafe { acevo_sys::win32::GetCurrentThreadId() };
+        let own = unsafe { crate::sys::win32::GetCurrentThreadId() };
         let whole = || thread_time(own).unwrap().iter().sum::<u64>();
         let before = whole();
         let start = std::time::Instant::now();
@@ -347,7 +347,7 @@ mod tests {
             .name("Some Worker 7".to_owned())
             .spawn(move || {
                 // SAFETY: the call takes nothing and answers a number.
-                say.send(unsafe { acevo_sys::win32::GetCurrentThreadId() })
+                say.send(unsafe { crate::sys::win32::GetCurrentThreadId() })
                     .unwrap();
                 may.recv().unwrap();
             })

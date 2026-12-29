@@ -1,8 +1,9 @@
 //! The local wall clock, which the mod's log shares with the game's, and
 //! the performance counter, which PresentMon stamps frames with.
 
-use acevo_core::log::{LocalDateTime, WallClock};
-use acevo_sys::win32::{
+use base::log::{LocalDateTime, WallClock};
+
+use crate::sys::win32::{
     GetLocalTime, QueryPerformanceCounter, QueryPerformanceFrequency, SYSTEMTIME,
 };
 

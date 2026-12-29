@@ -6,11 +6,10 @@
 use std::ffi::{CStr, c_void};
 use std::ptr;
 
-use acevo_sys::win32::{GetModuleHandleW, GetProcAddress, PAGE_READWRITE, VirtualProtect};
-
 use crate::imports::import_slot;
 use crate::patch::Image;
 use crate::process;
+use crate::sys::win32::{GetModuleHandleW, GetProcAddress, PAGE_READWRITE, VirtualProtect};
 
 /// Why an imported function was not taken over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -25,7 +24,7 @@ pub enum ImportError {
 
 /// A function the exe imports.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Import {
+pub struct Import {
     name: &'static str,
     slot: usize,
     held: *mut c_void,
@@ -33,7 +32,7 @@ pub(crate) struct Import {
 
 impl Import {
     /// The import of `function` from `dll`, or nothing where the exe has none.
-    pub(crate) fn find(
+    pub fn find(
         image: Image,
         dll: &str,
         function: &'static CStr,
@@ -66,12 +65,12 @@ impl Import {
     }
 
     /// The library's own function, which the slot held.
-    pub(crate) fn held(&self) -> *mut c_void {
+    pub fn held(&self) -> *mut c_void {
         self.held
     }
 
     /// Has the exe call `replacement` from now on.
-    pub(crate) fn point(&self, replacement: *mut c_void) -> Result<(), ImportError> {
+    pub fn point(&self, replacement: *mut c_void) -> Result<(), ImportError> {
         let mut old = 0;
         // SAFETY: the eight bytes are the exe's import slot found above, inside its loaded image.
         let writable = unsafe {
@@ -105,7 +104,7 @@ impl Import {
 }
 
 /// The address `dll` exports `function` at, where the DLL is loaded.
-pub(crate) fn exported(dll: &str, function: &CStr) -> Option<*mut c_void> {
+pub fn exported(dll: &str, function: &CStr) -> Option<*mut c_void> {
     let wide: Vec<u16> = dll.encode_utf16().chain(Some(0)).collect();
     // SAFETY: the name is a NUL terminated wide string that outlives the call.
     let module = unsafe { GetModuleHandleW(wide.as_ptr()) };

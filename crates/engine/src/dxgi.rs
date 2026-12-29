@@ -5,16 +5,16 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
-use acevo_core::header::Gpu;
-use acevo_sys::dxgi::{
+use crate::sys::dxgi::{
     CreateDxgiFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
     DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, DxgiAdapterDesc1,
     DxgiQueryVideoMemoryInfo, IDxgiAdapter3Vtbl, IDxgiFactory1Vtbl, IID_IDXGI_ADAPTER3,
     IID_IDXGI_DEVICE, IID_IDXGI_FACTORY1, IUnknownVtbl,
 };
-use acevo_sys::win32::{
+use crate::sys::win32::{
     GetLastError, GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
+use base::header::Gpu;
 
 /// Why the adapters could not be listed or read.
 #[derive(Debug, thiserror::Error)]
@@ -55,7 +55,7 @@ impl Adapter {
 
     /// The adapter itself, live for as long as this is.
     #[cfg(any(test, feature = "software-gpu"))]
-    pub(crate) fn as_ptr(&self) -> *mut c_void {
+    pub fn as_ptr(&self) -> *mut c_void {
         self.this.as_ptr()
     }
 

@@ -11,12 +11,12 @@ use std::ptr;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
-use acevo_core::game_build::known_build;
-use acevo_sys::win32::{BOOL, GetCurrentProcess, GetCurrentProcessId, GetProcessId, HANDLE};
+use base::game_build::known_build;
 
 use crate::guard::guard;
 use crate::import_calls::{Import, ImportError};
 use crate::patch::Image;
+use crate::sys::win32::{BOOL, GetCurrentProcess, GetCurrentProcessId, GetProcessId, HANDLE};
 
 const KERNEL32: &str = "KERNEL32.dll";
 const CRT_RUNTIME: &str = "api-ms-win-crt-runtime-l1-1-0.dll";

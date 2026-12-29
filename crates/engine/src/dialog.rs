@@ -4,7 +4,7 @@
 
 use std::ptr;
 
-use acevo_sys::win32::{
+use crate::sys::win32::{
     DisableProcessWindowsGhosting, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
     MessageBoxW,
 };

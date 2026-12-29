@@ -6,7 +6,7 @@ use core::ffi::{c_char, c_void};
 
 use windows_sys::core::{BOOL, GUID, HRESULT};
 
-use crate::dxgi::IUnknownVtbl;
+use super::dxgi::IUnknownVtbl;
 
 /// `DSTORAGE_CONFIGURATION`, what `DStorageSetConfiguration` takes.
 #[repr(C)]

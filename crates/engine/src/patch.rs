@@ -8,15 +8,15 @@ pub mod code;
 use std::ops::Range;
 use std::ptr;
 
-use acevo_core::game_build::stamp_from_header;
-use acevo_sys::win32::{
+use base::game_build::stamp_from_header;
+
+use crate::process;
+use crate::sys::win32::{
     FlushInstructionCache, GetCurrentProcess, GetModuleHandleW, IMAGE_RUNTIME_FUNCTION_ENTRY,
     MEM_COMMIT, MEM_FREE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ,
     PAGE_EXECUTE_READWRITE, PAGE_READWRITE, RtlAddFunctionTable, VirtualAlloc, VirtualProtect,
     VirtualQuery,
 };
-
-use crate::process;
 
 /// The step between the addresses allocations may start at.
 const GRANULARITY: usize = 0x1_0000;

@@ -7,7 +7,6 @@
 //! into Direct3D 12 and DirectStorage, so a launch of the game and the test
 //! run by hand against a real GPU prove it.
 
-pub(crate) mod com;
 mod plan;
 
 use std::ffi::c_void;
@@ -22,6 +21,8 @@ use acevo_sys::d3d12::{
 };
 use acevo_sys::dstorage::{CreateQueue, DStorageQueueDesc};
 use acevo_sys::win32::{GUID, HRESULT, PAGE_READWRITE, VirtualProtect};
+
+pub(crate) use engine::com;
 
 use crate::clock;
 use crate::guard::guard;
@@ -505,7 +506,7 @@ struct QueueTimer {
     fence: Owned,
     frequency: u64,
     counter_frequency: i64,
-    calibration: plan::Calibration,
+    calibration: com::Calibration,
     calibrated: Instant,
     maker: Owned,
     entries: Vec<Entry>,
