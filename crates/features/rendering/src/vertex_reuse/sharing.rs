@@ -1,7 +1,7 @@
 //! Which corners of a model are alike in all the depth and the shadows can
 //! see, and the list of corners that names one of them for all.
 
-use acevo_hook::model_lists::Model;
+use crate::shared::model_lists::Model;
 
 /// Where a corner's tangent lies in both of the game's kinds of corner, which
 /// only the light of a pixel needs.

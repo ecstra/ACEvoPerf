@@ -3,13 +3,15 @@
 
 use std::ffi::c_void;
 
-use acevo_diag::asked::{self, Asked};
-use acevo_diag::session_start::{self, Folders};
-use acevo_diag::{
+use ::lab::bench;
+use ::lab::hook::gpu_timer;
+use ::lab::record::asked::{self, Asked};
+use ::lab::record::session_start::{self, Folders};
+use ::lab::record::{
     car_steps_recorder, experiment_apply, gpu_timing, ground_watch, load_looks_recorder, passes,
     places_recorder, placings_recorder, stalls_recorder, steps_recorder,
 };
-use acevo_hook::guard::guard;
+use engine::guard::guard;
 
 use crate::settings::Settings;
 
@@ -31,13 +33,13 @@ impl Lab {
     pub(crate) fn start(&self, settings: &Settings) {
         // it goes in front of a fix at the making of the renderer
         if let Some(views) = self.asked.views() {
-            acevo_testbench::draw_views(views);
+            bench::draw_views(views);
         }
         if settings.is_on("rendering", "better-ao") {
-            acevo_testbench::keep_both_corner_shades(rendering::better_ao::shader::SHADERS);
+            bench::keep_both_corner_shades(rendering::better_ao::shader::SHADERS);
         }
         if self.asked.slow_start() {
-            acevo_testbench::start_slowly();
+            bench::start_slowly();
         }
         ground_watch::install();
         if self.asked.records("passes") {
@@ -54,7 +56,7 @@ impl Lab {
             stalls_recorder::install(self.folders.home.as_deref(), session);
             placings_recorder::install(session);
         }
-        acevo_testbench::install(self.folders.session.clone());
+        bench::install(self.folders.session.clone());
         // the time stamps go in front of calls the others look for
         if let Some(session) = &self.folders.session {
             steps_recorder::install(session);
@@ -78,7 +80,7 @@ pub(crate) unsafe fn factory_made(made: *mut *mut c_void) {
     if gpu_timing::running() {
         guard((), || {
             // SAFETY: the factory stands there, as the caller's contract says.
-            let watched = unsafe { acevo_hook::gpu_timer::watch_factory(made) };
+            let watched = unsafe { gpu_timer::watch_factory(made) };
             gpu_timing::factory_watched(watched);
         });
     }

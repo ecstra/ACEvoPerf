@@ -6,13 +6,14 @@
 //! pass has a record with room for four, and the name of the pass right
 //! behind the fifth, so a sixth piece ends the game.
 
+pub mod hook;
+pub mod places;
 pub mod share;
 
 use std::sync::{Mutex, PoisonError, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::draw_threads;
-use acevo_hook::process;
+use base::log::Feature;
+use engine::process;
 
 use self::share::{Share, threads};
 
@@ -39,7 +40,7 @@ pub fn install() {
         return;
     };
     *SHARE.lock().unwrap_or_else(PoisonError::into_inner) = Some(Share::new(ours));
-    match draw_threads::install(frame) {
+    match hook::install(frame) {
         Ok(()) => LOG.info(&format!(
             "{ours} threads are to draw on {processors} logical processors"
         )),

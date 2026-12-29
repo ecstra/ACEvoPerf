@@ -10,14 +10,16 @@
 //! blocks of the small pieces, the ones with that mark, so they are left alone
 //! where the pieces could not be installed.
 
-mod places;
+mod blocks;
+pub mod hook;
+pub mod places;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use acevo_core::log::Feature;
-use acevo_hook::model_pieces::{self, Block, Found, Home, Memory, Place, Policy};
+use base::log::Feature;
 
-use self::places::Places;
+use self::blocks::Blocks;
+use self::hook::{Block, Found, Home, Memory, Place, Policy};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("vram/mesh-packing");
@@ -25,11 +27,11 @@ const LOG: Feature = Feature::new("vram/mesh-packing");
 /// Every block and what lies in it. The game's loading threads and the one
 /// that frees models take the lock for the search alone, and no call into the
 /// game or Direct3D is made while it is held.
-static PLACES: Mutex<Places<Block>> = Mutex::new(Places::new());
+static BLOCKS: Mutex<Blocks<Block>> = Mutex::new(Blocks::new());
 
 /// Has the pieces share, where the build is one the mod holds the places of.
 pub fn install() {
-    match model_pieces::install(Policy { find, add, gone }) {
+    match hook::install(Policy { find, add, gone }) {
         Ok(()) => {
             LOG.info("small pieces of models share their memory");
             share_skeletons();
@@ -42,7 +44,7 @@ pub fn install() {
 
 /// Has the skeletons of models that bend share too, once the pieces do.
 fn share_skeletons() {
-    match model_pieces::share_skeletons() {
+    match hook::share_skeletons() {
         Ok(()) => LOG.info("the skeletons of people and other models that bend share too"),
         Err(error) => LOG.warning(&format!(
             "{error}, so every skeleton of a person or another model that bends still takes 64 KB of video memory"
@@ -52,21 +54,21 @@ fn share_skeletons() {
 
 /// Writes the session's best, for the summary at the end of the log.
 pub fn write_summary() {
-    LOG.info(&places().most().summary());
+    LOG.info(&blocks().most().summary());
 }
 
-fn places() -> MutexGuard<'static, Places<Block>> {
-    PLACES.lock().unwrap_or_else(PoisonError::into_inner)
+fn blocks() -> MutexGuard<'static, Blocks<Block>> {
+    BLOCKS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn find(home: Home, bytes: u64) -> Found<Block> {
-    places().find(home, bytes)
+    blocks().find(home, bytes)
 }
 
 fn add(home: Home, bytes: u64, block: Block) -> Option<Place<Block>> {
-    places().add(home, bytes, block)
+    blocks().add(home, bytes, block)
 }
 
 fn gone(memory: Memory, at: u32) -> Option<Block> {
-    places().gone(|block| block.memory() == memory, at)
+    blocks().gone(|block| block.memory() == memory, at)
 }

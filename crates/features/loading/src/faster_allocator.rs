@@ -4,6 +4,7 @@
 //! loading, half their time went into the wait for it. Here the game's own
 //! calls go to mimalloc, which has a heap for each thread.
 
+pub mod hook;
 pub mod summary;
 
 use std::sync::OnceLock;
@@ -11,8 +12,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-use acevo_core::log::Feature;
-use acevo_hook::game_memory;
+use base::log::Feature;
 
 use self::summary::summary;
 
@@ -29,7 +29,7 @@ static STOP: OnceLock<Sender<()>> = OnceLock::new();
 /// Has the game's memory come from mimalloc, where the build is one the mod
 /// knows.
 pub fn install() {
-    match game_memory::install() {
+    match hook::install() {
         Ok(libraries) => LOG.info(&format!(
             "the game's memory comes from mimalloc, and {libraries} libraries ask whose a piece is before they give it back"
         )),
@@ -60,7 +60,7 @@ fn look_for_libraries(stopped: &Receiver<()>) {
             Err(RecvTimeoutError::Timeout) => {}
             Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
         }
-        let new = game_memory::watch_libraries();
+        let new = hook::watch_libraries();
         if new > 0 {
             LOG.info(&format!("{new} more libraries ask whose a piece is"));
         }
@@ -70,5 +70,5 @@ fn look_for_libraries(stopped: &Receiver<()>) {
 /// Writes which libraries gave back memory of the game's, for the summary at
 /// the end of the log.
 pub fn write_summary() {
-    LOG.info(&summary(&game_memory::given_back_by_libraries()));
+    LOG.info(&summary(&hook::given_back_by_libraries()));
 }

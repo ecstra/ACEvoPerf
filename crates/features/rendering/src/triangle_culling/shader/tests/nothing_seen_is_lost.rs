@@ -3,10 +3,11 @@
 //! among those the check keeps, wherever the wind has moved it and whatever
 //! the frame before looked like.
 
+use rendering::triangle_culling::hook::Room;
+
 use super::scene::{
     Alone, Depth, Lies, PICTURE, Point, Shape, Triangle, WIND_ENDS, World, checker, pixel, rows,
 };
-use acevo_hook::visible_triangles::Room;
 
 /// Numbers that look random and are the same in every run.
 pub(super) struct Dice(pub(super) u64);

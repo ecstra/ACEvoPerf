@@ -5,15 +5,17 @@
 //! the whole machine. Here the entry is emptied first, as the game itself
 //! fills the list when it starts, and reads as black.
 
+pub mod hook;
+pub mod places;
 pub mod tally;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
-use acevo_core::events;
-use acevo_core::log::Feature;
-use acevo_hook::texture_entries::{self, GivenBack, Policy};
+use base::events;
+use base::log::Feature;
 
+use self::hook::{GivenBack, Policy};
 use self::tally::Tally;
 
 /// The name this fix's lines carry in the mod's log.
@@ -26,7 +28,7 @@ static TALLY: Mutex<Tally> = Mutex::new(Tally::new());
 /// Has each deleted texture's entry emptied, where the build is one the mod
 /// holds the places of.
 pub fn install() {
-    match texture_entries::install(Policy { given_back }) {
+    match hook::install(Policy { given_back }) {
         Ok(()) => LOG.info(
             "a deleted texture's entry is emptied, so a shader that still names it reads black and the graphics card does not fault",
         ),

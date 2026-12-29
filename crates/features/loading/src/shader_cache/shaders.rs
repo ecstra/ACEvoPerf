@@ -3,9 +3,8 @@
 
 use std::time::{Duration, Instant};
 
-use acevo_hook::pipelines::{Answer, Asked, Library, LibraryError, Pipeline};
-
 use super::file::Kept;
+use super::hook::{Answer, Asked, Library, LibraryError, Pipeline};
 use super::names::Names;
 use super::tally::Tally;
 
@@ -147,8 +146,7 @@ pub fn megabytes(bytes: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use acevo_hook::pipelines::sample::{Card, Sample};
-
+    use super::super::hook::sample::{Card, Sample};
     use super::*;
 
     /// Asks for one as the game does, and answers whether it was there.

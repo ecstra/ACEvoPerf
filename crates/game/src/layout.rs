@@ -2,6 +2,11 @@
 //! the same on every version the mod knows, since 0.10.2's code reads them
 //! through the same instructions as 0.10.1's.
 
+// the platform object, which runs the world that is played
+
+/// Where the platform object lies in the object the game's bar finds it from.
+pub const PLATFORM_IN_CLIENT: usize = 0xB0;
+
 // the renderer
 
 /// In the renderer, the pointer to the streaming object.

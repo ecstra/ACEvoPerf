@@ -5,9 +5,9 @@
 
 pub mod builds;
 
-use acevo_core::log::Feature;
-use acevo_hook::dstorage::{Core, DStorageConfiguration1};
-use acevo_hook::patch::Image;
+use base::log::Feature;
+use engine::dstorage::{Core, DStorageConfiguration1};
+use game::{Unknown, running};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("vram/free-unused-buffers");
@@ -15,13 +15,17 @@ const LOG: Feature = Feature::new("vram/free-unused-buffers");
 /// Turns the decompression off, which counts only before the game asks
 /// DirectStorage for its factory.
 pub fn install(core: &Core) {
-    let Some(stamp) = Image::main().and_then(Image::stamp) else {
-        LOG.warning(
-            "the exe's build stamp could not be read, so DirectStorage keeps its memory for decompressing on the GPU",
-        );
-        return;
+    let (stamp, plain) = match running() {
+        Ok((_, version)) => (version.stamp(), builds::stores_plain(version)),
+        Err(Unknown::OtherBuild(stamp)) => (stamp, false),
+        Err(Unknown::NoImage | Unknown::NoStamp) => {
+            LOG.warning(
+                "the exe's build stamp could not be read, so DirectStorage keeps its memory for decompressing on the GPU",
+            );
+            return;
+        }
     };
-    if !builds::stores_plain(stamp) {
+    if !plain {
         LOG.warning(&format!(
             "the exe's build stamp is {stamp:#010X}, whose files were not checked, so DirectStorage keeps its memory for decompressing on the GPU"
         ));

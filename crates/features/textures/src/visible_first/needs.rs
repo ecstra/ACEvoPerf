@@ -7,8 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use acevo_hook::texture_order::{Asked, Sight};
-
+use super::hook::{Asked, Sight};
 use super::rule::{STEPS, steps_needed};
 
 /// A need holds for eight seconds on the screen, kept in parts of this length.

@@ -8,7 +8,7 @@
 
 #![expect(
     unsafe_code,
-    reason = "the four exports the game calls, which hand its pointers to acevo-hook"
+    reason = "the four exports the game calls, which hand its pointers to engine"
 )]
 
 mod fixes;
@@ -23,15 +23,15 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acevo_core::game_build::{self, Version};
-use acevo_core::header::{self, Facts, GameBuild};
-use acevo_core::log::{self, Feature};
-use acevo_hook::dstorage::{
+use base::game_build::{self, Version};
+use base::header::{self, Facts, GameBuild};
+use base::log::{self, Feature};
+use engine::dstorage::{
     Core, DStorageCompressionFormat, DStorageConfiguration, DStorageConfiguration1, E_FAIL, GUID,
     HRESULT,
 };
-use acevo_hook::guard::guard;
-use acevo_hook::{clock, dxgi, exit_hook, system};
+use engine::guard::guard;
+use engine::{clock, dxgi, exit_hook, system};
 
 use crate::fixes::Folders;
 use crate::settings::Settings;

@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use acevo_hook::tile_placing::{Part, Placed};
+use super::hook::{Part, Placed};
 
 /// The tiles of a texture's first part. A tile that held another kind of
 /// texture before takes the driver up to a millisecond and a half, so the

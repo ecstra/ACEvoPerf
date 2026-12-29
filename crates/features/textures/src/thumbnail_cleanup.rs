@@ -11,16 +11,18 @@
 //! game takes two seconds to give that up once it has decided to. As the
 //! store fills it is given up at once.
 
+pub mod hook;
+pub mod places;
 pub mod tally;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 
-use acevo_core::log::Feature;
-use acevo_hook::car_pictures::{self, Emptied, Policy};
-use acevo_hook::texture_loads;
+use base::log::Feature;
 
+use self::hook::{Emptied, Policy};
 use self::tally::Tally;
+use crate::shared;
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("textures/thumbnail-cleanup");
@@ -42,7 +44,7 @@ pub fn install() {
         left_out,
         loads,
     };
-    if let Err(error) = car_pictures::install(policy) {
+    if let Err(error) = hook::install(policy) {
         LOG.warning(&format!(
             "{error}, so the car selection's pictures stay in texture memory once it was opened"
         ));
@@ -51,7 +53,7 @@ pub fn install() {
     LOG.info(
         "the pictures of the car selection are let go of before every world loads and as every drive begins, as the game does before a race",
     );
-    if let Err(error) = texture_loads::listen() {
+    if let Err(error) = shared::loads::listen() {
         LOG.warning(&format!(
             "{error}, so in free roam the pictures wait two seconds for the room of the world's textures"
         ));
@@ -83,7 +85,7 @@ fn left_out() {
 
 /// The game loads one of the pictures, as it does for all cars in a row.
 fn loads() {
-    if texture_loads::free_at_once(ROOM_FOR) != Some(true) {
+    if shared::loads::free_at_once(ROOM_FOR) != Some(true) {
         return;
     }
     if let Some(line) = tally().and_then(|mut tally| tally.make_room()) {

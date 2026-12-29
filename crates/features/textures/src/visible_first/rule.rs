@@ -4,8 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use acevo_hook::texture_order::{Asked, Pass, Sight};
-
+use super::hook::{Asked, Pass, Sight};
 use super::needs::Needs;
 
 /// The class the game ranks the player's own car in.
@@ -426,9 +425,9 @@ mod tests {
         let detail = needs(1024);
         let of = |class, sight, level| {
             let asked = Asked {
+                level,
                 class,
                 sight,
-                level,
                 ..ROAD
             };
             // the least and the most the game itself may give

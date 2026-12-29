@@ -46,7 +46,7 @@ cargo xtask test-build
 `acevo-tools` is a command line tool that reads the game's package, textures, settings and exe. Set `ACEVO_GAME_DIR` to your game folder, or hand it over with `--game`.
 
 ```bash
-cargo run --release -p acevo-tools -- pkg info
+cargo run --release --bin acevo-tools -- pkg info
 ```
 
 ## How the code is laid out
@@ -55,15 +55,25 @@ cargo run --release -p acevo-tools -- pkg info
 |---|---|
 | `loader` | The small `dstorage.dll` the game loads. It hands the game's calls to the mod, or to the game's own DirectStorage where the mod is not there |
 | `acevoperf` | The mod, `acevoperf.dll`, with the one list of all fixes and the settings file |
-| `acevo-sys` | Raw bindings to Windows and Direct3D, and where things lie in each version of the game |
-| `acevo-hook` | Safe wrappers over those, and the only other place with unsafe code |
-| `acevo-core` | The log and the plain parts everything shares |
-| `acevo-diag`, `acevo-testbench` | Recorders and test tools, only in test builds |
-| `acevo-tools` | The command line tool |
-| `xtask` | The build command above |
 | `crates/features/*` | The fixes, in six groups by what they are about: `loading`, `terrain`, `textures`, `vram`, `rendering` and `physics` |
+| `game` | What more than one fix knows of the game, such as which version runs and where a frame ends |
+| `engine` | What knows nothing of the game, for changing code while it runs, reading memory, and calling Windows and Direct3D |
+| `base` | The log and the other plain parts everything shares |
+| `lab` | The recorders and test keys, only in test builds |
+| `tools` | The command line tool |
+| `xtask` | The build command above |
 
-A fix is one file in the `src` of its group, with a folder of the same name where it needs more. It uses `acevo-core` and `acevo-hook` and no other fix. Delete both and its lines in `lib.rs` and `crates/acevoperf/src/fixes.rs`, and it is gone. What two fixes of a group share lies in that group's `shared.rs`. No group uses another, and a test holds everyone to that.
+A fix is one file in the `src` of its group, with a folder of the same name for the rest of it.
+
+- `hook.rs` is where it gets into the game, and the only part with unsafe code.
+- `places.rs` has the addresses and bytes it needs, one table for each version of the game.
+- Everything else is its rules, in plain code a test can run without the game.
+
+Delete the file, the folder and its lines in `lib.rs` and `crates/acevoperf/src/fixes.rs`, and the fix is gone. No fix uses another. What two fixes of a group share lies in that group's `shared.rs`, and a test holds everyone to that.
+
+Every change to the game's code goes through `engine::patch`. It checks the bytes first and refuses a place another fix has already changed.
+
+For a new version of the game, add it to `Version` in `crates/base/src/game_build.rs`. The build then stops at every table that needs an answer for it.
 
 Every fix has a line in `acevoperf.toml`, so a player can turn it off by itself, and it has to run with or without any other. The file is made from the list in `fixes.rs`, and a test tells you what it has to read. Give a fix the name games usually have for it, and say what it does and what a player gets in one short line.
 
@@ -74,7 +84,7 @@ Most numbers in the comments were measured on one laptop with an RTX 3060 and 6 
 - Check the version of the game and the exact bytes before you change anything. If either is off, write one line to the log and leave the game alone.
 - Whatever the game calls answers at once. It never waits for a lock the game may hold, and a panic falls back to what the game does on its own.
 - Never find out whether memory is readable by reading it. Ask Windows.
-- `unsafe` stays in `loader`, `acevo-sys` and `acevo-hook`, one operation to a block, each with a `SAFETY` comment that says why it holds.
+- `unsafe` stays in `loader`, `engine`, `game` and the hooks, one operation to a block, each with a `SAFETY` comment that says why it holds.
 - No `unwrap`, `expect` or indexing outside of tests.
 
 ## Before you open a pull request

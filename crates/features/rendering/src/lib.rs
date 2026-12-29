@@ -5,5 +5,6 @@ pub mod better_ao;
 pub mod cheaper_mirrors;
 pub mod multithreading;
 pub mod occlusion_culling;
+pub mod shared;
 pub mod triangle_culling;
 pub mod vertex_reuse;

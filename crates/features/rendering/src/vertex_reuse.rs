@@ -10,10 +10,10 @@ pub mod totals;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_hook::model_lists::{self, Sharing};
+use base::log::Feature;
 
 use self::totals::Totals;
+use crate::shared::model_lists::{self, Sharing};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("rendering/vertex-reuse");

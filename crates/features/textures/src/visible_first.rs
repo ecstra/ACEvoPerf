@@ -5,16 +5,18 @@
 //! already taken is counted out.
 
 mod hidden;
+pub mod hook;
 mod needs;
+pub mod places;
 pub mod rule;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use acevo_core::log::Feature;
-use acevo_hook::texture_order::{self, Pass, Policy};
+use base::log::Feature;
 
+use self::hook::{Pass, Policy};
 use self::rule::Totals;
 
 /// The name this fix's lines carry in the mod's log.
@@ -29,7 +31,7 @@ static UNREAD_TOLD: AtomicBool = AtomicBool::new(false);
 /// Has each pass ask for its order, where the build is one the mod holds the
 /// places of.
 pub fn install() {
-    match texture_order::install(Policy {
+    match hook::install(Policy {
         order,
         took,
         unread,

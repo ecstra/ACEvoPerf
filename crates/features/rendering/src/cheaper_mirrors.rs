@@ -4,13 +4,15 @@
 //! of every frame. The game plans how often by itself and smooths the frames
 //! between, so all that changes is its number.
 
+pub mod hook;
+pub mod places;
 pub mod rule;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::mirrors::{self, Policy};
+use base::log::Feature;
 
+use self::hook::Policy;
 use self::rule::{News, Tally};
 
 /// The name this fix's lines carry in the mod's log.
@@ -36,7 +38,7 @@ pub fn install() {
             }
         },
     };
-    match mirrors::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("mirrors that are far from the camera are to be drawn less often"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the mirrors are drawn as often from behind the car as from its seat"

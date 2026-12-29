@@ -4,7 +4,7 @@
 //! step's end. So going back by that speed gives the very way the body took,
 //! which 99,477 recorded steps showed to 0.2 mm.
 
-use acevo_hook::frame_moment::Car;
+use super::hook::Car;
 
 /// The fastest a car is taken to be, in metres a second, and the fastest it
 /// is taken to turn, in radians a second. Beyond them the numbers are none.

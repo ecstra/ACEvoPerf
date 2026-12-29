@@ -9,10 +9,10 @@ pub mod passes;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::texture_loads::{self, Policy};
+use base::log::Feature;
 
 use self::passes::Passes;
+use crate::shared::loads::{self, Policy};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("textures/faster-streaming");
@@ -33,7 +33,7 @@ pub fn install() {
         may_load,
         every: EVERY,
     };
-    match texture_loads::install(policy) {
+    match loads::install(policy) {
         Ok(()) => LOG.info(&format!(
             "textures load while a few other loads are open, and the game looks for the ones that need more detail every {EVERY} ms in place of once a second"
         )),

@@ -3,14 +3,16 @@
 //! thousands in there within one step of 3 ms, which took 14 to 22. Here a
 //! thread of the mod's own deletes them.
 
+pub mod hook;
+pub mod places;
 pub mod summary;
 
 use std::sync::OnceLock;
 
-use acevo_core::aside::Aside;
-use acevo_core::log::Feature;
-use acevo_hook::old_shapes::{self, Group};
+use base::aside::Aside;
+use base::log::Feature;
 
+use self::hook::Group;
 use self::summary::summary;
 
 /// The name this fix's lines carry in the mod's log.
@@ -40,7 +42,7 @@ pub fn install() {
             return;
         }
     }
-    match old_shapes::install(take) {
+    match hook::install(take) {
         Ok(()) => LOG.info("solid shapes the physics is done with are deleted beside it"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the physics stands still for a moment as it deletes old shapes"

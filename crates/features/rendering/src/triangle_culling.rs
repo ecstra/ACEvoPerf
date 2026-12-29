@@ -7,17 +7,19 @@
 //! that stands once go the same way.
 
 pub mod boxes;
+pub mod hook;
+pub mod places;
 pub mod shader;
 pub mod tally;
 
 use std::sync::LazyLock;
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_hook::model_lists::{self, Around, Boxing, Model};
-use acevo_hook::visible_triangles::{self, News};
+use base::log::Feature;
 
+use self::hook::News;
 use self::tally::Tally;
+use crate::shared::model_lists::{self, Around, Boxing, Model};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("rendering/triangle-culling");
@@ -29,7 +31,7 @@ static BOXES: LazyLock<boxes::Totals> = LazyLock::new(boxes::Totals::default);
 /// Puts the check in place, where the build is one the mod holds the places
 /// of.
 pub fn install() {
-    match visible_triangles::install(shader::CHECK, hear) {
+    match hook::install(shader::CHECK, hear) {
         Ok(()) => LOG.info(
             "the game's depth and main drawing steps are to leave out the triangles hidden in the same frame",
         ),

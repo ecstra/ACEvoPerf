@@ -3,7 +3,9 @@
 //! loading the coarser ones, and loads these too once the mod steps aside.
 
 pub mod detail;
+pub mod hook;
 pub mod nearby;
+pub mod places;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,14 +14,15 @@ use std::sync::{Mutex, MutexGuard, OnceLock, TryLockError};
 use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_core::package::{Catalogue, PackageError};
-use acevo_hook::ground_detail::{self, Fill, FrameEnd, Heights, Policy, Question, Queue};
-use acevo_hook::{ground_loads, pool_remake};
+use base::log::Feature;
+use base::package::{Catalogue, PackageError};
+use game::pool_remake;
 
 use self::detail::PLACES;
+use self::hook::{Fill, FrameEnd, Heights, Policy, Question, Queue};
 use self::nearby::{Arrival, Card, LATE, Landing, Nearby, Note, Wanted};
 use crate::shared::files::Ground;
+use crate::shared::loads;
 use crate::shared::tiles::Tile;
 
 /// The name these lines carry in the mod's log.
@@ -40,7 +43,7 @@ static HOLDS: AtomicBool = AtomicBool::new(false);
 struct Working {
     nearby: Nearby<Heights>,
     /// Made with the first block, and gone once the ground is left.
-    card: Option<ground_detail::Card>,
+    card: Option<hook::Card>,
     /// The reading thread, which ends when nobody can ask it any more.
     _reading: JoinHandle<Result<(), SendError<Arrival>>>,
 }
@@ -66,9 +69,9 @@ enum StartError {
     #[error(transparent)]
     Package(#[from] PackageError),
     #[error(transparent)]
-    Loads(#[from] ground_loads::InstallError),
+    Loads(#[from] loads::InstallError),
     #[error(transparent)]
-    Detail(#[from] ground_detail::InstallError),
+    Detail(#[from] hook::InstallError),
     #[error(transparent)]
     Pool(#[from] pool_remake::InstallError),
     #[error("the thread that reads the ground could not be started, {0}")]
@@ -91,8 +94,8 @@ fn start(game_folder: &Path) -> Result<(), StartError> {
     });
     pool_remake::watch()?;
     // the game may load everything until the mod answers for what it holds back
-    ground_loads::hold_heights(finest)?;
-    ground_detail::install(Policy {
+    loads::hold_heights(finest)?;
+    hook::install(Policy {
         is_there,
         unknown,
         end_frame,
@@ -182,10 +185,7 @@ fn end_frame(end: &FrameEnd) {
             )),
         }
     }
-    let is_done = working
-        .card
-        .as_ref()
-        .is_none_or(ground_detail::Card::is_done);
+    let is_done = working.card.as_ref().is_none_or(hook::Card::is_done);
     if working.nearby.stands_aside() && is_done {
         // nothing of the mod's can land in the game's own blocks any more
         HOLDS.store(false, Ordering::Release);
@@ -197,17 +197,13 @@ fn end_frame(end: &FrameEnd) {
 
 /// Puts what was read on the card the game draws with, made here where
 /// there is none yet.
-fn step(
-    nearby: &mut Nearby<Heights>,
-    card: &mut Option<ground_detail::Card>,
-    end: &FrameEnd,
-) -> Vec<Note> {
+fn step(nearby: &mut Nearby<Heights>, card: &mut Option<hook::Card>, end: &FrameEnd) -> Vec<Note> {
     let now = Instant::now();
     let nothing = None::<&mut Drawing<'_>>;
     if nearby.is_empty() {
         return nearby.end_frame(now, nothing);
     }
-    let Some(queue) = ground_detail::queue_of(end) else {
+    let Some(queue) = hook::queue_of(end) else {
         return nearby.end_frame(now, nothing);
     };
     if card.as_ref().is_some_and(|card| !card.serves(&queue)) {
@@ -219,9 +215,7 @@ fn step(
         Some(card) => Ok(card),
         None => u32::try_from(PLACES)
             .map_err(|error| error.to_string())
-            .and_then(|places| {
-                ground_detail::Card::new(&queue, places).map_err(|error| error.to_string())
-            }),
+            .and_then(|places| hook::Card::new(&queue, places).map_err(|error| error.to_string())),
     };
     match made {
         Ok(made) => {
@@ -237,7 +231,7 @@ fn step(
 
 /// The card in the pause between two frames.
 struct Drawing<'a> {
-    card: &'a mut ground_detail::Card,
+    card: &'a mut hook::Card,
     queue: Queue<'a>,
 }
 

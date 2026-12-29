@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use acevo_core::package::{Catalogue, Entry, PackageError, fnv1a64};
+use base::package::{Catalogue, Entry, PackageError, fnv1a64};
 
 use crate::shared::blocks::Block;
 use crate::shared::heights::{self, BLOCK_BYTES, FILE_BLOCKS, Range};
@@ -164,7 +164,7 @@ mod tests {
     use std::cell::RefCell;
     use std::path::PathBuf;
 
-    use acevo_core::package::Catalogue;
+    use base::package::Catalogue;
 
     use super::*;
 

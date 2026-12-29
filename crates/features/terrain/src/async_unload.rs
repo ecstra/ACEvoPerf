@@ -4,14 +4,16 @@
 //! there, tens of megabytes at once, which took 7 to 24 ms. Here a thread of
 //! the mod's own does.
 
+pub mod hook;
+pub mod places;
 pub mod summary;
 
 use std::sync::OnceLock;
 
-use acevo_core::aside::Aside;
-use acevo_core::log::Feature;
-use acevo_hook::old_ground::{self, File};
+use base::aside::Aside;
+use base::log::Feature;
 
+use self::hook::File;
 use self::summary::summary;
 
 /// The name this fix's lines carry in the mod's log.
@@ -41,7 +43,7 @@ pub fn install() {
             return;
         }
     }
-    match old_ground::install(take) {
+    match hook::install(take) {
         Ok(()) => LOG.info("the memory of ground left behind is given back beside the frame"),
         Err(error) => LOG.warning(&format!(
             "{error}, so a frame waits now and then while the memory of old ground is given back"

@@ -8,6 +8,3 @@ pub static SHADERS: [&[u8]; 3] = [
     include_bytes!("keep.dxil"),
     include_bytes!("enlarge.dxil"),
 ];
-
-#[cfg(test)]
-mod tests;

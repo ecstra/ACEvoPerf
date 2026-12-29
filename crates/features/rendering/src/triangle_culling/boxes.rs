@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use acevo_hook::model_lists::{Around, BLOCK, Model};
+use crate::shared::model_lists::{Around, BLOCK, Model};
 
 /// The check looks at no model with fewer triangles.
 const FEWEST_TRIANGLES: usize = 64;

@@ -3,13 +3,15 @@
 //! 0.8 ms of work in every 3. On a laptop that heat comes out of the graphics
 //! card's clock.
 
+pub mod hook;
 pub mod naps;
+pub mod places;
 
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::physics_wait::{self, Policy, Slept};
+use base::log::Feature;
 
+use self::hook::{Policy, Slept};
 use self::naps::Naps;
 
 /// The name this fix's lines carry in the mod's log.
@@ -31,7 +33,7 @@ pub fn install() {
             }
         },
     };
-    match physics_wait::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("the physics sleeps while it waits for its next step"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the physics takes a whole core to wait, as the game has it"

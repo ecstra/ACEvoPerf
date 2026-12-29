@@ -1,9 +1,9 @@
 //! A small world of flat surfaces and boxes, its depth as the game's camera
 //! sees it, and what the game hands to each of the three steps.
 
-use acevo_hook::software_gpu::painter::{Painter, Picture};
+use engine::software_gpu::painter::{Painter, Picture};
 
-use super::super::SHADERS;
+use super::SHADERS;
 
 pub(super) type Point = [f32; 3];
 

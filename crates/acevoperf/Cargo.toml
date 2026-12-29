@@ -10,15 +10,14 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [features]
-# The development build, with the diagnostics and the testbench a player build
-# never carries.
-diag = ["dep:acevo-diag", "dep:acevo-testbench"]
+# The test build, with the recorders and the test keys a player build never
+# carries.
+diag = ["dep:lab"]
 
 [dependencies]
-acevo-core.workspace = true
-acevo-diag = { workspace = true, optional = true }
-acevo-hook.workspace = true
-acevo-testbench = { workspace = true, optional = true }
+base.workspace = true
+engine.workspace = true
+lab = { workspace = true, optional = true }
 loading.workspace = true
 physics.workspace = true
 rendering.workspace = true

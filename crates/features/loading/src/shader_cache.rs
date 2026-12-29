@@ -5,8 +5,10 @@
 //! and the game gets them from there.
 
 pub mod file;
+pub mod hook;
 pub mod names;
 pub mod pause;
+pub mod places;
 pub mod shaders;
 pub mod tally;
 
@@ -18,12 +20,12 @@ use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use acevo_core::log::Feature;
-use acevo_hook::patch::Image;
-use acevo_hook::pipelines::{self, Answer, Asked, Pipeline, Policy};
-use acevo_hook::process;
+use base::log::Feature;
+use engine::patch::Image;
+use engine::process;
 
 use self::file::Kept;
+use self::hook::{Answer, Asked, Pipeline, Policy};
 use self::shaders::{Shaders, megabytes};
 
 /// The name this fix's lines carry in the mod's log.
@@ -65,7 +67,7 @@ enum StartError {
     #[error("no thread could be started for the finished shaders, {0}")]
     NoThread(#[from] io::Error),
     #[error(transparent)]
-    Install(#[from] pipelines::InstallError),
+    Install(#[from] hook::InstallError),
 }
 
 /// Has the game get its finished shaders from the file, where the build is one
@@ -84,7 +86,7 @@ fn start(folder: PathBuf) -> Result<(), StartError> {
         .and_then(Image::stamp)
         .ok_or(StartError::NoStamp)?;
     LazyLock::force(&START);
-    pipelines::install(Policy { find, made })?;
+    hook::install(Policy { find, made })?;
     let (stop, stopped) = sync_channel(1);
     let running = thread::Builder::new()
         .name("acevo shader cache".to_owned())

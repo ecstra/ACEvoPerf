@@ -7,7 +7,7 @@ use std::io::{self, ErrorKind, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
-use acevo_core::package::fnv1a64;
+use base::package::fnv1a64;
 
 use super::names::Names;
 

@@ -4,14 +4,16 @@
 //! player went on. Now the picture stands still for that half second as it did
 //! in the pause, and then all goes on in smooth frames.
 
+pub mod hook;
+pub mod places;
 pub mod wait;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_hook::world_pause::{self, Frame, Policy};
+use base::log::Feature;
 
+use self::hook::{Frame, Policy};
 use self::wait::{Reason, Totals};
 
 /// The name this fix's lines carry in the mod's log.
@@ -37,7 +39,7 @@ pub fn install() {
         goes_on,
         forgotten,
     };
-    match world_pause::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("after a pause the world waits until the driving screen is built"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the car jumps for half a second after each pause while the game builds its driving screen"

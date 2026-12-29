@@ -2,7 +2,7 @@
 //! the mod carries them compiled and signed, since a player's machine has no
 //! shader compiler to rely on.
 
-use acevo_hook::visible_triangles::Shaders;
+use super::hook::Shaders;
 
 /// The compiled shaders, ready for Direct3D.
 pub static CHECK: Shaders = Shaders {
@@ -20,6 +20,3 @@ pub static CHECK: Shaders = Shaders {
     settle: include_bytes!("settle.dxil"),
     carry: include_bytes!("carry.dxil"),
 };
-
-#[cfg(test)]
-mod tests;

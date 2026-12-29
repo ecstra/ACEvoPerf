@@ -1,12 +1,13 @@
 //! The things that stand once, houses above all, which the game draws by
 //! numbers of its own and whose pieces the processor hands out.
 
+use rendering::triangle_culling::hook::{Room, Shaders};
+
+use super::checker::Checker;
 use super::scene::{
     Alone, Depth, Drawn, HERE, PLENTY, Point, Shape, Thing, WIND_ENDS, World, checker,
 };
 use super::{CHECK, DRAWN, LEFT_OUT, across, half_a_wall, holds_with, many, plate, totals};
-use acevo_hook::software_gpu::triangles::Checker;
-use acevo_hook::visible_triangles::{Room, Shaders};
 
 /// The ways the list of such a thing may number its corners.
 const NUMBERS: [Alone; 3] = [

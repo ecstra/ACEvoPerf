@@ -1,13 +1,14 @@
 [workspace]
 resolver = "3"
 members = [
-  "crates/acevo-*",
   "crates/acevoperf",
   "crates/base",
   "crates/engine",
   "crates/features/*",
   "crates/game",
+  "crates/lab",
   "crates/loader",
+  "crates/tools",
   "xtask",
 ]
 # what a plain cargo build makes, the two files a player gets
@@ -20,14 +21,10 @@ rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
-acevo-sys = { path = "crates/acevo-sys" }
-acevo-hook = { path = "crates/acevo-hook" }
-acevo-core = { path = "crates/base", package = "base" }
 base = { path = "crates/base" }
 engine = { path = "crates/engine" }
 game = { path = "crates/game" }
-acevo-diag = { path = "crates/acevo-diag" }
-acevo-testbench = { path = "crates/acevo-testbench" }
+lab = { path = "crates/lab" }
 loading = { path = "crates/features/loading" }
 physics = { path = "crates/features/physics" }
 rendering = { path = "crates/features/rendering" }

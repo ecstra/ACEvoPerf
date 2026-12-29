@@ -1,6 +1,6 @@
 //! What the log says of old shapes as the game ends.
 
-use acevo_core::aside::Totals;
+use base::aside::Totals;
 
 /// The line for the end of the log.
 pub fn summary(totals: &Totals) -> String {

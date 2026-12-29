@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use acevo_hook::old_memory::Share;
+use super::hook::Share;
 
 /// What a frame may spend on it.
 const A_FRAME: Duration = Duration::from_millis(1);

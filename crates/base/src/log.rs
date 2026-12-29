@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn a_new_log_starts_empty_and_keeps_every_line() {
-        let path = std::env::temp_dir().join("acevo-core-a-new-log-starts-empty.log");
+        let path = std::env::temp_dir().join("acevoperf-a-new-log-starts-empty.log");
         std::fs::write(&path, "the last launch's lines\n").unwrap();
         let log = Log::create(&path, half_past_two).unwrap();
         log.line("first");
@@ -264,8 +264,8 @@ mod tests {
 
     #[test]
     fn the_process_log_takes_its_first_open_and_refuses_a_second() {
-        let first = std::env::temp_dir().join("acevo-core-the-process-log-first.log");
-        let second = std::env::temp_dir().join("acevo-core-the-process-log-second.log");
+        let first = std::env::temp_dir().join("acevoperf-the-process-log-first.log");
+        let second = std::env::temp_dir().join("acevoperf-the-process-log-second.log");
         std::fs::write(&first, "the last launch's lines\n").unwrap();
         open(&first, half_past_two).unwrap();
         assert_eq!(
@@ -319,7 +319,7 @@ mod tests {
 
     /// A fresh folder of the test's own.
     fn folder(name: &str) -> std::path::PathBuf {
-        let folder = std::env::temp_dir().join(format!("acevo-core-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("acevoperf-{name}-{}", std::process::id()));
         if folder.exists() {
             std::fs::remove_dir_all(&folder).unwrap();
         }

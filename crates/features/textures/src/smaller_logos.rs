@@ -5,11 +5,13 @@
 //! tenth of a second and more. Here each is loaded from the level on that is
 //! still enough for the largest screens, a sixteenth of it.
 
+pub mod hook;
+pub mod places;
 pub mod rule;
 
-use acevo_core::log::Feature;
-use acevo_hook::texture_making::{self, Picture, Policy};
+use base::log::Feature;
 
+use self::hook::{Picture, Policy};
 use self::rule::Totals;
 
 /// The name this fix's lines carry in the mod's log.
@@ -25,7 +27,7 @@ pub fn install() {
         leave_out: rule::leave_out,
         left_out,
     };
-    match texture_making::install(policy) {
+    match hook::install(policy) {
         Ok(()) => {
             LOG.info("the logos of the car makers are loaded no larger than any screen draws them");
         }

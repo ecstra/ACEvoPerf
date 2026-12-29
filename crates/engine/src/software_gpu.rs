@@ -29,6 +29,7 @@ use crate::com::{self, Heap, Owned, vtbl};
 use crate::dxgi::{self, Adapter, DxgiError};
 
 pub mod painter;
+pub mod samples;
 
 /// How long one run may take before it counts as hung.
 const LONGEST_RUN: Duration = Duration::from_secs(30);
@@ -405,8 +406,12 @@ pub fn write_level(
     answered("WriteToSubresource", result)
 }
 
-/// The same with every call checked. All that runs a shader for another crate
-/// takes this one, since the checks take away each device made before them.
+/// The same with every call checked by Direct3D itself, which is how each
+/// shader is run. One program has either these or the plain ones. The checks
+/// take away each device made before them, all of a program's share one list of
+/// errors, and a list that is told to read from an address that is made up, as
+/// the tests of the hooks have them, ends the program. So the tests that run
+/// shaders have a program of their own.
 pub fn checked_device() -> Result<Owned, SoftwareGpuError> {
     static CHECKED: Once = Once::new();
     CHECKED.call_once(check_calls);

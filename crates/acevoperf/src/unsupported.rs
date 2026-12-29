@@ -3,13 +3,13 @@
 //! player was told about are remembered in the mod's folder, so a later
 //! launch on the same version stays quiet. It only reads and writes files
 //! and shows the box inside the game, so a launch proves it, beside the tests
-//! of `acevo_core::unsupported`.
+//! of `base::unsupported`.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use acevo_core::unsupported::{message, remembered_line, told_before, version_in};
+use base::unsupported::{message, remembered_line, told_before, version_in};
 
 use crate::{MOD, notice};
 

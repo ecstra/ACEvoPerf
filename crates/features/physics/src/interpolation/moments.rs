@@ -1,9 +1,8 @@
 //! Which moment each frame shows, how long that makes the frame before, and
 //! how far the physics' cars are from it.
 
-use acevo_hook::frame_moment::{Frame, Step};
-
 use super::follow::Follower;
+use super::hook::{Frame, Step};
 
 /// The longest a frame counts for in the game, in seconds. One that takes
 /// longer keeps the time the game has for it.

@@ -1,5 +1,7 @@
-//! What every part of the mod shares: settings, logging, game build checks,
-//! the events the diagnostics listen to and a thread that drops things.
+//! The plain parts everything shares, with no call into Windows and none into
+//! the game: the log, the versions of the game the mod knows, its package,
+//! the counts the recorders of a test build read, and a thread that drops
+//! things.
 
 pub mod aside;
 pub mod bmp;

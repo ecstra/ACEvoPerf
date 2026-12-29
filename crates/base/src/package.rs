@@ -415,7 +415,7 @@ mod tests {
 
     impl Scratch {
         fn with(name: &str, bytes: &[u8]) -> Scratch {
-            let path = std::env::temp_dir().join(format!("acevo-core-package-{name}.kspkg"));
+            let path = std::env::temp_dir().join(format!("acevoperf-package-{name}.kspkg"));
             fs::write(&path, bytes).unwrap();
             Scratch(path)
         }

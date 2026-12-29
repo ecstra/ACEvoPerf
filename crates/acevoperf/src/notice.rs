@@ -6,8 +6,8 @@
 use std::sync::OnceLock;
 use std::thread::{self, JoinHandle};
 
-use acevo_core::unsupported::TITLE;
-use acevo_hook::dialog;
+use base::unsupported::TITLE;
+use engine::dialog;
 
 use crate::MOD;
 

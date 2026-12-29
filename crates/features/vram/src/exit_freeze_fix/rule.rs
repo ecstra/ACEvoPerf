@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use acevo_core::log::Level;
+use base::log::Level;
 
 /// How long frames must stand still before a wait is cancelled. Loads stop
 /// them for up to 7.2 s on the reference machine, so ten seconds and a hung

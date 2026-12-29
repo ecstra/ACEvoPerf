@@ -4,11 +4,13 @@
 //! stood still for up to 50 ms. Here they go in parts of some half a
 //! millisecond each.
 
+pub mod hook;
 pub mod parts;
+pub mod places;
 
-use acevo_core::log::Feature;
-use acevo_hook::tile_placing::{self, Policy};
+use base::log::Feature;
 
+use self::hook::Policy;
 use self::parts::Totals;
 
 /// The name this fix's lines carry in the mod's log.
@@ -24,7 +26,7 @@ pub fn install() {
         next: parts::next,
         done: |placed| TOTALS.done(placed),
     };
-    match tile_placing::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("textures that load go to the graphics driver in small parts"),
         Err(error) => LOG.warning(&format!(
             "{error}, so a frame may wait for the graphics driver while a texture loads"

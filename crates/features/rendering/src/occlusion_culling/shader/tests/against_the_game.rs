@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use super::CULLING;
 use super::scene::{Camera, Car, Culling, Instance, Level, Object, Scene, cuboid};
-use crate::occlusion_culling::shader::CULLING;
 
 /// How the game's shader starts on 0.10.2, its length the last four bytes.
 const GAME_SHADER_START: [u8; 28] = [

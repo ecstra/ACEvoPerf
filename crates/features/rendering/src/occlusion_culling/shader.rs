@@ -4,6 +4,3 @@
 
 /// The compiled shader, ready for Direct3D.
 pub static CULLING: &[u8] = include_bytes!("culling.dxil");
-
-#[cfg(test)]
-mod tests;

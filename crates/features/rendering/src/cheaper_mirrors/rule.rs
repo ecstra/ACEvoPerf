@@ -1,6 +1,6 @@
 //! How often the mirrors are drawn, and what came of it.
 
-use acevo_hook::mirrors::Look;
+use super::hook::Look;
 
 /// From here on a mirror is far, in metres. The driver's own are within an
 /// arm's length and a half, and the view from behind the car is past it.

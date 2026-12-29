@@ -4,9 +4,11 @@
 
 use std::f64::consts::TAU;
 
+use rendering::triangle_culling::boxes;
+
+use super::checker::Checker;
 use super::scene::{CAMERA, Depth, PLENTY, Point, Shape, Thing, Triangle, World, checker, pixel};
 use super::{DRAWN, LEFT_OUT, holds_with, plate, sized};
-use acevo_hook::software_gpu::triangles::Checker;
 
 /// The game's wind, but for how strong it and its gusts are.
 #[derive(Clone, Copy, Debug)]
@@ -441,7 +443,7 @@ fn a_leaf_is_found_as_far_from_its_box_as_the_wind_takes_it() {
         ),
     ];
     let plain = &mut checker(PLENTY);
-    let boxed = &mut checker(PLENTY).with_boxes(crate::triangle_culling::boxes::around);
+    let boxed = &mut checker(PLENTY).with_boxes(boxes::around);
     for (name, bending, gusts, (axis, away)) in cases {
         // three pixels wide, with its foot at the lowest of its model, and all 64 in one place
         let half = away * 0.0075;

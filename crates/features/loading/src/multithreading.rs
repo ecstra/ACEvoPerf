@@ -4,15 +4,17 @@
 //! player's car still had five seconds to go on the other three, in line
 //! with the ground's own work. Here they stay until the load is complete.
 
-use acevo_core::log::Feature;
-use acevo_hook::load_threads;
+pub mod hook;
+pub mod places;
+
+use base::log::Feature;
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("loading/multithreading");
 
 /// Keeps the threads, where the build is one the mod holds the places of.
 pub fn install() {
-    match load_threads::keep_until_complete() {
+    match hook::keep_until_complete() {
         Ok(()) => LOG.info("the threads the game borrows for a load stay until the cars are there"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the cars load on a few threads once the track is there"

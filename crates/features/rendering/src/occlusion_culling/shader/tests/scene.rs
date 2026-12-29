@@ -1,7 +1,7 @@
 //! A small world the culling shader is run on, laid out in memory as the
 //! game lays out its own.
 
-use acevo_hook::software_gpu::{Inputs, Layout, Program, Texture};
+use engine::software_gpu::{Inputs, Layout, Program, Texture};
 
 /// The registers of the game's culling shader.
 const LAYOUT: Layout = Layout {

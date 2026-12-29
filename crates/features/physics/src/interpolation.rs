@@ -8,14 +8,16 @@
 
 pub mod carry;
 pub mod follow;
+pub mod hook;
 pub mod moments;
+pub mod places;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::frame_moment::{self, Policy};
+use base::log::Feature;
 
 use self::carry::carried;
+use self::hook::Policy;
 use self::moments::Moments;
 
 /// The name this fix's lines carry in the mod's log.
@@ -33,7 +35,7 @@ pub fn install() {
         step: |step| moments()?.step(step),
         car: carried,
     };
-    match frame_moment::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("each frame shows the cars and the road at its own moment"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the road and the traffic shake by up to a step of the physics"

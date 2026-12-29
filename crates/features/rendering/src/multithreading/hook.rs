@@ -1,0 +1,190 @@
+//! The group of threads the game's drawing is shared by, at each known
+//! build's own spots. The frame loop asks for the group once a frame, on the
+//! game's own thread. That is where another number of threads is started, by
+//! the function the game itself uses while it loads.
+
+#![expect(
+    unsafe_code,
+    reason = "the hook this fix has in the game, and the functions of the game behind it"
+)]
+
+use std::sync::OnceLock;
+
+use engine::guard::guard;
+use engine::patch::PatchError;
+use game::{Unknown, running};
+
+use super::places::{self, Places};
+
+/// Answers the group of what holds the renderer.
+type Ask = unsafe extern "system-unwind" fn(holder: usize) -> usize;
+
+/// Ends a group's threads and starts one for each entry of a list.
+type Again = unsafe extern "system-unwind" fn(group: usize, list: *const List);
+
+/// A list of the game's, its start, its end and the end of its memory.
+#[repr(C)]
+struct List([*const u64; 3]);
+
+/// The processors a thread may run on, all of them, as the game has it.
+const ANY: u64 = u64::MAX;
+
+/// Hears how many threads the group has as a frame starts, and says how many
+/// it is to have, or nothing where it stays as it is. It is asked once a
+/// frame on the game's own thread.
+pub type Policy = fn(usize) -> Option<usize>;
+
+struct Installed {
+    ask: Ask,
+    again: Again,
+    policy: Policy,
+}
+
+/// Set before any call reaches the mod.
+static INSTALLED: OnceLock<Installed> = OnceLock::new();
+
+/// Why the game keeps its own number of threads.
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    #[error(transparent)]
+    Game(#[from] Unknown),
+    #[error("the mod does not know the threads that draw in {0}")]
+    NotOnThisBuild(&'static str),
+    #[error("the threads that draw are already looked after")]
+    AlreadyInstalled,
+    #[error(transparent)]
+    Patch(#[from] PatchError),
+}
+
+/// Checks the build and every byte, then asks `policy` once a frame.
+pub fn install(policy: Policy) -> Result<(), InstallError> {
+    // the first install changed the bytes checked below
+    if INSTALLED.get().is_some() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    let (image, version) = running()?;
+    let draw = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
+    let [again_jump, again_function] = draw.again.places();
+    image.check(&[
+        draw.ask.place(),
+        (draw.ask.thunk, &draw.ask_thunk_bytes),
+        (draw.ask_function, &draw.ask_function_bytes),
+        again_jump,
+        again_function,
+        (draw.threads, &draw.threads_bytes),
+    ])?;
+    let (ask, again) = (image.at(draw.ask.thunk)?, image.at(draw.again.at)?);
+    let installed = Installed {
+        // SAFETY: the thunk goes to the function whose bytes were checked above, which reads a pointer of its one argument and answers in `rax`.
+        ask: unsafe { std::mem::transmute::<usize, Ask>(ask) },
+        // SAFETY: the thunk goes to the function whose bytes were checked above, which takes the group and the list and answers nothing.
+        again: unsafe { std::mem::transmute::<usize, Again>(again) },
+        policy,
+    };
+    if INSTALLED.set(installed).is_err() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    let ours: Ask = on_ask;
+    draw.ask.go_to_ours(image, ours as usize)?;
+    Ok(())
+}
+
+/// The frame loop asks for the group.
+unsafe extern "system-unwind" fn on_ask(holder: usize) -> usize {
+    let Some(installed) = INSTALLED.get() else {
+        return 0;
+    };
+    // SAFETY: the game's own function with the argument the game passed.
+    let group = unsafe { (installed.ask)(holder) };
+    // SAFETY: the group is the renderer's own, which stands from one frame to the next, and only this thread starts and ends its threads.
+    let own = unsafe { look(group) };
+    let wanted = guard(None, || (installed.policy)(own));
+    if let Some(wanted) = wanted.filter(|wanted| *wanted > 0) {
+        let masks = vec![ANY; wanted];
+        let std::ops::Range { start, end } = masks.as_ptr_range();
+        let list = List([start, end, end]);
+        // SAFETY: the game's own function, on the thread the game calls it on, with a list it reads the start and the end of and keeps nothing from.
+        unsafe { (installed.again)(group, &raw const list) };
+    }
+    group
+}
+
+/// How many threads the group has.
+///
+/// # Safety
+///
+/// `group` is the drawing group of a renderer of the game's.
+unsafe fn look(group: usize) -> usize {
+    let threads = group.wrapping_add(places::GROUP_THREADS);
+    let threads = std::ptr::with_exposed_provenance::<[usize; 2]>(threads);
+    // SAFETY: the start and the end of the group's threads stand there, as the caller's contract says.
+    let [start, end] = unsafe { threads.read() };
+    end.saturating_sub(start) / places::GROUP_THREAD_LEN
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    /// A renderer with its group.
+    const WORDS: usize = (places::RENDERER_DRAW_GROUP + places::GROUP_THREADS) / 8 + 2;
+
+    static TOLD: Mutex<Vec<(usize, Vec<u64>)>> = Mutex::new(Vec::new());
+    static WANTED: AtomicUsize = AtomicUsize::new(0);
+    static SEEN: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    /// The holder is the renderer itself here.
+    unsafe extern "system-unwind" fn ask(holder: usize) -> usize {
+        holder + places::RENDERER_DRAW_GROUP
+    }
+
+    unsafe extern "system-unwind" fn again(group: usize, list: *const List) {
+        // SAFETY: the hook hands over a list of its own.
+        let List([start, end, room]) = unsafe { list.read() };
+        assert_eq!(end, room);
+        let count = (end.addr() - start.addr()) / size_of::<u64>();
+        // SAFETY: as above, the list's memory holds that many.
+        let masks = unsafe { std::slice::from_raw_parts(start, count) };
+        TOLD.lock().unwrap().push((group, masks.to_vec()));
+    }
+
+    fn policy(threads: usize) -> Option<usize> {
+        SEEN.lock().unwrap().push(threads);
+        match WANTED.load(Ordering::Relaxed) {
+            99 => panic!("the policy fails"),
+            wanted => (wanted < 90).then_some(wanted),
+        }
+    }
+
+    #[test]
+    fn the_group_is_started_anew_only_where_the_policy_says_so() {
+        let installed = Installed { ask, again, policy };
+        assert!(INSTALLED.set(installed).is_ok());
+        assert!(matches!(
+            install(policy),
+            Err(InstallError::AlreadyInstalled)
+        ));
+        let mut renderer = vec![0_usize; WORDS];
+        let threads = (places::RENDERER_DRAW_GROUP + places::GROUP_THREADS) / 8;
+        renderer[threads] = 0x5000;
+        renderer[threads + 1] = 0x5000 + 5 * places::GROUP_THREAD_LEN;
+        let holder = renderer.as_ptr().expose_provenance();
+        let group = holder + places::RENDERER_DRAW_GROUP;
+        for (wanted, told) in [
+            (90, vec![]),
+            (0, vec![]),
+            (3, vec![(group, vec![u64::MAX; 3])]),
+            // a policy that fails changes nothing
+            (99, vec![]),
+        ] {
+            WANTED.store(wanted, Ordering::Relaxed);
+            // SAFETY: the stand ins and the look only read the renderer above.
+            assert_eq!(unsafe { on_ask(holder) }, group);
+            assert_eq!(std::mem::take(&mut *TOLD.lock().unwrap()), told);
+            assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), [5]);
+        }
+    }
+}

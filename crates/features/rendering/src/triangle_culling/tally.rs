@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use acevo_hook::visible_triangles::{Rest, Totals, View};
+use super::hook::{Rest, Totals, View};
 
 /// The counts of a session, which the game's own threads add to. Each view of
 /// a frame, an eye's or a screen's, counts as a frame of its own.

@@ -4,13 +4,15 @@
 //! last visit for one frame, up to a metre off on hilly roads. Here an answer
 //! only counts for the visit it was asked for in.
 
+pub mod hook;
+pub mod places;
 pub mod visits;
 
 use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::traffic_ground::{self, Policy};
+use base::log::Feature;
 
+use self::hook::Policy;
 use self::visits::Visits;
 
 /// The name this fix's lines carry in the mod's log.
@@ -36,7 +38,7 @@ pub fn install() {
             }
         },
     };
-    match traffic_ground::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("traffic cars that come near again wait for the ground they are on"),
         Err(error) => LOG.warning(&format!(
             "{error}, so traffic cars jump for a frame as they come near again"

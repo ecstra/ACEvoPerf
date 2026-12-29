@@ -2,10 +2,10 @@
 //! stands somewhere in the world and looks along -z, x to the right and y up,
 //! and every place here is told from it in metres.
 
-use acevo_hook::software_gpu::triangles::{Checker, Left, Model, OwnCommand, Scene};
-use acevo_hook::visible_triangles::{Room, Totals};
+use rendering::triangle_culling::hook::{Room, Totals};
 
 use super::CHECK;
+use super::checker::{Checker, Left, Model, OwnCommand, Scene};
 use super::wind::{Air, Bending};
 
 pub(super) type Point = [f32; 3];

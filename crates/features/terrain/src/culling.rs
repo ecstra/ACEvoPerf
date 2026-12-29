@@ -5,7 +5,9 @@
 //! reads each tile's real heights from the game's own files, on a thread of
 //! its own, and puts them in before the game takes the list.
 
+pub mod hook;
 pub mod ledger;
+pub mod places;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -13,10 +15,10 @@ use std::sync::mpsc::{self, Receiver, SendError, SyncSender};
 use std::sync::{Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 
-use acevo_core::log::Feature;
-use acevo_core::package::{Catalogue, PackageError};
-use acevo_hook::ground_tiles::{self, GroundTiles};
+use base::log::Feature;
+use base::package::{Catalogue, PackageError};
 
+use self::hook::GroundTiles;
 use self::ledger::{Ledger, News, culling_box};
 use crate::shared::files::Ground;
 use crate::shared::tiles::Tile;
@@ -62,7 +64,7 @@ enum StartError {
     #[error(transparent)]
     Package(#[from] PackageError),
     #[error(transparent)]
-    Hook(#[from] ground_tiles::InstallError),
+    Hook(#[from] hook::InstallError),
     #[error("the thread that measures the ground could not be started, {0}")]
     Thread(#[from] std::io::Error),
 }
@@ -70,7 +72,7 @@ enum StartError {
 fn start(game_folder: &Path) -> Result<(), StartError> {
     let ground = Ground::open(game_folder)?;
     // until the watching below is set, the hook leaves every tile alone
-    ground_tiles::install(on_tiles)?;
+    hook::install(on_tiles)?;
     let (ask, asked) = mpsc::sync_channel(QUEUE);
     let (tell, news) = mpsc::sync_channel(QUEUE);
     let measuring = thread::Builder::new()

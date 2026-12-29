@@ -13,10 +13,10 @@ pub mod rule;
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_hook::ground_loads::{self, GroundLoad, Policy};
+use base::log::Feature;
 
 use self::rule::{Ask, MARGIN, Room};
+use crate::shared::loads::{self, GroundLoad, Policy};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("terrain/vram-guard");
@@ -29,7 +29,7 @@ static ROOM: Mutex<Room> = Mutex::new(Room::new());
 /// Has the ground ask before it loads, where the build is one the mod holds
 /// the places of.
 pub fn install() {
-    match ground_loads::install(Policy { may_load, margin }) {
+    match loads::install(Policy { may_load, margin }) {
         Ok(()) => LOG.info(
             "the free roam ground loads its finer levels only once the texture pool has room for them",
         ),

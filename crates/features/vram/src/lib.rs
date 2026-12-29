@@ -8,3 +8,4 @@ pub mod gpu_crash_fix;
 pub mod gradual_cleanup;
 pub mod mesh_packing;
 pub mod settings_change_fix;
+pub mod shared;

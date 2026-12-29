@@ -6,14 +6,16 @@
 //! that needs a texture pool of another size, the old one makes room first, so
 //! the card never holds both.
 
+pub mod hook;
+pub mod places;
 pub mod rule;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use acevo_core::log::Feature;
-use acevo_hook::pool_remake;
-use acevo_hook::renderer_remake::{self, Policy};
+use base::log::Feature;
+use game::pool_remake;
 
+use self::hook::Policy;
 use self::rule::Count;
 
 /// The name this fix's lines carry in the mod's log.
@@ -26,7 +28,7 @@ static COUNT: Mutex<Count> = Mutex::new(Count::new());
 /// Watches the game remake its renderer, where the build is one the mod
 /// holds the places of.
 pub fn install() {
-    match renderer_remake::install(Policy {
+    match hook::install(Policy {
         renderer_comes: |remainder| count().renderer_comes(remainder),
         remainder,
         settled,
@@ -63,7 +65,7 @@ fn settled(remainder: i64) {
 
 /// The game asks what it may share between its meshes and its textures.
 fn remainder(own: i64) -> i64 {
-    let sizing = count().sized(own, renderer_remake::world_reserve_mb());
+    let sizing = count().sized(own, hook::world_reserve_mb());
     if let Some(change) = sizing.change {
         LOG.info(&rule::change_line(own, sizing.remainder, change));
     }

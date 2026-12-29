@@ -35,7 +35,7 @@ allow-wildcard-paths = true
 # holds one, any crate in the dependency graph missing from it fails, the
 # crates an approved crate pulls in among them, so approving a crate means
 # listing those too. The project's own crates need no entry. The direction
-# they depend in is held by the crate direction test in acevo-core, since
+# they depend in is held by the layout test of the crate acevoperf, since
 # cargo-deny refuses a crate named both here and on a deny list with
 # wrappers.
 allow-workspace = true

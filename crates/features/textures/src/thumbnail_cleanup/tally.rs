@@ -1,7 +1,7 @@
 //! What the emptying of the store did this session, for the summary at the
 //! end of the log.
 
-use acevo_hook::car_pictures::{Emptied, Occasion};
+use super::hook::{Emptied, Occasion};
 
 /// The pictures that went, and how many times they went before a world and
 /// as a drive began.

@@ -4,13 +4,15 @@
 //! frame, which took up to 46 ms while driving. Here they stand in line, and a
 //! frame gives back as many as fit in a millisecond.
 
+pub mod hook;
+pub mod places;
 pub mod shares;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
-use acevo_core::log::Feature;
-use acevo_hook::old_memory::{self, Policy};
+use base::log::Feature;
 
+use self::hook::Policy;
 use self::shares::Totals;
 
 /// The name this fix's lines carry in the mod's log.
@@ -36,7 +38,7 @@ pub fn install() {
             ));
         },
     };
-    match old_memory::install(policy) {
+    match hook::install(policy) {
         Ok(()) => LOG.info("old textures and buffers go back to the card a few in a frame"),
         Err(error) => LOG.warning(&format!(
             "{error}, so about once a second a frame gives back all old textures at once and takes longer"

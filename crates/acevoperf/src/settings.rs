@@ -12,7 +12,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use acevo_core::log::Level;
+use base::log::Level;
 
 use crate::fixes::{Fix, GROUPS, Group};
 

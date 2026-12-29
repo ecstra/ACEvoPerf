@@ -2,14 +2,14 @@
 //! mod makes the check has to keep the very triangles it keeps without any,
 //! and made up ones show which triangles each of them speaks for.
 
-use acevo_hook::model_lists::{Around, BLOCK, Model};
-use acevo_hook::software_gpu::triangles::Checker;
+use rendering::shared::model_lists::{Around, BLOCK, Model};
+use rendering::triangle_culling::boxes;
 
+use super::checker::Checker;
 use super::nothing_seen_is_lost::{Dice, a_part, add, stands_once, walls};
 use super::scene::{Alone, Depth, Drawn, HERE, PLENTY, Shape, Thing, Triangle, World, checker};
 use super::wind::{Air, Bending};
 use super::{all_of_them, many, sized, totals};
-use crate::triangle_culling::boxes;
 
 /// One in the middle of the picture, and one far beside it.
 const SEEN: Around = [[-0.1, -0.1, -10.1], [0.1, 0.1, -10.0]];

@@ -6,14 +6,16 @@
 //! longer. Here sixteen are at work until all of it was there once, and the
 //! game's own four after that.
 
+pub mod hook;
 pub mod hurry;
+pub mod places;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Instant;
 
-use acevo_core::log::Feature;
-use acevo_hook::ground_pieces::{self, Policy};
+use base::log::Feature;
 
+use self::hook::Policy;
 use self::hurry::Grounds;
 
 /// The name this fix's lines carry in the mod's log.
@@ -26,7 +28,7 @@ static GROUNDS: Mutex<Grounds> = Mutex::new(Grounds::new());
 /// Has a new ground laid out in a hurry, where the build is one the mod holds
 /// the places of.
 pub fn install() {
-    match ground_pieces::install(Policy { made, hurries }) {
+    match hook::install(Policy { made, hurries }) {
         Ok(()) => LOG.info("a new ground is laid out sixteen pieces at once until it is complete"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the ground is still laid out as the drive begins"

@@ -3,57 +3,12 @@
 version = 4
 
 [[package]]
-name = "acevo-diag"
-version = "0.0.0"
-dependencies = [
- "acevo-hook",
- "base",
-]
-
-[[package]]
-name = "acevo-hook"
-version = "0.0.0"
-dependencies = [
- "acevo-sys",
- "base",
- "engine",
- "game",
- "libmimalloc-sys",
- "thiserror",
-]
-
-[[package]]
-name = "acevo-sys"
-version = "0.0.0"
-dependencies = [
- "engine",
-]
-
-[[package]]
-name = "acevo-testbench"
-version = "0.0.0"
-dependencies = [
- "acevo-hook",
- "base",
-]
-
-[[package]]
-name = "acevo-tools"
-version = "0.0.0"
-dependencies = [
- "acevo-hook",
- "base",
- "thiserror",
-]
-
-[[package]]
 name = "acevoperf"
 version = "0.0.0"
 dependencies = [
- "acevo-diag",
- "acevo-hook",
- "acevo-testbench",
  "base",
+ "engine",
+ "lab",
  "loading",
  "physics",
  "rendering",
@@ -104,6 +59,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lab"
+version = "0.0.0"
+dependencies = [
+ "base",
+ "engine",
+ "game",
+ "loading",
+ "physics",
+ "rendering",
+ "terrain",
+ "textures",
+ "thiserror",
+ "vram",
+]
+
+[[package]]
 name = "libmimalloc-sys"
 version = "3.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -125,8 +96,10 @@ dependencies = [
 name = "loading"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
+ "libmimalloc-sys",
  "thiserror",
 ]
 
@@ -134,8 +107,10 @@ dependencies = [
 name = "physics"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
+ "thiserror",
 ]
 
 [[package]]
@@ -160,8 +135,10 @@ dependencies = [
 name = "rendering"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
+ "thiserror",
 ]
 
 [[package]]
@@ -191,8 +168,9 @@ dependencies = [
 name = "terrain"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
  "thiserror",
 ]
 
@@ -200,8 +178,10 @@ dependencies = [
 name = "textures"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
+ "thiserror",
 ]
 
 [[package]]
@@ -225,6 +205,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tools"
+version = "0.0.0"
+dependencies = [
+ "base",
+ "engine",
+ "thiserror",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -234,8 +223,10 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "vram"
 version = "0.0.0"
 dependencies = [
- "acevo-hook",
  "base",
+ "engine",
+ "game",
+ "thiserror",
 ]
 
 [[package]]

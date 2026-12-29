@@ -1,424 +1,353 @@
-//! Which piece lies where in which block. A block is a buffer of 4 MB, and a
-//! piece takes as much of it as its data needs, in steps of 256 bytes. A new
-//! piece goes into the smallest hole it fits in, so the large ones stay for
-//! large pieces.
+//! How the game handles the vertex and index buffers of its models, and the
+//! two with the bones of a model that bends. Each is a buffer of the card's
+//! own behind an object of `BUFFER_BYTES`.
 
-use std::collections::BTreeMap;
+use base::game_build::Version;
+use engine::patch::{CallSpot, CodeSpot};
 
-use acevo_hook::model_pieces::{Found, Home, Place};
+/// The vertex and index buffers.
+pub struct Places {
+    /// The calls that make a vertex and an index buffer whose data is at
+    /// hand. `rcx` has the renderer's memory, `rdx` the bytes, `r8d` the
+    /// state and `r9d` the kind. The stack has the pointer to the heap's
+    /// type, then the flags and two numbers that are zero.
+    pub make: [CallSpot; 2],
+    /// Right after each, whether what is in `r15` has a list of commands to
+    /// fill the buffer through. Without one a load of its own fills it.
+    pub filling: [usize; 2],
+    pub filling_bytes: [u8; 4],
 
-/// How long a block is.
-const BLOCK_BYTES: u32 = 4 << 20;
+    /// The function that answers a buffer's address on the card, whole.
+    pub address: usize,
+    pub address_bytes: [u8; 11],
 
-/// The largest piece that shares. A larger one loses little to its last slot.
-const LARGEST: u64 = 256 << 10;
+    /// The two places where a load is told where in the buffer it goes, with
+    /// the object in `rax`'s place in the load, which `rbx` and `r14` hold.
+    pub fill: [usize; 2],
+    pub fill_bytes: [[u8; 10]; 2],
+    /// Where each of them took the card's buffer out of the object before.
+    pub filled: [usize; 2],
+    pub filled_bytes: [[u8; 8]; 2],
 
-/// The step pieces start at, the widest any use of a buffer asks for.
-const STEP: u64 = 256;
-
-/// The slot Direct3D gives a buffer of its own, whole.
-const SLOT: u64 = 64 << 10;
-
-/// One block, by the handle the game's side knows it by.
-struct Block<B> {
-    home: Home,
-    handle: B,
-    /// The free stretches, each by its start, no two of them side by side.
-    holes: BTreeMap<u32, u32>,
-    /// The bytes of each piece's data, by its start.
-    pieces: BTreeMap<u32, u64>,
+    /// The making of an object's memory, and how it is given back.
+    pub new: CallSpot,
+    pub delete: usize,
+    pub delete_bytes: [u8; 18],
+    /// The thunk that jump goes to.
+    pub delete_thunk: usize,
 }
 
-/// What the pieces take and save at one time.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Shared {
-    pieces: u64,
-    blocks: u64,
-    /// What as many buffers of their own would take beyond the blocks.
-    saved: i64,
+/// The two buffers with the bones of a model that bends, one for each of
+/// two frames, and the three functions they go through.
+pub struct Skeletons {
+    /// Asking for one, with the bytes of a bone into `r9` and how many bones
+    /// there is room for into `r8`.
+    pub ask: CallSpot,
+    /// Before that, its kind, `mov dword ptr [rbp-..],kind`.
+    pub kind: usize,
+    pub kind_bytes: [u8; 7],
+    /// The making of a buffer the card may write to, for this and others of
+    /// its sort, with the flags and the heap's type onto the stack.
+    pub make: CallSpot,
+    /// Filling a view for reading, with the card's holder in `rbx`, the
+    /// buffer's object in `rdi` and the bytes of an element in `eax`, up to
+    /// `mov rcx,[rbx+18h]`, `mov [rsp+3Ch],eax`.
+    pub read_view: CodeSpot,
+    /// Filling a view for writing, with the buffer's object in `rdi`, up to
+    /// `mov eax,[rsp+0A0h]`, `mov [rsp+44h],eax`.
+    pub write_view: CodeSpot,
+    /// Copying into a buffer, with its object in `r11`, up to
+    /// `mov r8,[rsp+60h]`, where in it the copy goes.
+    pub copy: CodeSpot,
 }
 
-impl Shared {
-    /// The line for the end of the log.
-    pub(crate) fn summary(self) -> String {
-        if self.pieces == 0 {
-            return "no small pieces of models shared their memory".to_owned();
-        }
-        format!(
-            "at the best moment {} small pieces of models shared {} blocks of {} MB, which took {} MB less than a buffer for each",
-            self.pieces,
-            self.blocks,
-            BLOCK_BYTES >> 20,
-            self.saved >> 20
-        )
-    }
-}
+/// The object behind each of the renderer's buffers, how long it is and where
+/// it has the card's own buffer, an `ID3D12Resource`. Read on 0.10.2.
+pub const BUFFER_BYTES: usize = 0x38;
+pub const BUFFER_RESOURCE: usize = 0x10;
 
-/// The room a piece of `bytes` takes in a block, where it shares at all.
-fn room(bytes: u64) -> Option<u32> {
-    if !(1..=LARGEST).contains(&bytes) {
-        return None;
-    }
-    u32::try_from(bytes.next_multiple_of(STEP)).ok()
-}
+/// In a load that fills a buffer, the pointer to that object and where in the
+/// buffer the data goes.
+pub const LOAD_BUFFER: usize = 0x68;
+pub const LOAD_PLACE: usize = 0x80;
 
-/// What a buffer of its own would take for a piece of `bytes`.
-fn slots(bytes: u64) -> i64 {
-    i64::try_from(bytes.next_multiple_of(SLOT)).unwrap_or(i64::MAX)
-}
+/// What a skeleton is made as, room for 256 bones of 64 bytes, and the kind
+/// the game counts it as. Its state as it is made is 0.
+pub const SKELETON_BYTES: u64 = 0x4000;
+pub const SKELETON_KIND: u32 = 0x2F;
 
-impl<B> Block<B> {
-    /// Puts a piece at the start of the hole at `at`.
-    fn take(&mut self, at: u32, room: u32, bytes: u64) -> Option<()> {
-        let left = self.holes.get(&at)?.checked_sub(room)?;
-        self.holes.remove(&at);
-        if left > 0 {
-            self.holes.insert(at.checked_add(room)?, left);
-        }
-        self.pieces.insert(at, bytes);
-        Some(())
-    }
-
-    /// Makes a hole of the piece at `at`, joined with the ones beside it.
-    /// Answers the bytes it held.
-    fn free(&mut self, at: u32) -> Option<u64> {
-        let bytes = self.pieces.remove(&at)?;
-        let mut start = at;
-        let mut length = room(bytes)?;
-        if let Some(behind) = self.holes.remove(&at.checked_add(length)?) {
-            length = length.checked_add(behind)?;
-        }
-        let before = self.holes.range(..at).next_back();
-        let before = before.map(|(&hole, &long)| (hole, long));
-        if let Some((hole, long)) = before
-            && hole.checked_add(long) == Some(at)
-        {
-            start = hole;
-            length = length.checked_add(long)?;
-        }
-        self.holes.insert(start, length);
-        Some(bytes)
-    }
-}
-
-/// Every block and the pieces in it.
-pub(crate) struct Places<B> {
-    blocks: Vec<Block<B>>,
-    now: Shared,
-    most: Shared,
-}
-
-impl<B: Copy> Places<B> {
-    pub(crate) const fn new() -> Places<B> {
-        let none = Shared {
-            pieces: 0,
-            blocks: 0,
-            saved: 0,
-        };
-        Places {
-            blocks: Vec::new(),
-            now: none,
-            most: none,
+impl Places {
+    /// The places in this version, where the mod knows them.
+    pub fn of(version: Version) -> Option<&'static Places> {
+        match version {
+            Version::V0_10_1 => None,
+            Version::V0_10_2 => Some(&V0_10_2),
         }
     }
+}
 
-    /// A place for a piece of `bytes`, taken for it.
-    pub(crate) fn find(&mut self, home: Home, bytes: u64) -> Found<B> {
-        let Some(room) = room(bytes) else {
-            return Found::Own;
-        };
-        let holes = |(number, block): (usize, &Block<B>)| {
-            let fits = block.holes.iter().filter(|&(_, &long)| long >= room);
-            let smallest = fits.map(|(&at, &long)| (long, at)).min();
-            smallest.map(|(long, at)| (long, number, at))
-        };
-        let blocks = self.blocks.iter().enumerate();
-        let smallest = blocks
-            .filter(|(_, block)| block.home == home)
-            .filter_map(holes)
-            .min();
-        smallest
-            .and_then(|(_, number, at)| self.take(number, at, room, bytes))
-            .map_or(
-                Found::NoRoom {
-                    block_bytes: u64::from(BLOCK_BYTES),
-                },
-                Found::Place,
-            )
-    }
-
-    /// Takes in a new block and a place in it for the piece it was made for.
-    pub(crate) fn add(&mut self, home: Home, bytes: u64, handle: B) -> Option<Place<B>> {
-        let room = room(bytes)?;
-        self.blocks.push(Block {
-            home,
-            handle,
-            holes: BTreeMap::from([(0, BLOCK_BYTES)]),
-            pieces: BTreeMap::new(),
-        });
-        self.now.blocks += 1;
-        self.now.saved -= i64::from(BLOCK_BYTES);
-        self.take(self.blocks.len().checked_sub(1)?, 0, room, bytes)
-    }
-
-    fn take(&mut self, number: usize, at: u32, room: u32, bytes: u64) -> Option<Place<B>> {
-        let block = self.blocks.get_mut(number)?;
-        block.take(at, room, bytes)?;
-        self.now.pieces += 1;
-        self.now.saved += slots(bytes);
-        if self.most.pieces == 0 || self.now.saved > self.most.saved {
-            self.most = self.now;
+impl Skeletons {
+    /// The places in this version, where the mod knows them.
+    pub fn of(version: Version) -> Option<&'static Skeletons> {
+        match version {
+            Version::V0_10_1 => None,
+            Version::V0_10_2 => Some(&SKELETONS_V0_10_2),
         }
-        Some(Place {
-            block: block.handle,
-            at,
-        })
-    }
-
-    /// The piece at `at` in the block that `is` it has gone. Answers the
-    /// block where that was its last piece, which leaves with it.
-    pub(crate) fn gone(&mut self, is: impl Fn(&B) -> bool, at: u32) -> Option<B> {
-        let number = self.blocks.iter().position(|block| is(&block.handle))?;
-        let block = self.blocks.get_mut(number)?;
-        let bytes = block.free(at)?;
-        self.now.pieces -= 1;
-        self.now.saved -= slots(bytes);
-        if !block.pieces.is_empty() {
-            return None;
-        }
-        self.now.blocks -= 1;
-        self.now.saved += i64::from(BLOCK_BYTES);
-        Some(self.blocks.swap_remove(number).handle)
-    }
-
-    /// What was shared at the time it saved the most.
-    pub(crate) fn most(&self) -> Shared {
-        self.most
     }
 }
+
+static V0_10_2: Places = Places {
+    make: [
+        CallSpot {
+            run: 0x1E9_46B3,
+            bytes: &[
+                0x44, 0x8B, 0x4E, 0x20, // mov r9d,[rsi+20h], the kind
+                0x41, 0xB8, 0x01, 0x00, 0x00, 0x00, // mov r8d,1, for vertices
+                0x49, 0x8B, 0x0A, // mov rcx,[r10]
+                0xE8, 0x9A, 0xCC, 0x27, 0xFE, // call
+            ],
+            call_at: 13,
+            thunk: 0x11_135F,
+        },
+        CallSpot {
+            run: 0x1E9_2348,
+            bytes: &[
+                0x44, 0x8B, 0x4E, 0x20, // mov r9d,[rsi+20h], the kind
+                0x41, 0xB8, 0x02, 0x00, 0x00, 0x00, // mov r8d,2, for indices
+                0x49, 0x8B, 0x0A, // mov rcx,[r10]
+                0xE8, 0x05, 0xF0, 0x27, 0xFE, // call
+            ],
+            call_at: 13,
+            thunk: 0x11_135F,
+        },
+    ],
+    filling: [0x1E9_46FA, 0x1E9_238B],
+    filling_bytes: [0x4D, 0x39, 0x6F, 0x08], // cmp [r15+8],r13, none
+    address: 0x207_FA20,
+    address_bytes: [
+        0x48, 0x8B, 0x49, 0x10, // mov rcx,[rcx+10h]
+        0x48, 0x8B, 0x01, // mov rax,[rcx]
+        0x48, 0xFF, 0x60, 0x58, // jmp [rax+58h]
+    ],
+    fill: [0x21A_F3AC, 0x21A_F8FB],
+    fill_bytes: [
+        [0x48, 0x8B, 0x8B, 0x80, 0x00, 0x00, 0x00, 0x48, 0x03, 0xCF], // mov rcx,[rbx+80h], add rcx,rdi
+        [0x49, 0x8B, 0x8E, 0x80, 0x00, 0x00, 0x00, 0x48, 0x03, 0xCB], // mov rcx,[r14+80h], add rcx,rbx
+    ],
+    filled: [0x21A_F34E, 0x21A_F8A5],
+    filled_bytes: [
+        [0x48, 0x8B, 0x43, 0x68, 0x48, 0x8B, 0x48, 0x10], // mov rax,[rbx+68h], mov rcx,[rax+10h]
+        [0x49, 0x8B, 0x46, 0x68, 0x48, 0x8B, 0x48, 0x10], // mov rax,[r14+68h], mov rcx,[rax+10h]
+    ],
+    new: CallSpot {
+        run: 0x207_8C21,
+        bytes: &[
+            0xB9, 0x38, 0x00, 0x00, 0x00, // mov ecx,38h
+            0xE8, 0x61, 0x8D, 0xF9, 0xFD, // call
+        ],
+        call_at: 5,
+        thunk: 0x1_198C,
+    },
+    delete: 0x1E9_7546,
+    delete_bytes: [
+        0xBA, 0x38, 0x00, 0x00, 0x00, // mov edx,38h
+        0x48, 0x8B, 0xCB, // mov rcx,rbx
+        0x48, 0x83, 0xC4, 0x20, // add rsp,20h
+        0x5B, // pop rbx
+        0xE9, 0x09, 0xD4, 0x2B, 0xFE, // jmp
+    ],
+    delete_thunk: 0x15_4961,
+};
+
+static SKELETONS_V0_10_2: Skeletons = Skeletons {
+    ask: CallSpot {
+        run: 0x20E_CC04,
+        bytes: &[
+            0x41, 0xB9, 0x40, 0x00, 0x00, 0x00, // mov r9d,40h
+            0x41, 0xB8, 0x00, 0x01, 0x00, 0x00, // mov r8d,100h
+            0x48, 0x8B, 0x17, // mov rdx,[rdi]
+            0x49, 0x8B, 0xCC, // mov rcx,r12
+            0xC5, 0xF8, 0x77, // vzeroupper
+            0xE8, 0x7C, 0x7F, 0xFD, 0xFD, // call
+        ],
+        call_at: 21,
+        thunk: 0xC_4B9A,
+    },
+    kind: 0x20E_CBE0,
+    kind_bytes: [0xC7, 0x45, 0xEF, 0x2F, 0x00, 0x00, 0x00],
+    make: CallSpot {
+        run: 0x1E9_42B8,
+        bytes: &[
+            0x89, 0x44, 0x24, 0x30, // mov [rsp+30h],eax
+            0xC7, 0x44, 0x24, 0x28, 0x04, 0x00, 0x00, 0x00, // mov dword ptr [rsp+28h],4
+            0x48, 0x8D, 0x44, 0x24, 0x68, // lea rax,[rsp+68h]
+            0x48, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],rax
+            0xE8, 0x8C, 0xD0, 0x27, 0xFE, // call
+        ],
+        call_at: 22,
+        thunk: 0x11_135F,
+    },
+    read_view: CodeSpot {
+        run: 0x207_A360,
+        bytes: &[
+            0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+            0x57, // push rdi
+            0x48, 0x83, 0xEC, 0x50, // sub rsp,50h
+            0x48, 0x8B, 0xDA, // mov rbx,rdx
+            0x49, 0x8B, 0xF9, // mov rdi,r9
+            0x48, 0x8D, 0x54, 0x24, 0x68, // lea rdx,[rsp+68h]
+            0xE8, 0xF7, 0xAD, 0x0E, 0xFE, // call
+            0x8B, 0x8C, 0x24, 0x80, 0x00, 0x00, 0x00, // mov ecx,[rsp+80h]
+            0x33, 0xC0, // xor eax,eax
+            0xC5, 0xF9, 0xEF, 0xC0, // vpxor xmm0,xmm0,xmm0
+            0xC5, 0xFC, 0x11, 0x44, 0x24, 0x20, // vmovups [rsp+20h],ymm0
+            0xC7, 0x44, 0x24, 0x24, 0x01, 0x00, 0x00, 0x00, // mov dword ptr [rsp+24h],1
+            0x48, 0x89, 0x44, 0x24, 0x40, // mov [rsp+40h],rax
+            0xC5, 0xF8, 0x77, // vzeroupper
+            0xE8, 0xA9, 0xAA, 0x14, 0xFE, // call
+            0x4C, 0x8B, 0x4C, 0x24, 0x68, // mov r9,[rsp+68h]
+            0x4C, 0x8D, 0x44, 0x24, 0x20, // lea r8,[rsp+20h]
+            0x48, 0x8B, 0x57, 0x10, // mov rdx,[rdi+10h]
+            0x33, 0xC9, // xor ecx,ecx
+            0x39, 0x8C, 0x24, 0x98, 0x00, 0x00, 0x00, // cmp [rsp+98h],ecx
+            0x48, 0x89, 0x4C, 0x24, 0x30, // mov [rsp+30h],rcx
+            0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],eax
+            0x0F, 0x95, 0xC1, // setne cl
+            0x8B, 0x84, 0x24, 0x90, 0x00, 0x00, 0x00, // mov eax,[rsp+90h]
+            0x89, 0x4C, 0x24, 0x40, // mov [rsp+40h],ecx
+            0x48, 0x8B, 0x4B, 0x18, // mov rcx,[rbx+18h]
+            0x89, 0x44, 0x24, 0x3C, // mov [rsp+3Ch],eax
+        ],
+        at: 112,
+        len: 8,
+    },
+    write_view: CodeSpot {
+        run: 0x207_B3A0,
+        bytes: &[
+            0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
+            0x57, // push rdi
+            0x48, 0x83, 0xEC, 0x60, // sub rsp,60h
+            0x48, 0x8B, 0xDA, // mov rbx,rdx
+            0x49, 0x8B, 0xF9, // mov rdi,r9
+            0x48, 0x8D, 0x54, 0x24, 0x78, // lea rdx,[rsp+78h]
+            0xE8, 0xB7, 0x9D, 0x0E, 0xFE, // call
+            0x8B, 0x8C, 0x24, 0x90, 0x00, 0x00, 0x00, // mov ecx,[rsp+90h]
+            0x33, 0xC0, // xor eax,eax
+            0xC5, 0xF9, 0xEF, 0xC0, // vpxor xmm0,xmm0,xmm0
+            0xC5, 0xFC, 0x11, 0x44, 0x24, 0x30, // vmovups [rsp+30h],ymm0
+            0xC7, 0x44, 0x24, 0x34, 0x01, 0x00, 0x00, 0x00, // mov dword ptr [rsp+34h],1
+            0x48, 0x89, 0x44, 0x24, 0x50, // mov [rsp+50h],rax
+            0xC5, 0xF8, 0x77, // vzeroupper
+            0xE8, 0x69, 0x9A, 0x14, 0xFE, // call
+            0x48, 0x8B, 0x4B, 0x18, // mov rcx,[rbx+18h]
+            0x4C, 0x8D, 0x4C, 0x24, 0x30, // lea r9,[rsp+30h]
+            0x48, 0x8B, 0x57, 0x10, // mov rdx,[rdi+10h]
+            0x89, 0x44, 0x24, 0x30, // mov [rsp+30h],eax
+            0x8B, 0x84, 0x24, 0x98, 0x00, 0x00, 0x00, // mov eax,[rsp+98h]
+            0x89, 0x44, 0x24, 0x40, // mov [rsp+40h],eax
+            0x8B, 0x84, 0x24, 0xA0, 0x00, 0x00, 0x00, // mov eax,[rsp+0A0h]
+            0x89, 0x44, 0x24, 0x44, // mov [rsp+44h],eax
+        ],
+        at: 94,
+        len: 11,
+    },
+    copy: CodeSpot {
+        run: 0x207_8260,
+        bytes: &[
+            0x48, 0x83, 0xEC, 0x38, // sub rsp,38h
+            0x48, 0x8B, 0x49, 0x08, // mov rcx,[rcx+8]
+            0x4D, 0x8B, 0xD9, // mov r11,r9
+            0x4C, 0x8B, 0x4A, 0x10, // mov r9,[rdx+10h]
+            0x48, 0x8B, 0x01, // mov rax,[rcx]
+            0x49, 0x8B, 0x53, 0x10, // mov rdx,[r11+10h]
+            0x4C, 0x8B, 0x50, 0x78, // mov r10,[rax+78h]
+            0x48, 0x8B, 0x44, 0x24, 0x68, // mov rax,[rsp+68h]
+            0x48, 0x89, 0x44, 0x24, 0x28, // mov [rsp+28h],rax
+            0x4C, 0x89, 0x44, 0x24, 0x20, // mov [rsp+20h],r8
+            0x4C, 0x8B, 0x44, 0x24, 0x60, // mov r8,[rsp+60h]
+        ],
+        at: 41,
+        len: 5,
+    },
+};
 
 #[cfg(test)]
 mod tests {
+    use engine::patch::code::{displacement, jump_target};
+
     use super::*;
+    use crate::shared::buffer_freeing;
 
-    const HOME: Home = Home {
-        renderer: 0x1000,
-        kind: 26,
-        written: false,
-    };
-
-    /// Puts a piece into the blocks, a new one numbered `block` where none
-    /// has room.
-    fn put(places: &mut Places<u32>, bytes: u64, block: u32) -> Place<u32> {
-        match places.find(HOME, bytes) {
-            Found::Place(place) => place,
-            Found::NoRoom { block_bytes } => {
-                assert_eq!(block_bytes, u64::from(BLOCK_BYTES));
-                places.add(HOME, bytes, block).unwrap()
+    #[test]
+    fn the_bytes_of_a_model_s_pieces_name_the_places_the_mod_uses() {
+        for pieces in Version::ALL.into_iter().filter_map(Places::of) {
+            let [vertices, indices] = &pieces.make;
+            for spot in [vertices, indices, &pieces.new] {
+                assert_eq!(spot.goes_to(), Some(spot.thunk), "at {:#X}", spot.run);
             }
-            Found::Own => panic!("{bytes} bytes share"),
-        }
-    }
-
-    fn at(block: u32, at: u32) -> Place<u32> {
-        Place { block, at }
-    }
-
-    #[test]
-    fn pieces_lie_one_behind_the_other_in_steps_of_256_bytes() {
-        let mut places = Places::new();
-        assert_eq!(put(&mut places, 1, 7), at(7, 0));
-        assert_eq!(put(&mut places, 256, 8), at(7, 256));
-        assert_eq!(put(&mut places, 257, 8), at(7, 512));
-        assert_eq!(put(&mut places, 10, 8), at(7, 1_024));
-    }
-
-    #[test]
-    fn a_piece_shares_up_to_256_kb_and_a_block_holds_16_of_those() {
-        let mut places = Places::new();
-        for piece in 0..16 {
-            assert_eq!(put(&mut places, 256 << 10, 1), at(1, piece * (256 << 10)));
-        }
-        assert_eq!(put(&mut places, 256 << 10, 2), at(2, 0));
-        for bytes in [0, (256 << 10) + 1, u64::MAX] {
-            assert_eq!(places.find(HOME, bytes), Found::Own, "{bytes} bytes");
-            assert_eq!(places.add(HOME, bytes, 3), None, "{bytes} bytes");
-        }
-    }
-
-    #[test]
-    fn a_new_piece_takes_the_smallest_hole_it_fits_in() {
-        let mut places = Places::new();
-        for bytes in [4_096, 256, 1_024, 256, 2_048, 256] {
-            put(&mut places, bytes, 1);
-        }
-        // three holes, of 4,096, 1,024 and 2,048 bytes, and the end
-        for hole in [0, 4_352, 5_632] {
-            assert_eq!(places.gone(|&block| block == 1, hole), None);
-        }
-        assert_eq!(put(&mut places, 1_500, 2), at(1, 5_632));
-        assert_eq!(put(&mut places, 900, 2), at(1, 4_352));
-        assert_eq!(put(&mut places, 512, 2), at(1, 5_632 + 1_536));
-        assert_eq!(put(&mut places, 3_000, 2), at(1, 0));
-    }
-
-    #[test]
-    fn holes_side_by_side_join_whichever_goes_first() {
-        for order in [[0, 1, 2], [2, 1, 0], [0, 2, 1], [1, 0, 2]] {
-            let mut places = Places::new();
-            for _ in 0..4 {
-                put(&mut places, 1_000, 1);
-            }
-            for piece in order {
-                assert_eq!(places.gone(|&block| block == 1, piece * 1_024), None);
-            }
-            // the three make one hole, smaller than the block's end
-            assert_eq!(put(&mut places, 3_072, 2), at(1, 0), "{order:?}");
-        }
-    }
-
-    #[test]
-    fn pieces_of_another_renderer_or_kind_get_a_block_of_their_own() {
-        let mut places = Places::new();
-        put(&mut places, 100, 1);
-        let no_room = Found::NoRoom {
-            block_bytes: u64::from(BLOCK_BYTES),
-        };
-        for home in [
-            Home {
-                renderer: 0x2000,
-                ..HOME
-            },
-            Home { kind: 27, ..HOME },
-            Home {
-                written: true,
-                ..HOME
-            },
-        ] {
-            assert_eq!(places.find(home, 100), no_room, "{home:?}");
-        }
-    }
-
-    #[test]
-    fn a_block_leaves_with_its_last_piece_and_only_once() {
-        let mut places = Places::new();
-        put(&mut places, 100, 1);
-        put(&mut places, 100, 1);
-        assert_eq!(places.gone(|&block| block == 1, 0), None);
-        // nothing lies there any more, nor in a block it does not know
-        assert_eq!(places.gone(|&block| block == 1, 0), None);
-        assert_eq!(places.gone(|&block| block == 9, 256), None);
-        assert_eq!(places.gone(|&block| block == 1, 256), Some(1));
-        assert_eq!(places.gone(|&block| block == 1, 256), None);
-        assert_eq!(put(&mut places, 100, 2), at(2, 0));
-    }
-
-    #[test]
-    fn what_was_saved_the_most_stays_after_the_pieces_are_gone() {
-        let mut places = Places::new();
-        assert_eq!(places.most(), Shared::default());
-        // 100 pieces of 70,000 bytes would take two slots each, and 59 fit in a block
-        let taken: Vec<_> = (0..100)
-            .map(|piece| put(&mut places, 70_000, 1 + piece / 59))
-            .collect();
-        let most = Shared {
-            pieces: 100,
-            blocks: 2,
-            saved: 100 * 2 * 65_536 - 2 * 4 * 1_048_576,
-        };
-        assert_eq!(most.saved, 4_718_592);
-        assert_eq!(places.now, most);
-        for place in taken {
-            places.gone(|&block| block == place.block, place.at);
-        }
-        assert_eq!(places.most(), most);
-        assert_eq!(places.now, Shared::default());
-    }
-
-    #[test]
-    fn the_first_of_two_equal_moments_is_the_one_kept() {
-        let mut places = Places::new();
-        // one piece of two slots saves as much as two pieces of one
-        let place = put(&mut places, 70_000, 1);
-        let one = Shared {
-            pieces: 1,
-            blocks: 1,
-            saved: 2 * 65_536 - 4 * 1_048_576,
-        };
-        assert_eq!(places.most(), one);
-        assert_eq!(places.gone(|&block| block == 1, place.at), Some(1));
-        put(&mut places, 100, 2);
-        put(&mut places, 100, 2);
-        let two = Shared { pieces: 2, ..one };
-        assert_eq!(places.now, two);
-        assert_eq!(places.most(), one);
-    }
-
-    #[test]
-    fn the_summary_names_the_pieces_the_blocks_and_what_they_saved() {
-        let none = Shared::default().summary();
-        assert_eq!(none, "no small pieces of models shared their memory");
-        let shared = Shared {
-            pieces: 5_555,
-            blocks: 45,
-            saved: 252 << 20,
-        };
-        assert_eq!(
-            shared.summary(),
-            "at the best moment 5555 small pieces of models shared 45 blocks of 4 MB, which took 252 MB less than a buffer for each"
-        );
-    }
-
-    #[test]
-    fn no_two_pieces_ever_lie_over_each_other() {
-        let mut places = Places::new();
-        let mut live: Vec<(Place<u32>, u64)> = Vec::new();
-        let mut seed = 1_u64;
-        let mut random = |below: u64| {
-            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-            (seed >> 33) % below
-        };
-        let mut blocks = 0;
-        for step in 0..6_000 {
-            if step > 1_500 && random(2) == 0 {
-                let gone = usize::try_from(random(u64::try_from(live.len()).unwrap())).unwrap();
-                let (place, _) = live.swap_remove(gone);
-                let left = places.gone(|&block| block == place.block, place.at);
-                let last = !live.iter().any(|(other, _)| other.block == place.block);
-                assert_eq!(left, last.then_some(place.block));
-            } else {
-                let largest = if random(4) == 0 { LARGEST } else { 9_000 };
-                let bytes = 1 + random(largest);
-                blocks += 1;
-                live.push((put(&mut places, bytes, blocks), bytes));
+            assert_eq!(vertices.thunk, indices.thunk);
+            // an object is made and given back at the size the mod makes it
+            let size = u32::try_from(BUFFER_BYTES).unwrap().to_le_bytes();
+            assert_eq!(pieces.new.bytes[1..5], size);
+            assert_eq!(pieces.delete_bytes[1..5], size);
+            let jump = pieces.delete_bytes[13..].first_chunk().unwrap();
+            let thunk = jump_target(pieces.delete + 13, jump);
+            assert_eq!(thunk, Some(pieces.delete_thunk));
+            // the card's buffer is taken from the same place everywhere
+            let resource = u8::try_from(BUFFER_RESOURCE).unwrap();
+            assert_eq!(pieces.address_bytes[3], resource);
+            for (filled, fill) in pieces.filled_bytes.iter().zip(&pieces.fill_bytes) {
+                assert_eq!(filled[7], resource);
+                assert_eq!(usize::from(filled[3]), LOAD_BUFFER);
+                assert_eq!(displacement(fill, 3), Some(LOAD_PLACE));
             }
         }
-        live.sort_unstable_by_key(|(place, _)| (place.block, place.at));
-        for pair in live.windows(2) {
-            let [(first, bytes), (second, _)] = pair else {
-                unreachable!("two at a time")
-            };
-            let end = u64::from(first.at) + bytes;
-            assert!(first.block != second.block || end <= u64::from(second.at));
+    }
+
+    #[test]
+    fn the_freeing_the_mod_goes_in_front_of_looks_at_the_card_s_buffer() {
+        for version in Version::ALL {
+            if Places::of(version).is_some() {
+                let freeing = buffer_freeing::places::Places::of(version).unwrap();
+                assert_eq!(usize::from(freeing.bytes[23]), BUFFER_RESOURCE);
+            }
         }
-        for (place, bytes) in &live {
-            assert_eq!(place.at % 256, 0);
-            assert!(u64::from(place.at) + bytes <= u64::from(BLOCK_BYTES));
+    }
+
+    #[test]
+    fn the_bytes_around_the_skeletons_name_their_size_and_what_is_replaced() {
+        for skeletons in Version::ALL.into_iter().filter_map(Skeletons::of) {
+            for spot in [&skeletons.ask, &skeletons.make] {
+                assert_eq!(spot.goes_to(), Some(spot.thunk), "at {:#X}", spot.run);
+            }
+            let ask = skeletons.ask.bytes;
+            let bytes = displacement(ask, 2).unwrap() * displacement(ask, 8).unwrap();
+            assert_eq!(u64::try_from(bytes).unwrap(), SKELETON_BYTES);
+            let kind = displacement(&skeletons.kind_bytes, 3).unwrap();
+            assert_eq!(u32::try_from(kind).unwrap(), SKELETON_KIND);
+            // the instructions that give way are the last ones of each run
+            for (spot, own) in [
+                (
+                    &skeletons.read_view,
+                    &[0x48, 0x8B, 0x4B, 0x18, 0x89, 0x44, 0x24, 0x3C][..],
+                ),
+                (
+                    &skeletons.write_view,
+                    &[
+                        0x8B, 0x84, 0x24, 0xA0, 0x00, 0x00, 0x00, 0x89, 0x44, 0x24, 0x44,
+                    ],
+                ),
+                (&skeletons.copy, &[0x4C, 0x8B, 0x44, 0x24, 0x60]),
+            ] {
+                assert_eq!(&spot.bytes[spot.at..], own, "at {:#X}", spot.run);
+                assert_eq!(spot.len, own.len(), "at {:#X}", spot.run);
+            }
         }
-        // pieces and holes fill each block exactly, and no hole is empty
-        for block in &places.blocks {
-            let rooms = block.pieces.values().filter_map(|&bytes| room(bytes));
-            let holes = block.holes.values().copied();
-            assert!(block.holes.values().all(|&long| long > 0));
-            assert_eq!(rooms.chain(holes).sum::<u32>(), BLOCK_BYTES);
-        }
-        // the blocks stay well filled
-        let held: u64 = live.iter().map(|(_, bytes)| bytes).sum();
-        let taken = places.now.blocks * u64::from(BLOCK_BYTES);
-        assert_eq!(places.now.pieces, u64::try_from(live.len()).unwrap());
-        assert!(
-            taken < held + held / 5 + u64::from(BLOCK_BYTES),
-            "{taken} for {held}"
-        );
+    }
+
+    #[test]
+    fn the_version_players_have_is_known() {
+        assert!(Places::of(Version::V0_10_2).is_some());
+        assert!(Skeletons::of(Version::V0_10_2).is_some());
     }
 }

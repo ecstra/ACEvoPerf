@@ -6,18 +6,20 @@
 //! while the game still draws, so a load also gives up once the pool has been
 //! full for long.
 
+pub mod hook;
 pub mod long_wait;
+pub mod places;
 pub mod rule;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acevo_core::events;
-use acevo_core::log::Feature;
-use acevo_hook::tile_wait::{self, SlotWait};
-use acevo_hook::window;
+use base::events;
+use base::log::Feature;
+use engine::window;
 
+use self::hook::SlotWait;
 use self::long_wait::LongWait;
 use self::rule::{Note, Watch};
 
@@ -57,7 +59,7 @@ pub fn write_summary() {
 /// Watches the tile pool's slot wait, where the build is one the mod holds
 /// the places of.
 pub fn install() {
-    match tile_wait::install(on_wait) {
+    match hook::install(on_wait) {
         Ok(installed) => {
             LOG.info(&format!(
                 "watching the texture tile pool's wait, cancelling a stuck load once frames stop for {:.1} s and the game thread's window reads as hung",

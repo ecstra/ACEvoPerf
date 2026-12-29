@@ -7,11 +7,28 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-acevo-core.workspace = true
-acevo-hook.workspace = true
+base.workspace = true
+engine.workspace = true
+game.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
-acevo-hook = { workspace = true, features = ["software-gpu"] }
+engine = { workspace = true, features = ["software-gpu"] }
+
+# The tests that run a fix's shaders, beside them in the folder of the fix.
+# Each is a program of its own, since Direct3D's checks, which they turn on,
+# look at every other test of the same program too.
+[[test]]
+name = "better_ao"
+path = "src/better_ao/shader/tests/main.rs"
+
+[[test]]
+name = "occlusion_culling"
+path = "src/occlusion_culling/shader/tests/main.rs"
+
+[[test]]
+name = "triangle_culling"
+path = "src/triangle_culling/shader/tests/main.rs"
 
 [lints]
 workspace = true
