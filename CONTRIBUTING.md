@@ -12,7 +12,7 @@ Open an [issue](https://github.com/ecstra/ACEvoPerf/issues) and tell me:
 - where it happened, and what you saw before and after
 - your fps with and without the mod, if it is about speed
 
-You can attach `acevo_perf.log` from the game folder. The mod keeps your user name and your folders out of it.
+You can attach `acevoperf.log` from the folder `acevoperf` in the game's. The mod keeps your user name and your folders out of it.
 
 If you know that the game does the same without the mod, say so. Then it is one for Kunos.
 
@@ -32,15 +32,15 @@ A fix has a good chance if it
 You need Windows, the [Rust toolchain](https://rustup.rs) and the Visual Studio build tools for C++. The right version of Rust installs itself on the first build.
 
 ```bash
-cargo build --release --locked -p acevo-dstorage
+cargo xtask zip
 ```
 
-That gives you `target/release/dstorage.dll`. Close the game, copy it into the game folder, and start the game. To get rid of it, delete the file.
+That builds the mod and packs the zip a player gets, and prints where it is. The files lie beside it in `target/xtask/player`, the way they go into the game's folder. Close the game and copy them there. To get rid of the mod, delete the folder `acevoperf`.
 
-A build with the recorders and test keys in it, which a player never gets, takes one more flag.
+A build with the recorders and test keys in it, which a player never gets, has a word of its own.
 
 ```bash
-cargo build --release --locked -p acevo-dstorage --features diag
+cargo xtask test-build
 ```
 
 `acevo-tools` is a command line tool that reads the game's package, textures, settings and exe. Set `ACEVO_GAME_DIR` to your game folder, or hand it over with `--game`.
@@ -53,15 +53,17 @@ cargo run --release -p acevo-tools -- pkg info
 
 | Crate | What it is |
 |---|---|
+| `loader` | The small `dstorage.dll` the game loads. It hands the game's calls to the mod, or to the game's own DirectStorage where the mod is not there |
+| `acevoperf` | The mod, `acevoperf.dll`, with the one list of all fixes and the settings file |
 | `acevo-sys` | Raw bindings to Windows and Direct3D, and where things lie in each version of the game |
 | `acevo-hook` | Safe wrappers over those, and the only other place with unsafe code |
 | `acevo-core` | The log and the plain parts everything shares |
-| `acevo-dstorage` | The `dstorage.dll` the game loads, which switches every fix on |
-| `acevo-diag`, `acevo-testbench` | Recorders and test tools, only in builds with `diag` |
+| `acevo-diag`, `acevo-testbench` | Recorders and test tools, only in test builds |
 | `acevo-tools` | The command line tool |
+| `xtask` | The build command above |
 | all others | One fix each |
 
-A fix is one crate that depends on `acevo-core` and `acevo-hook` and on no other fix. Delete its folder and its lines in `acevo-dstorage`, and it is gone. A test holds everyone to that.
+A fix is one crate that depends on `acevo-core` and `acevo-hook` and on no other fix. Delete its folder and its lines in `crates/acevoperf/src/fixes.rs`, and it is gone. A test holds everyone to that. Every fix has a line in `acevoperf.toml`, so a player can switch it off by itself.
 
 Most numbers in the comments were measured on one laptop with an RTX 3060 and 6 GB of video memory, at 1080p. Where a comment says the reference laptop, it means that one.
 
@@ -70,7 +72,7 @@ Most numbers in the comments were measured on one laptop with an RTX 3060 and 6 
 - Check the version of the game and the exact bytes before you change anything. If either is off, write one line to the log and leave the game alone.
 - Whatever the game calls answers at once. It never waits for a lock the game may hold, and a panic falls back to what the game does on its own.
 - Never find out whether memory is readable by reading it. Ask Windows.
-- `unsafe` stays in `acevo-sys` and `acevo-hook`, one operation to a block, each with a `SAFETY` comment that says why it holds.
+- `unsafe` stays in `loader`, `acevo-sys` and `acevo-hook`, one operation to a block, each with a `SAFETY` comment that says why it holds.
 - No `unwrap`, `expect` or indexing outside of tests.
 
 ## Before you open a pull request

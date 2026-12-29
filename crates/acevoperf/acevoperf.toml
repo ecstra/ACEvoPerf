@@ -1,0 +1,52 @@
+# The settings of ACEvoPerf. Put false behind a fix to switch it off, or behind
+# all to switch off its whole group. It counts from the next start of the game.
+# To be rid of the mod, delete the folder this file is in.
+
+[loading]
+all = true
+game-memory = true        # worlds load many seconds sooner
+load-threads = true       # the cars are ready sooner after the track
+kept-shaders = true       # no long start when the graphics driver has lost its shaders
+
+[ground]
+all = true
+hidden-ground = true      # ground behind hills is not drawn, more fps
+ground-detail = true      # the ground takes far less video memory, sharper textures
+ground-room = true        # no blur when new ground arrives
+ready-ground = true       # ground and plants are complete when the drive begins
+old-ground = true         # no hitch when ground behind the car goes
+
+[textures]
+all = true
+texture-order = true      # what is on the screen gets sharp first
+texture-loads = true      # blurry signs and roads get sharp sooner
+car-pictures = true       # the car picker gives its memory back, and the map opens at once
+maker-logos = true        # the makers' logos show at once in the car picker
+
+[video-memory]
+all = true
+pool-sizing = true        # textures stay sharp after a change of the graphics settings
+decompression = true      # some 260 MB more for textures and models
+model-pieces = true       # more room for models, so less of the scenery is coarse
+skeletons = true          # the same for people and birds, needs model-pieces
+old-memory = true         # no hitch about once a second while driving
+texture-entries = true    # no crash of the graphics card when many textures go at once
+tile-parts = true         # fewer hitches while textures load
+tile-wait = true          # no hang when leaving free roam
+
+[drawing]
+all = true
+culling = true            # hidden cars, houses and trees are not drawn, more fps
+visible-triangles = true  # more fps in forests, villages and towns
+shared-corners = true     # more fps beside fields and plants
+far-mirrors = true        # cheaper mirrors when the camera is behind the car
+draw-threads = true       # more fps where the processor holds the game back
+corner-shade = true       # no dark veil around poles, cars and trees
+
+[driving]
+all = true
+own-moment = true         # the road and the traffic no longer shake
+traffic-ground = true     # traffic cars no longer jump as they come near
+physics-rest = true       # a cooler processor
+old-shapes = true         # no short stall of the physics while driving
+smooth-resume = true      # the car no longer jumps after a pause

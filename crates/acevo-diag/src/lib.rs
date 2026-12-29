@@ -2,6 +2,7 @@
 //! depends on this one, behind its `diag` feature, so a player build never
 //! carries it.
 
+pub mod asked;
 pub mod car_steps;
 pub mod car_steps_recorder;
 pub mod exception_log;
@@ -14,7 +15,6 @@ pub mod gpu_timing;
 pub mod ground_record;
 pub mod ground_textures;
 pub mod ground_watch;
-pub mod left_out;
 pub mod load_looks;
 pub mod load_looks_recorder;
 pub mod memory;

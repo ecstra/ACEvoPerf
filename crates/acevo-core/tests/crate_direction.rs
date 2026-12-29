@@ -6,13 +6,20 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-/// The entry crate, the one crate that wires features and diagnostics in.
-const ENTRY: &str = "acevo-dstorage";
+/// The mod's own crate, the one that wires features and diagnostics in.
+const ENTRY: &str = "acevoperf";
+
+/// The file the game loads, which knows nothing of the mod but its name.
+const LOADER: &str = "loader";
 
 /// Whether crate `from` may name crate `to` under its dependencies.
 fn allowed(from: &str, to: &str) -> bool {
+    let is_ours = to.starts_with("acevo") || to == LOADER;
+    if to == LOADER || to == ENTRY || from == LOADER && is_ours {
+        return false;
+    }
     match to {
-        "windows-sys" => from == "acevo-sys",
+        "windows-sys" => from == "acevo-sys" || from == LOADER,
         "acevo-sys" | "libmimalloc-sys" => from == "acevo-hook",
         "acevo-core" | "acevo-hook" => true,
         own if own.starts_with("acevo-") => from == ENTRY,
@@ -106,6 +113,16 @@ fn no_feature_depends_on_another() {
     assert!(!allowed("acevo-dlss", "acevo-streaming"));
     assert!(allowed("acevo-streaming", "acevo-core"));
     assert!(allowed("acevo-streaming", "acevo-hook"));
+}
+
+#[test]
+fn the_loader_and_the_mod_know_nothing_of_each_other() {
+    assert!(allowed(LOADER, "windows-sys") && allowed(LOADER, "thiserror"));
+    for own in [ENTRY, "acevo-core", "acevo-hook", "acevo-sys"] {
+        assert!(!allowed(LOADER, own), "the loader on {own}");
+        assert!(!allowed(own, LOADER), "{own} on the loader");
+    }
+    assert!(!allowed("acevo-tools", ENTRY));
 }
 
 #[test]

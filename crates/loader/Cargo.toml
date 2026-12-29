@@ -1,0 +1,18 @@
+[package]
+name = "loader"
+description = "The dstorage.dll the game loads, which hands its calls to the mod or to the game's own core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "dstorage"
+crate-type = ["cdylib"]
+
+[dependencies]
+thiserror.workspace = true
+windows-sys.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 //! Tells the player once, in a message box from a thread of the mod's own,
 //! that the mod is off on a game version it does not know. The stamps the
-//! player was told about are remembered under `LOCALAPPDATA`, so a later
+//! player was told about are remembered in the mod's folder, so a later
 //! launch on the same version stays quiet. It only reads and writes files
 //! and shows the box inside the game, so a launch proves it, beside the tests
 //! of `acevo_core::unsupported`.
@@ -16,8 +16,7 @@ use acevo_hook::dialog;
 
 use crate::MOD;
 
-/// The file of stamps the player was told about, under the mod's own
-/// folder in `LOCALAPPDATA`.
+/// The file of stamps the player was told about, in the mod's own folder.
 const REMEMBERED: &str = "unsupported_versions.txt";
 
 /// The thread that tells the player, which ends once the box is closed.
@@ -25,10 +24,11 @@ static TELLER: OnceLock<JoinHandle<()>> = OnceLock::new();
 
 /// Tells the player about the game at `exe`, whose stamp the mod does not
 /// know, unless they were told about it before. Returns at once.
-pub(crate) fn tell(exe: PathBuf, stamp: u32) {
+pub(crate) fn tell(exe: PathBuf, stamp: u32, own: &Path) {
+    let remembered = own.join(REMEMBERED);
     let spawned = thread::Builder::new()
         .name("acevo unsupported version".to_owned())
-        .spawn(move || run(&exe, stamp));
+        .spawn(move || run(&exe, stamp, &remembered));
     match spawned {
         Ok(thread) => {
             if TELLER.set(thread).is_err() {
@@ -41,12 +41,8 @@ pub(crate) fn tell(exe: PathBuf, stamp: u32) {
     }
 }
 
-fn run(exe: &Path, stamp: u32) {
-    let remembered = std::env::var_os("LOCALAPPDATA")
-        .map(|folder| PathBuf::from(folder).join("ACEvoPerf").join(REMEMBERED));
-    if let Some(path) = &remembered
-        && told_before(&read_remembered(path), stamp)
-    {
+fn run(exe: &Path, stamp: u32, remembered: &Path) {
+    if told_before(&read_remembered(remembered), stamp) {
         MOD.info(
             "the player was told before that ACEvoPerf is off on this game version, so no message box",
         );
@@ -61,12 +57,10 @@ fn run(exe: &Path, stamp: u32) {
             None
         }
     };
-    match remembered.as_deref().map(|path| remember(path, stamp)) {
-        Some(Ok(())) => {}
-        Some(Err(error)) => MOD.warning(&format!(
+    if let Err(error) = remember(remembered, stamp) {
+        MOD.warning(&format!(
             "could not remember telling the player, {error}, so the box shows again next launch"
-        )),
-        None => MOD.warning("LOCALAPPDATA is not set, so the box shows again next launch"),
+        ));
     }
     MOD.info(&format!(
         "a message box tells the player once that ACEvoPerf is off on game version {}",
@@ -91,9 +85,6 @@ fn read_remembered(path: &Path) -> String {
 }
 
 fn remember(path: &Path, stamp: u32) -> io::Result<()> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
     OpenOptions::new()
         .create(true)
         .append(true)

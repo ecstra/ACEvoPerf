@@ -1,13 +1,12 @@
 [package]
-name = "acevo-dstorage"
-description = "The entry crate, built as the dstorage.dll the game loads"
+name = "acevoperf"
+description = "The mod, built as the acevoperf.dll the loader hands the game's calls to"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-name = "dstorage"
 crate-type = ["cdylib"]
 
 [features]

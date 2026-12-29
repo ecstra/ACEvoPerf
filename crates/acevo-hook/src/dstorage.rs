@@ -1,5 +1,5 @@
 //! The game's own DirectStorage runtime, `dstoragecore.dll` in the game
-//! folder, which every export of the mod's `dstorage.dll` hands its call to.
+//! folder, which every export of the mod hands its call to.
 
 mod loader;
 

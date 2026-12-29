@@ -60,8 +60,6 @@ static KEEPER: OnceLock<Keeper> = OnceLock::new();
 /// Why the shaders are not kept.
 #[derive(Debug, thiserror::Error)]
 enum StartError {
-    #[error("LOCALAPPDATA is not set")]
-    NoFolder,
     #[error("the exe's build stamp could not be read")]
     NoStamp,
     #[error("no thread could be started for the finished shaders, {0}")]
@@ -71,9 +69,9 @@ enum StartError {
 }
 
 /// Has the game get its finished shaders from the file, where the build is one
-/// the mod holds the places of.
-pub fn install() {
-    match start() {
+/// the mod holds the places of. The file stands in this folder.
+pub fn install(folder: &Path) {
+    match start(folder.to_path_buf()) {
         Ok(()) => LOG.info("the game's finished shaders are kept in a file for the next start"),
         Err(error) => LOG.warning(&format!(
             "{error}, so a start takes up to half a minute longer whenever the graphics driver has lost its finished shaders"
@@ -81,9 +79,7 @@ pub fn install() {
     }
 }
 
-fn start() -> Result<(), StartError> {
-    let folder = std::env::var_os("LOCALAPPDATA").ok_or(StartError::NoFolder)?;
-    let folder = PathBuf::from(folder).join("ACEvoPerf");
+fn start(folder: PathBuf) -> Result<(), StartError> {
     let stamp = Image::main()
         .and_then(Image::stamp)
         .ok_or(StartError::NoStamp)?;

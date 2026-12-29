@@ -13,8 +13,17 @@ minimum_test_timeout = 180
 # game itself, which no unit test can reach. A launch of the game with the
 # mod's log proves it, as it does any change to the mod.
 exclude_globs = [
-  # the DLL's exports and their setup, called by the game alone
-  "crates/acevo-dstorage/src/lib.rs",
+  # both DLLs' exports and the mod's setup, called by the game alone, beside
+  # the loader's target.rs and the mod's settings.rs, which their tests run
+  "crates/loader/src/lib.rs",
+  "crates/acevoperf/src/lib.rs",
+  # the start and the summary of each fix and of what a test build has on top
+  "crates/acevoperf/src/fixes.rs",
+  "crates/acevoperf/src/lab.rs",
+  # what cargo xtask is told, and its builds of the whole mod, which take
+  # minutes, beside pack.rs, whose own work its tests run
+  "xtask/src/main.rs",
+  "xtask/src/build.rs",
   # LoadLibraryExW, GetProcAddress and the core's entry points
   "crates/acevo-hook/src/dstorage/loader.rs",
   # GetLocalTime and QueryPerformanceCounter
@@ -26,8 +35,8 @@ exclude_globs = [
   # the exe's import slots pointed at the exit hooks, and the hooks the game
   # calls as it ends
   "crates/acevo-hook/src/exit_hook.rs",
-  # the entry crate's build script, which asks git for the commit at build time
-  "crates/acevo-dstorage/build.rs",
+  # the mod's build script, which asks git for the commit at build time
+  "crates/acevoperf/build.rs",
   # GetProcessMemoryInfo, ReadProcessMemory and the module and thread lookups
   "crates/acevo-hook/src/process.rs",
   # AddVectoredExceptionHandler, RtlCaptureStackBackTrace and the handler
@@ -286,7 +295,7 @@ exclude_globs = [
   "crates/acevo-hook/src/dialog.rs",
   # the thread inside the game that shows the box once and remembers the
   # stamp, beside acevo-core's unsupported.rs, which its tests run
-  "crates/acevo-dstorage/src/unsupported.rs",
+  "crates/acevoperf/src/unsupported.rs",
 ]
 
 # Planted bugs that cannot change what the code does, so no test can catch

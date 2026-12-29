@@ -1,4 +1,4 @@
-//! The mod's log, `acevo_perf.log` in the game folder, one fresh file per
+//! The mod's log, `acevoperf.log` in the mod's folder, one fresh file per
 //! launch, each line opening with the local time the way the game's own log
 //! does, so the two line up.
 

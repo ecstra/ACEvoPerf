@@ -58,45 +58,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acevo-dstorage"
-version = "0.0.0"
-dependencies = [
- "acevo-car-pictures",
- "acevo-core",
- "acevo-corner-shade",
- "acevo-culling",
- "acevo-decompression",
- "acevo-diag",
- "acevo-draw-threads",
- "acevo-far-mirrors",
- "acevo-game-memory",
- "acevo-ground",
- "acevo-ground-room",
- "acevo-hook",
- "acevo-kept-shaders",
- "acevo-load-threads",
- "acevo-maker-logos",
- "acevo-model-pieces",
- "acevo-old-ground",
- "acevo-old-memory",
- "acevo-old-shapes",
- "acevo-own-moment",
- "acevo-physics-rest",
- "acevo-pool-sizing",
- "acevo-ready-ground",
- "acevo-shared-corners",
- "acevo-smooth-resume",
- "acevo-testbench",
- "acevo-texture-entries",
- "acevo-texture-loads",
- "acevo-texture-order",
- "acevo-tile-parts",
- "acevo-tile-wait",
- "acevo-traffic-ground",
- "acevo-visible-triangles",
-]
-
-[[package]]
 name = "acevo-far-mirrors"
 version = "0.0.0"
 dependencies = [
@@ -325,6 +286,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "acevoperf"
+version = "0.0.0"
+dependencies = [
+ "acevo-car-pictures",
+ "acevo-core",
+ "acevo-corner-shade",
+ "acevo-culling",
+ "acevo-decompression",
+ "acevo-diag",
+ "acevo-draw-threads",
+ "acevo-far-mirrors",
+ "acevo-game-memory",
+ "acevo-ground",
+ "acevo-ground-room",
+ "acevo-hook",
+ "acevo-kept-shaders",
+ "acevo-load-threads",
+ "acevo-maker-logos",
+ "acevo-model-pieces",
+ "acevo-old-ground",
+ "acevo-old-memory",
+ "acevo-old-shapes",
+ "acevo-own-moment",
+ "acevo-physics-rest",
+ "acevo-pool-sizing",
+ "acevo-ready-ground",
+ "acevo-shared-corners",
+ "acevo-smooth-resume",
+ "acevo-testbench",
+ "acevo-texture-entries",
+ "acevo-texture-loads",
+ "acevo-texture-order",
+ "acevo-tile-parts",
+ "acevo-tile-wait",
+ "acevo-traffic-ground",
+ "acevo-visible-triangles",
+]
+
+[[package]]
 name = "cc"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -348,6 +348,14 @@ checksum = "0c332fe7553efa50a4235f786c4d1c4f84c7d22ad125e0d5eeaaaf2bea28bbd2"
 dependencies = [
  "cc",
  "rustversion",
+]
+
+[[package]]
+name = "loader"
+version = "0.0.0"
+dependencies = [
+ "thiserror",
+ "windows-sys",
 ]
 
 [[package]]
@@ -431,3 +439,7 @@ checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
 dependencies = [
  "windows-link",
 ]
+
+[[package]]
+name = "xtask"
+version = "0.0.0"
