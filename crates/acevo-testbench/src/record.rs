@@ -163,8 +163,8 @@ fn write_pass(session: &Path, receiver: &Receiver<Item>, collect: Collect) -> io
             Item::Shown(run, shown) => {
                 let frames = match (run, &mut of_pictures) {
                     (Run::Speed, _) => &mut speed,
-                    (Run::Pictures, Some(frames)) => frames,
-                    (Run::Pictures, none) => {
+                    (Run::Pictures | Run::GameShade | Run::NoShade, Some(frames)) => frames,
+                    (Run::Pictures | Run::GameShade | Run::NoShade, none) => {
                         none.insert(Frames::create(&folder.join("pictures.csv"))?)
                     }
                 };

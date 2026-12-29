@@ -10,5 +10,8 @@ publish.workspace = true
 acevo-core.workspace = true
 acevo-hook.workspace = true
 
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
 [lints]
 workspace = true

@@ -373,6 +373,7 @@ mod tests {
             match answer.note {
                 Some(Run::Pictures) => self.notes[0] += 1,
                 Some(Run::Speed) => self.notes[1] += 1,
+                Some(Run::GameShade | Run::NoShade) => panic!("the pairs have no such run"),
                 None => {}
             }
         }

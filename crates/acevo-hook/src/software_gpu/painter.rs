@@ -244,10 +244,16 @@ fn root_signature(device: &Owned, inputs: u32) -> Result<Owned, SoftwareGpuError
         register_space: 0,
         offset_in_table,
     };
-    let ranges = [
-        range(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, inputs, 0),
-        range(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, inputs),
-    ];
+    let written = range(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, inputs);
+    // Direct3D takes no range of nothing
+    let ranges = if inputs == 0 {
+        vec![written]
+    } else {
+        vec![range(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, inputs, 0), written]
+    };
+    let Ok(count) = u32::try_from(ranges.len()) else {
+        return Err(SoftwareGpuError::Failed("counting the ranges"));
+    };
     let parameters = [
         D3d12RootParameter {
             kind: D3D12_ROOT_PARAMETER_TYPE_CBV,
@@ -263,7 +269,7 @@ fn root_signature(device: &Owned, inputs: u32) -> Result<Owned, SoftwareGpuError
             kind: D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE,
             binding: D3d12RootParameterBinding {
                 table: D3d12RootDescriptorTable {
-                    count: 2,
+                    count,
                     ranges: ranges.as_ptr(),
                 },
             },

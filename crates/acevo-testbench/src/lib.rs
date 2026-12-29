@@ -18,14 +18,15 @@ pub mod pass;
 pub mod record;
 pub mod save_key;
 pub mod turns;
+mod unshaded;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock, TryLockError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
-use acevo_hook::shader_handover::turns as turns_of_shaders;
+use acevo_hook::shader_handover::turns::{self as turns_of_shaders, Shade};
 use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
 use acevo_hook::{clock, physics_wait, pictures, pipelines, pools};
@@ -36,6 +37,7 @@ use crate::pass::{Pass, Run};
 use crate::record::{Recorder, Shown};
 use crate::save_key::SaveKey;
 use crate::turns::{Switch, Turns};
+use crate::unshaded::UNSHADED;
 
 /// The name this crate's lines carry in the mod's log.
 const LOG: Feature = Feature::new("testbench");
@@ -49,11 +51,6 @@ const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 const TURN_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
 const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
 const PASS_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F7];
-
-/// How long a turn lasts in a drive. What is under test is how often the game
-/// looks for textures that need more detail, and a texture keeps what it has
-/// for two seconds.
-const LOOKS_TURN: Duration = Duration::from_secs(20);
 
 struct Bench {
     save: SaveKey,
@@ -71,8 +68,8 @@ struct Bench {
 static BENCH: Mutex<Bench> = Mutex::new(Bench {
     save: SaveKey::new(),
     jumps: JumpTest::new(),
-    pass: Pass::new(),
-    turns: Turns::of(LOOKS_TURN),
+    pass: Pass::of(pass::SHADES),
+    turns: Turns::new(),
     sleep: Switch::new(),
     pairs: Pairs::new(),
     recorder: None,
@@ -129,9 +126,10 @@ fn renderer_made(made: &Made) {
 }
 
 /// Has the game keep its own shading of corners beside the mod's `shaders`,
-/// so the two can take turns. It comes after the shaders were handed over.
+/// so the two can take turns, and one that shades nothing. It comes after the
+/// shaders were handed over.
 pub fn keep_both_corner_shades(shaders: [&'static [u8]; 3]) {
-    match turns_of_shaders::keep_the_game_s(shaders) {
+    match turns_of_shaders::keep_the_game_s(shaders, UNSHADED) {
         Ok(()) => LOG.info("the game keeps its own shading of corners beside the mod's"),
         Err(error) => LOG.warning(&format!(
             "{error}, so the shading of corners takes no turns with the game's own"
@@ -177,7 +175,8 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         open_loads(),
         frame.seconds,
     );
-    note(&mut bench.recorder, &answer, playing, frame);
+    let is_over = bench.pass.is_over();
+    note(&mut bench.recorder, &answer, is_over, playing, frame);
     let pair = bench
         .pairs
         .step(now, window::keys_held(&PAIR_KEYS), playing, open_loads());
@@ -207,6 +206,7 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
             sound_of_jumps(news)
         }),
         answer.news.and_then(|news| {
+            shade_for(news, is_over);
             tell_of_pass(news);
             sound_of_pass(news)
         }),
@@ -260,6 +260,7 @@ fn tell_when(what: &str) {
 fn note(
     recorder: &mut Option<Recorder>,
     answer: &pass::Answer,
+    is_over: bool,
     playing: Option<Playing>,
     frame: &Frame,
 ) {
@@ -267,10 +268,22 @@ fn note(
         *recorder = start_writing();
     }
     write(recorder, answer.note, answer.picture, playing, frame);
-    if let Some(pass::News::Played { run: Run::Pictures } | pass::News::Stopped { .. }) =
-        answer.news
-    {
+    if is_over && let Some(pass::News::Played { .. } | pass::News::Stopped { .. }) = answer.news {
         end_writing(recorder);
+    }
+}
+
+/// Puts the shading of corners in place that a run is there for, and the
+/// mod's own once the pass is over.
+fn shade_for(news: pass::News, is_over: bool) {
+    if let pass::News::SetOff { run, .. } = news {
+        turns_of_shaders::show(match run {
+            Run::Speed | Run::Pictures => Shade::Ours,
+            Run::GameShade => Shade::Game,
+            Run::NoShade => Shade::Bare,
+        });
+    } else if is_over {
+        turns_of_shaders::show(Shade::Ours);
     }
 }
 
@@ -459,10 +472,12 @@ fn tell_of_pass(news: pass::News) {
     let name = |run| match run {
         Run::Speed => "speed",
         Run::Pictures => "pictures",
+        Run::GameShade => "pictures with the game's own shading of corners",
+        Run::NoShade => "pictures with no corner shaded",
     };
     match news {
         pass::News::Started { length } => LOG.info(&format!(
-            "a pass starts in a replay of {length:.0} s, once for the speed and once for the pictures"
+            "a pass starts in a replay of {length:.0} s, up to its second 58, with the mod's shading of corners, with the game's and with none"
         )),
         pass::News::NoReplay => {
             LOG.warning("no replay is playing, so there is no pass to start");

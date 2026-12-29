@@ -2,7 +2,8 @@
 //! first time the speed is noted. The second time pictures are kept, ten a
 //! second but for the start, to see what pops up in one frame. That costs
 //! time and so stays out of the first. Two versions of the mod that play the
-//! same replay this way go through the same.
+//! same replay this way go through the same. Another plan has a stretch of
+//! the replay played for its pictures alone, once for each way to shade it.
 
 use std::time::{Duration, Instant};
 
@@ -33,11 +34,64 @@ const BEFORE_THE_END: f64 = 0.5;
 /// else moved it, in seconds.
 const MOVED: f64 = 1.0;
 
-/// The two runs of a pass.
+/// What a run of a pass is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Run {
     Speed,
     Pictures,
+    /// Pictures with the game's own shading of corners.
+    GameShade,
+    /// Pictures with no corner shaded.
+    NoShade,
+}
+
+impl Run {
+    /// What the number of a picture has on top of the millisecond it shows,
+    /// or nothing where a run keeps none. No replay is 1,000 s long.
+    fn first_picture(self) -> Option<u32> {
+        match self {
+            Run::Speed => None,
+            Run::Pictures => Some(0),
+            Run::GameShade => Some(1_000_000),
+            Run::NoShade => Some(2_000_000),
+        }
+    }
+}
+
+/// The runs of a pass and how much of the replay each of them plays.
+#[derive(Clone, Copy, Debug)]
+pub struct Plan {
+    /// One after the other, each from the replay's start.
+    runs: &'static [Run],
+    /// From this millisecond of the replay on there are ten pictures a second.
+    start: u32,
+    /// The second of the replay a run ends at, where the replay is that long.
+    end: f64,
+}
+
+/// The whole replay for its speed and once more for its pictures.
+pub const WHOLE: Plan = Plan {
+    runs: &[Run::Speed, Run::Pictures],
+    start: START,
+    end: f64::INFINITY,
+};
+
+/// The stretch of the short replay where poles stand before the white building
+/// by the Ringwerk, driven at 160 to 180 km/h, once with each shading of the
+/// corners and once with none.
+pub const SHADES: Plan = Plan {
+    runs: &[Run::Pictures, Run::GameShade, Run::NoShade],
+    start: 38_000,
+    end: 58.0,
+};
+
+impl Plan {
+    /// The run behind this one.
+    fn after(self, run: Run) -> Option<Run> {
+        let mut runs = self.runs.iter().copied();
+        runs.find(|&one| one == run)?;
+        runs.next()
+    }
 }
 
 /// What a frame has to say about the pass.
@@ -67,8 +121,8 @@ pub struct Answer {
     pub wish: Wish,
     /// The run the frame before this one belongs to, where it is to be noted.
     pub note: Option<Run>,
-    /// The millisecond of the replay this frame shows, where its picture is
-    /// to be kept.
+    /// The number of the picture to be kept of this frame, the millisecond of
+    /// the replay it shows and what its run has on top.
     pub picture: Option<u32>,
     pub news: Option<News>,
 }
@@ -90,8 +144,9 @@ impl Answer {
 }
 
 /// The key and the pass under way.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Pass {
+    plan: Plan,
     held: bool,
     stage: Option<Stage>,
 }
@@ -107,11 +162,18 @@ enum Stage {
 
 impl Pass {
     #[must_use]
-    pub const fn new() -> Pass {
+    pub const fn of(plan: Plan) -> Pass {
         Pass {
+            plan,
             held: false,
             stage: None,
         }
+    }
+
+    /// Whether no pass is under way.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        self.stage.is_none()
     }
 
     /// Looks at the key, the replay, the loads still open and the seconds
@@ -131,7 +193,8 @@ impl Pass {
                 (false, _) => Answer::NOTHING,
                 (true, None) => Answer::news(News::NoReplay),
                 (true, Some(Playing { length, .. })) => {
-                    self.stage = Some(Stage::loading(Run::Speed, now));
+                    let first = self.plan.runs.first();
+                    self.stage = first.map(|&run| Stage::loading(run, now));
                     Answer {
                         wish: Wish::JumpTo(0.0),
                         ..Answer::news(News::Started { length })
@@ -151,7 +214,9 @@ impl Pass {
         };
         let (next, answer) = match *stage {
             Stage::Loading { run, wait } => load(run, wait, now, open, replay, seconds),
-            Stage::Playing { run, set_to, next } => play(run, set_to, next, now, replay, seconds),
+            Stage::Playing { run, set_to, next } => {
+                play(self.plan, run, set_to, next, now, replay, seconds)
+            }
         };
         self.stage = next;
         answer
@@ -206,6 +271,7 @@ fn load(
 
 /// A frame while a run plays.
 fn play(
+    plan: Plan,
     run: Run,
     set_to: f64,
     next: u32,
@@ -213,13 +279,13 @@ fn play(
     replay: Playing,
     seconds: Option<f32>,
 ) -> (Option<Stage>, Answer) {
-    let end = replay.length - BEFORE_THE_END;
+    let end = plan.end.min(replay.length - BEFORE_THE_END);
     let is_moved = (replay.at - set_to).abs() > MOVED;
     // a long frame may have carried the replay over its end, where it starts over
     if set_to >= end {
-        let (stage, wish) = match run {
-            Run::Speed => (Some(Stage::loading(Run::Pictures, now)), Wish::JumpTo(0.0)),
-            Run::Pictures => (None, Wish::Pace(0.0)),
+        let (stage, wish) = match plan.after(run) {
+            Some(next) => (Some(Stage::loading(next, now)), Wish::JumpTo(0.0)),
+            None => (None, Wish::Pace(0.0)),
         };
         let answer = Answer {
             wish,
@@ -232,21 +298,28 @@ fn play(
         return (None, Answer::news(News::Stopped { run, at: set_to }));
     }
     let moment = f64::from(next) / 1000.0;
-    let picture = (run == Run::Pictures && moment <= end).then_some(moment);
-    let (wish, set_to, shows_it) = go_on(replay.at, seconds, picture);
+    let first = run.first_picture().filter(|_| moment <= end);
+    let (wish, set_to, shows_it) = go_on(replay.at, seconds, first.map(|_| moment));
     let answer = Answer {
         wish,
         note: Some(run),
-        picture: shows_it.then_some(next),
+        picture: first
+            .filter(|_| shows_it)
+            .map(|first| first.saturating_add(next)),
         news: None,
     };
-    let next = if shows_it { after(next) } else { next };
+    let next = if shows_it {
+        after(next, plan.start)
+    } else {
+        next
+    };
     (Some(Stage::Playing { run, set_to, next }), answer)
 }
 
-/// The millisecond of the picture that comes after this one.
-fn after(picture: u32) -> u32 {
-    picture.saturating_add(if picture < START {
+/// The millisecond of the picture that comes after this one, where there are
+/// ten a second from `start` on.
+fn after(picture: u32, start: u32) -> u32 {
+    picture.saturating_add(if picture < start {
         AT_THE_START
     } else {
         BETWEEN_PICTURES
@@ -320,7 +393,7 @@ mod tests {
         fn new(frame: Duration) -> Game {
             let now = Instant::now();
             Game {
-                pass: Pass::new(),
+                pass: Pass::of(WHOLE),
                 now,
                 frame,
                 hitch: None,
@@ -403,6 +476,21 @@ mod tests {
                 assert!(self.now < end, "never came, {:?}", self.news);
                 self.frame(false);
             }
+        }
+
+        /// Plays a pass of this plan and answers the runs that came to their
+        /// end.
+        fn runs_of(&mut self, plan: Plan) -> Vec<Run> {
+            self.pass = Pass::of(plan);
+            self.frame(true);
+            self.while_it(|game| !game.pass.is_over());
+            let mut runs = Vec::new();
+            for news in &self.news {
+                if let News::Played { run } = news {
+                    runs.push(*run);
+                }
+            }
+            runs
         }
 
         fn whole_pass(&mut self) {
@@ -508,7 +596,7 @@ mod tests {
 
     /// A pass whose replay was started at `start`, asked frame by frame.
     fn started(start: Instant) -> Pass {
-        let mut pass = Pass::new();
+        let mut pass = Pass::of(WHOLE);
         let answer = pass.step(start, true, Some(replay(4.0)), Some(3_000), Some(0.016));
         assert_eq!(answer.wish, Wish::JumpTo(0.0));
         pass
@@ -622,6 +710,28 @@ mod tests {
     }
 
     #[test]
+    fn a_stretch_is_played_for_the_same_pictures_in_each_shade() {
+        for (length, last) in [(165.0, 58_000), (40.0, 39_500)] {
+            let mut game = at_fps(75.0);
+            game.length = length;
+            assert_eq!(game.runs_of(SHADES), SHADES.runs, "{length} s long");
+            assert!(game.pass.is_over());
+            let sparse = (2_000..38_000).step_by(2_000);
+            let moments: Vec<u32> = sparse.chain((38_000..=last).step_by(100)).collect();
+            let wanted: Vec<u32> = [0, 1_000_000, 2_000_000]
+                .into_iter()
+                .flat_map(|first| moments.iter().map(move |moment| first + moment))
+                .collect();
+            let numbers: Vec<u32> = game.pictures.iter().map(|&(number, _)| number).collect();
+            assert_eq!(numbers, wanted, "{length} s long");
+            assert_eq!(game.jumps, [0.0; 3]);
+            // no run goes on behind its end
+            let end = f64::from(last) / 1000.0;
+            assert!(game.noted.iter().all(|&(_, at)| at < end + 0.1));
+        }
+    }
+
+    #[test]
     fn a_long_replay_has_ten_pictures_a_second_after_its_first_twenty() {
         for fps in [38.0, 60.0, 143.0] {
             let mut game = at_fps(fps);
@@ -713,7 +823,7 @@ mod tests {
 
     #[test]
     fn the_key_without_a_replay_starts_nothing() {
-        let mut pass = Pass::new();
+        let mut pass = Pass::of(WHOLE);
         let now = Instant::now();
         let answer = pass.step(now, true, None, Some(0), Some(0.016));
         assert_eq!(answer, Answer::news(News::NoReplay));

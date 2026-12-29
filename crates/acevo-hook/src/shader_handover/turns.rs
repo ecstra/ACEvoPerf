@@ -25,29 +25,47 @@ const LONGEST: usize = 64;
 /// A shader's place and its length, as a description has them.
 type Shader = [u64; 2];
 
+/// Whose shading is seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shade {
+    Ours,
+    Game,
+    /// None at all.
+    Bare,
+}
+
 struct Kept {
     make: Make,
     /// Of each of the three the mod's own and the game's.
     shaders: [(Shader, Shader); 3],
+    /// What goes in place of the last where there is to be no shade.
+    bare: Shader,
 }
 
 /// Set before any call reaches the mod.
 static KEPT: OnceLock<Kept> = OnceLock::new();
 
-/// Where the game has the pipeline of one of the three, and both to choose
+/// Where the game has the pipeline of one of the three, and all to choose
 /// from.
 #[derive(Clone, Copy)]
 struct Pair {
     room: usize,
     ours: usize,
     game: usize,
+    /// Nought but for the last of the three.
+    bare: usize,
 }
 
 static PAIRS: Mutex<[Option<Pair>; 3]> = Mutex::new([None; 3]);
 
 /// Checks the calls that have the pipelines made, then has each of the game's
-/// own made beside the one from `shaders`, which were handed over before.
-pub fn keep_the_game_s(shaders: [&'static [u8]; 3]) -> Result<(), HandoverError> {
+/// own made beside the one from `shaders`, which were handed over before, and
+/// one from `bare`, which stands in for the last where nothing is to be
+/// shaded.
+pub fn keep_the_game_s(
+    shaders: [&'static [u8]; 3],
+    bare: &'static [u8],
+) -> Result<(), HandoverError> {
     let (image, build) = known_build()?;
     let places = build
         .corner_shaders
@@ -72,6 +90,7 @@ pub fn keep_the_game_s(shaders: [&'static [u8]; 3]) -> Result<(), HandoverError>
             both(image, keep, second)?,
             both(image, enlarge, third)?,
         ],
+        bare: named(bare),
     };
     if KEPT.set(kept).is_err() {
         return Err(HandoverError::AlreadyHanded);
@@ -102,20 +121,36 @@ fn both(
         .ok_or(PatchError::OutOfReach)?;
     let [.., l0, l1, l2, l3] = handover.shader_start;
     let length = u32::from_le_bytes([l0, l1, l2, l3]);
-    Ok((
-        [own.as_ptr().addr() as u64, own.len() as u64],
-        [at as u64, u64::from(length)],
-    ))
+    Ok((named(own), [at as u64, u64::from(length)]))
+}
+
+fn named(own: &'static [u8]) -> Shader {
+    [own.as_ptr().addr() as u64, own.len() as u64]
 }
 
 /// Puts the game's own shading in place of ours, or ours back.
 pub fn rest(rest: bool) {
+    show(if rest { Shade::Game } else { Shade::Ours });
+}
+
+/// Has this shading seen from the next frame on.
+pub fn show(shade: Shade) {
     let pairs = *PAIRS.lock().unwrap_or_else(PoisonError::into_inner);
     for pair in pairs.into_iter().flatten() {
-        // a room that holds neither is no longer the game's
-        if read_pointer(pair.room).is_some_and(|now| now == pair.ours || now == pair.game) {
-            let now = if rest { pair.game } else { pair.ours };
-            write_memory(pair.room, &now.to_le_bytes());
+        let Pair {
+            room,
+            ours,
+            game,
+            bare,
+        } = pair;
+        // a room that holds none of them is no longer the game's
+        if read_pointer(room).is_some_and(|now| now != 0 && [ours, game, bare].contains(&now)) {
+            let now = match shade {
+                Shade::Game => game,
+                Shade::Bare if bare != 0 => bare,
+                Shade::Ours | Shade::Bare => ours,
+            };
+            write_memory(room, &now.to_le_bytes());
         }
     }
 }
@@ -134,30 +169,57 @@ unsafe extern "system-unwind" fn on_make<const N: usize>(
     let Some(&(own, game)) = kept.shaders.get(N) else {
         return answer;
     };
-    if !guard(false, || name(description, own, game)) {
-        return answer;
-    }
-    let mut second = 0_usize;
-    let beside = (&raw mut second).expose_provenance();
-    // SAFETY: the same call again with a room of the mod's own, and the description names the game's own shader, which it was read with.
-    unsafe { (kept.make)(beside, device, description) };
+    // SAFETY: the device and the description of the call above, whose shader is changed for the game's own and back.
+    let game = unsafe { made_beside(kept, device, description, own, game) };
+    let bare = if N == 2 {
+        // SAFETY: as above, with a shader that writes where the last one does.
+        unsafe { made_beside(kept, device, description, own, kept.bare) }
+    } else {
+        0
+    };
     guard((), || {
-        name(description, game, own);
-        // SAFETY: the game's function wrote the pipeline there.
-        let second = unsafe { ptr::read_volatile(&raw const second) };
         let mut pairs = PAIRS.lock().unwrap_or_else(PoisonError::into_inner);
         if let (Some(pair), Some(ours)) = (pairs.get_mut(N), read_pointer(room))
             && ours != 0
-            && second != 0
+            && game != 0
         {
             *pair = Some(Pair {
                 room,
                 ours,
-                game: second,
+                game,
+                bare,
             });
         }
     });
     answer
+}
+
+/// Has the game make one more pipeline of its description, with the shader
+/// `with` where it names `own`, and answers it. Nought where it names another.
+///
+/// # Safety
+///
+/// The device and the description are the ones the game has a pipeline made
+/// with right now, and `with` reads and writes no more than `own`.
+unsafe fn made_beside(
+    kept: &Kept,
+    device: usize,
+    description: usize,
+    own: Shader,
+    with: Shader,
+) -> usize {
+    if !guard(false, || name(description, own, with)) {
+        return 0;
+    }
+    let mut pipeline = 0_usize;
+    let room = (&raw mut pipeline).expose_provenance();
+    // SAFETY: the game's own function with a room of the mod's own, by this function's contract.
+    unsafe { (kept.make)(room, device, description) };
+    guard((), || {
+        name(description, with, own);
+    });
+    // SAFETY: the game's function wrote the pipeline there.
+    unsafe { ptr::read_volatile(&raw const pipeline) }
 }
 
 /// Writes the shader `with` into the description where it names `now`, and
@@ -184,6 +246,7 @@ mod tests {
 
     const OURS: Shader = [0x7FFA_1000, 0x2600];
     const GAMES: Shader = [0x1_451B_3750, 0x1D38];
+    const BARE: Shader = [0x7FFA_9000, 0x900];
 
     /// Stands in for the game's function. The pipeline it makes is a number
     /// that says which shader the description names.
@@ -213,7 +276,8 @@ mod tests {
         let nothing = [0; 2];
         let kept = Kept {
             make: made,
-            shaders: [(nothing, nothing), (OURS, GAMES), (nothing, nothing)],
+            shaders: [(nothing, nothing), (OURS, GAMES), (OURS, GAMES)],
+            bare: BARE,
         };
         assert!(KEPT.set(kept).is_ok());
         let mut row = parts(OURS);
@@ -237,6 +301,23 @@ mod tests {
         rest(false);
         assert_eq!(now(), [ours]);
 
+        // only the last of the three has one that shades nothing
+        let mut last = [0_u64; 1];
+        let of_last = last.as_mut_ptr().expose_provenance();
+        // SAFETY: as above.
+        assert_eq!(unsafe { on_make::<2>(of_last, 0xD0, named) }, of_last);
+        let both = || (now(), read_words::<1>(of_last).unwrap());
+        for (shade, wanted) in [
+            (Shade::Bare, ([ours], [BARE[0] + BARE[1]])),
+            (Shade::Game, ([game], [game])),
+            (Shade::Bare, ([ours], [BARE[0] + BARE[1]])),
+            (Shade::Ours, ([ours], [ours])),
+        ] {
+            show(shade);
+            assert_eq!(both(), wanted, "{shade:?}");
+        }
+        assert_eq!(read_words::<5>(row.as_ptr().addr()), Some(parts(OURS)));
+
         // another renderer took the room for something else
         assert!(write_memory(at, &7_u64.to_le_bytes()));
         rest(true);
@@ -246,6 +327,12 @@ mod tests {
         // SAFETY: as above.
         unsafe { on_make::<0>(at, 0xD0, named) };
         assert!(PAIRS.lock().unwrap()[0].is_none());
+    }
+
+    #[test]
+    fn a_shader_of_the_mod_s_goes_by_its_place_and_length() {
+        static OWN: [u8; 7] = [1; 7];
+        assert_eq!(named(&OWN), [OWN.as_ptr().addr() as u64, 7]);
     }
 
     #[test]
