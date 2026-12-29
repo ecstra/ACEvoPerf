@@ -2,15 +2,16 @@
 //! that has ground.
 
 use std::collections::HashMap;
+use std::path::Path;
 
-use acevo_core::package::{Entry, PackageError, fnv1a64};
+use acevo_core::package::{Catalogue, Entry, PackageError, fnv1a64};
 
 use crate::shared::blocks::Block;
 use crate::shared::heights::{self, BLOCK_BYTES, FILE_BLOCKS, Range};
 use crate::shared::tiles::{Square, Tile};
 
 /// The game's package, beside its exe.
-pub const PACKAGE: &str = "content.kspkg";
+const PACKAGE: &str = "content.kspkg";
 
 /// The folder of the only world with this ground.
 const FOLDER: &str = "content\\tracks\\eifel\\generated\\terrain";
@@ -26,7 +27,7 @@ pub struct Header {
 
 /// The header of all 230 files on 0.10.2, the same to the byte. A file with
 /// any other is not read, since its heights would come out wrong.
-pub const HEADER: Header = Header {
+const HEADER: Header = Header {
     size: 3209,
     digest: 0x3C9F_79E6_1EC3_51B4,
 };
@@ -64,6 +65,26 @@ pub struct Ground<F> {
     /// The heights file of each square met so far, none where it has no
     /// ground.
     squares: HashMap<Square, Option<Entry>>,
+}
+
+impl Files for Catalogue {
+    fn find(&self, path: &str) -> Result<Option<Entry>, PackageError> {
+        Catalogue::find(self, path)
+    }
+
+    fn read(&self, entry: &Entry, at: u64, into: &mut [u8]) -> Result<(), PackageError> {
+        Catalogue::read(self, entry, at, into)
+    }
+}
+
+impl Ground<Catalogue> {
+    /// The ground in the package of the game in this folder. Each thread that
+    /// reads it opens one of its own, since Windows does one read after the
+    /// other for all who share an open file.
+    pub fn open(game_folder: &Path) -> Result<Ground<Catalogue>, PackageError> {
+        let files = Catalogue::open(&game_folder.join(PACKAGE))?;
+        Ok(Ground::new(files, HEADER))
+    }
 }
 
 impl<F: Files> Ground<F> {

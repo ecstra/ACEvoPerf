@@ -19,7 +19,7 @@ use acevo_hook::{ground_loads, pool_remake};
 
 use self::detail::PLACES;
 use self::nearby::{Arrival, Card, LATE, Landing, Nearby, Note, Wanted};
-use crate::shared::files::{Ground, HEADER, PACKAGE};
+use crate::shared::files::Ground;
 use crate::shared::tiles::Tile;
 
 /// The name these lines carry in the mod's log.
@@ -76,12 +76,12 @@ enum StartError {
 }
 
 fn start(game_folder: &Path) -> Result<(), StartError> {
-    let files = Catalogue::open(&game_folder.join(PACKAGE))?;
+    let ground = Ground::open(game_folder)?;
     let (to_read, wanted) = mpsc::sync_channel(PLACES);
     let (landing, arrived) = mpsc::sync_channel(READ_AHEAD);
     let reading = thread::Builder::new()
-        .name("acevo-ground blocks".to_owned())
-        .spawn(move || read(Ground::new(files, HEADER), &wanted, &landing))?;
+        .name("acevo ground detail".to_owned())
+        .spawn(move || read(ground, &wanted, &landing))?;
     WORKING.get_or_init(|| {
         Mutex::new(Working {
             nearby: Nearby::new(PLACES, to_read, arrived),

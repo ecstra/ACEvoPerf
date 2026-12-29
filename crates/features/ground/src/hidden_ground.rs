@@ -4,9 +4,6 @@
 //! that are nowhere near the view, and never hides one behind a hill. The mod
 //! reads each tile's real heights from the game's own files, on a thread of
 //! its own, and puts them in before the game takes the list.
-//!
-//! It also brings in the ground's finest detail near the car in small blocks,
-//! where the game loads it for whole squares of 2 km.
 
 pub mod ledger;
 
@@ -17,11 +14,11 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 
 use acevo_core::log::Feature;
-use acevo_core::package::{Catalogue, Entry, PackageError};
+use acevo_core::package::{Catalogue, PackageError};
 use acevo_hook::ground_tiles::{self, GroundTiles};
 
 use self::ledger::{Ledger, News, culling_box};
-use crate::shared::files::{Files, Ground, HEADER, PACKAGE};
+use crate::shared::files::Ground;
 use crate::shared::tiles::Tile;
 
 /// The name this fix's lines carry in the mod's log.
@@ -30,16 +27,6 @@ const LOG: Feature = Feature::new("hidden-ground");
 /// How many tiles may wait to be measured, and how many measured ones to be
 /// heard. The game's ground holds 512 at once.
 const QUEUE: usize = 1024;
-
-impl Files for Catalogue {
-    fn find(&self, path: &str) -> Result<Option<Entry>, PackageError> {
-        Catalogue::find(self, path)
-    }
-
-    fn read(&self, entry: &Entry, at: u64, into: &mut [u8]) -> Result<(), PackageError> {
-        Catalogue::read(self, entry, at, into)
-    }
-}
 
 /// What the game's thread needs once a frame. It alone takes the lock, so
 /// the lock is never waited on.
@@ -81,14 +68,14 @@ enum StartError {
 }
 
 fn start(game_folder: &Path) -> Result<(), StartError> {
-    let files = Catalogue::open(&game_folder.join(PACKAGE))?;
+    let ground = Ground::open(game_folder)?;
     // until the watching below is set, the hook leaves every tile alone
     ground_tiles::install(on_tiles)?;
     let (ask, asked) = mpsc::sync_channel(QUEUE);
     let (tell, news) = mpsc::sync_channel(QUEUE);
     let measuring = thread::Builder::new()
-        .name("acevo-ground heights".to_owned())
-        .spawn(move || measure(Ground::new(files, HEADER), &asked, &tell))?;
+        .name("acevo hidden ground".to_owned())
+        .spawn(move || measure(ground, &asked, &tell))?;
     WATCHING.get_or_init(|| {
         Mutex::new(Watching {
             ledger: Ledger::default(),
