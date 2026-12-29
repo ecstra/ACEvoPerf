@@ -4,7 +4,17 @@
 
 use std::ptr;
 
-use acevo_sys::win32::{MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
+use acevo_sys::win32::{
+    DisableProcessWindowsGhosting, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
+    MessageBoxW,
+};
+
+/// Keeps Windows from greying out the process's windows and calling them hung
+/// while their thread waits for the player. It holds until the process ends.
+pub fn keep_windows_clear() {
+    // SAFETY: the call takes nothing and only sets a mark on the process.
+    unsafe { DisableProcessWindowsGhosting() };
+}
 
 /// Shows `text` under `title` with an OK button, on top of other windows,
 /// and returns once the player closes it.

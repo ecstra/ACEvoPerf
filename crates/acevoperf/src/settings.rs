@@ -2,10 +2,10 @@
 //! It has a section for each group of fixes and a line for each fix in it.
 //! Whatever it does not say is on.
 //!
-//! Who changes the file wants something off, so one with a mistake in it keeps
-//! the whole mod off for that start and the player is told, in place of
-//! running on with the very fix they meant. A file that is gone comes back
-//! with everything on, so deleting it is the way back to the start.
+//! A line with a mistake is skipped and the rest counts. Who changes the file
+//! wants something off, so the player is told of the line, since the fix they
+//! meant is still on. A file that is gone comes back with everything on, so
+//! deleting it is the way back to the start.
 
 use std::fmt::{self, Display};
 use std::fs;
@@ -81,42 +81,26 @@ pub(crate) fn load(folder: &Path) -> Loaded {
             };
         }
         Err(error) => {
-            let line =
-                format!("{FILE} could not be read, {error}, so the mod is off for this start");
+            let line = format!("{FILE} could not be read, {error}, so everything is on");
             return Loaded {
-                settings: Settings::everything_off(),
+                settings: Settings::default(),
                 log: vec![(Level::Warning, line)],
-                tell: Some(told("could not be read.", "Save it as plain text (UTF-8)")),
+                tell: Some(told(
+                    "could not be read.\n\nACEvoPerf runs with everything on.",
+                    "save the file as plain text (UTF-8)",
+                )),
             };
         }
     };
-    match Settings::read(&text) {
-        Ok(settings) => {
-            let line = settings.off_line().map(|line| (Level::Warning, line));
-            Loaded {
-                settings,
-                log: line.into_iter().collect(),
-                tell: None,
-            }
-        }
-        Err(mistakes) => {
-            let mut log: Vec<_> = mistakes
-                .iter()
-                .map(|Mistake { number, line }| {
-                    let line = format!("line {number} of {FILE} is not understood: {line}");
-                    (Level::Warning, line)
-                })
-                .collect();
-            log.push((
-                Level::Warning,
-                "so the mod is off for this start".to_owned(),
-            ));
-            Loaded {
-                settings: Settings::everything_off(),
-                log,
-                tell: Some(mistakes_told(&mistakes)),
-            }
-        }
+    let (settings, mistakes) = Settings::read(&text);
+    let skipped = mistakes.iter().map(|Mistake { number, line }| {
+        format!("line {number} of {FILE} is not understood and skipped: {line}")
+    });
+    let lines = settings.off_line().into_iter().chain(skipped);
+    Loaded {
+        log: lines.map(|line| (Level::Warning, line)).collect(),
+        tell: (!mistakes.is_empty()).then(|| mistakes_told(&mistakes)),
+        settings,
     }
 }
 
@@ -147,21 +131,25 @@ fn mistakes_told(mistakes: &[Mistake]) -> String {
     if more > 0 {
         lines.push(format!("and {more} more"));
     }
-    let (count, repair) = if mistakes.len() == 1 {
-        ("a mistake".to_owned(), "Fix it")
+    let (count, which) = if mistakes.len() == 1 {
+        ("a mistake".to_owned(), "this line")
     } else {
-        (format!("{} mistakes", mistakes.len()), "Fix them")
+        (format!("{} mistakes", mistakes.len()), "these lines")
     };
-    told(&format!("has {count}.\n\n{}", lines.join("\n")), repair)
+    let lines = lines.join("\n");
+    told(
+        &format!("has {count}:\n\n{lines}\n\nACEvoPerf skips {which} and uses the rest."),
+        "edit the file",
+    )
 }
 
 /// The text of a box about the file, what is `wrong` with it and how the
 /// player puts it right.
 fn told(wrong: &str, repair: &str) -> String {
     format!(
-        "ACEvoPerf is off, because {FILE} {wrong}\n\n\
-         {repair} and restart the game. To go back to the default settings, delete the file.\n\n\
-         You find it in the folder acevoperf inside the game's folder."
+        "{FILE} {wrong}\n\n\
+         To fix it, {repair} and restart the game.\n\
+         To reset it, delete the file."
     )
 }
 
@@ -186,13 +174,15 @@ enum Line {
 }
 
 impl Settings {
-    fn read(text: &str) -> Result<Settings, Vec<Mistake>> {
+    /// What the text asks for, and the lines of it that are skipped.
+    fn read(text: &str) -> (Settings, Vec<Mistake>) {
         let mut off: Vec<Switch> = Vec::new();
         let mut mistakes = Vec::new();
         let mut place = Place::Start;
         let text = text.trim_start_matches('\u{feff}');
         for (number, line) in (1..).zip(text.lines()) {
-            let line = line.trim();
+            // no name and no value has the sign in it that a note begins with
+            let line = line.split('#').next().unwrap_or_default().trim();
             match understand(line, place) {
                 Line::Nothing => {}
                 Line::Section(group) => place = Place::Section(group),
@@ -213,16 +203,7 @@ impl Settings {
                 }
             }
         }
-        if mistakes.is_empty() {
-            Ok(Settings { off })
-        } else {
-            Err(mistakes)
-        }
-    }
-
-    fn everything_off() -> Settings {
-        let off = GROUPS.iter().map(|group| (group.name, ENABLED)).collect();
-        Settings { off }
+        (Settings { off }, mistakes)
     }
 
     /// Whether this group's fix of this name is to run.
@@ -240,13 +221,12 @@ impl Settings {
     }
 }
 
+/// What a line asks for, without its note and the spaces around it.
 fn understand(line: &str, place: Place) -> Line {
-    // no name and no value has the sign in it that a note begins with
-    let said = line.split('#').next().unwrap_or_default().trim();
-    if said.is_empty() {
+    if line.is_empty() {
         return Line::Nothing;
     }
-    if let Some(name) = said.strip_prefix('[') {
+    if let Some(name) = line.strip_prefix('[') {
         let name = name.strip_suffix(']').unwrap_or_default().trim();
         return GROUPS
             .iter()
@@ -258,7 +238,7 @@ fn understand(line: &str, place: Place) -> Line {
         Place::Section(group) => group,
         Place::Unknown => return Line::Nothing,
     };
-    let Some((name, value)) = said.split_once('=') else {
+    let Some((name, value)) = line.split_once('=') else {
         return Line::Mistake;
     };
     let name = match name.trim() {

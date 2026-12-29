@@ -57,8 +57,9 @@ pub mod win32 {
         VK_SHIFT,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, MB_ICONERROR,
-        MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW,
+        DisableProcessWindowsGhosting, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId,
+        IsHungAppWindow, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
+        MessageBoxW,
     };
     pub use windows_sys::core::{BOOL, GUID, HRESULT, PWSTR};
 }

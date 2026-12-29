@@ -17,8 +17,8 @@ Settings
   Everything is on by default. To turn a fix off, open acevoperf.toml in this
   folder with a text editor, change its true to false and restart the game.
   To reset, delete acevoperf.toml. The mod writes a new one on the next start.
-  If there is a mistake in the file, a message tells you which line it is, and
-  the mod stays off until you fix it.
+  If there is a mistake in the file, a message tells you which line it is. That
+  line is skipped and everything else works as usual.
 
 After a game update
   An update can put the game's own dstorage.dll back, which turns the mod off.

@@ -5,7 +5,7 @@ use super::*;
 
 /// The fixes that are off by this text, each with its group.
 fn off_by(text: &str) -> Vec<String> {
-    off_in(&Settings::read(text).unwrap())
+    off_in(&Settings::read(text).0)
 }
 
 fn off_in(settings: &Settings) -> Vec<String> {
@@ -17,7 +17,7 @@ fn off_in(settings: &Settings) -> Vec<String> {
 
 /// The numbers of the lines this text has wrong, none where it has none.
 fn wrong_in(text: &str) -> Vec<usize> {
-    let mistakes = Settings::read(text).err().unwrap_or_default();
+    let (_, mistakes) = Settings::read(text);
     mistakes.into_iter().map(|mistake| mistake.number).collect()
 }
 
@@ -31,7 +31,8 @@ fn everything_is_on_where_the_file_says_nothing_else() {
         &text(),
     ] {
         assert_eq!(off_by(text), [""; 0], "by {text:?}");
-        assert_eq!(Settings::read(text).unwrap().off_line(), None);
+        assert_eq!(wrong_in(text), [0; 0], "by {text:?}");
+        assert_eq!(Settings::read(text).0.off_line(), None);
     }
 }
 
@@ -42,7 +43,7 @@ fn a_fix_and_no_other_goes_off_by_its_own_line() {
         let name = format!("{}/{}", group.name, fix.name);
         assert_eq!(off_by(&text), [name.as_str()]);
         assert_eq!(
-            Settings::read(&text).unwrap().off_line(),
+            Settings::read(&text).0.off_line(),
             Some(format!("switched off in acevoperf.toml: {name}"))
         );
     }
@@ -90,11 +91,13 @@ fn a_line_is_read_as_people_write_it() {
     ] {
         let text = format!("\u{feff}[terrain] # the map\n{line}");
         assert_eq!(off_by(&text), ["terrain/culling"], "by {line:?}");
+        assert_eq!(wrong_in(&text), [0; 0], "by {line:?}");
     }
 }
 
 #[test]
-fn a_line_that_is_wrong_is_named_and_nothing_of_the_file_counts() {
+fn a_line_that_is_wrong_is_skipped_and_the_rest_counts() {
+    let rest = "[vram]\nbatched-uploads = false\n";
     for (text, wrong) in [
         ("[terrain]\nculing = false\n", &[2][..]),
         ("[terrain]\nculling = no\nculling\n= false\n", &[2, 3, 4]),
@@ -109,26 +112,36 @@ fn a_line_that_is_wrong_is_named_and_nothing_of_the_file_counts() {
         ("[terrain\nculling = false\n", &[1]),
     ] {
         assert_eq!(wrong_in(text), wrong, "{text:?}");
+        assert_eq!(off_by(text), [""; 0], "{text:?}");
+        let with_rest = format!("{text}{rest}");
+        assert_eq!(wrong_in(&with_rest), wrong, "{with_rest:?}");
+        assert_eq!(
+            off_by(&with_rest),
+            ["vram/batched-uploads"],
+            "{with_rest:?}"
+        );
     }
 }
 
 #[test]
-fn the_box_names_the_lines_and_the_ways_out() {
-    let box_of = |text: &str| mistakes_told(&Settings::read(text).unwrap_err());
+fn the_box_names_the_lines_without_their_notes() {
+    let box_of = |text: &str| mistakes_told(&Settings::read(text).1);
     assert_eq!(
-        box_of("[terrain]\n  culing = false # no hills\n"),
-        "ACEvoPerf is off, because acevoperf.toml has a mistake.\n\n\
-         Line 2: culing = false # no hills\n\n\
-         Fix it and restart the game. To go back to the default settings, delete the file.\n\n\
-         You find it in the folder acevoperf inside the game's folder."
+        box_of("[terrain]\n  culing = false      # no hills\n"),
+        "acevoperf.toml has a mistake:\n\n\
+         Line 2: culing = false\n\n\
+         ACEvoPerf skips this line and uses the rest.\n\n\
+         To fix it, edit the file and restart the game.\n\
+         To reset it, delete the file."
     );
     let five = "a\nb\nc\nd\ne\n";
     assert_eq!(
         box_of(five),
-        "ACEvoPerf is off, because acevoperf.toml has 5 mistakes.\n\n\
+        "acevoperf.toml has 5 mistakes:\n\n\
          Line 1: a\nLine 2: b\nLine 3: c\nand 2 more\n\n\
-         Fix them and restart the game. To go back to the default settings, delete the file.\n\n\
-         You find it in the folder acevoperf inside the game's folder."
+         ACEvoPerf skips these lines and uses the rest.\n\n\
+         To fix it, edit the file and restart the game.\n\
+         To reset it, delete the file."
     );
     // a line without end does not make a box without end
     let long = box_of(&"ü".repeat(5_000));
@@ -179,31 +192,28 @@ fn a_missing_file_is_written_anew_with_everything_on() {
 }
 
 #[test]
-fn a_file_with_a_mistake_keeps_everything_off_and_is_told() {
-    let everything: Vec<_> = fixes_in_groups()
-        .map(|(group, fix)| format!("{}/{}", group.name, fix.name))
-        .collect();
+fn a_file_with_a_mistake_is_told_and_the_rest_of_it_counts() {
     let folder = folder("mistake");
     let file = folder.join("acevoperf.toml");
 
-    let wrong = "[terrain]\nculing = false\n";
+    let wrong = "[terrain]\nculing = false # hills\npreload = false\n";
     fs::write(&file, wrong).unwrap();
     let loaded = load(&folder);
-    assert_eq!(off_in(&loaded.settings), everything);
+    assert_eq!(off_in(&loaded.settings), ["terrain/preload"]);
     assert_eq!(
         loaded.log,
         [
             (
                 Level::Warning,
-                "line 2 of acevoperf.toml is not understood: culing = false".to_owned()
+                "switched off in acevoperf.toml: terrain/preload".to_owned()
             ),
             (
                 Level::Warning,
-                "so the mod is off for this start".to_owned()
+                "line 2 of acevoperf.toml is not understood and skipped: culing = false".to_owned()
             ),
         ]
     );
-    let told = mistakes_told(&Settings::read(wrong).unwrap_err());
+    let told = mistakes_told(&Settings::read(wrong).1);
     assert_eq!(loaded.tell, Some(told));
     // it is the player's file, so it stays as it is
     assert_eq!(fs::read_to_string(&file).unwrap(), wrong);
@@ -211,14 +221,19 @@ fn a_file_with_a_mistake_keeps_everything_off_and_is_told() {
     // one saved as something else than plain text
     fs::write(&file, [0xFF, 0xFE, b'[', 0x00]).unwrap();
     let loaded = load(&folder);
-    assert_eq!(off_in(&loaded.settings), everything);
-    let told = loaded.tell.unwrap();
-    assert!(told.starts_with("ACEvoPerf is off, because acevoperf.toml could not be read.\n\n"));
-    assert!(told.contains("delete the file"));
+    assert_eq!(off_in(&loaded.settings), [""; 0]);
+    assert_eq!(
+        loaded.tell.unwrap(),
+        "acevoperf.toml could not be read.\n\n\
+         ACEvoPerf runs with everything on.\n\n\
+         To fix it, save the file as plain text (UTF-8) and restart the game.\n\
+         To reset it, delete the file."
+    );
     let [(Level::Warning, line)] = &loaded.log[..] else {
         panic!("{:?}", loaded.log);
     };
-    assert!(line.ends_with(", so the mod is off for this start"));
+    assert!(line.starts_with("acevoperf.toml could not be read, "));
+    assert!(line.ends_with(", so everything is on"));
     fs::remove_dir_all(&folder).unwrap();
 }
 

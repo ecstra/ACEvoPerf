@@ -143,16 +143,17 @@ fn open_log(own: &Path) {
     }
 }
 
-/// What the player has switched off. One whose file has a mistake is told
-/// where the game's version is known, since on another the mod is off anyway
-/// and says so in a box of its own.
+/// What the player has switched off. Where the file has a mistake the game
+/// waits until the player has read of it, so nobody drives with a fix on that
+/// they meant to be off. On a game version the mod does not know it is off
+/// anyway, and says so in a box of its own.
 fn read_settings(own: &Path, is_known: bool) -> Settings {
     let loaded = settings::load(own);
     for (level, line) in &loaded.log {
         MOD.write(*level, line);
     }
     if let Some(text) = loaded.tell.filter(|_| is_known) {
-        notice::aside(move || notice::show(&text));
+        notice::wait(text);
     }
     loaded.settings
 }
