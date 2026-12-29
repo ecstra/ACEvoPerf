@@ -630,6 +630,11 @@ pub struct FrameMoment {
     /// `lea rbx,[rsi+..]`, `vmovss xmm6,[rbx]`.
     pub rate: usize,
     pub rate_bytes: [u8; 8],
+    /// Where a step goes by, on the physics' own time and on the clock. Right
+    /// before it the game sets the second to now where it is ten steps
+    /// behind, unless a server runs the world.
+    pub passes: usize,
+    pub passes_bytes: [u8; 51],
     pub length: usize,
     pub length_bytes: [u8; 11],
     /// Whether the physics is paused, `cmp byte ptr [rcx+..],0`, whether it
@@ -2245,6 +2250,18 @@ pub const V0_10_2: Build = Build {
         },
         rate: 0x158_F77E,
         rate_bytes: [0xC5, 0xFB, 0x10, 0x8E, 0x98, 0x01, 0x00, 0x00],
+        passes: 0x158_F76A,
+        passes_bytes: [
+            0xC5, 0xCA, 0x5A, 0xC6, // vcvtss2sd xmm0,xmm6,xmm6
+            0xC5, 0xFB, 0x58, 0x9E, 0x70, 0x01, 0x00, 0x00, // vaddsd xmm3,xmm0,[rsi+170h]
+            0xC5, 0xFB, 0x11, 0x9E, 0x70, 0x01, 0x00, 0x00, // vmovsd [rsi+170h],xmm3
+            0xC5, 0xFB, 0x10, 0x8E, 0x98, 0x01, 0x00, 0x00, // vmovsd xmm1,[rsi+198h]
+            0xC4, 0xC1, 0x79, 0x2F, 0xCA, // vcomisd xmm1,xmm10
+            0x76, 0x13, // jbe
+            0xC5, 0xFB, 0x5E, 0xC1, // vdivsd xmm0,xmm0,xmm1
+            0xC5, 0xFB, 0x58, 0xCA, // vaddsd xmm1,xmm0,xmm2
+            0xC5, 0xFB, 0x11, 0x8E, 0x90, 0x01, 0x00, 0x00, // vmovsd [rsi+190h],xmm1
+        ],
         length: 0x158_F709,
         length_bytes: [
             0x48, 0x8D, 0x9E, 0xF0, 0x00, 0x00, 0x00, 0xC5, 0xFA, 0x10, 0x33,
@@ -4587,6 +4604,15 @@ mod tests {
                 layout::FRAME_CLOCK_EVENED
             );
             assert_eq!(displacement(&moment.rate_bytes, 4), layout::PHYSICS_RATE);
+            // both times grow by the same step, the one on the clock by as much of it as the rate says
+            for (at, field) in [
+                (8, layout::PHYSICS_TIME),
+                (16, layout::PHYSICS_TIME),
+                (24, layout::PHYSICS_RATE),
+                (47, layout::PHYSICS_STEP_END),
+            ] {
+                assert_eq!(displacement(&moment.passes_bytes, at), field, "at {at}");
+            }
             assert_eq!(
                 displacement(&moment.length_bytes, 3),
                 layout::PHYSICS_STEP_LENGTH

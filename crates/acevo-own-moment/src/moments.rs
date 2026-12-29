@@ -3,6 +3,8 @@
 
 use acevo_hook::frame_moment::{Frame, Step};
 
+use crate::follow::Follower;
+
 /// The longest a frame counts for in the game, in seconds. One that takes
 /// longer keeps the time the game has for it.
 const LONGEST_FRAME: f32 = 0.2;
@@ -11,13 +13,8 @@ const LONGEST_FRAME: f32 = 0.2;
 /// The game's own are 3.
 const LONGEST_STEP: f64 = 20.0;
 
-/// How far a car goes on by its own speed while the physics stalls, in
-/// milliseconds of the physics' time. The longest stall in three recorded
-/// drives was 17.8, and 45 ms on a car is 2.4 cm off in 99 of 100 steps.
-const LONGEST_STALL: f64 = 45.0;
-
-/// The physics stands for good once it is behind by more than this, as in a
-/// replay and while a world loads.
+/// The physics stands for good once it has made no step for longer than this,
+/// in milliseconds of the clock, as in a replay and while a world loads.
 const STANDS: f64 = 200.0;
 
 /// The moments of the session's frames, and what its summary says.
@@ -25,9 +22,17 @@ const STANDS: f64 = 200.0;
 pub struct Moments {
     /// The moment of the frame under way, on the game's clock.
     now: Option<f64>,
+    /// The end of the last step whose cars a frame took, and since when the
+    /// frames take the cars of that one.
+    end: Option<f64>,
+    since: f64,
     /// The end of the step at which the physics stood last. The frame after
     /// a pause can still take the cars of that step.
     stood: Option<f64>,
+    /// The picture's clock, as long as the physics goes on.
+    follower: Option<Follower>,
+    /// Frames for which the physics was too slow for the clock.
+    slow: u32,
     /// Frames whose cars went on through a stall, and the farthest of them.
     carried: u32,
     farthest: f64,
@@ -44,7 +49,11 @@ impl Moments {
     pub const fn new() -> Moments {
         Moments {
             now: None,
+            end: None,
+            since: 0.0,
             stood: None,
+            follower: None,
+            slow: 0,
             carried: 0,
             farthest: 0.0,
             moved: 0,
@@ -68,21 +77,23 @@ impl Moments {
         (!frame.evened && counts(frame.took) && counts(took)).then_some(took)
     }
 
-    /// How far the cars of `step` are from the frame's moment, in seconds
+    /// How far the cars of `step` are from what the frame shows, in seconds
     /// of the physics' time, or none where that cannot be said. That is a
-    /// step at most, and ahead through a stall more.
+    /// step at most where the physics stands.
     pub fn step(&mut self, step: Step) -> Option<f64> {
         let length = f64::from(step.length);
-        let ahead = (self.now? - step.end) * step.rate;
+        let now = self.now?;
+        let ahead = (now - step.end) * step.rate;
         let known = length > 0.0 && length <= LONGEST_STEP && step.rate > 0.0;
-        if !known || !ahead.is_finite() {
+        if !known || !ahead.is_finite() || !step.own.is_finite() {
             return None;
         }
-        if step.paused || ahead > STANDS {
-            self.stood = Some(step.end);
-        }
-        let stands = self.stood == Some(step.end);
-        let moved = ahead.clamp(-length, if stands { length } else { LONGEST_STALL });
+        let moved = if self.stands(now, &step) {
+            self.follower = None;
+            ahead.clamp(-length, length)
+        } else {
+            self.follow(now * step.rate, step.end * step.rate, step.own)
+        };
         if moved > length {
             self.carried = self.carried.saturating_add(1);
             self.farthest = self.farthest.max(moved);
@@ -94,6 +105,47 @@ impl Moments {
             self.behind = self.behind.saturating_add(1);
         }
         Some(moved / 1_000.0)
+    }
+
+    /// Whether the physics stands, in a pause or for good. One that is only
+    /// too slow goes on, however far it has fallen behind.
+    fn stands(&mut self, now: f64, step: &Step) -> bool {
+        if self.follower.is_none() || self.end > Some(step.end) {
+            self.since = step.end;
+        } else if self.end != Some(step.end) {
+            self.since = now;
+        }
+        self.end = Some(step.end);
+        if step.paused || now - self.since > STANDS {
+            self.stood = Some(step.end);
+        }
+        self.stood == Some(step.end)
+    }
+
+    /// How far on from their step the picture's clock has the cars, all in
+    /// the physics' time.
+    fn follow(&mut self, now: f64, end: f64, own: f64) -> f64 {
+        let anew = Follower::start(now, end, own);
+        let follower = self.follower.get_or_insert(anew);
+        let moved = follower.shown(now, end, own).unwrap_or_else(|| {
+            *follower = anew;
+            follower.ahead()
+        });
+        if follower.is_slow(now) {
+            self.slow = self.slow.saturating_add(1);
+        }
+        moved
+    }
+
+    /// The line on a physics too slow for the clock for the end of the log,
+    /// or none where it never was.
+    pub fn slowed(&self) -> Option<String> {
+        (self.slow > 0).then(|| {
+            format!(
+                "in {} frames the physics was too slow for the clock, and the picture slowed down with it",
+                self.slow
+            )
+        })
     }
 
     /// The line on the stalls for the end of the log, or none where the
@@ -139,6 +191,7 @@ mod tests {
             end,
             length: 3.0,
             rate: 1.0,
+            own: end,
             paused: false,
         }
     }
@@ -212,9 +265,9 @@ mod tests {
             // the step ends 2 ms after the moment, and has ended 1 ms before it
             (1_002.0, -0.002),
             (999.0, 0.001),
-            // a step at most back, and ahead through a stall of up to 45 ms
+            // back by more than a step, and ahead through a stall of up to 45 ms
             (1_003.0, -0.003),
-            (1_004.0, -0.003),
+            (1_004.0, -0.004),
             (997.0, 0.003),
             (980.0, 0.020),
             // and a step again where the physics stands for good
@@ -268,13 +321,53 @@ mod tests {
     }
 
     #[test]
-    fn a_long_stall_is_carried_for_45_ms_and_no_longer() {
+    fn a_long_stall_slows_the_picture_and_never_turns_it_back() {
         let stalled = |now| (now, 100.0, false);
-        let frames = [100.0, 115.0, 130.0, 145.0, 146.0, 160.0, 299.0].map(stalled);
+        let frames = [100.0, 115.0, 130.0, 145.0, 146.0, 160.0, 175.0, 299.0].map(stalled);
         let shown = shown(&frames);
-        assert!(
-            all_close(&shown, &[100.0, 115.0, 130.0, 145.0, 145.0, 145.0, 145.0]),
-            "{shown:?}"
+        assert!(all_close(&shown[..3], &[100.0, 115.0, 130.0]), "{shown:?}");
+        assert!(shown.is_sorted() && shown[7] <= 145.0, "{shown:?}");
+        assert!(shown[3] < 140.0, "slower than the clock, {shown:?}");
+    }
+
+    #[test]
+    fn a_server_s_physics_far_behind_goes_on_and_does_not_stand() {
+        // a step of 3 ms takes 10 or 30, so many frames have the same one, and nothing is ever skipped
+        for takes in [10.0, 30.0] {
+            let mut moments = Moments::new();
+            let mut before = None;
+            for (number, now) in (0..700).zip((0..).step_by(14).map(f64::from)) {
+                let end = (now / takes).floor() * 3.0;
+                moments.frame(frame(now, 0.014));
+                let shown = end + moments.step(step(end)).unwrap() * 1_000.0;
+                let went = shown - before.replace(shown).unwrap_or(shown);
+                let due = 14.0 * 3.0 / takes;
+                assert!(
+                    number < 200 || (went - due).abs() < 0.2 * due,
+                    "{went} at {now} for {due}"
+                );
+            }
+            assert_eq!(moments.stood, None);
+        }
+    }
+
+    #[test]
+    fn a_physics_too_slow_for_the_clock_has_a_line_of_its_own() {
+        let mut moments = Moments::new();
+        for (now, end) in [(1_000.0, 1_001.0), (1_015.0, 1_004.0), (1_034.0, 1_004.0)] {
+            moments.frame(frame(now, 0.015));
+            moments.step(step(end));
+            assert_eq!(moments.slowed(), None, "at {now}");
+        }
+        for now in [1_035.0, 1_049.0] {
+            moments.frame(frame(now, 0.015));
+            moments.step(step(1_004.0));
+        }
+        assert_eq!(
+            moments.slowed().as_deref(),
+            Some(
+                "in 2 frames the physics was too slow for the clock, and the picture slowed down with it"
+            )
         );
     }
 
@@ -349,10 +442,14 @@ mod tests {
     fn slow_motion_counts_in_the_physics_own_time() {
         let mut moments = Moments::new();
         moments.frame(frame(1_000.0, 0.016));
-        let slow = |end, rate| Step { rate, ..step(end) };
+        let slow = |end, rate| Step {
+            rate,
+            own: end * rate,
+            ..step(end)
+        };
         // at a quarter of the speed a step of 3 ms takes 12 ms of the clock
         assert!(close(moments.step(slow(1_008.0, 0.25)), -0.002));
-        assert!(close(moments.step(slow(1_020.0, 0.25)), -0.003));
+        assert!(close(moments.step(slow(1_020.0, 0.25)), -0.005));
         assert!(close(moments.step(slow(1_001.0, 2.0)), -0.002));
         for rate in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             assert_eq!(moments.step(slow(1_001.0, rate)), None, "{rate}");
@@ -376,6 +473,31 @@ mod tests {
         };
         assert!(close(moments.step(longest), -0.015));
         assert_eq!(moments.step(step(f64::NAN)), None);
+        let of_no_time = Step {
+            own: f64::NAN,
+            ..step(1_001.0)
+        };
+        assert_eq!(moments.step(of_no_time), None);
+    }
+
+    #[test]
+    fn cars_that_stand_are_a_step_away_at_most_in_the_physics_own_time() {
+        // at a quarter of the speed, 8 ms of the clock are 2 of the physics'
+        for (end, seconds) in [
+            (992.0, 0.002),
+            (1_008.0, -0.002),
+            (980.0, 0.003),
+            (1_020.0, -0.003),
+        ] {
+            let mut moments = Moments::new();
+            moments.frame(frame(1_000.0, 0.016));
+            let stands = Step {
+                rate: 0.25,
+                own: end * 0.25,
+                ..paused(end)
+            };
+            assert!(close(moments.step(stands), seconds), "ends at {end}");
+        }
     }
 
     #[test]

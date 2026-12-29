@@ -3,9 +3,11 @@
 //! to a step against the car. The traffic moved by a clock the game reads
 //! before it waits for the card, so it shook against the road. Here the clock
 //! is read after the wait, the traffic goes by that, and the physics' cars and
-//! with them the camera are moved to that same moment.
+//! with them the camera are moved to that same moment. Where the physics is
+//! too slow for the clock, the cars and the camera slow down with it.
 
 pub mod carry;
+pub mod follow;
 pub mod moments;
 
 use std::sync::{Mutex, MutexGuard, TryLockError};
@@ -43,8 +45,8 @@ pub fn install() {
 pub fn write_summary() {
     if let Some(moments) = moments() {
         LOG.info(&moments.summary());
-        if let Some(stalls) = moments.stalls() {
-            LOG.info(&stalls);
+        for line in [moments.stalls(), moments.slowed()].into_iter().flatten() {
+            LOG.info(&line);
         }
     }
 }

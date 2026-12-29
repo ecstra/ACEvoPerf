@@ -6,13 +6,14 @@
 
 mod car;
 
+use std::ptr;
 use std::sync::OnceLock;
 
 use acevo_sys::game::{self, CallSpot, FrameMoment, layout};
 
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, redirect_call};
-use crate::process::{read_counts, read_memory, read_words, write_memory};
+use crate::process::{read_counts, read_memory, read_words};
 
 pub use car::Car;
 
@@ -59,6 +60,9 @@ pub struct Step {
     pub length: f32,
     /// How much of that time goes by in as much of the clock's.
     pub rate: f64,
+    /// The physics' own time at that end. It goes on by a step each time,
+    /// where the end also leaps over what the physics could not make.
+    pub own: f64,
     /// Whether the physics is paused, so no step follows this one.
     pub paused: bool,
 }
@@ -158,6 +162,7 @@ fn check(image: Image, moment: &FrameMoment) -> Result<(), PatchError> {
         (moment.evened, &moment.evened_bytes),
         (moment.copy.run, moment.copy.bytes),
         (moment.rate, &moment.rate_bytes),
+        (moment.passes, &moment.passes_bytes),
         (moment.length, &moment.length_bytes),
         (moment.paused, &moment.paused_bytes),
         (car.body, &car.body_bytes),
@@ -218,13 +223,14 @@ fn say_anew(policy: Policy, stack: usize, of_loop: usize, now: f64) -> Option<()
     if !more.is_finite() {
         return None;
     }
-    let anew = [said, world * more, own * more].map(f32::to_le_bytes);
-    let written = write_memory(times, anew.as_flattened())
-        && write_memory(
-            clock.checked_add(layout::FRAME_CLOCK_TOOK)?,
-            &said.to_le_bytes(),
-        );
-    written.then_some(())
+    let took = clock.checked_add(layout::FRAME_CLOCK_TOOK)?;
+    let times = ptr::with_exposed_provenance_mut::<[f32; 3]>(times);
+    // Windows' own way of writing to a process looks through the whole block of memory a place lies in, which takes up to milliseconds
+    // SAFETY: the three times lie on the stack of the loop that waits for this call, were read right above, and are the game's to write once a frame, on this very thread.
+    unsafe { times.write_unaligned([said, world * more, own * more]) };
+    // SAFETY: the clock belongs to the loop, was read right above, and is written on this very thread alone.
+    unsafe { ptr::with_exposed_provenance_mut::<f32>(took).write_unaligned(said) };
+    Some(())
 }
 
 /// A frame gets its cars. The game copies them first, and holds the lock
@@ -273,9 +279,15 @@ fn move_cars(policy: Policy, controller: usize, list: usize) -> Option<()> {
         read_memory(controller.checked_add(at)?, &mut mark).then_some(mark != [0])
     };
     let [length] = read_counts(controller.checked_add(layout::PHYSICS_STEP_LENGTH)?)?;
+    let length = f32::from_bits(length);
+    let end = time(layout::PHYSICS_CARS_TIME)?;
+    // both times are a step on already while the next one is under way
+    let under_way = time(layout::PHYSICS_STEP_END)? > end;
+    let next = if under_way { f64::from(length) } else { 0.0 };
     let step = Step {
-        end: time(layout::PHYSICS_CARS_TIME)?,
-        length: f32::from_bits(length),
+        end,
+        own: time(layout::PHYSICS_TIME)? - next,
+        length,
         rate: time(layout::PHYSICS_RATE)?,
         // as the game itself asks
         paused: marked(layout::PHYSICS_MAY_PAUSE)? && marked(layout::PHYSICS_PAUSED)?,
@@ -283,9 +295,12 @@ fn move_cars(policy: Policy, controller: usize, list: usize) -> Option<()> {
     let cars = car::cars(list)?;
     let seconds = (policy.step)(step)?;
     for at in cars {
-        if let Some(moved) = car::read(at).and_then(|car| (policy.car)(&car, seconds)) {
-            // a car that does not take it stays as the game has it
-            car::write(at, &moved);
+        // SAFETY: the game has just copied its cars to this list, whose start and end were read right above, and nobody else has the frame's own copy before this returns.
+        let Some(laid) = (unsafe { car::laid(at) }) else {
+            continue;
+        };
+        if let Some(moved) = (policy.car)(&car::read(laid), seconds) {
+            car::write(laid, &moved);
         }
     }
     Some(())
@@ -344,11 +359,11 @@ mod tests {
 
     #[test]
     fn a_time_said_anew_reaches_all_three_and_the_clock_itself() {
-        let (own, of_loop) = (stack([0.016, 0.008, 0.032]), loop_with(0.016, 0));
+        let (mut own, mut of_loop) = (stack([0.016, 0.008, 0.032]), loop_with(0.016, 0));
         let said = say_anew(
             HALF,
-            (&raw const own).addr(),
-            of_loop.as_ptr().addr(),
+            (&raw mut own).expose_provenance(),
+            of_loop.as_mut_ptr().expose_provenance(),
             500.0,
         );
         assert_eq!(said, Some(()));
@@ -381,6 +396,8 @@ mod tests {
         let mut controller = vec![0; layout::PHYSICS_PAUSED + 1];
         for (at, time) in [
             (layout::PHYSICS_CARS_TIME, 40.0),
+            (layout::PHYSICS_STEP_END, 40.0),
+            (layout::PHYSICS_TIME, 9.0),
             (layout::PHYSICS_RATE, rate),
         ] {
             controller[at..at + 8].copy_from_slice(&f64::to_le_bytes(time));
@@ -398,15 +415,15 @@ mod tests {
         cars
     }
 
-    fn list(cars: &[u8]) -> [usize; 2] {
-        let start = cars.as_ptr().addr();
+    fn list(cars: &mut [u8]) -> [usize; 2] {
+        let start = cars.as_mut_ptr().expose_provenance();
         [start, start + cars.len()]
     }
 
     #[test]
     fn each_car_the_policy_moves_is_written_and_no_other() {
-        let (cars, controller) = (two_cars(), controller(1.0));
-        let list = list(&cars);
+        let (mut cars, controller) = (two_cars(), controller(1.0));
+        let list = list(&mut cars);
         let moved = move_cars(HALF, controller.as_ptr().addr(), list.as_ptr().addr());
         assert_eq!(moved, Some(()));
         let mut expected = two_cars();
@@ -427,8 +444,8 @@ mod tests {
 
     #[test]
     fn a_step_the_policy_leaves_and_a_list_that_is_none_move_nothing() {
-        let (cars, still, going) = (two_cars(), controller(0.0), controller(1.0));
-        let list = list(&cars);
+        let (mut cars, still, going) = (two_cars(), controller(0.0), controller(1.0));
+        let list = list(&mut cars);
         for (controller, list) in [
             (still.as_ptr().addr(), list.as_ptr().addr()),
             (0, list.as_ptr().addr()),
@@ -449,8 +466,8 @@ mod tests {
             },
             ..HALF
         };
-        let cars = two_cars();
-        let list = list(&cars);
+        let mut cars = two_cars();
+        let list = list(&mut cars);
         // a server's physics may not be paused, whatever its mark says
         for (may, is, paused) in [
             (0, 0, false),
@@ -467,9 +484,32 @@ mod tests {
                 end: 40.0,
                 length: 3.0,
                 rate: 1.0,
+                own: 9.0,
                 paused,
             };
             assert_eq!(STEPS.lock().unwrap().pop(), Some(step), "{may} {is}");
+        }
+    }
+
+    #[test]
+    fn a_step_says_the_physics_own_time_its_cars_are_from() {
+        static OWN: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+        let policy = Policy {
+            step: |step| {
+                OWN.lock().unwrap().push(step.own);
+                None
+            },
+            ..HALF
+        };
+        let mut cars = two_cars();
+        let list = list(&mut cars);
+        // the cars' step is the last, the next is under way, and so after a skip of 50
+        for (end, own) in [(40.0, 9.0), (43.0, 6.0), (93.0, 6.0)] {
+            let mut controller = controller(1.0);
+            let at = layout::PHYSICS_STEP_END;
+            controller[at..at + 8].copy_from_slice(&f64::to_le_bytes(end));
+            move_cars(policy, controller.as_ptr().addr(), list.as_ptr().addr());
+            assert_eq!(OWN.lock().unwrap().pop(), Some(own), "{end}");
         }
     }
 
@@ -544,14 +584,18 @@ mod tests {
         assert!(INSTALLED.set(installed).is_ok());
         assert!(matches!(install(HALF), Err(InstallError::AlreadyInstalled)));
 
-        let (own, of_loop) = (stack([0.016, 0.016, 0.016]), loop_with(0.016, 0));
+        let (mut own, mut of_loop) = (stack([0.016, 0.016, 0.016]), loop_with(0.016, 0));
+        let (at, clock) = (
+            (&raw mut own).expose_provenance(),
+            of_loop.as_mut_ptr().expose_provenance(),
+        );
         // SAFETY: the stand in takes nothing, and the mod looks at the two above.
-        let now = unsafe { on_waited((&raw const own).addr(), of_loop.as_ptr().addr()) };
+        let now = unsafe { on_waited(at, clock) };
         assert_eq!(now, 812.25);
         assert_eq!(own.took, [0.008; 3]);
 
-        let (cars, controller) = (two_cars(), controller(1.0));
-        let list = list(&cars);
+        let (mut cars, controller) = (two_cars(), controller(1.0));
+        let list = list(&mut cars);
         let (controller, list) = (controller.as_ptr().addr(), list.as_ptr().addr());
         // SAFETY: the stand in takes any numbers, and the mod looks at the controller and the list above.
         let answer = unsafe {
