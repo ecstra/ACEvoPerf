@@ -61,6 +61,7 @@ cargo run --release --bin acevo-tools -- pkg info
 | `base` | The log and the other plain parts everything shares |
 | `lab` | The recorders and test keys, only in test builds |
 | `tools` | The command line tool |
+| `version-info` | What gives both DLLs the version Windows shows in their properties, only while they are built |
 | `xtask` | The build command above |
 
 A fix is one file in the `src` of its group, with a folder of the same name for the rest of it.
@@ -72,6 +73,8 @@ A fix is one file in the `src` of its group, with a folder of the same name for 
 Delete the file, the folder and its lines in `lib.rs` and `crates/acevoperf/src/fixes.rs`, and the fix is gone. No fix uses another. What two fixes of a group share lies in that group's `shared.rs`, and a test holds everyone to that.
 
 Every change to the game's code goes through `engine::patch`. It checks the bytes first and refuses a place another fix has already changed.
+
+The version of the mod is one line, `version` in `Cargo.toml`. The log, the name of the zip and the properties of both DLLs show it. It ends in `-dev` until the commit that makes the release, and that one needs its entry on top of `CHANGELOG.md`.
 
 For a new version of the game, add it to `Version` in `crates/base/src/game_build.rs`. The build then stops at every table that needs an answer for it.
 

@@ -183,7 +183,7 @@ fn write_header(exe: &Path) -> Option<u32> {
         Err(error) => (Vec::new(), Some(error)),
     };
     let facts = Facts {
-        version: env!("CARGO_PKG_VERSION"),
+        version: env!("ACEVO_VERSION"),
         commit: env!("ACEVO_COMMIT"),
         game,
         system: system::system(),

@@ -23,12 +23,13 @@ fn may_use(name: &str, groups: &[String]) -> Option<Vec<String>> {
     let named = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
     let with_groups = |names: &[&str]| [named(names), groups.to_vec()].concat();
     Some(match name {
-        "xtask" | "base" => named(&[]),
-        "loader" => named(&["windows-sys"]),
+        "xtask" | "base" | "version-info" => named(&[]),
+        // for its build script, as in the mod's own
+        "loader" => named(&["windows-sys", "version-info"]),
         "engine" => named(&["base", "windows-sys"]),
         "game" | "tools" => named(&["base", "engine"]),
         "lab" => with_groups(&["base", "engine", "game"]),
-        "acevoperf" => with_groups(&["base", "engine", "lab"]),
+        "acevoperf" => with_groups(&["base", "engine", "lab", "version-info"]),
         // its allocator is all of one fix
         "loading" => named(&["base", "engine", "game", "libmimalloc-sys"]),
         group if groups.iter().any(|own| own == group) => named(&["base", "engine", "game"]),

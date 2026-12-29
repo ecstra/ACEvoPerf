@@ -1,0 +1,27 @@
+// What example.res was made from, by the rc.exe of Microsoft's Windows kit
+// 10.0.26100.0, with rc /nologo /fo example.res example.rc
+#pragma code_page(65001)
+1 VERSIONINFO
+FILEVERSION 1,20,300,0
+PRODUCTVERSION 1,20,300,0
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x2
+FILEOS 0x40004
+FILETYPE 0x2
+{
+  BLOCK "StringFileInfo"
+  {
+    BLOCK "040904b0"
+    {
+      VALUE "FileDescription", "Räder"
+      VALUE "FileVersion", "1.20.300-dev"
+      VALUE "OriginalFilename", "example.dll"
+      VALUE "ProductName", "ACEvoPerf"
+      VALUE "ProductVersion", "1.20.300-dev"
+    }
+  }
+  BLOCK "VarFileInfo"
+  {
+    VALUE "Translation", 0x409, 1200
+  }
+}

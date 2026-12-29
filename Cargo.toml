@@ -9,13 +9,17 @@ members = [
   "crates/lab",
   "crates/loader",
   "crates/tools",
+  "crates/version-info",
   "xtask",
 ]
 # what a plain cargo build makes, the two files a player gets
 default-members = ["crates/acevoperf", "crates/loader"]
 
 [workspace.package]
-version = "0.0.0"
+# The version of the mod, which its log, the zip and both DLLs show. It ends in
+# -dev until the commit that makes the release, and the next commit names the
+# version after it.
+version = "0.5.0-dev"
 edition = "2024"
 rust-version = "1.100"
 publish = false
@@ -30,6 +34,7 @@ physics = { path = "crates/features/physics" }
 rendering = { path = "crates/features/rendering" }
 terrain = { path = "crates/features/terrain" }
 textures = { path = "crates/features/textures" }
+version-info = { path = "crates/version-info" }
 vram = { path = "crates/features/vram" }
 libmimalloc-sys = "3.7.3"
 thiserror = "2.0.21"

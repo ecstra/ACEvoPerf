@@ -25,5 +25,8 @@ terrain.workspace = true
 textures.workspace = true
 vram.workspace = true
 
+[build-dependencies]
+version-info.workspace = true
+
 [lints]
 workspace = true

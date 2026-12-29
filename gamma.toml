@@ -45,8 +45,10 @@ exclude-files = [
   "crates/acevoperf/src/lab.rs",
   "crates/acevoperf/src/notice.rs",
   "crates/acevoperf/src/unsupported.rs",
-  # asks git for the commit at build time
+  # what runs as both DLLs are built, which asks git for the commit and hands
+  # the version on
   "crates/acevoperf/build.rs",
+  "crates/loader/build.rs",
 
   # what cargo xtask is told, and its builds of the whole mod, which take
   # minutes, beside pack.rs

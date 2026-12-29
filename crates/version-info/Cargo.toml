@@ -1,0 +1,13 @@
+[package]
+name = "version-info"
+description = "Gives a DLL the name and version Windows shows in its properties, while it is built"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

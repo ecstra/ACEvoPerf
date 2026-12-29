@@ -30,12 +30,34 @@ const LICENCES: [(&str, &str, &[&str]); 5] = [
 /// One file, by its place in the game's folder.
 type File = (&'static str, Vec<u8>);
 
+/// The version of the mod, which this crate shares with all others.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// Builds the mod, lays its files out and packs them.
 pub(crate) fn zip() -> Outcome<PathBuf> {
+    check_changelog(VERSION, &build::root())?;
     let folder = lay_out(Kind::Player)?;
-    let zip = build::target().join(format!("ACEvoPerf-{}.zip", env!("CARGO_PKG_VERSION")));
+    let zip = build::target().join(format!("ACEvoPerf-{VERSION}.zip"));
     pack(&folder, &zip)?;
     Ok(zip)
+}
+
+/// Fails where this version is a release and the changelog in this folder does
+/// not begin with it. A version with a mark such as `-dev` is none.
+fn check_changelog(version: &str, folder: &Path) -> Outcome<()> {
+    if version.contains('-') {
+        return Ok(());
+    }
+    let text = fs::read_to_string(folder.join("CHANGELOG.md"))
+        .map_err(|error| format!("{version} is a release without a CHANGELOG.md, {error}"))?;
+    let newest = text.lines().find_map(|line| line.strip_prefix("## "));
+    let newest = newest.and_then(|entry| entry.split_whitespace().next());
+    if newest == Some(version) {
+        Ok(())
+    } else {
+        let newest = newest.unwrap_or("no version");
+        Err(format!("this is {version}, but CHANGELOG.md begins with {newest}").into())
+    }
 }
 
 /// Packs the files of the mod in this folder.
@@ -200,6 +222,36 @@ mod tests {
             fs::remove_dir_all(&folder).unwrap();
         }
         folder
+    }
+
+    #[test]
+    fn a_release_needs_its_entry_on_top_of_the_changelog() {
+        let at = folder("changelog");
+        fs::create_dir_all(&at).unwrap();
+        assert!(check_changelog("0.5.0-dev", &at).is_ok());
+        let error = check_changelog("0.5.0", &at).unwrap_err().to_string();
+        assert!(error.starts_with("0.5.0 is a release without a CHANGELOG.md"));
+        for (text, newest) in [
+            ("# Changelog\n\n## 0.5.0 (2026-12-31)\n\n## 0.4\n", None),
+            ("# Changelog\r\n\r\n## 0.5.0\r\n", None),
+            ("## 0.4\n\n## 0.5.0\n", Some("0.4")),
+            ("## 0.5.0-dev\n", Some("0.5.0-dev")),
+            ("# Changelog\n", Some("no version")),
+        ] {
+            fs::write(at.join("CHANGELOG.md"), text).unwrap();
+            let error = check_changelog("0.5.0", &at)
+                .err()
+                .map(|error| error.to_string());
+            let expected = newest
+                .map(|newest| format!("this is 0.5.0, but CHANGELOG.md begins with {newest}"));
+            assert_eq!(error, expected, "{text}");
+        }
+        fs::remove_dir_all(&at).unwrap();
+    }
+
+    #[test]
+    fn this_version_has_its_entry_if_it_is_a_release() {
+        check_changelog(VERSION, &build::root()).unwrap();
     }
 
     /// The files in a zip, by its own list.

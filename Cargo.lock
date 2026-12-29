@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "acevoperf"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -14,12 +14,13 @@ dependencies = [
  "rendering",
  "terrain",
  "textures",
+ "version-info",
  "vram",
 ]
 
 [[package]]
 name = "base"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "thiserror",
 ]
@@ -36,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "engine"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "thiserror",
@@ -51,7 +52,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "game"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -60,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "lab"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -86,15 +87,16 @@ dependencies = [
 
 [[package]]
 name = "loader"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "thiserror",
+ "version-info",
  "windows-sys",
 ]
 
 [[package]]
 name = "loading"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -105,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "physics"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -133,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "rendering"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -166,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "terrain"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -176,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "textures"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -206,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "tools"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -220,8 +222,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "version-info"
+version = "0.5.0-dev"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "vram"
-version = "0.0.0"
+version = "0.5.0-dev"
 dependencies = [
  "base",
  "engine",
@@ -246,4 +255,4 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "0.5.0-dev"
