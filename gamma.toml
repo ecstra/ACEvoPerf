@@ -39,6 +39,7 @@ exclude-files = [
   "crates/acevoperf/src/lib.rs",
   "crates/acevoperf/src/fixes.rs",
   "crates/acevoperf/src/lab.rs",
+  "crates/acevoperf/src/notice.rs",
   "crates/acevoperf/src/unsupported.rs",
   # asks git for the commit at build time
   "crates/acevoperf/build.rs",
