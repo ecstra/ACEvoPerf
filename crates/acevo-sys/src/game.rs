@@ -3,6 +3,7 @@
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
 mod frame_calls;
+pub mod load_threads;
 pub mod pipelines;
 pub mod texture_making;
 pub mod world_pause;
@@ -149,6 +150,9 @@ pub struct Build {
 
     /// Where the game makes a texture from the description in its file.
     pub texture_making: Option<texture_making::TextureMaking>,
+
+    /// Where the game gives back the threads it borrows for a load.
+    pub load_threads: Option<load_threads::LoadThreads>,
 }
 
 /// Once a frame the game goes over the car's mirrors and asks its planner
@@ -1364,6 +1368,7 @@ pub const V0_10_1: Build = Build {
     pipelines: None,
     world_pause: None,
     texture_making: None,
+    load_threads: None,
 };
 
 /// 0.10.2+release.122, read on 2026-12-17, the same code as 0.10.1's moved
@@ -3263,6 +3268,7 @@ pub const V0_10_2: Build = Build {
     pipelines: Some(pipelines::BUILD_0_10_2),
     world_pause: Some(world_pause::BUILD_0_10_2),
     texture_making: Some(texture_making::BUILD_0_10_2),
+    load_threads: Some(load_threads::BUILD_0_10_2),
     mirrors: Some(Mirrors {
         round: CallSpot {
             run: 0x202_8375,

@@ -213,6 +213,9 @@ exclude_globs = [
   # the makers' logos' install and its answers inside the game, beside
   # rule.rs, which its tests run
   "crates/acevo-maker-logos/src/lib.rs",
+  # the install at the threads of a load, which only the game's own exe can
+  # pass, beside its places in acevo-sys, which their tests check
+  "crates/acevo-load-threads/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",

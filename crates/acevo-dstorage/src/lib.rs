@@ -190,6 +190,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     if !left_out("maker-logos") {
         acevo_maker_logos::install();
     }
+    if !left_out("load-threads") {
+        acevo_load_threads::install();
+    }
 }
 
 /// Starts what only a development build writes down, after every fix is in.

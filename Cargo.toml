@@ -21,6 +21,7 @@ acevo-far-mirrors = { path = "crates/acevo-far-mirrors" }
 acevo-ground = { path = "crates/acevo-ground" }
 acevo-ground-room = { path = "crates/acevo-ground-room" }
 acevo-kept-shaders = { path = "crates/acevo-kept-shaders" }
+acevo-load-threads = { path = "crates/acevo-load-threads" }
 acevo-maker-logos = { path = "crates/acevo-maker-logos" }
 acevo-model-pieces = { path = "crates/acevo-model-pieces" }
 acevo-old-ground = { path = "crates/acevo-old-ground" }
