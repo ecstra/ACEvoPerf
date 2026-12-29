@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use acevo_sys::game::{self, CallSpot, OldMemory, layout};
 
+use crate::buffer_freeing;
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, redirect_call};
 use crate::process::read_words;
@@ -115,11 +116,12 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
     let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let old = build
-        .old_memory
-        .as_ref()
+    let old = build.old_memory.as_ref();
+    let (old, freeing) = old
+        .zip(build.buffer_freeing.as_ref())
         .ok_or(InstallError::NotOnThisBuild(build.name))?;
     check(image, old)?;
+    buffer_freeing::check(image, freeing)?;
     let address = |spot: &CallSpot| image.address(spot.thunk).ok_or(PatchError::OutOfReach);
     let (empty, give_back, free) = (
         address(&old.frame)?,
@@ -165,7 +167,6 @@ fn check(image: Image, old: &OldMemory) -> Result<(), PatchError> {
         (old.give_back.run, old.give_back.bytes),
         (old.free.run, old.free.bytes),
         (old.give_back.thunk, &old.give_back_thunk_bytes),
-        (old.size, &old.size_bytes),
     ])
 }
 

@@ -24,6 +24,7 @@ use std::sync::OnceLock;
 use acevo_sys::d3d12::ID3d12ResourceVtbl;
 use acevo_sys::game::{self, CodeSpot, ModelPieces, layout};
 
+use crate::buffer_freeing;
 use crate::gpu_timer::com::{Owned, vtbl};
 use crate::guard::guard;
 use crate::patch::{Cave, Image, PatchError, code, overwrite, redirect_call};
@@ -238,21 +239,22 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let image = Image::main().ok_or(InstallError::NoImage)?;
     let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
     let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let pieces = build
-        .model_pieces
-        .as_ref()
+    let pieces = build.model_pieces.as_ref();
+    let (pieces, freeing) = pieces
+        .zip(build.buffer_freeing.as_ref())
         .ok_or(InstallError::NotOnThisBuild(build.name))?;
     check(image, pieces)?;
+    buffer_freeing::check(image, freeing)?;
     let [vertices, indices] = &pieces.make;
-    let first = *pieces
-        .free_bytes
+    let first = *freeing
+        .bytes
         .first_chunk::<5>()
         .ok_or(PatchError::OutOfReach)?;
     let at = |rva: usize| image.address(rva).ok_or(PatchError::OutOfReach);
     let ours: Free = on_free;
-    let rest = pieces
-        .free
-        .checked_add(pieces.free_first)
+    let rest = freeing
+        .function
+        .checked_add(freeing.first)
         .ok_or(PatchError::OutOfReach)?;
     let free = cave(image, &stub::free(ours as usize, first, at(rest)?))?;
     let installed = Installed {
@@ -270,7 +272,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         return Err(InstallError::AlreadyInstalled);
     }
     // the makings go last, so no piece is there before all else knows them
-    jump_to(image, pieces.free, first, free)?;
+    jump_to(image, freeing.function, first, free)?;
     let address = cave(image, &stub::address(&pieces.address_bytes))?;
     let entry = *pieces
         .address_bytes
@@ -378,7 +380,6 @@ fn check(image: Image, pieces: &ModelPieces) -> Result<(), PatchError> {
         (vertices.run, vertices.bytes),
         (indices.run, indices.bytes),
         (pieces.address, &pieces.address_bytes),
-        (pieces.free, &pieces.free_bytes),
         (pieces.new.run, pieces.new.bytes),
         (pieces.delete, &pieces.delete_bytes),
     ];

@@ -2,6 +2,7 @@
 //! address is an RVA from the exe's base. Nothing here checks itself, so
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
+pub mod buffer_freeing;
 pub mod corner_shaders;
 mod frame_calls;
 pub mod ground_pieces;
@@ -114,6 +115,9 @@ pub struct Build {
 
     /// How the game gives back textures and buffers the card is done with.
     pub old_memory: Option<OldMemory>,
+
+    /// The function that frees each of them.
+    pub buffer_freeing: Option<buffer_freeing::BufferFreeing>,
 
     /// How the game drops ground that is no longer near.
     pub old_ground: Option<OldGround>,
@@ -535,14 +539,9 @@ pub struct OldMemory {
     /// it, with its size into `edx`.
     pub give_back: CallSpot,
     pub free: CallSpot,
-    /// The jump that stands at the first one's thunk, and where it goes. The
-    /// first bytes there are not looked at, since the pieces of models change
-    /// them. Further in, how many bytes of the card's it took,
-    /// `mov rdi,[rbx+..]`.
+    /// The jump that stands at the first one's thunk, to the function
+    /// `buffer_freeing` tells of.
     pub give_back_thunk_bytes: [u8; 5],
-    pub given_back: usize,
-    pub size: usize,
-    pub size_bytes: [u8; 4],
 }
 
 /// Once a frame a job lays out the free roam ground, and drops each square
@@ -926,13 +925,6 @@ pub struct ModelPieces {
     /// The function that answers a buffer's address on the card, whole.
     pub address: usize,
     pub address_bytes: [u8; 11],
-
-    /// The function that frees what an object holds, as it starts. The
-    /// objects of deleted models wait three frames before it is called.
-    pub free: usize,
-    pub free_bytes: [u8; 28],
-    /// Its first instruction, whole.
-    pub free_first: usize,
 
     /// The two places where a load is told where in the buffer it goes, with
     /// the object in `rax`'s place in the load, which `rbx` and `r14` hold.
@@ -1363,6 +1355,7 @@ pub const V0_10_1: Build = Build {
     frame_moment: None,
     traffic_ground: None,
     old_memory: None,
+    buffer_freeing: None,
     old_ground: None,
     old_shapes: None,
     tile_placing: None,
@@ -1848,19 +1841,6 @@ pub const V0_10_2: Build = Build {
             0x48, 0x8B, 0x01, // mov rax,[rcx]
             0x48, 0xFF, 0x60, 0x58, // jmp [rax+58h]
         ],
-        free: 0x206_D000,
-        free_bytes: [
-            0x48, 0x89, 0x5C, 0x24, 0x08, // mov [rsp+8],rbx
-            0x48, 0x89, 0x74, 0x24, 0x10, // mov [rsp+10h],rsi
-            0x57, // push rdi
-            0x48, 0x83, 0xEC, 0x20, // sub rsp,20h
-            0x48, 0x8B, 0xD9, // mov rbx,rcx
-            0x33, 0xF6, // xor esi,esi
-            0x48, 0x39, 0x71, 0x10, // cmp [rcx+10h],rsi
-            0x74, 0x7B, // je
-            0x48, 0x8B, // the start of the next
-        ],
-        free_first: 5,
         fill: [0x21A_F3AC, 0x21A_F8FB],
         fill_bytes: [
             [0x48, 0x8B, 0x8B, 0x80, 0x00, 0x00, 0x00, 0x48, 0x03, 0xCF], // mov rcx,[rbx+80h], add rcx,rdi
@@ -2356,6 +2336,7 @@ pub const V0_10_2: Build = Build {
             thunk: 0xF_2BA8,
         },
     }),
+    buffer_freeing: Some(buffer_freeing::BUILD_0_10_2),
     old_memory: Some(OldMemory {
         frame: CallSpot {
             run: 0x1EA_1290,
@@ -2402,9 +2383,6 @@ pub const V0_10_2: Build = Build {
             thunk: 0x15_4961,
         },
         give_back_thunk_bytes: [0xE9, 0x16, 0x70, 0xFF, 0x01],
-        given_back: 0x206_D000,
-        size: 0x206_D025,
-        size_bytes: [0x48, 0x8B, 0x7B, 0x28],
     }),
     old_ground: Some(OldGround {
         drop: CallSpot {
@@ -4250,7 +4228,6 @@ mod tests {
             // the card's buffer is taken from the same place everywhere
             let resource = u8::try_from(layout::BUFFER_RESOURCE).unwrap();
             assert_eq!(pieces.address_bytes[3], resource);
-            assert_eq!(pieces.free_bytes[23], resource);
             for (filled, fill) in pieces.filled_bytes.iter().zip(&pieces.fill_bytes) {
                 assert_eq!(filled[7], resource);
                 assert_eq!(usize::from(filled[3]), layout::LOAD_BUFFER);
@@ -4668,10 +4645,10 @@ mod tests {
     fn the_bytes_of_the_old_memory_s_giving_back_belong_together() {
         let places: Vec<_> = BUILDS
             .iter()
-            .filter_map(|build| build.old_memory.as_ref())
+            .filter_map(|build| build.old_memory.as_ref().zip(build.buffer_freeing.as_ref()))
             .collect();
         assert_eq!(places.len(), 1);
-        for old in places {
+        for (old, freeing) in places {
             for spot in [&old.frame, &old.all, &old.give_back, &old.free] {
                 assert_eq!(call_goes_to(spot), spot.thunk, "at {:#X}", spot.run);
             }
@@ -4680,34 +4657,7 @@ mod tests {
             assert_eq!(old.free.run, old.give_back.run + old.give_back.bytes.len());
             assert_eq!(old.give_back_thunk_bytes[0], 0xE9);
             let given = old.give_back.thunk + 5 + displacement(&old.give_back_thunk_bytes, 1);
-            assert_eq!(given, old.given_back);
-            assert_eq!(usize::from(old.size_bytes[3]), layout::CARD_MEMORY_SIZE);
-        }
-    }
-
-    #[test]
-    fn the_old_memory_is_known_by_no_byte_that_the_pieces_of_models_change() {
-        for build in BUILDS {
-            let (Some(old), Some(pieces)) = (&build.old_memory, &build.model_pieces) else {
-                continue;
-            };
-            // both stand at the same function, one at its start and one at its calls
-            assert_eq!(old.given_back, pieces.free);
-            let changed = pieces.free..pieces.free + pieces.free_first;
-            for (at, bytes) in [
-                (old.frame.run, old.frame.bytes),
-                (old.all.run, old.all.bytes),
-                (old.give_back.run, old.give_back.bytes),
-                (old.free.run, old.free.bytes),
-                (old.give_back.thunk, &old.give_back_thunk_bytes),
-                (old.size, &old.size_bytes),
-            ] {
-                let looked_at = at..at + bytes.len();
-                assert!(
-                    looked_at.end <= changed.start || changed.end <= looked_at.start,
-                    "at {at:#X}"
-                );
-            }
+            assert_eq!(given, freeing.function);
         }
     }
 
