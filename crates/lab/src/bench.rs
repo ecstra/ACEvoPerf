@@ -481,7 +481,7 @@ fn tell_of_pass(news: pass::News) {
     };
     match news {
         pass::News::Started { length } => LOG.info(&format!(
-            "a pass starts in a replay of {length:.0} s, up to its second 58, with the mod's shading of corners, with the game's and with none"
+            "a pass starts in a replay of {length:.0} s, once for its speed and once for its pictures"
         )),
         pass::News::NoReplay => {
             LOG.warning("no replay is playing, so there is no pass to start");
