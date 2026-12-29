@@ -113,8 +113,8 @@ impl Need {
     /// Notes what a pass on the screen needed, this long after the one before.
     fn note(&mut self, steps: u8, passed: Duration) {
         self.into += passed;
-        while self.into >= PART {
-            self.into -= PART;
+        while let Some(left) = self.into.checked_sub(PART) {
+            self.into = left;
             self.part = (self.part + 1) % PARTS;
             if let Some(oldest) = self.parts.get_mut(self.part) {
                 *oldest = None;
