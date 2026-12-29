@@ -350,6 +350,32 @@ eifel, 10:00:02 to 10:00:02, 50 frames in 1 s
     }
 
     #[test]
+    fn a_frame_of_just_25_or_40_ms_is_not_over_it() {
+        let ms = [10.0, 25.0, 40.0, 41.0];
+        let mut out = Vec::new();
+        write_speed(&Speed::of(ms).unwrap(), &ms, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("2 over 25 ms"), "{text}");
+        assert!(text.contains("1 over 40 ms"), "{text}");
+    }
+
+    #[test]
+    fn the_card_sets_the_pace_where_the_thread_waits_long_enough_for_it() {
+        let waited = |ms| Frame {
+            counter: 0,
+            at: 0.0,
+            ms: 10.0,
+            steps: vec![(0x1F1_C285, ms)],
+        };
+        let frames = [NO_WAIT, 4.0, 0.0].map(waited);
+        let numbered: Vec<(usize, &Frame)> = frames.iter().enumerate().collect();
+        let mut out = Vec::new();
+        write_work(&numbered, None, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.ends_with("sets the pace in 67 of 100\n"), "{text}");
+    }
+
+    #[test]
     fn a_stretch_by_hand_has_all_its_frames_and_a_line_for_each_part() {
         let folder = session("drive-by-hand", Some(LOG));
         let text = said(

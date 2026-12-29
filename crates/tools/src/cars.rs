@@ -16,9 +16,9 @@ use crate::session::{Session, SessionError, Watch, whole};
 /// between them.
 const PAUSE: f64 = 500.0;
 
-/// A second counts where the physics ran through this share of it, and it
-/// kept up where it did this share of the time that went by.
-const RAN: f64 = 0.9;
+/// A second counts where the physics ran through so many milliseconds of it,
+/// and it kept up where it did this share of the time that went by.
+const RAN: f64 = 875.0;
 const KEPT_UP: f64 = 0.98;
 
 /// The mod moves the cars of a frame on from the last step for so many
@@ -69,7 +69,7 @@ fn write_pace(steps: &[Step], out: &mut dyn Write) -> Result<(), SessionError> {
         second.1 += went;
         longest = longest.max(wall);
     }
-    seconds.retain(|_, (wall, _)| *wall >= RAN * 1000.0);
+    seconds.retain(|_, (wall, _)| *wall >= RAN);
     let behind: Vec<(&i64, f64)> = seconds
         .iter()
         .map(|(second, (wall, went))| (second, went / wall))
@@ -170,9 +170,10 @@ mod tests {
             let went = if (4.0..5.0).contains(&at) { 5.0 } else { 10.0 };
             let own = Some(along(x, 30.0));
             cars.extend(step_bytes(counter(at), end, 3, own));
-            // every tenth frame is further ahead, and one much further
+            // every tenth frame is further ahead, one as far as the mod goes and one beyond it
             let ahead = match step {
                 700 => 50.0,
+                710 => 45.0,
                 _ if step % 10 == 0 => 8.0,
                 _ => 4.0,
             };
@@ -211,6 +212,55 @@ mod tests {
       10:00:06  by 1.00 m
 "
         );
+    }
+
+    /// Steps done at these seconds, which end at these milliseconds of the
+    /// physics, with a car that stands at these metres.
+    fn steps(steps: &[(f64, f64, f64)]) -> Vec<Step> {
+        steps
+            .iter()
+            .map(|&(at, end_ms, x)| Step {
+                at,
+                end_ms,
+                cars: 1,
+                own: Some(along(x, 0.0)),
+            })
+            .collect()
+    }
+
+    fn said(write: impl Fn(&mut dyn Write) -> Result<(), SessionError>) -> String {
+        let mut out = Vec::new();
+        write(&mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn half_a_second_between_two_steps_is_a_pause() {
+        let apart = steps(&[(1.0, 0.0, 0.0), (1.5, 9.0, 0.0), (1.875, 18.0, 0.0)]);
+        let walls: Vec<f64> = pairs(&apart).map(|(_, _, wall, _)| wall).collect();
+        assert_eq!(walls, [375.0]);
+    }
+
+    #[test]
+    fn a_second_counts_from_seven_eighths_of_it_on() {
+        // just as much of the clock, and just as slow, as still counts and still keeps up
+        let enough = steps(&[(1.0, 0.0, 0.0), (1.4375, 428.75, 0.0), (1.875, 857.5, 0.0)]);
+        let text = said(|out| write_pace(&enough, out));
+        assert!(text.contains("in 1 of 1 seconds"), "{text}");
+        let slower = steps(&[(1.0, 0.0, 0.0), (1.4375, 428.0, 0.0), (1.875, 857.0, 0.0)]);
+        let text = said(|out| write_pace(&slower, out));
+        assert!(text.contains("in 0 of 1 seconds"), "{text}");
+        let short = steps(&[(1.0, 0.0, 0.0), (1.4375, 437.0, 0.0), (1.75, 750.0, 0.0)]);
+        let text = said(|out| write_pace(&short, out));
+        assert!(text.contains("in 0 of 0 seconds"), "{text}");
+    }
+
+    #[test]
+    fn a_quarter_of_a_metre_is_no_jump() {
+        let steps = steps(&[(1.0, 0.0, 0.0), (1.1, 3.0, 0.25), (1.2, 6.0, 0.75)]);
+        let text = said(|out| write_jumps(&steps, out));
+        assert!(text.contains("jumped 1 times"), "{text}");
+        assert!(text.ends_with("by 0.50 m\n"), "{text}");
     }
 
     #[test]

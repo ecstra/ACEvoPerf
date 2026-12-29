@@ -175,17 +175,18 @@ mod tests {
 [2026-12-13 10:00:07.000] [dataUtils] [info] [LoadingProfiler] ===== Loading started: monza.scene =====
 ";
 
-    /// The world stands from second 2 on, and goes on at 2.9.
+    /// The world stands from second 2 on, and goes on at 2.875 with its longest
+    /// frame. A longer one comes just a second later.
     fn session(name: &str, log: Option<&str>) -> Folder {
         let mut clocks = "frame_counter,frame_ms,took_s,taken_counter,step_end_ms\n".to_owned();
         let mut steps = "counter,frame_us,all,steps\n".to_owned();
         for (at, end, us) in [
             (2.4, 100.0, 70_000),
             (2.6, 100.0, 60_000),
-            (2.8, 100.4, 50_000),
-            (2.9, 103.0, 20_000),
+            (2.8, 100.5, 50_000),
+            (2.875, 103.0, 33_000),
             (3.8, 900.0, 31_000),
-            (3.95, 900.0, 99_000),
+            (3.875, 900.0, 99_000),
         ] {
             let at = counter(at);
             writeln!(clocks, "{at},0,0,{at},{end}").unwrap();
@@ -215,7 +216,7 @@ mod tests {
         659 ms  Streaming
         0.11 s  Commit meshes
   load of monza           from 10:00:07, never done
-  pause                   at 10:00:02, the world went on 400 ms after the player, the driving screen was there after 250, the longest frame then 31 ms
+  pause                   at 10:00:02, the world went on 375 ms after the player, the driving screen was there after 250, the longest frame then 33 ms
   pause                   at 10:00:05, and the world never went on
 {}
   the game's own log is not in the session

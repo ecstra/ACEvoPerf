@@ -592,6 +592,10 @@ counter,time,video_used_mb,video_budget_mb,shared_used_mb,commit_mb,working_set_
         let missing = session.frames().unwrap_err().to_string();
         assert!(missing.starts_with("could not read "), "{missing}");
         assert!(missing.contains("acevo_steps.csv"), "{missing}");
+        // one that is there and does not read is no missing one
+        fs::create_dir(folder.0.join(frames::GROUND)).unwrap();
+        let unreadable = session.ground().unwrap_err().to_string();
+        assert!(unreadable.contains(frames::GROUND), "{unreadable}");
     }
 
     #[test]

@@ -296,9 +296,10 @@ the session, 2 frames over 25 ms in 0.0 minutes of steady driving, 182.4 a minut
      1 times  waiting for the ground
 "
         );
-        let more = drives.said("hitches-all", 29.0);
+        // the shorter one took no longer than that
+        let more = drives.said("hitches-all", 28.0);
         assert!(
-            more.starts_with("the session, 1 frames over 29 ms"),
+            more.starts_with("the session, 1 frames over 28 ms"),
             "{more}"
         );
     }
@@ -312,6 +313,36 @@ the session, 2 frames over 25 ms in 0.0 minutes of steady driving, 182.4 a minut
             text.contains("  10:00:04    30 ms\n     1 times  nothing by itself\n"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_millisecond_more_and_five_beside_it_are_enough_to_be_named() {
+        let mut drives = Drives::new();
+        drives.frame(4.05, [30.0, 5.0, 2.5], 1.0);
+        writeln!(drives.ground, "{},5000,1,", counter(4.055)).unwrap();
+        let text = drives.said("hitches-least", 25.0);
+        let line = "  10:00:04    30 ms  1.0 more waiting for the ground, beside it the ground was laid out for 5 ms\n";
+        assert!(text.contains(line), "{text}");
+    }
+
+    #[test]
+    fn what_ends_as_a_frame_starts_is_not_beside_it() {
+        let frame = Frame {
+            counter: 0,
+            at: 2.0,
+            ms: 500.0,
+            steps: Vec::new(),
+        };
+        for (from, beside) in [
+            (1.5, false),
+            (1.75, true),
+            (2.25, true),
+            (2.5, false),
+            (3.0, false),
+        ] {
+            let work = Work::new("it was", from, 500.0);
+            assert_eq!(work.is_beside(&frame), beside, "from {from}");
+        }
     }
 
     #[test]

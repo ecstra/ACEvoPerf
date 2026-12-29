@@ -237,6 +237,23 @@ pub(crate) mod tests {
         let drive = Drive::of(&steps);
         let on: Vec<bool> = (1..=8).map(|at| drive.drives_on(f64::from(at))).collect();
         assert_eq!(on, [false, false, true, true, false, false, false, false]);
+        // any one of the five that is missing is enough
+        for missing in 1..=5 {
+            let seconds = (1..=5).filter(|&second| second != missing);
+            let steps: Vec<Step> = seconds
+                .map(|second| step(f64::from(second), along(0.0, 9.0)))
+                .collect();
+            assert!(!Drive::of(&steps).drives_on(3.0), "{missing}");
+        }
+    }
+
+    #[test]
+    fn the_pace_goes_by_all_three_ways() {
+        let own = Body {
+            place: [0.0; 3],
+            speed: [2.0, -3.0, 6.0],
+        };
+        assert!((own.pace() - 7.0).abs() < 1e-9);
     }
 
     #[test]
