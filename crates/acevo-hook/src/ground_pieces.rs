@@ -141,7 +141,6 @@ fn check(image: Image, pieces: &GroundPieces) -> Result<(), PatchError> {
 }
 
 /// The cave for the three spots that need more than another number.
-// #[gamma::skip(reason = "only the game's own exe has the places this goes back to")]
 fn filled_cave(image: Image, pieces: &GroundPieces) -> Result<Cave, PatchError> {
     let address = |rva: Option<usize>| {
         rva.and_then(|rva| image.address(rva))
