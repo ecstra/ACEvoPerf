@@ -71,10 +71,11 @@ exclude-files = [
   # the installs at the game's functions and the callbacks it calls there,
   # whose tests run them against stand ins for those functions, beside the
   # files of the same name with what they work out
+  "crates/game/src/frame_end.rs",
+  "crates/game/src/pools.rs",
   "crates/acevo-hook/src/car_pictures.rs",
   "crates/acevo-hook/src/draw_threads.rs",
   "crates/acevo-hook/src/drawn_things.rs",
-  "crates/acevo-hook/src/frame_end.rs",
   "crates/acevo-hook/src/frame_steps.rs",
   "crates/acevo-hook/src/ground_detail.rs",
   "crates/acevo-hook/src/ground_loads.rs",
@@ -88,7 +89,6 @@ exclude-files = [
   "crates/acevo-hook/src/physics_wait.rs",
   "crates/acevo-hook/src/pictures.rs",
   "crates/acevo-hook/src/pipelines.rs",
-  "crates/acevo-hook/src/pools.rs",
   "crates/acevo-hook/src/renderer_remake.rs",
   "crates/acevo-hook/src/replays.rs",
   "crates/acevo-hook/src/shader_handover.rs",

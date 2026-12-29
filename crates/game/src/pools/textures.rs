@@ -3,10 +3,10 @@
 //! of a pass stays in memory until the next one starts, the asks it granted
 //! first and the ones it turned down right behind them.
 
-use acevo_sys::game::layout;
+use engine::process::{read_counts, read_memory, read_pointer};
 
 use super::Pools;
-use crate::process::{read_counts, read_memory, read_pointer};
+use crate::layout;
 
 /// The most asks and textures read, far above what the game has.
 const MOST: usize = 0x1_0000;
@@ -104,7 +104,7 @@ impl Pools {
 }
 
 /// The records of all textures the streamer at `streamer` looks after.
-pub(crate) fn records(streamer: usize) -> Option<Vec<[u8; layout::RECORD_BYTES]>> {
+pub fn records(streamer: usize) -> Option<Vec<[u8; layout::RECORD_BYTES]>> {
     let head = read_pointer(streamer.checked_add(layout::STREAMER_RECORDS)?)?;
     let first = read_pointer(head.checked_add(8)?)?;
     let mut records = Vec::new();
@@ -149,7 +149,7 @@ fn texture(record: &[u8], feedback: Option<&Feedback>) -> Option<StreamedTexture
 }
 
 /// The path of a texture whose object reads as this, in the game's package.
-pub(crate) fn path(texture: &[u8]) -> Option<String> {
+pub fn path(texture: &[u8]) -> Option<String> {
     path_at(texture, layout::TEXTURE_PATH)
 }
 
@@ -228,15 +228,15 @@ impl Feedback {
 }
 
 /// The `N` bytes of `bytes` from `at`.
-pub(crate) fn field<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
+pub fn field<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
     bytes.get(at..)?.first_chunk().copied()
 }
 
-pub(crate) fn word(bytes: &[u8], at: usize) -> Option<usize> {
+pub fn word(bytes: &[u8], at: usize) -> Option<usize> {
     field(bytes, at).map(usize::from_le_bytes)
 }
 
-pub(crate) fn count(bytes: &[u8], at: usize) -> Option<u32> {
+pub fn count(bytes: &[u8], at: usize) -> Option<u32> {
     field(bytes, at).map(u32::from_le_bytes)
 }
 

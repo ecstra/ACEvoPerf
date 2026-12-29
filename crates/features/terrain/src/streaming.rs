@@ -207,7 +207,7 @@ fn step(
     if nearby.is_empty() {
         return nearby.end_frame(now, nothing);
     }
-    let Some(queue) = end.draws_with() else {
+    let Some(queue) = ground_detail::queue_of(end) else {
         return nearby.end_frame(now, nothing);
     };
     if card.as_ref().is_some_and(|card| !card.serves(&queue)) {

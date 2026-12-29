@@ -3,15 +3,18 @@
 //! pause and the driving screen are pages of it. Each part of the mod that
 //! wants to know of them gets called here.
 
+pub mod places;
+
 use std::ptr;
 use std::slice;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use acevo_sys::game::{self, menu_pages::DRIVING_PAGE};
+use engine::guard::guard;
+use engine::listeners::Listeners;
+use engine::patch::PatchError;
 
-use crate::guard::guard;
-use crate::listeners::Listeners;
-use crate::patch::{Cave, Image, PatchError, code, redirect_call};
+use self::places::{DRIVING_PAGE, Places};
+use crate::{Unknown, running};
 
 /// The game's keeping of the address of a page that has loaded, `length`
 /// bytes at `address`, in a string of its own, which it answers. It may throw,
@@ -21,7 +24,7 @@ type Keep = unsafe extern "system-unwind" fn(string: usize, address: usize, leng
 
 /// Hears whether the page that has loaded is the driving screen. A helper of
 /// the game's that runs the menu's engine calls it, so it only takes note.
-pub(crate) type Listener = fn(drives: bool);
+pub type Listener = fn(drives: bool);
 
 /// Set before any call reaches the mod.
 static KEEP: OnceLock<Keep> = OnceLock::new();
@@ -34,12 +37,8 @@ static PATCHED: Mutex<bool> = Mutex::new(false);
 /// Why nobody hears of the menu's pages.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
-    #[error("the game's exe was not found in the process")]
-    NoImage,
-    #[error("the exe's build stamp could not be read")]
-    NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
-    OtherBuild(u32),
+    #[error(transparent)]
+    Game(#[from] Unknown),
     #[error("the mod does not know where {0} loads the pages of its menu")]
     NotOnThisBuild(&'static str),
     #[error(transparent)]
@@ -48,7 +47,7 @@ pub enum InstallError {
 
 /// Checks the build and every byte, then calls `listener` as each page has
 /// loaded. The game's call is taken over by the first who asks for it.
-pub(crate) fn listen(listener: Listener) -> Result<(), InstallError> {
+pub fn listen(listener: Listener) -> Result<(), InstallError> {
     let mut patched = PATCHED.lock().unwrap_or_else(PoisonError::into_inner);
     if !*patched {
         patch()?;
@@ -60,27 +59,15 @@ pub(crate) fn listen(listener: Listener) -> Result<(), InstallError> {
 }
 
 fn patch() -> Result<(), InstallError> {
-    let image = Image::main().ok_or(InstallError::NoImage)?;
-    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
-    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let pages = build
-        .menu_pages
-        .as_ref()
-        .ok_or(InstallError::NotOnThisBuild(build.name))?;
-    let spot = &pages.keep;
-    image.check(&[(spot.run, spot.bytes), (pages.look, &pages.look_bytes)])?;
-    let keep = image.address(spot.thunk).ok_or(PatchError::OutOfReach)?;
+    let (image, version) = running()?;
+    let pages = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
+    image.check(&[pages.keep.place(), (pages.look, &pages.look_bytes)])?;
+    let keep = image.at(pages.keep.thunk)?;
     // SAFETY: the thunk goes to the string's own taking over of bytes, and the bytes checked at the call show the string, the bytes and how many.
     let keep = unsafe { std::mem::transmute::<usize, Keep>(keep) };
     KEEP.get_or_init(|| keep);
-    let cave = Cave::reserve(image, code::JUMP_LEN)?;
     let ours: Keep = on_keep;
-    cave.fill(&code::jump(ours as usize))?;
-    let call = spot
-        .run
-        .checked_add(spot.call_at)
-        .ok_or(PatchError::OutOfReach)?;
-    redirect_call(image, call, spot.thunk, cave.address())?;
+    pages.keep.go_to_ours(image, ours as usize)?;
     Ok(())
 }
 
@@ -175,9 +162,6 @@ mod tests {
     #[test]
     fn a_game_nobody_knows_keeps_its_call() {
         // the test's own program is none of the game's builds
-        assert!(matches!(
-            patch(),
-            Err(InstallError::OtherBuild(_) | InstallError::NoStamp)
-        ));
+        assert!(matches!(patch(), Err(InstallError::Game(_))));
     }
 }

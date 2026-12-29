@@ -15,6 +15,7 @@ software-gpu = ["engine/software-gpu"]
 acevo-core.workspace = true
 acevo-sys.workspace = true
 engine.workspace = true
+game.workspace = true
 libmimalloc-sys.workspace = true
 thiserror.workspace = true
 

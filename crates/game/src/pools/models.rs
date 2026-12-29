@@ -2,11 +2,11 @@
 //! detail it wants and the one it has. The list stays in memory until the
 //! next pass starts.
 
-use acevo_sys::game::layout;
+use engine::process::{read_counts, read_memory, read_words};
 
 use super::Pools;
 use super::textures::{field, path_at, word};
-use crate::process::{read_counts, read_memory, read_words};
+use crate::layout;
 
 /// The most models read, far above what the game has.
 const MOST: usize = 0x1_0000;

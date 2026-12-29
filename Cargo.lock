@@ -17,6 +17,7 @@ dependencies = [
  "acevo-sys",
  "base",
  "engine",
+ "game",
  "libmimalloc-sys",
  "thiserror",
 ]
@@ -92,6 +93,15 @@ name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
+
+[[package]]
+name = "game"
+version = "0.0.0"
+dependencies = [
+ "base",
+ "engine",
+ "thiserror",
+]
 
 [[package]]
 name = "libmimalloc-sys"

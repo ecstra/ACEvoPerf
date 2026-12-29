@@ -3,10 +3,10 @@
 //! into the game's call. It touches no stack, so it needs no unwind data.
 
 /// The stub's length.
-pub(crate) const STUB_LEN: usize = 29;
+pub const STUB_LEN: usize = 29;
 
 /// The stub for two slots at `slots` and the game's call at `original`.
-pub(crate) fn stub(slots: usize, original: usize) -> [u8; STUB_LEN] {
+pub fn stub(slots: usize, original: usize) -> [u8; STUB_LEN] {
     const MOV_RAX: [u8; 2] = [0x48, 0xB8]; // mov rax, imm64
     const STORE: [u8; 7] = [
         0x48, 0x89, 0x08, // mov [rax], rcx, the renderer

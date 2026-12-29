@@ -5,18 +5,20 @@
 //! tile pool and the mesh budget can be read from then on.
 
 mod models;
-pub(crate) mod stub;
-pub(crate) mod textures;
+pub mod places;
+pub mod stub;
+pub mod textures;
 
 pub use models::{MeshStreamer, StreamedModel};
 pub use textures::{Ask, Asks, Seen, StreamedTexture};
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use acevo_sys::game::{self, Build, layout};
+use engine::patch::{Cave, PatchError};
+use engine::process::{self, read_counts, read_pointer, read_words};
 
-use crate::patch::{Cave, Image, PatchError, redirect_call};
-use crate::process::{self, read_counts, read_pointer, read_words};
+use self::places::Places;
+use crate::{Unknown, layout, running};
 
 /// Where the stub keeps the renderer and the mesh budget block. The game's
 /// thread writes them through the stub, and the diagnostics read them.
@@ -140,12 +142,8 @@ pub fn captured() -> Option<Pools> {
 /// Why the pools are not captured.
 #[derive(Debug, thiserror::Error)]
 pub enum CaptureError {
-    #[error("the game's exe was not found in the process")]
-    NoImage,
-    #[error("the exe's build stamp could not be read")]
-    NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
-    OtherBuild(u32),
+    #[error(transparent)]
+    Game(#[from] Unknown),
     #[error("the pools are already captured")]
     AlreadyInstalled,
     #[error(transparent)]
@@ -158,35 +156,19 @@ pub fn install_capture() -> Result<(), CaptureError> {
     if INSTALLED.swap(true, Ordering::AcqRel) {
         return Err(CaptureError::AlreadyInstalled);
     }
-    let (image, build) = this_build().map_err(|error| match error {
-        BuildError::NoImage => CaptureError::NoImage,
-        BuildError::NoStamp => CaptureError::NoStamp,
-        BuildError::Other(stamp) => CaptureError::OtherBuild(stamp),
-    })?;
-    image.check(&[(build.pool_sizing_handoff, &build.pool_sizing_handoff_bytes)])?;
-    let original = image
-        .address(build.pool_sizing_thunk)
-        .ok_or(PatchError::OutOfReach)?;
-    let cave = Cave::reserve(image, stub::STUB_LEN)?;
-    cave.fill(&stub::stub((&raw const SLOTS).addr(), original))?;
-    redirect_call(
-        image,
-        build.pool_sizing_handoff + game::POOL_SIZING_CALL_AT,
-        build.pool_sizing_thunk,
-        cave.address(),
-    )?;
+    let (image, version) = running()?;
+    let sizing = &Places::of(version).sizing;
+    image.check(&[sizing.place()])?;
+    let keeps_both = stub::stub((&raw const SLOTS).addr(), image.at(sizing.thunk)?);
+    sizing.go_to(image, Cave::with(image, &keeps_both)?.address())?;
     Ok(())
 }
 
 /// Why the game's tile pool setting was not set.
 #[derive(Debug, thiserror::Error)]
 pub enum SettingError {
-    #[error("the game's exe was not found in the process")]
-    NoImage,
-    #[error("the exe's build stamp could not be read")]
-    NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
-    OtherBuild(u32),
+    #[error(transparent)]
+    Game(#[from] Unknown),
     #[error("the game's tile pool setting could not be read")]
     Unreadable,
     #[error("the game's tile pool setting already reads {0}")]
@@ -198,13 +180,9 @@ pub enum SettingError {
 /// Sets the game's own `tile_pool_mb` setting, which it reads when it makes
 /// the tile pool, so it makes the pool at that size and skips its sizing.
 pub fn set_tile_pool_mb(megabytes: i32) -> Result<(), SettingError> {
-    let (image, build) = this_build().map_err(|error| match error {
-        BuildError::NoImage => SettingError::NoImage,
-        BuildError::NoStamp => SettingError::NoStamp,
-        BuildError::Other(stamp) => SettingError::OtherBuild(stamp),
-    })?;
+    let (image, version) = running()?;
     let address = image
-        .address(build.tile_pool_mb_setting)
+        .address(Places::of(version).tile_pool_mb_setting)
         .ok_or(SettingError::Unreadable)?;
     set_if_unset(address, megabytes)
 }
@@ -222,27 +200,14 @@ fn set_if_unset(address: usize, value: i32) -> Result<(), SettingError> {
     }
 }
 
-enum BuildError {
-    NoImage,
-    NoStamp,
-    Other(u32),
-}
-
-/// The exe and its build's patch spots, where the mod holds them.
-fn this_build() -> Result<(Image, &'static Build), BuildError> {
-    let image = Image::main().ok_or(BuildError::NoImage)?;
-    let stamp = image.stamp().ok_or(BuildError::NoStamp)?;
-    let build = game::build(stamp).ok_or(BuildError::Other(stamp))?;
-    Ok((image, build))
-}
-
 #[cfg(test)]
 mod tests {
     use std::arch::asm;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    use engine::patch::Image;
+
     use super::*;
-    use crate::patch::Cave;
 
     fn words(values: &[u64]) -> Vec<u8> {
         values

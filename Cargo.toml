@@ -6,6 +6,7 @@ members = [
   "crates/base",
   "crates/engine",
   "crates/features/*",
+  "crates/game",
   "crates/loader",
   "xtask",
 ]
@@ -24,6 +25,7 @@ acevo-hook = { path = "crates/acevo-hook" }
 acevo-core = { path = "crates/base", package = "base" }
 base = { path = "crates/base" }
 engine = { path = "crates/engine" }
+game = { path = "crates/game" }
 acevo-diag = { path = "crates/acevo-diag" }
 acevo-testbench = { path = "crates/acevo-testbench" }
 loading = { path = "crates/features/loading" }

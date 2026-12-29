@@ -11,17 +11,20 @@
 //! its object where it was and frees it itself. A loading thread that asks
 //! for it in between finds it too.
 
+pub mod places;
+
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use acevo_sys::game::{self, layout};
+use engine::com;
+use engine::guard::guard;
+use engine::patch::PatchError;
+use engine::process::read_pointer;
 
-use crate::gpu_timer::com;
-use crate::guard::guard;
-use crate::patch::{Cave, Image, PatchError, code, redirect_call};
-use crate::process::read_pointer;
+use self::places::{HEAP_MEMORY, Places, STREAMING_TILES_HEAP};
+use crate::{Unknown, running};
 
 /// The game's own function behind the call. It may throw, and an exception
 /// of its own passes through the mod's frame to the game's handler.
@@ -49,12 +52,8 @@ static ROOM_FIRST: AtomicBool = AtomicBool::new(false);
 /// Why the making of the pool is left as it is.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
-    #[error("the game's exe was not found in the process")]
-    NoImage,
-    #[error("the exe's build stamp could not be read")]
-    NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
-    OtherBuild(u32),
+    #[error(transparent)]
+    Game(#[from] Unknown),
     #[error("the mod does not know where {0} makes its texture pool anew")]
     NotOnThisBuild(&'static str),
     #[error(transparent)]
@@ -87,34 +86,22 @@ pub fn watch() -> Result<(), InstallError> {
 }
 
 fn patch() -> Result<(), InstallError> {
-    let image = Image::main().ok_or(InstallError::NoImage)?;
-    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
-    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let remake = build
-        .pool_remake
-        .as_ref()
-        .ok_or(InstallError::NotOnThisBuild(build.name))?;
-    let spot = &remake.make;
+    let (image, version) = running()?;
+    let remake = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     image.check(&[
-        (spot.run, spot.bytes),
+        remake.make.place(),
         (remake.old, &remake.old_bytes),
         (remake.memory, &remake.memory_bytes),
     ])?;
-    let make = image.address(spot.thunk).ok_or(PatchError::OutOfReach)?;
+    let make = image.at(remake.make.thunk)?;
     // SAFETY: the thunk goes to the function that makes the new pool, and the bytes checked before its call show both arguments.
     let make = unsafe { std::mem::transmute::<usize, Make>(make) };
     REMAKE.get_or_init(|| Remake {
         make,
         evict: com::evict,
     });
-    let cave = Cave::reserve(image, code::JUMP_LEN)?;
     let ours: Make = on_make;
-    cave.fill(&code::jump(ours as usize))?;
-    let call = spot
-        .run
-        .checked_add(spot.call_at)
-        .ok_or(PatchError::OutOfReach)?;
-    redirect_call(image, call, spot.thunk, cave.address())?;
+    remake.make.go_to_ours(image, ours as usize)?;
     Ok(())
 }
 
@@ -143,8 +130,8 @@ impl Remake {
 /// The texture pool's memory, a live `ID3D12Heap`, where there is a pool.
 fn memory_of(streaming: usize) -> Option<*mut c_void> {
     let pointer = |at: usize| read_pointer(at).filter(|&found| found != 0);
-    let object = pointer(streaming.checked_add(layout::STREAMING_TILES_HEAP)?)?;
-    let memory = pointer(object.checked_add(layout::HEAP_MEMORY)?)?;
+    let object = pointer(streaming.checked_add(STREAMING_TILES_HEAP)?)?;
+    let memory = pointer(object.checked_add(HEAP_MEMORY)?)?;
     let memory = ptr::with_exposed_provenance_mut(memory);
     com::plausible(memory).then_some(memory)
 }
@@ -153,9 +140,10 @@ fn memory_of(streaming: usize) -> Option<*mut c_void> {
 mod tests {
     use std::cell::RefCell;
 
+    use engine::com::Owned;
+    use engine::software_gpu;
+
     use super::*;
-    use crate::gpu_timer::com::Owned;
-    use crate::software_gpu;
 
     thread_local! {
         /// What ran, in order, each test on a thread of its own.
@@ -169,7 +157,7 @@ mod tests {
     /// Makes the new pool as the game does, which looks for an old one to
     /// free at the end.
     unsafe extern "system-unwind" fn make(streaming: usize, megabytes: usize) {
-        let old = read_pointer(streaming + layout::STREAMING_TILES_HEAP);
+        let old = read_pointer(streaming + STREAMING_TILES_HEAP);
         ran(match old {
             Some(0) => format!("makes {megabytes} MB with no old one"),
             Some(_) => format!("makes {megabytes} MB with the old one there"),
@@ -194,14 +182,14 @@ mod tests {
     /// whose object has this pointer to its memory.
     fn remade(memory: usize, room_first: bool) -> Vec<String> {
         let mut object = [0_usize; 7];
-        object[layout::HEAP_MEMORY / size_of::<usize>()] = memory;
+        object[HEAP_MEMORY / size_of::<usize>()] = memory;
         remade_from(object.as_mut_ptr().expose_provenance(), room_first)
     }
 
     /// The same with this pointer to the object.
     fn remade_from(object: usize, room_first: bool) -> Vec<String> {
-        let mut streaming = vec![0; layout::STREAMING_TILES_HEAP + 8];
-        streaming[layout::STREAMING_TILES_HEAP..].copy_from_slice(&object.to_le_bytes());
+        let mut streaming = vec![0; STREAMING_TILES_HEAP + 8];
+        streaming[STREAMING_TILES_HEAP..].copy_from_slice(&object.to_le_bytes());
         REMAKE.run(streaming.as_mut_ptr().expose_provenance(), 1570, room_first);
         RAN.with_borrow_mut(std::mem::take)
     }
@@ -267,11 +255,8 @@ mod tests {
 
     #[test]
     fn an_exe_the_mod_does_not_know_is_left_alone() {
-        assert!(matches!(watch(), Err(InstallError::OtherBuild(_))));
-        assert!(matches!(
-            make_room_first(),
-            Err(InstallError::OtherBuild(_))
-        ));
+        assert!(matches!(watch(), Err(InstallError::Game(_))));
+        assert!(matches!(make_room_first(), Err(InstallError::Game(_))));
         assert!(!ROOM_FIRST.load(Ordering::Acquire));
     }
 }

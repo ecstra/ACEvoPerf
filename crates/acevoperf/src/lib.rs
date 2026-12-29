@@ -23,7 +23,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acevo_core::game_build;
+use acevo_core::game_build::{self, Version};
 use acevo_core::header::{self, Facts, GameBuild};
 use acevo_core::log::{self, Feature};
 use acevo_hook::dstorage::{
@@ -163,8 +163,11 @@ fn read_settings(own: &Path, is_known: bool) -> Settings {
 /// exe stamp where it is one the mod does not know.
 fn write_header(exe: &Path) -> Option<u32> {
     let game = match game_build::read_exe_stamp(exe) {
-        Ok(stamp) => match game_build::known_build(stamp) {
-            Some(name) => GameBuild::Known { name, stamp },
+        Ok(stamp) => match Version::of(stamp) {
+            Some(version) => GameBuild::Known {
+                name: version.name(),
+                stamp,
+            },
             None => GameBuild::Unknown { stamp },
         },
         Err(error) => GameBuild::Unread {

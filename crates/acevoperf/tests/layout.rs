@@ -27,8 +27,15 @@ fn may_use(name: &str, groups: &[String]) -> Option<Vec<String>> {
         "xtask" | "acevo-core" | "base" => named(&[]),
         "loader" => named(&["windows-sys"]),
         "engine" => named(&["base", "windows-sys"]),
+        "game" => named(&["base", "engine"]),
         "acevo-sys" => named(&["engine"]),
-        "acevo-hook" => named(&["acevo-core", "acevo-sys", "engine", "libmimalloc-sys"]),
+        "acevo-hook" => named(&[
+            "acevo-core",
+            "acevo-sys",
+            "engine",
+            "game",
+            "libmimalloc-sys",
+        ]),
         "acevo-diag" | "acevo-testbench" | "acevo-tools" => named(FOR_FIXES),
         "acevoperf" => {
             let mut all = groups.to_vec();

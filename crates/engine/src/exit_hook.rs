@@ -11,7 +11,7 @@ use std::ptr;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
-use base::game_build::known_build;
+use base::game_build::Version;
 
 use crate::guard::guard;
 use crate::import_calls::{Import, ImportError};
@@ -65,7 +65,7 @@ struct Hook {
 /// once before the game's own call, and answers the calls it caught.
 pub fn install(on_exit: fn()) -> Result<Vec<&'static str>, ExitHookError> {
     let image = Image::main().ok_or(ExitHookError::NoImage)?;
-    if image.stamp().and_then(known_build).is_none() {
+    if image.stamp().and_then(Version::of).is_none() {
         return Err(ExitHookError::UnknownBuild);
     }
     if ON_EXIT.set(on_exit).is_err() {

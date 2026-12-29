@@ -166,13 +166,15 @@ mod tests {
     use std::ptr;
     use std::sync::atomic::AtomicUsize;
 
+    use acevo_core::game_build::Version;
+
     use super::*;
 
     #[test]
     fn every_build_with_patch_spots_is_a_known_build_by_the_same_name() {
         for build in game::BUILDS {
             assert_eq!(
-                acevo_core::game_build::known_build(build.stamp),
+                Version::of(build.stamp).map(Version::name),
                 Some(build.name)
             );
         }

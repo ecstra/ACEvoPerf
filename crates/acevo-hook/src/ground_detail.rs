@@ -192,9 +192,7 @@ fn squares() -> Option<MutexGuard<'static, Squares>> {
     }
 }
 
-impl FrameEnd {
-    /// The queue the game drew this frame with.
-    pub fn draws_with(&self) -> Option<Queue<'_>> {
-        Queue::of(self.queue()?)
-    }
+/// The queue the game drew this frame with.
+pub fn queue_of(end: &FrameEnd) -> Option<Queue<'_>> {
+    Queue::of(end.queue()?)
 }

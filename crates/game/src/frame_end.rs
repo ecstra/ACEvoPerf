@@ -3,17 +3,21 @@
 //! Windows has not got it yet. Each part of the mod that works between two
 //! frames gets called here, on the game's own thread.
 
+pub mod places;
+
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use acevo_sys::game::{self, layout};
+use engine::com;
+use engine::guard::guard;
+use engine::listeners::Listeners;
+use engine::patch::PatchError;
+use engine::process::read_pointer;
 
-use crate::gpu_timer::com;
-use crate::guard::guard;
-use crate::listeners::Listeners;
-use crate::patch::{Cave, Image, PatchError, code, redirect_call};
-use crate::process::read_pointer;
+use self::places::{CHAIN_HOLDER, FRAMES_STREAMING, Places, RENDERER_CHAIN, RENDERER_QUEUE};
+use crate::layout::QUEUE_HOLDER;
+use crate::{Unknown, running};
 
 /// The game's own last call before it hands the picture on. It may throw,
 /// and an exception of its own passes through the mod's frame to the game's
@@ -28,17 +32,13 @@ static LISTENERS: Listeners<Listener> = Listeners::new();
 /// Whether the spot is patched. Only an install takes it.
 static PATCHED: Mutex<bool> = Mutex::new(false);
 
-pub(crate) type Listener = fn(&FrameEnd);
+pub type Listener = fn(&FrameEnd);
 
 /// Why nobody hears of a frame's end.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
-    #[error("the game's exe was not found in the process")]
-    NoImage,
-    #[error("the exe's build stamp could not be read")]
-    NoStamp,
-    #[error("the exe's build stamp is {0:#010X}, not a build whose patch spots the mod knows")]
-    OtherBuild(u32),
+    #[error(transparent)]
+    Game(#[from] Unknown),
     #[error("the mod does not know where {0} ends a frame")]
     NotOnThisBuild(&'static str),
     #[error(transparent)]
@@ -52,18 +52,18 @@ pub struct FrameEnd {
 
 impl FrameEnd {
     /// The queue the game draws with, a live `ID3D12CommandQueue`.
-    pub(crate) fn queue(&self) -> Option<*mut c_void> {
-        self.held(layout::RENDERER_QUEUE, layout::QUEUE_HOLDER)
+    pub fn queue(&self) -> Option<*mut c_void> {
+        self.held(RENDERER_QUEUE, QUEUE_HOLDER)
     }
 
     /// The swap chain, a live `IDXGISwapChain3`.
-    pub(crate) fn chain(&self) -> Option<*mut c_void> {
-        self.held(layout::RENDERER_CHAIN, layout::CHAIN_HOLDER)
+    pub fn chain(&self) -> Option<*mut c_void> {
+        self.held(RENDERER_CHAIN, CHAIN_HOLDER)
     }
 
     /// Where the streaming object lies.
-    pub(crate) fn streaming(&self) -> Option<usize> {
-        read_pointer(self.renderer.checked_add(layout::FRAMES_STREAMING)?)
+    pub fn streaming(&self) -> Option<usize> {
+        read_pointer(self.renderer.checked_add(FRAMES_STREAMING)?)
     }
 
     /// The object one of the renderer's holders stands for, its second
@@ -78,7 +78,7 @@ impl FrameEnd {
 
 /// Checks the build and every byte, then calls `listener` at the end of each
 /// frame.
-pub(crate) fn listen(listener: Listener) -> Result<(), InstallError> {
+pub fn listen(listener: Listener) -> Result<(), InstallError> {
     let mut patched = PATCHED.lock().unwrap_or_else(PoisonError::into_inner);
     if !*patched {
         patch()?;
@@ -90,32 +90,20 @@ pub(crate) fn listen(listener: Listener) -> Result<(), InstallError> {
 }
 
 fn patch() -> Result<(), InstallError> {
-    let image = Image::main().ok_or(InstallError::NoImage)?;
-    let stamp = image.stamp().ok_or(InstallError::NoStamp)?;
-    let build = game::build(stamp).ok_or(InstallError::OtherBuild(stamp))?;
-    let end = build
-        .frame_end
-        .as_ref()
-        .ok_or(InstallError::NotOnThisBuild(build.name))?;
-    let spot = &end.done;
+    let (image, version) = running()?;
+    let end = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     image.check(&[
-        (spot.run, spot.bytes),
+        end.done.place(),
         (end.queue, &end.queue_bytes),
         (end.queue_of, &end.queue_of_bytes),
         (end.chain_of, &end.chain_of_bytes),
     ])?;
-    let done = image.address(spot.thunk).ok_or(PatchError::OutOfReach)?;
+    let done = image.at(end.done.thunk)?;
     // SAFETY: the thunk goes to the game's own call at the end of a frame, and the bytes checked before it show the renderer in rcx.
     let done = unsafe { std::mem::transmute::<usize, Done>(done) };
     DONE.get_or_init(|| done);
-    let cave = Cave::reserve(image, code::JUMP_LEN)?;
     let ours: Done = on_done;
-    cave.fill(&code::jump(ours as usize))?;
-    let call = spot
-        .run
-        .checked_add(spot.call_at)
-        .ok_or(PatchError::OutOfReach)?;
-    redirect_call(image, call, spot.thunk, cave.address())?;
+    end.done.go_to_ours(image, ours as usize)?;
     Ok(())
 }
 

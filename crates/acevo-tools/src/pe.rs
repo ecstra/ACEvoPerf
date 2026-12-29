@@ -7,7 +7,7 @@ use std::fmt;
 use std::io::{self, Write};
 use std::ops;
 
-use acevo_core::game_build::{HeaderError, known_build, stamp_from_header};
+use acevo_core::game_build::{HeaderError, Version, stamp_from_header};
 
 /// The COFF header's machine for x64.
 const MACHINE_X64: u16 = 0x8664;
@@ -881,7 +881,7 @@ fn base_name(path: &str) -> &str {
 
 /// Prints the stamp and the build the mod knows it as.
 pub fn run_stamp(exe: &Exe, out: &mut dyn Write) -> Result<(), PeError> {
-    let build = known_build(exe.stamp()).unwrap_or("unknown");
+    let build = Version::of(exe.stamp()).map_or("unknown", Version::name);
     writeln!(out, "stamp {:#x} build {build}", exe.stamp())?;
     Ok(())
 }

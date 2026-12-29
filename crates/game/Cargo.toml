@@ -1,0 +1,18 @@
+[package]
+name = "game"
+description = "What more than one fix knows of the game, its version, where a frame ends, its menu's pages, its texture pool, and the offsets in its objects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+base.workspace = true
+engine.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+engine = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

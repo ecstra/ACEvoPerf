@@ -1,14 +1,21 @@
 //! Patches to the game's code: a cave of the mod's own near the exe and a
 //! call pointed at it. Every patch checks the bytes it changes first, and
 //! the game's memory is read and written through the process's memory
-//! functions, so a wrong guess fails a call instead of faulting.
+//! functions, so a wrong guess fails a call instead of faulting. Every write
+//! goes through `write_code`, which keeps a register of them, so no two parts
+//! of the mod change the same place.
 
 pub mod code;
+mod register;
+mod spots;
 
 use std::ops::Range;
 use std::ptr;
 
 use base::game_build::stamp_from_header;
+
+use self::register::Register;
+pub use self::spots::{CallSpot, CodeSpot, Thunk};
 
 use crate::process;
 use crate::sys::win32::{
@@ -31,11 +38,16 @@ const HEADER_BYTES: usize = 0x1000;
 /// The length of a near call.
 const CALL_LEN: usize = 5;
 
+/// Every place of the game's code the mod has written over.
+static WRITTEN: Register = Register::new();
+
 /// Why a patch was not made.
 #[derive(Debug, thiserror::Error)]
 pub enum PatchError {
     #[error("the bytes at RVA {rva:#X} differ from the build the patch was read from")]
     BytesDiffer { rva: usize },
+    #[error("another part of the mod has already changed the bytes at RVA {rva:#X}")]
+    Taken { rva: usize },
     #[error("no free memory within reach of the exe for the patch's code")]
     NoCave,
     #[error("the patch's code is out of a call's reach")]
@@ -72,6 +84,11 @@ impl Image {
         self.base.checked_add(rva)
     }
 
+    /// The same for a patch, which has no way on without it.
+    pub fn at(self, rva: usize) -> Result<usize, PatchError> {
+        self.address(rva).ok_or(PatchError::OutOfReach)
+    }
+
     /// The link time stamp in the loaded exe's header.
     pub fn stamp(self) -> Option<u32> {
         let mut header = vec![0; HEADER_BYTES];
@@ -105,8 +122,20 @@ impl Image {
     /// Checks every `(rva, bytes)` pair, naming the first that differs.
     pub fn check(self, runs: &[(usize, &[u8])]) -> Result<(), PatchError> {
         match runs.iter().find(|(rva, bytes)| !self.holds(*rva, bytes)) {
-            Some(&(rva, _)) => Err(PatchError::BytesDiffer { rva }),
+            Some(&(rva, bytes)) => Err(self.differs(rva, bytes.len())),
             None => Ok(()),
+        }
+    }
+
+    /// Why the `len` bytes at `rva` are not the game's own.
+    fn differs(self, rva: usize, len: usize) -> PatchError {
+        let place = self
+            .address(rva)
+            .and_then(|at| Some(at..at.checked_add(len)?));
+        if place.is_some_and(|place| WRITTEN.holds(&place)) {
+            PatchError::Taken { rva }
+        } else {
+            PatchError::BytesDiffer { rva }
         }
     }
 }
@@ -125,6 +154,18 @@ impl Cave {
     pub fn reserve(image: Image, len: usize) -> Result<Cave, PatchError> {
         let memory = free_memory_below(image.base, len).ok_or(PatchError::NoCave)?;
         Ok(Cave { memory, len })
+    }
+
+    /// A cave with `code` in it.
+    pub fn with(image: Image, code: &[u8]) -> Result<Cave, PatchError> {
+        let cave = Cave::reserve(image, code.len())?;
+        cave.fill(code)?;
+        Ok(cave)
+    }
+
+    /// A cave that jumps on to `target`, which may lie anywhere.
+    pub fn to(image: Image, target: usize) -> Result<Cave, PatchError> {
+        Cave::with(image, &code::jump(target))
     }
 
     /// Copies `code` into the cave and makes it executable, after which it
@@ -181,27 +222,38 @@ pub fn redirect_call(
     expected: usize,
     target: usize,
 ) -> Result<(), PatchError> {
-    let site = image.address(rva).ok_or(PatchError::OutOfReach)?;
-    let expected = image.address(expected).ok_or(PatchError::OutOfReach)?;
-    retarget_call(site, rva, expected, target)
+    let site = image.at(rva)?;
+    let expected = image.at(expected)?;
+    if goes_to(site, |now| now == expected).is_none() {
+        return Err(image.differs(rva, CALL_LEN));
+    }
+    let (operand, bytes) = operand(site, target).ok_or(PatchError::OutOfReach)?;
+    write_code(rva, operand, &bytes)
 }
 
 /// Puts `target` in front of whatever the call at `rva` in the exe goes to,
 /// which is the RVA `expected` or, where a fix has the call already, a cave
 /// of the mod's own. `target` is made from where the call goes now, since it
-/// goes on there.
+/// goes on there. This is the one way to change a place a second time.
 pub fn chain_call(
     image: Image,
     rva: usize,
     expected: usize,
     target: impl FnOnce(usize) -> Option<usize>,
 ) -> Result<(), PatchError> {
-    let site = image.address(rva).ok_or(PatchError::OutOfReach)?;
-    let expected = image.address(expected).ok_or(PatchError::OutOfReach)?;
+    let site = image.at(rva)?;
+    let expected = image.at(expected)?;
     // every cave lies below the exe, and nothing of the game's does
     let now = goes_to(site, |now| now == expected || now < image.base)
         .ok_or(PatchError::BytesDiffer { rva })?;
-    retarget_call(site, rva, now, target(now).ok_or(PatchError::OutOfReach)?)
+    let (operand, bytes) = target(now)
+        .and_then(|target| operand(site, target))
+        .ok_or(PatchError::OutOfReach)?;
+    if now == expected {
+        write_code(rva, operand, &bytes)
+    } else {
+        write_over(operand, &bytes)
+    }
 }
 
 /// Where the call at `site` goes, where it is one and goes where it may.
@@ -213,35 +265,55 @@ fn goes_to(site: usize, may: impl Fn(usize) -> bool) -> Option<usize> {
         .filter(|now| may(*now))
 }
 
-/// Points the call at `site` at `target`, after checking it still goes to
-/// `expected`. `rva` names the site in an error.
-fn retarget_call(
-    site: usize,
-    rva: usize,
-    expected: usize,
-    target: usize,
-) -> Result<(), PatchError> {
-    let mut call = [0; CALL_LEN];
-    if !process::read_memory(site, &mut call) || code::call_target(site, &call) != Some(expected) {
-        return Err(PatchError::BytesDiffer { rva });
-    }
-    let next = site.checked_add(CALL_LEN).ok_or(PatchError::OutOfReach)?;
-    let displacement = code::rel32(next, target).ok_or(PatchError::OutOfReach)?;
-    let operand = site.checked_add(1).ok_or(PatchError::OutOfReach)?;
-    write_code(operand, &displacement.to_le_bytes())
+/// Where the call at `site` keeps how far it goes, and what to write there for
+/// it to go to `target`.
+fn operand(site: usize, target: usize) -> Option<(usize, [u8; 4])> {
+    let displacement = code::rel32(site.checked_add(CALL_LEN)?, target)?;
+    Some((site.checked_add(1)?, displacement.to_le_bytes()))
 }
 
 /// Writes `with` over the exe's bytes at `rva`, after checking they are still
 /// `expected`. Both are the same length, and no thread runs the code yet.
 pub fn overwrite(image: Image, rva: usize, expected: &[u8], with: &[u8]) -> Result<(), PatchError> {
     if expected.len() != with.len() || !image.holds(rva, expected) {
-        return Err(PatchError::BytesDiffer { rva });
+        return Err(image.differs(rva, expected.len()));
     }
-    write_code(image.address(rva).ok_or(PatchError::OutOfReach)?, with)
+    write_code(rva, image.at(rva)?, with)
 }
 
-/// Writes `bytes` over code at `address`, which the caller has checked.
-fn write_code(address: usize, bytes: &[u8]) -> Result<(), PatchError> {
+/// Puts a call to `target` in the place of the instructions `own` at `rva`,
+/// whole ones of five bytes or more. The target lies within its reach.
+pub fn call_instead(image: Image, rva: usize, own: &[u8], target: usize) -> Result<(), PatchError> {
+    instead(image, rva, own, code::call(image.at(rva)?, target))
+}
+
+/// The same with a jump, which does not come back.
+pub fn jump_instead(image: Image, rva: usize, own: &[u8], target: usize) -> Result<(), PatchError> {
+    instead(image, rva, own, code::near_jump(image.at(rva)?, target))
+}
+
+fn instead(
+    image: Image,
+    rva: usize,
+    own: &[u8],
+    first: Option<[u8; CALL_LEN]>,
+) -> Result<(), PatchError> {
+    let with = first.and_then(|first| code::in_place_of(own, &first));
+    overwrite(image, rva, own, &with.ok_or(PatchError::OutOfReach)?)
+}
+
+/// Writes `bytes` over code at `address`, which the caller has checked and
+/// nobody has written over before. `rva` names it in an error.
+fn write_code(rva: usize, address: usize, bytes: &[u8]) -> Result<(), PatchError> {
+    let end = address.checked_add(bytes.len());
+    if !WRITTEN.note(address..end.ok_or(PatchError::OutOfReach)?) {
+        return Err(PatchError::Taken { rva });
+    }
+    write_over(address, bytes)
+}
+
+/// Writes `bytes` over code at `address`, whether somebody has before or not.
+fn write_over(address: usize, bytes: &[u8]) -> Result<(), PatchError> {
     let mut old = 0;
     // SAFETY: the bytes are code the caller checked, inside a loaded image or a cave.
     let writable = unsafe {
@@ -362,6 +434,20 @@ mod tests {
         function();
     }
 
+    type Counts = extern "system" fn();
+
+    /// The cave as an exe of its own, whose RVAs count from its start.
+    fn as_exe(cave: &Cave) -> Image {
+        Image {
+            base: cave.address(),
+        }
+    }
+
+    /// Where a function lies in that exe. The caves are below the program.
+    fn rva_in(cave: &Cave, function: Counts) -> usize {
+        function as usize - cave.address()
+    }
+
     #[test]
     fn the_exe_reads_as_a_pe_image_with_a_stamp() {
         let image = Image::main().unwrap();
@@ -397,12 +483,11 @@ mod tests {
         cave.fill(&caller(&cave, first_old as extern "system" fn() as usize))
             .unwrap();
         run(&cave);
-        let site = cave.address() + CALL_AT;
-        retarget_call(
-            site,
+        redirect_call(
+            as_exe(&cave),
             CALL_AT,
-            first_old as extern "system" fn() as usize,
-            first_new as extern "system" fn() as usize,
+            rva_in(&cave, first_old),
+            first_new as Counts as usize,
         )
         .unwrap();
         run(&cave);
@@ -411,16 +496,88 @@ mod tests {
     }
 
     #[test]
+    fn a_place_the_mod_has_changed_is_not_changed_again() {
+        extern "system" fn nobody() {}
+        let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
+        let code = caller(&cave, nobody as Counts as usize);
+        cave.fill(&code).unwrap();
+        let (exe, was) = (as_exe(&cave), rva_in(&cave, nobody));
+        let ours = second_old as Counts as usize;
+        redirect_call(exe, CALL_AT, was, ours).unwrap();
+        // the same call, the bytes around it, and the check before a change
+        let call = &code[CALL_AT..CALL_AT + CALL_LEN];
+        for refused in [
+            redirect_call(exe, CALL_AT, was, ours),
+            overwrite(exe, CALL_AT, call, &[code::NOP; CALL_LEN]),
+            jump_instead(exe, CALL_AT, call, ours),
+            exe.check(&[(0, &code)]),
+        ] {
+            assert!(matches!(refused, Err(PatchError::Taken { .. })));
+        }
+        // even where the bytes are the ones expected
+        let changed = code::call(cave.address() + CALL_AT, ours).unwrap();
+        assert!(matches!(
+            overwrite(exe, CALL_AT, &changed, call),
+            Err(PatchError::Taken { rva: CALL_AT })
+        ));
+        // what nobody has touched is free
+        assert!(exe.check(&[(0, &code[..CALL_AT])]).is_ok());
+    }
+
+    #[test]
+    fn one_part_of_the_mod_goes_in_front_of_another() {
+        static CALLED: AtomicU32 = AtomicU32::new(0);
+        extern "system" fn called() {
+            CALLED.fetch_add(1, Ordering::SeqCst);
+        }
+        let near = Image::main().unwrap();
+        let cave = Cave::reserve(near, 64).unwrap();
+        cave.fill(&caller(&cave, called as Counts as usize))
+            .unwrap();
+        let (exe, was) = (as_exe(&cave), rva_in(&cave, called));
+        let mut before = called as Counts as usize;
+        // the first one finds the game's own target, the second the first one's
+        for _ in 0..2 {
+            chain_call(exe, CALL_AT, was, |now| {
+                assert_eq!(now, before);
+                before = Cave::to(exe, now).ok()?.address();
+                Some(before)
+            })
+            .unwrap();
+        }
+        run(&cave);
+        assert_eq!(CALLED.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn instructions_give_way_to_a_call_and_nothing_else_does() {
+        static CALLED: AtomicU32 = AtomicU32::new(0);
+        extern "system" fn called() {
+            CALLED.fetch_add(1, Ordering::SeqCst);
+        }
+        let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
+        // room for a call, seven bytes that do nothing, and the way back
+        let own = [0x0F, 0x1F, 0x80, 0, 0, 0, 0];
+        let mut code = vec![0x48, 0x83, 0xEC, 0x28];
+        code.extend(own);
+        code.extend([0x48, 0x83, 0xC4, 0x28, 0xC3]);
+        cave.fill(&code).unwrap();
+        run(&cave);
+        call_instead(as_exe(&cave), CALL_AT, &own, called as Counts as usize).unwrap();
+        run(&cave);
+        assert_eq!(CALLED.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn a_call_that_goes_elsewhere_is_left_alone() {
         let cave = Cave::reserve(Image::main().unwrap(), 64).unwrap();
         cave.fill(&caller(&cave, second_old as extern "system" fn() as usize))
             .unwrap();
-        let site = cave.address() + CALL_AT;
-        let result = retarget_call(
-            site,
+        let result = redirect_call(
+            as_exe(&cave),
             CALL_AT,
-            first_new as extern "system" fn() as usize,
-            first_old as extern "system" fn() as usize,
+            rva_in(&cave, first_new),
+            first_old as Counts as usize,
         );
         assert!(matches!(
             result,

@@ -12,7 +12,7 @@ pub fn stores_plain(stamp: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use acevo_core::game_build::known_build;
+    use acevo_core::game_build::Version;
 
     use super::*;
 
@@ -31,7 +31,7 @@ mod tests {
     #[test]
     fn every_checked_build_is_one_the_mod_knows() {
         for stamp in CHECKED {
-            assert!(known_build(stamp).is_some(), "{stamp:#X}");
+            assert!(Version::of(stamp).is_some(), "{stamp:#X}");
         }
     }
 }

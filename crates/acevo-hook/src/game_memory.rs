@@ -11,7 +11,7 @@ use std::mem::transmute;
 use std::ptr;
 use std::sync::{Mutex, OnceLock, TryLockError};
 
-use acevo_core::game_build::known_build;
+use acevo_core::game_build::Version;
 use acevo_sys::win32::RtlCaptureStackBackTrace;
 use libmimalloc_sys as mimalloc;
 
@@ -77,7 +77,7 @@ static WATCHED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// the mod knows. Answers how many libraries ask first from now on.
 pub fn install() -> Result<usize, GameMemoryError> {
     let image = Image::main().ok_or(GameMemoryError::NoImage)?;
-    if image.stamp().and_then(known_build).is_none() {
+    if image.stamp().and_then(Version::of).is_none() {
         return Err(GameMemoryError::UnknownBuild);
     }
     take_over(image)
