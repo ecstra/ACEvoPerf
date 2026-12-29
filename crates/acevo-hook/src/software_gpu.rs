@@ -27,6 +27,7 @@ use acevo_sys::win32::{GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, Lo
 use crate::dxgi::{self, Adapter, DxgiError};
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
 
+pub mod painter;
 #[cfg(feature = "software-gpu")]
 mod samples;
 #[cfg(feature = "software-gpu")]
@@ -98,32 +99,7 @@ impl Program {
         let queue = com::create_queue(device.as_ptr(), D3D12_COMMAND_LIST_TYPE_COMPUTE)
             .ok_or(SoftwareGpuError::Failed("CreateCommandQueue"))?;
         let signature = root_signature(&device, layout)?;
-        let desc = D3d12ComputePipelineStateDesc {
-            root_signature: signature.as_ptr(),
-            shader: D3d12ShaderBytecode {
-                bytes: shader.as_ptr().cast(),
-                length: shader.len(),
-            },
-            node_mask: 0,
-            cached: D3d12ShaderBytecode {
-                bytes: ptr::null(),
-                length: 0,
-            },
-            flags: 0,
-        };
-        let mut out = ptr::null_mut();
-        // SAFETY: the device is a live ID3D12Device.
-        let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
-        // SAFETY: the description, the shader it names, the id and the out pointer outlive the call.
-        let result = unsafe {
-            (table.create_compute_pipeline_state)(
-                device.as_ptr(),
-                &raw const desc,
-                &IID_ID3D12_PIPELINE_STATE,
-                &raw mut out,
-            )
-        };
-        let pipeline = made("CreateComputePipelineState", result, out)?;
+        let pipeline = compute_pipeline(&device, &signature, shader)?;
         Ok(Program {
             device,
             queue,
@@ -252,6 +228,40 @@ impl Program {
         }
         Ok(heap)
     }
+}
+
+/// A pipeline of the compiled `shader`, whose registers the signature names.
+fn compute_pipeline(
+    device: &Owned,
+    signature: &Owned,
+    shader: &[u8],
+) -> Result<Owned, SoftwareGpuError> {
+    let desc = D3d12ComputePipelineStateDesc {
+        root_signature: signature.as_ptr(),
+        shader: D3d12ShaderBytecode {
+            bytes: shader.as_ptr().cast(),
+            length: shader.len(),
+        },
+        node_mask: 0,
+        cached: D3d12ShaderBytecode {
+            bytes: ptr::null(),
+            length: 0,
+        },
+        flags: 0,
+    };
+    let mut out = ptr::null_mut();
+    // SAFETY: the device is a live ID3D12Device.
+    let table = unsafe { vtbl::<ID3d12DeviceVtbl>(device.as_ptr()) };
+    // SAFETY: the description, the shader it names, the id and the out pointer outlive the call.
+    let result = unsafe {
+        (table.create_compute_pipeline_state)(
+            device.as_ptr(),
+            &raw const desc,
+            &IID_ID3D12_PIPELINE_STATE,
+            &raw mut out,
+        )
+    };
+    made("CreateComputePipelineState", result, out)
 }
 
 /// A buffer of at least `length` bytes that starts with `bytes`, the rest of
@@ -476,6 +486,14 @@ pub(crate) fn root_signature(device: &Owned, layout: Layout) -> Result<Owned, So
     parameters.extend(buffers.map(|&register| view(D3D12_ROOT_PARAMETER_TYPE_SRV, register)));
     let outputs = layout.outputs.iter();
     parameters.extend(outputs.map(|&register| view(D3D12_ROOT_PARAMETER_TYPE_UAV, register)));
+    signature_of(device, &parameters)
+}
+
+/// A root signature of these parameters.
+fn signature_of(
+    device: &Owned,
+    parameters: &[D3d12RootParameter],
+) -> Result<Owned, SoftwareGpuError> {
     let Ok(parameter_count) = u32::try_from(parameters.len()) else {
         return Err(SoftwareGpuError::Failed("counting the shader's registers"));
     };

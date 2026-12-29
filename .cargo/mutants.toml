@@ -58,6 +58,8 @@ exclude_globs = [
   # the culling shader's install, beside the shader itself, whose tests run it
   # on Windows' software graphics card
   "crates/acevo-culling/src/lib.rs",
+  # the same of the shaders that shade the corners
+  "crates/acevo-corner-shade/src/lib.rs",
   # the ground's install and the callback the game calls with its tiles,
   # beside ground_tiles/lists.rs, which its tests run
   "crates/acevo-hook/src/ground_tiles.rs",
@@ -139,6 +141,8 @@ exclude_globs = [
   "crates/acevo-hook/src/visible_triangles/recorder.rs",
   "crates/acevo-hook/src/software_gpu/triangles.rs",
   "crates/acevo-hook/src/software_gpu/samples.rs",
+  # the harness the shaders that shade the corners run in on the same card
+  "crates/acevo-hook/src/software_gpu/painter.rs",
   # the check's install and its lines inside the game, beside tally.rs and
   # the shaders, which its tests run
   "crates/acevo-visible-triangles/src/lib.rs",
@@ -302,4 +306,8 @@ exclude_re = [
   # which only the game's own exe can take, beside the bytes they write,
   # which the file's tests check and run
   "hook/src/ground_pieces\\.rs:.*(replace|in) (install|filled_cave|longer|leave_for)( |$)",
+  # the install at the making of the corner shaders' pipelines, which only the
+  # game's own exe can pass, beside the callback the game calls there and the
+  # turns, which the file's tests run
+  "shader_handover.turns\\.rs:.*(replace|in) (keep_the_game_s|both)( |$)",
 ]

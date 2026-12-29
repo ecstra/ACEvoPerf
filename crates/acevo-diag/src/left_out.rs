@@ -15,7 +15,8 @@ use crate::{LOG, load_looks_recorder};
 const FILE: &str = "acevo_leave_out.txt";
 
 /// The fixes that can be left out.
-const FIXES: [&str; 29] = [
+const FIXES: [&str; 30] = [
+    "corner-shade",
     "ready-ground",
     "game-memory",
     "load-threads",
@@ -202,6 +203,7 @@ mod tests {
     #[test]
     fn every_fix_can_be_left_out_by_the_name_in_its_log_lines() {
         for fix in [
+            "corner-shade",
             "shared-corners",
             "far-mirrors",
             "draw-threads",

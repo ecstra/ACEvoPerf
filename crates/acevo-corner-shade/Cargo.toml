@@ -1,0 +1,17 @@
+[package]
+name = "acevo-corner-shade"
+description = "Shades corners with three programs of our own, since the game's drag a dark veil around everything that stands before something else"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[dev-dependencies]
+acevo-hook = { workspace = true, features = ["software-gpu"] }
+
+[lints]
+workspace = true

@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acevo-corner-shade"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "acevo-culling"
 version = "0.0.0"
 dependencies = [
@@ -55,6 +63,7 @@ version = "0.0.0"
 dependencies = [
  "acevo-car-pictures",
  "acevo-core",
+ "acevo-corner-shade",
  "acevo-culling",
  "acevo-decompression",
  "acevo-diag",

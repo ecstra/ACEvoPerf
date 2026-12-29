@@ -71,6 +71,10 @@ fn setup() -> Option<Core> {
         acevo_testbench::draw_views(views);
     }
     #[cfg(feature = "diag")]
+    if !left_out("corner-shade") {
+        acevo_testbench::keep_both_corner_shades(acevo_corner_shade::shader::SHADERS);
+    }
+    #[cfg(feature = "diag")]
     if asked.slow_start() {
         acevo_testbench::start_slowly();
     }
@@ -127,6 +131,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     }
     if !left_out("culling") {
         acevo_culling::install();
+    }
+    if !left_out("corner-shade") {
+        acevo_corner_shade::install();
     }
     if !left_out("ground") {
         acevo_ground::install(folder);

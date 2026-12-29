@@ -82,6 +82,9 @@ pub const D3D12_MEMORY_POOL_L0: i32 = 1;
 pub const D3D12_RESOURCE_DIMENSION_TEXTURE2D: i32 = 3;
 pub const D3D12_TEXTURE_LAYOUT_UNKNOWN: i32 = 0;
 pub const D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS: u32 = 4;
+pub const D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS: u32 = 0x20;
+pub const D3D12_DESCRIPTOR_RANGE_TYPE_UAV: i32 = 1;
+pub const DXGI_FORMAT_R32G32_FLOAT: u32 = 16;
 pub const D3D12_RESOURCE_STATE_COMMON: i32 = 0;
 pub const DXGI_FORMAT_R32_FLOAT: u32 = 41;
 pub const D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV: i32 = 0;
@@ -534,7 +537,14 @@ pub struct ID3d12DeviceVtbl {
         desc: *const c_void,
         place: usize,
     ),
-    pub other_views: [Unused; 2],
+    pub create_unordered_access_view: unsafe extern "system" fn(
+        this: *mut c_void,
+        resource: *mut c_void,
+        counter: *mut c_void,
+        desc: *const c_void,
+        place: usize,
+    ),
+    pub create_render_target_view: Unused,
     pub create_depth_stencil_view: unsafe extern "system" fn(
         this: *mut c_void,
         resource: *mut c_void,
@@ -801,10 +811,10 @@ pub struct ID3d12InfoQueueVtbl {
     pub get_count: unsafe extern "system" fn(this: *mut c_void) -> u64,
 }
 
-/// `D3D12_BOX`, never filled, since a whole level is written at once.
+/// `D3D12_BOX`, never filled, since a whole level is written or read at once.
 pub type NoBox = *const c_void;
 
-/// `ID3D12Resource` up to `WriteToSubresource`.
+/// `ID3D12Resource` up to `ReadFromSubresource`.
 #[repr(C)]
 pub struct ID3d12ResourceVtbl {
     pub child: ID3d12DeviceChildVtbl,
@@ -828,6 +838,14 @@ pub struct ID3d12ResourceVtbl {
         data: *const c_void,
         row_bytes: u32,
         slice_bytes: u32,
+    ) -> HRESULT,
+    pub read_from_subresource: unsafe extern "system" fn(
+        this: *mut c_void,
+        data: *mut c_void,
+        row_bytes: u32,
+        slice_bytes: u32,
+        subresource: u32,
+        area: NoBox,
     ) -> HRESULT,
 }
 
@@ -960,3 +978,5 @@ const _: () = assert!(offset_of!(ID3d12DescriptorHeapVtbl, get_cpu_start) == 9 *
 const _: () = assert!(offset_of!(ID3dBlobVtbl, get_buffer_pointer) == 3 * SLOT);
 const _: () = assert!(offset_of!(ID3d12ResourceVtbl, get_gpu_virtual_address) == 11 * SLOT);
 const _: () = assert!(offset_of!(ID3d12ResourceVtbl, write_to_subresource) == 12 * SLOT);
+const _: () = assert!(offset_of!(ID3d12ResourceVtbl, read_from_subresource) == 13 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_unordered_access_view) == 19 * SLOT);

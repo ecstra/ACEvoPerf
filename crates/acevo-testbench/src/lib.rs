@@ -25,9 +25,10 @@ use std::time::{Duration, Instant};
 
 use acevo_core::log::Feature;
 use acevo_hook::replays::{self, Frame, Playing, Recording, Wish};
+use acevo_hook::shader_handover::turns as turns_of_shaders;
 use acevo_hook::views::{self, Made, Views};
 use acevo_hook::window::{self, Key, Sound};
-use acevo_hook::{clock, physics_wait, pictures, pipelines, pools, texture_loads};
+use acevo_hook::{clock, physics_wait, pictures, pipelines, pools};
 
 use crate::jump_test::JumpTest;
 use crate::pairs::Pairs;
@@ -127,6 +128,17 @@ fn renderer_made(made: &Made) {
     ));
 }
 
+/// Has the game keep its own shading of corners beside the mod's `shaders`,
+/// so the two can take turns. It comes after the shaders were handed over.
+pub fn keep_both_corner_shades(shaders: [&'static [u8]; 3]) {
+    match turns_of_shaders::keep_the_game_s(shaders) {
+        Ok(()) => LOG.info("the game keeps its own shading of corners beside the mod's"),
+        Err(error) => LOG.warning(&format!(
+            "{error}, so the shading of corners takes no turns with the game's own"
+        )),
+    }
+}
+
 /// Has the graphics driver go without its finished shaders for this launch,
 /// which is the slow start a player has whenever it has lost them. It happens
 /// at the first shader the mod sees, so not where its kept shaders are left
@@ -210,10 +222,10 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
 }
 
 /// What the turns and the pairs of pictures hold against the way before it,
-/// which is the newest step, four looks a second for textures that need more
-/// detail. All else stays on.
+/// which is the newest step, the mod's own shading of corners. All else stays
+/// on.
 fn put_under_test(on: bool) {
-    texture_loads::rest(!on);
+    turns_of_shaders::rest(!on);
 }
 
 /// Turns what is under test on or off. Only the start and the end are heard,

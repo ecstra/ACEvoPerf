@@ -2,6 +2,7 @@
 //! address is an RVA from the exe's base. Nothing here checks itself, so
 //! `acevo-hook` checks the build stamp and the bytes before any use.
 
+pub mod corner_shaders;
 mod frame_calls;
 pub mod ground_pieces;
 pub mod load_threads;
@@ -51,6 +52,10 @@ pub struct Build {
     /// The handing over of the main view's culling shader, where it was read
     /// from this build.
     pub culling_shader: Option<ShaderHandover>,
+
+    /// The three shaders that shade the corners, where they were read from
+    /// this build.
+    pub corner_shaders: Option<[corner_shaders::CornerShader; 3]>,
 
     /// The free roam world's ground, where it was read from this build.
     pub ground: Option<Ground>,
@@ -1345,6 +1350,7 @@ pub const V0_10_1: Build = Build {
     renderer_remake: None,
     pool_remake: None,
     culling_shader: None,
+    corner_shaders: None,
     ground: None,
     ground_loads: None,
     texture_order: None,
@@ -1456,6 +1462,7 @@ pub const V0_10_2: Build = Build {
             0xFF, 0x50, 0x10, // call [rax+10h], its Release
         ],
     }),
+    corner_shaders: Some(corner_shaders::BUILD_0_10_2),
     // `InstanceVisibilityInstanceCullWithHiZOcclusionCulling`, 24,760 bytes
     culling_shader: Some(ShaderHandover {
         // mov r8d,60B8h; lea rdx,[shader]; lea rcx,[rbp+48h]; call
@@ -4024,7 +4031,7 @@ mod tests {
     }
 
     /// Where the call in a spot's own bytes goes.
-    fn call_goes_to(spot: &CallSpot) -> usize {
+    pub(super) fn call_goes_to(spot: &CallSpot) -> usize {
         assert_eq!(spot.bytes[spot.call_at], 0xE8, "at {:#X}", spot.run);
         let displacement = &spot.bytes[spot.call_at + 1..spot.call_at + 5];
         let displacement = i32::from_le_bytes(displacement.try_into().unwrap());
