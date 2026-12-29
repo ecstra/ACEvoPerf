@@ -30,8 +30,9 @@ pub mod win32 {
         LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
     };
     pub use windows_sys::Win32::System::Memory::{
-        MEM_COMMIT, MEM_FREE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ,
-        PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualProtect, VirtualQuery,
+        MEM_COMMIT, MEM_FREE, MEM_IMAGE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ,
+        PAGE_EXECUTE_READWRITE, PAGE_GUARD, PAGE_READWRITE, VirtualAlloc, VirtualProtect,
+        VirtualQuery,
     };
     pub use windows_sys::Win32::System::Performance::{
         QueryPerformanceCounter, QueryPerformanceFrequency,

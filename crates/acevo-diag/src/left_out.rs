@@ -9,7 +9,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use crate::LOG;
+use crate::{LOG, load_looks_recorder};
 
 /// The file's name, in the development build's home folder.
 const FILE: &str = "acevo_leave_out.txt";
@@ -44,9 +44,10 @@ const FIXES: [&str; 26] = [
     "decompression",
 ];
 
-/// The recorders that look at every draw of a pass and every thing in it, so
-/// a launch has them only where it asks for them.
-const RECORDERS: [&str; 2] = ["passes", "places"];
+/// The recorders that look at every draw of a pass, at every thing in it and
+/// at every thread of a load, so a launch has them only where it asks for
+/// them.
+const RECORDERS: [&str; 3] = ["passes", "places", load_looks_recorder::NAME];
 
 /// The ways to draw more views than one, by the names the game has for them.
 const VIEWS: [&str; 3] = ["stereo", "triple", "quad"];
@@ -230,6 +231,7 @@ mod tests {
         assert!(!none.records("passes") && !none.records("places"));
         let one = LeftOut::parse("places");
         assert!(one.records("places") && !one.records("passes"));
+        assert!(!one.records("load") && LeftOut::parse("load").records("load"));
         assert!(!one.has("places"));
         assert_eq!(
             LeftOut::parse("passes\nculling\nplaces")

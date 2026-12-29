@@ -26,6 +26,11 @@ pub struct ThreadBasics {
 pub const BLOCK_STACK_HIGH: usize = 0x08;
 pub const BLOCK_STACK_LOW: usize = 0x1478;
 
+/// In a thread's block, the lowest address its stack has grown to. The page
+/// below it is the one Windows guards, whose first touch makes the stack grow
+/// where its own thread does it and is an exception where another one does.
+pub const BLOCK_STACK_USED: usize = 0x10;
+
 /// `RtlGetVersion`, which reports Windows' real version where
 /// `GetVersionEx` reports the one the exe's manifest asks for.
 pub type RtlGetVersion = unsafe extern "system" fn(info: *mut OSVERSIONINFOW) -> i32;

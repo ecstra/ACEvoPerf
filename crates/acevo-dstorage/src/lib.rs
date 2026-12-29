@@ -206,6 +206,9 @@ fn install_recorders(
         if asked.records("places") {
             acevo_diag::places_recorder::install(session);
         }
+        if asked.records(acevo_diag::load_looks_recorder::NAME) {
+            acevo_diag::load_looks_recorder::install(session);
+        }
         acevo_diag::car_steps_recorder::install(session);
         acevo_diag::stalls_recorder::install(diag.home.as_deref(), session);
         acevo_diag::placings_recorder::install(session);
