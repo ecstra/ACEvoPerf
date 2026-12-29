@@ -107,12 +107,12 @@ fn every_crate_uses_only_what_it_may() {
     assert_eq!(
         groups,
         [
-            "drawing",
-            "driving",
-            "ground",
             "loading",
+            "physics",
+            "rendering",
+            "terrain",
             "textures",
-            "video-memory"
+            "vram"
         ]
     );
     let mut crates = crates_in("crates");

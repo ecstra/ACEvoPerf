@@ -33,8 +33,8 @@ impl Lab {
         if let Some(views) = self.asked.views() {
             acevo_testbench::draw_views(views);
         }
-        if settings.is_on("corner-shade") {
-            acevo_testbench::keep_both_corner_shades(drawing::corner_shade::shader::SHADERS);
+        if settings.is_on("rendering", "better-ao") {
+            acevo_testbench::keep_both_corner_shades(rendering::better_ao::shader::SHADERS);
         }
         if self.asked.slow_start() {
             acevo_testbench::start_slowly();

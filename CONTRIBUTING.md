@@ -61,9 +61,11 @@ cargo run --release -p acevo-tools -- pkg info
 | `acevo-diag`, `acevo-testbench` | Recorders and test tools, only in test builds |
 | `acevo-tools` | The command line tool |
 | `xtask` | The build command above |
-| `crates/features/*` | The fixes, in six groups by what they are about: `loading`, `ground`, `textures`, `video-memory`, `drawing` and `driving` |
+| `crates/features/*` | The fixes, in six groups by what they are about: `loading`, `terrain`, `textures`, `vram`, `rendering` and `physics` |
 
-A fix is one file in the `src` of its group, with a folder of the same name where it needs more. It uses `acevo-core` and `acevo-hook` and no other fix. Delete both and its lines in `lib.rs` and `crates/acevoperf/src/fixes.rs`, and it is gone. What two fixes of a group share lies in that group's `shared.rs`. No group uses another, and a test holds everyone to that. Every fix has a line in `acevoperf.toml`, so a player can switch it off by itself.
+A fix is one file in the `src` of its group, with a folder of the same name where it needs more. It uses `acevo-core` and `acevo-hook` and no other fix. Delete both and its lines in `lib.rs` and `crates/acevoperf/src/fixes.rs`, and it is gone. What two fixes of a group share lies in that group's `shared.rs`. No group uses another, and a test holds everyone to that.
+
+Every fix has a line in `acevoperf.toml`, so a player can turn it off by itself, and it has to run with or without any other. The file is made from the list in `fixes.rs`, and a test tells you what it has to read. Give a fix the name games usually have for it, and say what it does and what a player gets in one short line.
 
 Most numbers in the comments were measured on one laptop with an RTX 3060 and 6 GB of video memory, at 1080p. Where a comment says the reference laptop, it means that one.
 

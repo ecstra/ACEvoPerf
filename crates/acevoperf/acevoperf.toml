@@ -1,52 +1,66 @@
-# The settings of ACEvoPerf. Put false behind a fix to switch it off, or behind
-# all to switch off its whole group. It counts from the next start of the game.
-# To be rid of the mod, delete the folder this file is in.
+# ============================================================================
+#
+#            _     ____  _____               ____               __
+#           / \   / ___|| ____|__   __ ___  |  _ \  ___  _ __  / _|
+#          / _ \ | |    |  _|  \ \ / // _ \ | |_) |/ _ \| '__|| |_
+#         / ___ \| |___ | |___  \ V /| (_) ||  __/|  __/| |   |  _|
+#        /_/   \_\\____||_____|  \_/  \___/ |_|    \___||_|   |_|
+#
+#    Performance mod for Assetto Corsa EVO      github.com/ecstra/ACEvoPerf
+#
+# ----------------------------------------------------------------------------
+#
+#    Turn a fix off      change true to false, then restart the game
+#    Turn a group off    set its "enabled" to false
+#    Reset               delete this file
+#    Uninstall           delete this folder
+#
+# ============================================================================
 
 [loading]
-all = true
-game-memory = true        # worlds load many seconds sooner
-load-threads = true       # the cars are ready sooner after the track
-kept-shaders = true       # no long start when the graphics driver has lost its shaders
+enabled = true
+faster-allocator = true     # Faster memory allocator (tracks load many seconds faster)
+multithreading = true       # Uses more CPU threads for loading (faster loading)
+shader-cache = true         # Keeps compiled shaders (no long wait at startup)
 
-[ground]
-all = true
-hidden-ground = true      # ground behind hills is not drawn, more fps
-ground-detail = true      # the ground takes far less video memory, sharper textures
-ground-room = true        # no blur when new ground arrives
-ready-ground = true       # ground and plants are complete when the drive begins
-old-ground = true         # no hitch when ground behind the car goes
+[terrain]
+enabled = true
+culling = true              # Skips terrain hidden behind hills (more FPS)
+streaming = true            # Loads full detail only around the car (much less VRAM)
+vram-guard = true           # Waits for free VRAM before loading more (no sudden blur)
+preload = true              # Loads everything before the drive starts (no pop-in at the start)
+async-unload = true         # Unloads old terrain in the background (fewer stutters)
 
 [textures]
-all = true
-texture-order = true      # what is on the screen gets sharp first
-texture-loads = true      # blurry signs and roads get sharp sooner
-car-pictures = true       # the car picker gives its memory back, and the map opens at once
-maker-logos = true        # the makers' logos show at once in the car picker
+enabled = true
+visible-first = true        # Loads what you are looking at first (less blur)
+faster-streaming = true     # Checks for blurry textures 4x as often (signs and roads get sharp sooner)
+thumbnail-cleanup = true    # Unloads car thumbnails after use (frees VRAM, the map opens faster)
+smaller-logos = true        # Loads car brand logos at the size you see (near instant)
 
-[video-memory]
-all = true
-pool-sizing = true        # textures stay sharp after a change of the graphics settings
-decompression = true      # some 260 MB more for textures and models
-model-pieces = true       # more room for models, so less of the scenery is coarse
-skeletons = true          # the same for people and birds, needs model-pieces
-old-memory = true         # no hitch about once a second while driving
-texture-entries = true    # no crash of the graphics card when many textures go at once
-tile-parts = true         # fewer hitches while textures load
-tile-wait = true          # no hang when leaving free roam
+[vram]
+enabled = true
+settings-change-fix = true  # Textures stay sharp after changing graphics settings
+free-unused-buffers = true  # Clears buffers DirectStorage never uses (frees VRAM)
+mesh-packing = true         # Packs small meshes together (less VRAM, more detailed scenery)
+gradual-cleanup = true      # Frees old VRAM bit by bit (no stutter every second)
+gpu-crash-fix = true        # Fixes a GPU crash of the game (keep this on)
+batched-uploads = true      # Uploads textures in small batches (fewer stutters)
+exit-freeze-fix = true      # Fixes a freeze of the game when leaving free roam (keep this on)
 
-[drawing]
-all = true
-culling = true            # hidden cars, houses and trees are not drawn, more fps
-visible-triangles = true  # more fps in forests, villages and towns
-shared-corners = true     # more fps beside fields and plants
-far-mirrors = true        # cheaper mirrors when the camera is behind the car
-draw-threads = true       # more fps where the processor holds the game back
-corner-shade = true       # no dark veil around poles, cars and trees
+[rendering]
+enabled = true
+occlusion-culling = true    # Skips objects hidden behind others (more FPS)
+triangle-culling = true     # Skips triangles you can't see (more FPS in forests and towns)
+vertex-reuse = true         # Handles identical vertices only once (more FPS near fields and plants)
+cheaper-mirrors = true      # Updates mirrors less often in chase cam (more FPS)
+multithreading = true       # Uses more CPU threads (more FPS when the CPU is the limit)
+better-ao = true            # Better ambient occlusion (no dark ghosting around moving objects)
 
-[driving]
-all = true
-own-moment = true         # the road and the traffic no longer shake
-traffic-ground = true     # traffic cars no longer jump as they come near
-physics-rest = true       # a cooler processor
-old-shapes = true         # no short stall of the physics while driving
-smooth-resume = true      # the car no longer jumps after a pause
+[physics]
+enabled = true
+interpolation = true        # Smooth motion between physics steps (road and traffic stop shaking)
+traffic-jump-fix = true     # Traffic no longer jumps when it gets close
+idle-sleep = true           # Lets the CPU rest between physics steps (cooler CPU)
+async-cleanup = true        # Cleans up old collision shapes in the background (fewer stutters)
+smooth-resume = true        # Waits for the HUD after a pause (the car no longer jumps)

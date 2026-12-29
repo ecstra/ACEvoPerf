@@ -59,12 +59,12 @@ dependencies = [
  "acevo-diag",
  "acevo-hook",
  "acevo-testbench",
- "drawing",
- "driving",
- "ground",
  "loading",
+ "physics",
+ "rendering",
+ "terrain",
  "textures",
- "video-memory",
+ "vram",
 ]
 
 [[package]]
@@ -78,35 +78,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "drawing"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "driving"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
-
-[[package]]
-name = "ground"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
- "thiserror",
-]
 
 [[package]]
 name = "libmimalloc-sys"
@@ -136,6 +111,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "physics"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -151,6 +134,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "rendering"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
 ]
 
 [[package]]
@@ -174,6 +165,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "terrain"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+ "thiserror",
 ]
 
 [[package]]
@@ -211,7 +211,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "video-memory"
+name = "vram"
 version = "0.0.0"
 dependencies = [
  "acevo-core",

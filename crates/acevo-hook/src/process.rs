@@ -87,7 +87,7 @@ pub(crate) fn read_counts<const N: usize>(address: usize) -> Option<[u32; N]> {
 /// call rather than faulting.
 ///
 /// Windows looks at the whole block the address is in, and the game's memory
-/// comes in blocks of a gigabyte with `game_memory`. So this is for an install
+/// comes in blocks of a gigabyte from mimalloc. So this is for an install
 /// or a test, and never for what the game keeps from frame to frame.
 pub fn write_memory(address: usize, bytes: &[u8]) -> bool {
     let mut written = 0;

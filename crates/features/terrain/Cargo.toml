@@ -1,0 +1,15 @@
+[package]
+name = "terrain"
+description = "The fixes for the terrain of free roam, how it is drawn, loaded and given back"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

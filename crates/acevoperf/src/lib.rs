@@ -14,11 +14,11 @@
 mod fixes;
 #[cfg(feature = "diag")]
 mod lab;
+mod notice;
 mod settings;
 mod unsupported;
 
 use std::ffi::c_void;
-use std::io;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,10 +86,11 @@ struct Started {
 /// DirectStorage.
 fn start(exe: &Path, folders: &Folders) -> Started {
     open_log(&folders.own);
-    if let Some(stamp) = write_header(exe) {
+    let unknown = write_header(exe);
+    if let Some(stamp) = unknown {
         unsupported::tell(exe.to_path_buf(), stamp, &folders.own);
     }
-    let settings = SETTINGS.get_or_init(|| read_settings(&folders.own));
+    let settings = SETTINGS.get_or_init(|| read_settings(&folders.own, unknown.is_none()));
     catch_exit();
     #[cfg(feature = "diag")]
     let lab = lab::Lab::open();
@@ -142,25 +143,18 @@ fn open_log(own: &Path) {
     }
 }
 
-/// What the player has switched off, and a line in the log where there is
-/// anything to say of it.
-fn read_settings(own: &Path) -> Settings {
-    let settings = match std::fs::read_to_string(own.join(settings::FILE)) {
-        Ok(text) => Settings::read(&text),
-        Err(error) => {
-            if error.kind() != io::ErrorKind::NotFound {
-                MOD.warning(&format!(
-                    "{} could not be read, {error}, so every fix is on",
-                    settings::FILE
-                ));
-            }
-            Settings::default()
-        }
-    };
-    for line in settings.lines() {
-        MOD.warning(&line);
+/// What the player has switched off. One whose file has a mistake is told
+/// where the game's version is known, since on another the mod is off anyway
+/// and says so in a box of its own.
+fn read_settings(own: &Path, is_known: bool) -> Settings {
+    let loaded = settings::load(own);
+    for (level, line) in &loaded.log {
+        MOD.write(*level, line);
     }
-    settings
+    if let Some(text) = loaded.tell.filter(|_| is_known) {
+        notice::aside(move || notice::show(&text));
+    }
+    loaded.settings
 }
 
 /// Opens the log with what ran and on what: the mod, the game build, the

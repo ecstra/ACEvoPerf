@@ -5,17 +5,6 @@
 use std::path::PathBuf;
 
 use acevo_hook::dstorage::Core;
-use drawing::{
-    corner_shade, culling, draw_threads, far_mirrors, shared_corners, visible_triangles,
-};
-use driving::{old_shapes, own_moment, physics_rest, smooth_resume, traffic_ground};
-use ground::{ground_detail, ground_room, hidden_ground, old_ground, ready_ground};
-use loading::{game_memory, kept_shaders, load_threads};
-use textures::{car_pictures, maker_logos, texture_loads, texture_order};
-use video_memory::{
-    decompression, model_pieces, old_memory, pool_sizing, skeletons, texture_entries, tile_parts,
-    tile_wait,
-};
 
 use crate::settings::Settings;
 
@@ -35,7 +24,8 @@ pub(crate) struct Group {
 }
 
 pub(crate) struct Fix {
-    /// Its name in the settings file and in the log.
+    /// Its name in its section of the settings file, and in the log behind
+    /// the group's.
     pub(crate) name: &'static str,
     /// What a player has from it, as the settings file says it.
     #[cfg_attr(
@@ -43,8 +33,6 @@ pub(crate) struct Fix {
         expect(dead_code, reason = "the text of the settings file is made in a test")
     )]
     pub(crate) does: &'static str,
-    /// The fix it does nothing without, which stands before it.
-    pub(crate) needs: Option<&'static str>,
     start: Start,
     /// Writes what it did into the log as the game exits.
     summary: Option<fn()>,
@@ -63,70 +51,70 @@ const fn fix(name: &'static str, does: &'static str, start: Start, summary: Opti
     Fix {
         name,
         does,
-        needs: None,
         start,
         summary,
     }
 }
 
 /// In the order they start in. The game's memory goes first, since the sooner
-/// it does the fewer holes Windows' heap gets.
+/// it does the fewer holes Windows' heap gets. Each runs with or without any
+/// other, so no switch of the settings file can be a wrong one.
 pub(crate) const GROUPS: [Group; 6] = [
     Group {
         name: "loading",
         fixes: &[
             fix(
-                "game-memory",
-                "worlds load many seconds sooner",
-                Start::Alone(game_memory::install),
-                Some(game_memory::write_summary),
+                "faster-allocator",
+                "Faster memory allocator (tracks load many seconds faster)",
+                Start::Alone(loading::faster_allocator::install),
+                Some(loading::faster_allocator::write_summary),
             ),
             fix(
-                "load-threads",
-                "the cars are ready sooner after the track",
-                Start::Alone(load_threads::install),
+                "multithreading",
+                "Uses more CPU threads for loading (faster loading)",
+                Start::Alone(loading::multithreading::install),
                 None,
             ),
             fix(
-                "kept-shaders",
-                "no long start when the graphics driver has lost its shaders",
-                Start::With(|folders| kept_shaders::install(&folders.own)),
-                Some(kept_shaders::write_summary),
+                "shader-cache",
+                "Keeps compiled shaders (no long wait at startup)",
+                Start::With(|folders| loading::shader_cache::install(&folders.own)),
+                Some(loading::shader_cache::write_summary),
             ),
         ],
     },
     Group {
-        name: "ground",
+        name: "terrain",
         fixes: &[
             fix(
-                "hidden-ground",
-                "ground behind hills is not drawn, more fps",
-                Start::With(|folders| hidden_ground::install(&folders.game)),
-                Some(hidden_ground::write_summary),
+                "culling",
+                "Skips terrain hidden behind hills (more FPS)",
+                Start::With(|folders| terrain::culling::install(&folders.game)),
+                Some(terrain::culling::write_summary),
             ),
             fix(
-                "ground-detail",
-                "the ground takes far less video memory, sharper textures",
-                Start::With(|folders| ground_detail::install(&folders.game)),
-                Some(ground_detail::write_summary),
+                "streaming",
+                "Loads full detail only around the car (much less VRAM)",
+                Start::With(|folders| terrain::streaming::install(&folders.game)),
+                Some(terrain::streaming::write_summary),
             ),
             fix(
-                "ground-room",
-                "no blur when new ground arrives",
-                Start::Alone(ground_room::install),
-                Some(ground_room::write_summary),
+                "vram-guard",
+                "Waits for free VRAM before loading more (no sudden blur)",
+                Start::Alone(terrain::vram_guard::install),
+                Some(terrain::vram_guard::write_summary),
             ),
             fix(
-                "ready-ground",
-                "ground and plants are complete when the drive begins",
-                Start::Alone(ready_ground::install),
-                Some(ready_ground::write_summary),
+                "preload",
+                "Loads everything before the drive starts (no pop-in at the start)",
+                Start::Alone(terrain::preload::install),
+                Some(terrain::preload::write_summary),
             ),
             fix(
-                "old-ground",
-                "no hitch when ground behind the car goes",
-                Start::Alone(old_ground::install),
-                Some(old_ground::write_summary),
+                "async-unload",
+                "Unloads old terrain in the background (fewer stutters)",
+                Start::Alone(terrain::async_unload::install),
+                Some(terrain::async_unload::write_summary),
             ),
         ],
     },
@@ -134,160 +122,151 @@ pub(crate) const GROUPS: [Group; 6] = [
         name: "textures",
         fixes: &[
             fix(
-                "texture-order",
-                "what is on the screen gets sharp first",
-                Start::Alone(texture_order::install),
-                Some(texture_order::write_summary),
+                "visible-first",
+                "Loads what you are looking at first (less blur)",
+                Start::Alone(textures::visible_first::install),
+                Some(textures::visible_first::write_summary),
             ),
             fix(
-                "texture-loads",
-                "blurry signs and roads get sharp sooner",
-                Start::Alone(texture_loads::install),
-                Some(texture_loads::write_summary),
+                "faster-streaming",
+                "Checks for blurry textures 4x as often (signs and roads get sharp sooner)",
+                Start::Alone(textures::faster_streaming::install),
+                Some(textures::faster_streaming::write_summary),
             ),
             fix(
-                "car-pictures",
-                "the car picker gives its memory back, and the map opens at once",
-                Start::Alone(car_pictures::install),
-                Some(car_pictures::write_summary),
+                "thumbnail-cleanup",
+                "Unloads car thumbnails after use (frees VRAM, the map opens faster)",
+                Start::Alone(textures::thumbnail_cleanup::install),
+                Some(textures::thumbnail_cleanup::write_summary),
             ),
             fix(
-                "maker-logos",
-                "the makers' logos show at once in the car picker",
-                Start::Alone(maker_logos::install),
-                Some(maker_logos::write_summary),
-            ),
-        ],
-    },
-    Group {
-        name: "video-memory",
-        fixes: &[
-            fix(
-                "pool-sizing",
-                "textures stay sharp after a change of the graphics settings",
-                Start::Alone(pool_sizing::install),
-                None,
-            ),
-            fix(
-                "decompression",
-                "some 260 MB more for textures and models",
-                Start::AtTheCore(decompression::install),
-                None,
-            ),
-            fix(
-                "model-pieces",
-                "more room for models, so less of the scenery is coarse",
-                Start::Alone(model_pieces::install),
-                Some(model_pieces::write_summary),
-            ),
-            Fix {
-                needs: Some("model-pieces"),
-                ..fix(
-                    "skeletons",
-                    "the same for people and birds, needs model-pieces",
-                    Start::Alone(skeletons::install),
-                    None,
-                )
-            },
-            fix(
-                "old-memory",
-                "no hitch about once a second while driving",
-                Start::Alone(old_memory::install),
-                Some(old_memory::write_summary),
-            ),
-            fix(
-                "texture-entries",
-                "no crash of the graphics card when many textures go at once",
-                Start::Alone(texture_entries::install),
-                Some(texture_entries::write_summary),
-            ),
-            fix(
-                "tile-parts",
-                "fewer hitches while textures load",
-                Start::Alone(tile_parts::install),
-                Some(tile_parts::write_summary),
-            ),
-            fix(
-                "tile-wait",
-                "no hang when leaving free roam",
-                Start::Alone(tile_wait::install),
-                Some(tile_wait::write_summary),
+                "smaller-logos",
+                "Loads car brand logos at the size you see (near instant)",
+                Start::Alone(textures::smaller_logos::install),
+                Some(textures::smaller_logos::write_summary),
             ),
         ],
     },
     Group {
-        name: "drawing",
+        name: "vram",
         fixes: &[
             fix(
-                "culling",
-                "hidden cars, houses and trees are not drawn, more fps",
-                Start::Alone(culling::install),
+                "settings-change-fix",
+                "Textures stay sharp after changing graphics settings",
+                Start::Alone(vram::settings_change_fix::install),
                 None,
             ),
             fix(
-                "visible-triangles",
-                "more fps in forests, villages and towns",
-                Start::Alone(visible_triangles::install),
-                Some(visible_triangles::write_summary),
+                "free-unused-buffers",
+                "Clears buffers DirectStorage never uses (frees VRAM)",
+                Start::AtTheCore(vram::free_unused_buffers::install),
+                None,
             ),
             fix(
-                "shared-corners",
-                "more fps beside fields and plants",
-                Start::Alone(shared_corners::install),
-                Some(shared_corners::write_summary),
+                "mesh-packing",
+                "Packs small meshes together (less VRAM, more detailed scenery)",
+                Start::Alone(vram::mesh_packing::install),
+                Some(vram::mesh_packing::write_summary),
             ),
             fix(
-                "far-mirrors",
-                "cheaper mirrors when the camera is behind the car",
-                Start::Alone(far_mirrors::install),
-                Some(far_mirrors::write_summary),
+                "gradual-cleanup",
+                "Frees old VRAM bit by bit (no stutter every second)",
+                Start::Alone(vram::gradual_cleanup::install),
+                Some(vram::gradual_cleanup::write_summary),
             ),
             fix(
-                "draw-threads",
-                "more fps where the processor holds the game back",
-                Start::Alone(draw_threads::install),
-                Some(draw_threads::write_summary),
+                "gpu-crash-fix",
+                "Fixes a GPU crash of the game (keep this on)",
+                Start::Alone(vram::gpu_crash_fix::install),
+                Some(vram::gpu_crash_fix::write_summary),
             ),
             fix(
-                "corner-shade",
-                "no dark veil around poles, cars and trees",
-                Start::Alone(corner_shade::install),
+                "batched-uploads",
+                "Uploads textures in small batches (fewer stutters)",
+                Start::Alone(vram::batched_uploads::install),
+                Some(vram::batched_uploads::write_summary),
+            ),
+            fix(
+                "exit-freeze-fix",
+                "Fixes a freeze of the game when leaving free roam (keep this on)",
+                Start::Alone(vram::exit_freeze_fix::install),
+                Some(vram::exit_freeze_fix::write_summary),
+            ),
+        ],
+    },
+    Group {
+        name: "rendering",
+        fixes: &[
+            fix(
+                "occlusion-culling",
+                "Skips objects hidden behind others (more FPS)",
+                Start::Alone(rendering::occlusion_culling::install),
+                None,
+            ),
+            fix(
+                "triangle-culling",
+                "Skips triangles you can't see (more FPS in forests and towns)",
+                Start::Alone(rendering::triangle_culling::install),
+                Some(rendering::triangle_culling::write_summary),
+            ),
+            fix(
+                "vertex-reuse",
+                "Handles identical vertices only once (more FPS near fields and plants)",
+                Start::Alone(rendering::vertex_reuse::install),
+                Some(rendering::vertex_reuse::write_summary),
+            ),
+            fix(
+                "cheaper-mirrors",
+                "Updates mirrors less often in chase cam (more FPS)",
+                Start::Alone(rendering::cheaper_mirrors::install),
+                Some(rendering::cheaper_mirrors::write_summary),
+            ),
+            fix(
+                "multithreading",
+                "Uses more CPU threads (more FPS when the CPU is the limit)",
+                Start::Alone(rendering::multithreading::install),
+                Some(rendering::multithreading::write_summary),
+            ),
+            fix(
+                "better-ao",
+                "Better ambient occlusion (no dark ghosting around moving objects)",
+                Start::Alone(rendering::better_ao::install),
                 None,
             ),
         ],
     },
     Group {
-        name: "driving",
+        name: "physics",
         fixes: &[
             fix(
-                "own-moment",
-                "the road and the traffic no longer shake",
-                Start::Alone(own_moment::install),
-                Some(own_moment::write_summary),
+                "interpolation",
+                "Smooth motion between physics steps (road and traffic stop shaking)",
+                Start::Alone(physics::interpolation::install),
+                Some(physics::interpolation::write_summary),
             ),
             fix(
-                "traffic-ground",
-                "traffic cars no longer jump as they come near",
-                Start::Alone(traffic_ground::install),
-                Some(traffic_ground::write_summary),
+                "traffic-jump-fix",
+                "Traffic no longer jumps when it gets close",
+                Start::Alone(physics::traffic_jump_fix::install),
+                Some(physics::traffic_jump_fix::write_summary),
             ),
             fix(
-                "physics-rest",
-                "a cooler processor",
-                Start::Alone(physics_rest::install),
-                Some(physics_rest::write_summary),
+                "idle-sleep",
+                "Lets the CPU rest between physics steps (cooler CPU)",
+                Start::Alone(physics::idle_sleep::install),
+                Some(physics::idle_sleep::write_summary),
             ),
             fix(
-                "old-shapes",
-                "no short stall of the physics while driving",
-                Start::Alone(old_shapes::install),
-                Some(old_shapes::write_summary),
+                "async-cleanup",
+                "Cleans up old collision shapes in the background (fewer stutters)",
+                Start::Alone(physics::async_cleanup::install),
+                Some(physics::async_cleanup::write_summary),
             ),
             fix(
                 "smooth-resume",
-                "the car no longer jumps after a pause",
-                Start::Alone(smooth_resume::install),
-                Some(smooth_resume::write_summary),
+                "Waits for the HUD after a pause (the car no longer jumps)",
+                Start::Alone(physics::smooth_resume::install),
+                Some(physics::smooth_resume::write_summary),
             ),
         ],
     },
@@ -295,10 +274,10 @@ pub(crate) const GROUPS: [Group; 6] = [
 
 /// The fixes these settings leave on.
 fn on(settings: &Settings) -> impl Iterator<Item = &'static Fix> {
-    GROUPS
-        .iter()
-        .flat_map(|group| group.fixes)
-        .filter(|fix| settings.is_on(fix.name))
+    GROUPS.iter().flat_map(|group| {
+        let fixes = group.fixes.iter();
+        fixes.filter(|fix| settings.is_on(group.name, fix.name))
+    })
 }
 
 /// Starts all that need no DirectStorage.
