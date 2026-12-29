@@ -29,6 +29,10 @@ minimum-test-timeout = 180.0
 # proves it, as it does any change to the mod. What it decides stands in files
 # beside it, which their tests run.
 exclude-files = [
+  # the tests themselves, where they have a file of their own
+  "crates/**/tests.rs",
+  "crates/**/tests/*.rs",
+
   # the install of each fix and its answers inside the game, beside the folder
   # of the same name with its rules
   "crates/features/*/src/*.rs",

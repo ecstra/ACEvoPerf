@@ -197,17 +197,15 @@ unsafe fn smaller(named: usize, address: usize, policy: Policy) -> Option<Descri
     };
     // the rows go by the tile in the file, whose numbers stay as they are
     for list in [places::FIRST_TILES, places::TILE_COUNTS] {
-        if number(&tiles, list + places::LIST_LENGTH)? != picture.levels {
+        // #[gamma::skip(reason = "the length stands at the list's very start, so taking its place off is the same as adding it")]
+        let length = list + places::LIST_LENGTH;
+        if number(&tiles, length)? != picture.levels {
             return None;
         }
         let numbers = pointer(&tiles, list + places::LIST_NUMBERS)?;
         let skipped = usize::try_from(out).ok()?.checked_mul(size_of::<u32>())?;
         let numbers = numbers.checked_add(skipped)?;
-        put(
-            &mut tiles,
-            list + places::LIST_LENGTH,
-            &levels.to_le_bytes(),
-        );
+        put(&mut tiles, length, &levels.to_le_bytes());
         put(
             &mut tiles,
             list + places::LIST_NUMBERS,

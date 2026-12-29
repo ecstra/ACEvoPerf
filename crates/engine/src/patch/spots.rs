@@ -126,6 +126,7 @@ mod tests {
         assert_eq!(CALL.goes_to(), Some(CALL.thunk));
         assert_eq!(CallSpot { call_at: 7, ..CALL }.goes_to(), None);
         assert_eq!(CallSpot { call_at: 9, ..CALL }.goes_to(), None);
+        assert_eq!(CALL.place(), (0x1E8_2BC5, CALL.bytes));
     }
 
     #[test]
@@ -157,6 +158,7 @@ mod tests {
         assert_eq!(spot.own(), Some(&[3, 4, 5, 6, 7][..]));
         assert_eq!(CodeSpot { len: 7, ..spot }.own(), None);
         assert_eq!(CodeSpot { at: 9, ..spot }.own(), None);
+        assert_eq!(spot.place(), (0x1000, spot.bytes));
     }
 
     #[test]
