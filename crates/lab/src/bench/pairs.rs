@@ -1,9 +1,9 @@
-//! Holds the picture with the check of single triangles against the one
-//! without it. A replay plays once from its start with the check taking turns,
-//! for the speed, and every ten seconds it stands still. Then the same moment
-//! is kept four times, with the check, without it and both again, so what
-//! differs between with and without can be held against what differs between
-//! two of a kind.
+//! Holds the picture with the fix under test, called the check here, against
+//! the one without it. A replay plays once from its start with the check
+//! taking turns, for the speed, and every ten seconds it stands still. Then
+//! the same moment is kept four times, with the check, without it and both
+//! again, so what differs between with and without can be held against what
+//! differs between two of a kind.
 
 use std::time::Instant;
 
@@ -43,8 +43,6 @@ const MOVED: f64 = 1.0;
 /// What a frame has to say.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum News {
-    /// The key was pressed with no replay playing.
-    NoReplay,
     Started {
         moments: u32,
     },
@@ -71,7 +69,7 @@ pub struct Answer {
 }
 
 impl Answer {
-    const NOTHING: Answer = Answer {
+    pub(super) const NOTHING: Answer = Answer {
         wish: Wish::Nothing,
         check: None,
         turn: None,
@@ -122,6 +120,12 @@ impl Pairs {
         }
     }
 
+    /// Whether nothing is under way.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        self.stage.is_none()
+    }
+
     /// Looks at the key, the replay and the loads still open, once a frame.
     pub fn step(
         &mut self,
@@ -156,14 +160,8 @@ impl Pairs {
     }
 
     fn start(&mut self, now: Instant, pressed: bool, playing: Option<Playing>) -> Answer {
-        if !pressed {
+        let Some(replay) = playing.filter(|_| pressed) else {
             return Answer::NOTHING;
-        }
-        let Some(replay) = playing else {
-            return Answer {
-                news: Some(News::NoReplay),
-                ..Answer::NOTHING
-            };
         };
         self.stage = Some(Stage::Loading {
             wait: Wait::since(now),
@@ -372,7 +370,6 @@ mod tests {
             match answer.note {
                 Some(Run::Pictures) => self.notes[0] += 1,
                 Some(Run::Speed) => self.notes[1] += 1,
-                Some(Run::GameShade | Run::NoShade) => panic!("the pairs have no such run"),
                 None => {}
             }
         }
@@ -453,11 +450,11 @@ mod tests {
         game.frame(false, true);
         assert_eq!(game.news, []);
         game.frame(true, false);
-        assert_eq!(game.news, [News::NoReplay]);
+        assert_eq!(game.news, []);
         // held on it starts nothing once a replay plays
         game.frame(true, true);
-        assert_eq!(game.news, [News::NoReplay]);
-        assert!(game.pairs.stage.is_none());
+        assert_eq!(game.news, []);
+        assert!(game.pairs.is_over());
     }
 
     #[test]

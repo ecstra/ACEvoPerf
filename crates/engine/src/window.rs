@@ -5,7 +5,7 @@ use std::ptr;
 use crate::sys::win32::{
     BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
     GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
-    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F3, VK_F4, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
+    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
 };
 
 use crate::guard::guard;
@@ -17,8 +17,6 @@ use crate::process;
 pub enum Key {
     Control,
     Shift,
-    F3,
-    F4,
     F6,
     F7,
     F8,
@@ -30,8 +28,6 @@ impl Key {
         match self {
             Key::Control => VK_CONTROL,
             Key::Shift => VK_SHIFT,
-            Key::F3 => VK_F3,
-            Key::F4 => VK_F4,
             Key::F6 => VK_F6,
             Key::F7 => VK_F7,
             Key::F8 => VK_F8,

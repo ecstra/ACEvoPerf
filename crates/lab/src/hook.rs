@@ -7,7 +7,6 @@
     reason = "the hooks a test build has in the game, and the functions of the game behind them"
 )]
 
-pub mod corner_shades;
 pub mod drawn_things;
 pub mod exceptions;
 pub mod frame_steps;

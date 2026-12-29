@@ -1,15 +1,19 @@
-//! The testbench, which plays the same drive back in the game for each
-//! version of the mod. It has the game record free roam as it records the
-//! other modes, and one key asks for the save, since free roam has no button
-//! for it. Another key plays a replay from its start to its end and notes
-//! what `acevo-tools replay` holds against another version's, a third jumps
-//! about in one the same way each time, a fourth has the fix under test take
-//! turns with the game's own way in a drive, a fifth holds the pictures with
-//! and without it against each other, and a sixth turns
-//! the sleep of the physics off and on. It can also have the game start as
-//! slowly as it does where the graphics driver has lost its finished shaders.
-//! Only the mod's own crate depends on this crate, behind its `diag` feature,
-//! so a player build never carries it.
+//! The testbench, which drives the game for a test by four keys, each with
+//! Ctrl and Shift.
+//!
+//! - F6 holds the fix under test against the game's own way, in a drive by
+//!   turns and in a replay by pictures too.
+//! - F7 plays a replay from its start to its end, once for its speed and once
+//!   for its pictures, which `acevo-tools replay` holds against another
+//!   version's.
+//! - F8 jumps about in a replay the same way each time, since a jump loads
+//!   more at once than any drive.
+//! - F9 has the game save the drive as a replay. It records free roam as it
+//!   does the other modes, but has no button there.
+//!
+//! It can also have the game start as slowly as it does where the graphics
+//! driver has lost its finished shaders. Only the mod's own crate depends on
+//! this crate, behind its `diag` feature, so a player build never carries it.
 
 pub mod jump_test;
 mod loads;
@@ -18,7 +22,7 @@ pub mod pass;
 pub mod record;
 pub mod save_key;
 pub mod turns;
-mod unshaded;
+pub mod with_and_without;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock, TryLockError};
@@ -32,13 +36,10 @@ use loading::shader_cache::hook as pipelines;
 use physics::idle_sleep::hook as physics_wait;
 
 use crate::bench::jump_test::JumpTest;
-use crate::bench::pairs::Pairs;
 use crate::bench::pass::{Pass, Run};
 use crate::bench::record::{Recorder, Shown};
 use crate::bench::save_key::SaveKey;
-use crate::bench::turns::{Switch, Turns};
-use crate::bench::unshaded::UNSHADED;
-use crate::hook::corner_shades::{self, Shade};
+use crate::bench::with_and_without::WithAndWithout;
 use crate::hook::pictures;
 use crate::hook::replays::{self, Frame, Playing, Recording, Wish};
 use crate::hook::views::{self, Made, Views};
@@ -46,24 +47,22 @@ use crate::hook::views::{self, Made, Views};
 /// The name the testbench's lines carry in the mod's log.
 const LOG: Feature = Feature::new("testbench");
 
-/// The keys that together save the drive, the ones that start and stop the
-/// jump test, a pass, the turns in a drive and the pairs of pictures, and the
-/// ones that turn the sleep of the physics off and on.
-const SLEEP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F4];
-const PAIR_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F3];
-const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
-const TURN_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
-const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
+/// The keys that together start and stop each test, and save the drive.
+const TEST_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F6];
 const PASS_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F7];
+const JUMP_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F8];
+const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
+
+/// The fix the first of them holds against the game's own way. The next one
+/// that is built takes its place here and in `put_under_test`.
+const UNDER_TEST: &str = "the sleep of the physics between its steps";
 
 struct Bench {
     save: SaveKey,
     jumps: JumpTest,
     pass: Pass,
-    turns: Turns,
-    sleep: Switch,
-    pairs: Pairs,
-    /// The writing of the pass or the pairs under way.
+    test: WithAndWithout,
+    /// The writing of the pass or the pairs of pictures under way.
     recorder: Option<Recorder>,
 }
 
@@ -72,10 +71,8 @@ struct Bench {
 static BENCH: Mutex<Bench> = Mutex::new(Bench {
     save: SaveKey::new(),
     jumps: JumpTest::new(),
-    pass: Pass::of(pass::WHOLE),
-    turns: Turns::new(),
-    sleep: Switch::new(),
-    pairs: Pairs::new(),
+    pass: Pass::new(),
+    test: WithAndWithout::new(),
     recorder: None,
 });
 
@@ -93,9 +90,9 @@ pub fn install(session: Option<PathBuf>) {
     }
     match replays::install(step) {
         Ok(()) => {
-            LOG.info(
-                "the game records free roam too, Ctrl+Shift+F9 has it save the drive as a replay, in one Ctrl+Shift+F7 starts a pass, Ctrl+Shift+F8 the jump test and Ctrl+Shift+F3 the pairs of pictures with and without the fix under test, Ctrl+Shift+F6 has that take turns with the game's own way in a drive, and Ctrl+Shift+F4 turns the sleep of the physics off and on",
-            );
+            LOG.info(&format!(
+                "Ctrl+Shift+F6 holds the fix under test, {UNDER_TEST}, against the game's own way, F7 with them plays a replay for its speed and its pictures, F8 jumps about in one, and F9 saves the drive as a replay"
+            ));
         }
         Err(error) => LOG.warning(&format!(
             "{error}, so no drive can be saved and no replay tested"
@@ -127,18 +124,6 @@ fn renderer_made(made: &Made) {
         "a renderer was made for view mode {:?}, the window had {:?} before, and the app asks for one view, {:?}",
         made.mode, made.before, made.alone
     ));
-}
-
-/// Has the game keep its own shading of corners beside the mod's `shaders`,
-/// so the two can take turns, and one that shades nothing. It comes after the
-/// shaders were handed over.
-pub fn keep_both_corner_shades(shaders: [&'static [u8]; 3]) {
-    match corner_shades::keep_the_game_s(shaders, UNSHADED) {
-        Ok(()) => LOG.info("the game keeps its own shading of corners beside the mod's"),
-        Err(error) => LOG.warning(&format!(
-            "{error}, so the shading of corners takes no turns with the game's own"
-        )),
-    }
 }
 
 /// Has the graphics driver go without its finished shaders for this launch,
@@ -181,26 +166,17 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
     );
     let is_over = bench.pass.is_over();
     note(&mut bench.recorder, &answer, is_over, playing, frame);
-    let pair = bench
-        .pairs
-        .step(now, window::keys_held(&PAIR_KEYS), playing, open_loads());
-    note_pair(&mut bench.recorder, &pair, playing, frame);
-    let turned = bench.turns.step(now, window::keys_held(&TURN_KEYS));
-    let slept = bench.sleep.step(window::keys_held(&SLEEP_KEYS));
+    let test = bench
+        .test
+        .step(now, window::keys_held(&TEST_KEYS), playing, open_loads());
+    note_pair(&mut bench.recorder, &test, playing, frame);
     drop(bench);
-    if let Some(on) = pair.check {
+    if let Some(on) = test.check {
         put_under_test(on);
     }
     let sounds = [
-        turned.and_then(|news| take_turn(news, "the fix under test", put_under_test)),
-        slept.map(|on| {
-            physics_wait::rest(!on);
-            tell_of_turn("the sleep of the physics", on);
-            Sound::Done
-        }),
-        pair.turn
-            .and_then(|news| take_turn(news, "the fix under test", put_under_test)),
-        pair.news.map(tell_of_pair),
+        test.turn.and_then(take_turn),
+        test.news.map(tell_of_pair),
         saved.and_then(|news| {
             tell_of_save(news);
             sound_of_save(news)
@@ -210,7 +186,6 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
             sound_of_jumps(news)
         }),
         answer.news.and_then(|news| {
-            shade_for(news, is_over);
             tell_of_pass(news);
             sound_of_pass(news)
         }),
@@ -219,44 +194,39 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
         window::play(sound);
     }
     let jump = jump.map_or(Wish::Nothing, |to| Wish::JumpTo(seconds(to)));
-    [saving, answer.wish, pair.wish, jump]
+    [saving, answer.wish, test.wish, jump]
         .into_iter()
         .find(|&wish| wish != Wish::Nothing)
         .unwrap_or(Wish::Nothing)
 }
 
-/// What the turns and the pairs of pictures hold against the way before it,
-/// which is the newest step, the mod's own shading of corners. All else stays
-/// on.
+/// Has the fix under test do its work or leave the game its own way. All else
+/// stays on.
 fn put_under_test(on: bool) {
-    corner_shades::rest(!on);
+    physics_wait::rest(!on);
 }
 
 /// Turns what is under test on or off. Only the start and the end are heard,
 /// so the driver looks for a change in the picture without being told when.
-fn take_turn(news: turns::News, name: &str, put: impl FnOnce(bool)) -> Option<Sound> {
+fn take_turn(news: turns::News) -> Option<Sound> {
     let (on, sound) = match news {
         turns::News::Started => (false, Some(Sound::Done)),
         turns::News::Turn { on } => (on, None),
         turns::News::Stopped => (true, Some(Sound::Done)),
         turns::News::Waits => {
-            tell_when(&format!("{name} waits"));
+            tell_of_turn("waits");
             return None;
         }
     };
-    put(on);
-    tell_of_turn(name, on);
+    put_under_test(on);
+    tell_of_turn(if on { "is on" } else { "is off" });
     sound
 }
 
-fn tell_of_turn(name: &str, on: bool) {
-    tell_when(&format!("{name} is {}", if on { "on" } else { "off" }));
-}
-
-fn tell_when(what: &str) {
-    // PresentMon's frames carry the same counter
+/// The line `acevo-tools turns` reads, with the counter every recording has.
+fn tell_of_turn(what: &str) {
     let counter = clock::performance_counter().unwrap_or_default();
-    LOG.info(&format!("{what} at {counter}"));
+    LOG.info(&format!("the fix under test {what} at {counter}"));
 }
 
 /// Hands what the pass has to say of this frame to its writing, which starts
@@ -274,20 +244,6 @@ fn note(
     write(recorder, answer.note, answer.picture, playing, frame);
     if is_over && let Some(pass::News::Played { .. } | pass::News::Stopped { .. }) = answer.news {
         end_writing(recorder);
-    }
-}
-
-/// Puts the shading of corners in place that a run is there for, and the
-/// mod's own once the pass is over.
-fn shade_for(news: pass::News, is_over: bool) {
-    if let pass::News::SetOff { run, .. } = news {
-        corner_shades::show(match run {
-            Run::Speed | Run::Pictures => Shade::Ours,
-            Run::GameShade => Shade::Game,
-            Run::NoShade => Shade::Bare,
-        });
-    } else if is_over {
-        corner_shades::show(Shade::Ours);
     }
 }
 
@@ -356,15 +312,9 @@ fn end_writing(recorder: &mut Option<Recorder>) {
 /// What the log and the driver hear of the pairs of pictures.
 fn tell_of_pair(news: pairs::News) -> Sound {
     match news {
-        pairs::News::NoReplay => {
-            LOG.warning(
-                "no replay is playing, so there are no pictures to hold against each other",
-            );
-            Sound::Refused
-        }
         pairs::News::Started { moments } => {
             LOG.info(&format!(
-                "the replay stands still at {moments} moments, each kept twice with the check of single triangles and twice without"
+                "the replay stands still at {moments} moments, each kept twice with the fix under test and twice without"
             ));
             Sound::Done
         }
@@ -476,8 +426,6 @@ fn tell_of_pass(news: pass::News) {
     let name = |run| match run {
         Run::Speed => "speed",
         Run::Pictures => "pictures",
-        Run::GameShade => "pictures with the game's own shading of corners",
-        Run::NoShade => "pictures with no corner shaded",
     };
     match news {
         pass::News::Started { length } => LOG.info(&format!(

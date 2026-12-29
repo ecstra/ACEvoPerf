@@ -45,11 +45,7 @@ pub fn replace_corner_shaders(shaders: [&'static [u8]; 3]) -> Result<(), Handove
     let [first, second, third] = shaders;
     replace(
         image,
-        [
-            (&shade.handover, first),
-            (&keep.handover, second),
-            (&enlarge.handover, third),
-        ],
+        [(shade, first), (keep, second), (enlarge, third)],
         &HANDED,
     )
 }

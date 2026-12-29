@@ -1,8 +1,8 @@
-//! Turns the check of single triangles off and on again every few seconds. Two
-//! drives never go through the same, and within one drive the seconds next to
-//! each other do. So the frames of each turn, held against those of the turns
-//! beside it, say what the check wins, and the driver sees at once whether
-//! anything in the picture changes with it.
+//! Turns the fix under test, called the check here, off and on again every few
+//! seconds. Two drives never go through the same, and within one drive the
+//! seconds next to each other do. So the frames of each turn, held against
+//! those of the turns beside it, say what the check wins, and the driver sees
+//! at once whether anything in the picture changes with it.
 
 use std::time::{Duration, Instant};
 
@@ -52,6 +52,12 @@ impl Turns {
         }
     }
 
+    /// Whether no turn is under way.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        self.turn.is_none()
+    }
+
     /// Looks at the key and the clock once a frame.
     pub fn step(&mut self, now: Instant, held: bool) -> Option<News> {
         let pressed = held && !self.held;
@@ -93,55 +99,9 @@ impl Default for Turns {
     }
 }
 
-/// Keys that turn something off with one press and on with the next.
-#[derive(Debug)]
-pub struct Switch {
-    held: bool,
-    on: bool,
-}
-
-impl Switch {
-    /// One that is on.
-    #[must_use]
-    pub const fn new() -> Switch {
-        Switch {
-            held: false,
-            on: true,
-        }
-    }
-
-    /// Looks at the keys once a frame, and answers what a press made of it.
-    pub fn step(&mut self, held: bool) -> Option<bool> {
-        let pressed = held && !self.held;
-        self.held = held;
-        if !pressed {
-            return None;
-        }
-        self.on = !self.on;
-        Some(self.on)
-    }
-}
-
-impl Default for Switch {
-    fn default() -> Switch {
-        Switch::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_switch_goes_over_once_for_each_press() {
-        let mut switch = Switch::default();
-        let told: Vec<_> = [false, true, true, false, false, true, false, true]
-            .into_iter()
-            .map(|held| switch.step(held))
-            .collect();
-        let (off, on) = (Some(false), Some(true));
-        assert_eq!(told, [None, off, None, None, None, on, None, off]);
-    }
 
     #[test]
     fn the_check_takes_turns_from_one_press_to_the_next() {

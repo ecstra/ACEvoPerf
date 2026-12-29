@@ -13,8 +13,6 @@ use ::lab::record::{
 };
 use engine::guard::guard;
 
-use crate::settings::Settings;
-
 /// Where a launch writes and what it asks for.
 pub(crate) struct Lab {
     folders: Folders,
@@ -30,13 +28,10 @@ impl Lab {
     }
 
     /// Behind all fixes, since several of these go in front of one.
-    pub(crate) fn start(&self, settings: &Settings) {
+    pub(crate) fn start(&self) {
         // it goes in front of a fix at the making of the renderer
         if let Some(views) = self.asked.views() {
             bench::draw_views(views);
-        }
-        if settings.is_on("rendering", "better-ao") {
-            bench::keep_both_corner_shades(rendering::better_ao::shader::SHADERS);
         }
         if self.asked.slow_start() {
             bench::start_slowly();

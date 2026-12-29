@@ -52,8 +52,7 @@ pub mod win32 {
         WaitForSingleObject,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F3, VK_F4, VK_F6, VK_F7, VK_F8, VK_F9,
-        VK_SHIFT,
+        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
     };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
         DisableProcessWindowsGhosting, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId,

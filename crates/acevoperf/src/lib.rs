@@ -96,7 +96,7 @@ fn start(exe: &Path, folders: &Folders) -> Started {
     let lab = lab::Lab::open();
     fixes::start(settings, folders);
     #[cfg(feature = "diag")]
-    lab.start(settings);
+    lab.start();
     Started {
         settings,
         #[cfg(feature = "diag")]
