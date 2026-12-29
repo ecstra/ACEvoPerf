@@ -10,7 +10,7 @@ pub mod rule;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acevo_core::log::Feature;
 use acevo_hook::texture_order::{self, Pass, Policy};
@@ -54,7 +54,7 @@ fn totals() -> MutexGuard<'static, Totals> {
 }
 
 fn order(pass: &Pass) -> Vec<u16> {
-    totals().order(pass)
+    totals().order(pass, Instant::now())
 }
 
 fn took(time: Duration) {

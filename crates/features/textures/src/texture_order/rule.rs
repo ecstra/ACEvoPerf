@@ -2,7 +2,7 @@
 //! Each ask falls into one of thirteen places, by what the graphics card
 //! said of its texture and by how fine the level is.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acevo_hook::texture_order::{Asked, Pass, Sight};
 
@@ -202,6 +202,8 @@ fn latest_first(sight: Sight) -> u16 {
 #[derive(Debug, Default)]
 pub struct Totals {
     needs: Needs,
+    /// When the last pass came.
+    last: Option<Instant>,
     passes: u64,
     asks: u64,
     on_screen: u64,
@@ -214,6 +216,7 @@ impl Totals {
     pub const fn new() -> Totals {
         Totals {
             needs: Needs::new(),
+            last: None,
             passes: 0,
             asks: 0,
             on_screen: 0,
@@ -222,8 +225,10 @@ impl Totals {
         }
     }
 
-    /// Ranks a pass's asks and counts it.
-    pub fn order(&mut self, pass: &Pass) -> Vec<u16> {
+    /// Ranks the asks of a pass that comes now and counts it.
+    pub fn order(&mut self, pass: &Pass, now: Instant) -> Vec<u16> {
+        let last = self.last.replace(now).unwrap_or(now);
+        let passed = now.saturating_duration_since(last);
         let on_screen = pass
             .asks
             .iter()
@@ -233,7 +238,8 @@ impl Totals {
         self.asks += count(pass.asks.len());
         self.on_screen += count(on_screen);
         self.held += u64::from(pass.held);
-        self.needs.steady(&pass.asks).iter().map(rank).collect()
+        let steady = self.needs.steady(&pass.asks, passed);
+        steady.iter().map(rank).collect()
     }
 
     /// Counts how long a pass took the mod.
@@ -649,7 +655,8 @@ mod tests {
 
         let mut totals = Totals::new();
         let pass = Pass { asks, held: 800 };
-        let ours = granted(&pass.asks, &totals.order(&pass), room);
+        let now = Instant::now();
+        let ours = granted(&pass.asks, &totals.order(&pass, now), room);
         assert_eq!(ours.get(&30), Some(&4));
         for car in 0..10 {
             assert_eq!(ours.get(&car), Some(&4));
@@ -659,7 +666,7 @@ mod tests {
         }
 
         // with a quarter of the room the car gives way and the screen does not
-        let ours = granted(&pass.asks, &totals.order(&pass), room / 4);
+        let ours = granted(&pass.asks, &totals.order(&pass, now), room / 4);
         assert_eq!(ours.get(&30), Some(&4));
         assert!((0..10).all(|car| ours[&car] >= 2));
         assert!((31..35).all(|truck| ours[&truck] >= 1));
@@ -675,14 +682,19 @@ mod tests {
         };
         let ranks = |texels| seen(texels).iter().map(rank).collect::<Vec<_>>();
         let mut totals = Totals::new();
+        let mut now = Instant::now();
         let mut order = |texels| {
             let asks = seen(texels);
-            totals.order(&Pass { asks, held: 0 })
+            now += Duration::from_secs(1);
+            totals.order(&Pass { asks, held: 0 }, now)
         };
-        // two levels more than the card says, and as fine for some passes
+        // two levels more than the card says, and as fine for eight seconds
         assert_eq!(order(256), ranks(1024));
         assert_eq!(order(1024), ranks(4096));
-        assert_eq!(order(256), ranks(4096));
+        for second in 1..8 {
+            assert_eq!(order(256), ranks(4096), "after {second} s");
+        }
+        assert_eq!(order(256), ranks(1024));
     }
 
     #[test]
@@ -693,11 +705,10 @@ mod tests {
             detail: needs(1024),
         };
         let asks = all_levels(6, seen, 25_100, 100);
-        totals.order(&Pass {
-            asks: asks.clone(),
-            held: 1_600,
-        });
-        totals.order(&Pass { asks, held: 800 });
+        for held in [1_600, 800] {
+            let asks = asks.clone();
+            totals.order(&Pass { asks, held }, Instant::now());
+        }
         totals.took(Duration::from_micros(2_340));
         totals.took(Duration::from_micros(1_200));
         // levels 1 and 2 of five are what the screen needs
