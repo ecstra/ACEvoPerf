@@ -492,7 +492,7 @@ mod tests {
         assert!(is_ours(empty) && holds(empty, 2_100, 0));
         give(empty);
         // SAFETY: a count and a size that no memory has room for.
-        let none = unsafe { imported_calloc(usize::MAX / 2, 4) };
+        let none = black_box(unsafe { imported_calloc(black_box(usize::MAX / 2), 4) });
         assert!(none.is_null());
     }
 
