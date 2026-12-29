@@ -86,11 +86,7 @@ pub(crate) fn load(folder: &Path) -> Loaded {
             return Loaded {
                 settings: Settings::everything_off(),
                 log: vec![(Level::Warning, line)],
-                tell: Some(told(
-                    "could not be read",
-                    None,
-                    "Save it as plain text (UTF-8)",
-                )),
+                tell: Some(told("could not be read.", "Save it as plain text (UTF-8)")),
             };
         }
     };
@@ -131,7 +127,7 @@ fn write_fresh(file: &Path) -> (Level, String) {
     match fs::write(file, text) {
         Ok(()) => (
             Level::Info,
-            format!("there was no {FILE}, so a new one with everything on lies there now"),
+            format!("there was no {FILE}, so a new one was written with everything on"),
         ),
         Err(error) => (
             Level::Warning,
@@ -151,20 +147,19 @@ fn mistakes_told(mistakes: &[Mistake]) -> String {
     if more > 0 {
         lines.push(format!("and {more} more"));
     }
-    let (wrong, repair) = if mistakes.len() == 1 {
-        ("has a mistake".to_owned(), "Fix it")
+    let (count, repair) = if mistakes.len() == 1 {
+        ("a mistake".to_owned(), "Fix it")
     } else {
-        (format!("has {} mistakes", mistakes.len()), "Fix them")
+        (format!("{} mistakes", mistakes.len()), "Fix them")
     };
-    told(&wrong, Some(lines.join("\n")), repair)
+    told(&format!("has {count}.\n\n{}", lines.join("\n")), repair)
 }
 
-/// The text of a box about the file, what is `wrong` with it, where, and how
-/// the player puts it right.
-fn told(wrong: &str, lines: Option<String>, repair: &str) -> String {
-    let lines = lines.map(|lines| lines + "\n\n").unwrap_or_default();
+/// The text of a box about the file, what is `wrong` with it and how the
+/// player puts it right.
+fn told(wrong: &str, repair: &str) -> String {
     format!(
-        "ACEvoPerf is off, because {FILE} {wrong}.\n\n{lines}\
+        "ACEvoPerf is off, because {FILE} {wrong}\n\n\
          {repair} and restart the game. To go back to the default settings, delete the file.\n\n\
          You find it in the folder acevoperf inside the game's folder."
     )

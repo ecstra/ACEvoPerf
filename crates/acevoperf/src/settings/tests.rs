@@ -155,8 +155,7 @@ fn a_missing_file_is_written_anew_with_everything_on() {
         first.log,
         [(
             Level::Info,
-            "there was no acevoperf.toml, so a new one with everything on lies there now"
-                .to_owned()
+            "there was no acevoperf.toml, so a new one was written with everything on".to_owned()
         )]
     );
     // with the line ends a plain Windows editor wants
