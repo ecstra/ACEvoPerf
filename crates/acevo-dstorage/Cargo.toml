@@ -40,6 +40,7 @@ acevo-old-shapes.workspace = true
 acevo-own-moment.workspace = true
 acevo-physics-rest.workspace = true
 acevo-pool-sizing.workspace = true
+acevo-ready-ground.workspace = true
 acevo-shared-corners.workspace = true
 acevo-smooth-resume.workspace = true
 acevo-testbench = { workspace = true, optional = true }

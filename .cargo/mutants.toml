@@ -222,6 +222,9 @@ exclude_globs = [
   # the install at the threads of a load, which only the game's own exe can
   # pass, beside its places in acevo-sys, which their tests check
   "crates/acevo-load-threads/src/lib.rs",
+  # the install of the ground's hurry and its answers inside the game, beside
+  # hurry.rs, which its tests run
+  "crates/acevo-ready-ground/src/lib.rs",
   # the install of the physics' sleep and its answers inside the game, beside
   # naps.rs, which its tests run
   "crates/acevo-physics-rest/src/lib.rs",
@@ -295,4 +298,8 @@ exclude_re = [
   # bytes, which only the game's own exe can pass, beside the rest of the
   # file, which its tests run against stand ins for the game's functions
   "model_lists\\.rs:.*(replace|in) (install_sharing|install_boxing|patched|patch|check)( |$)",
+  # the writes into the game's code that lay out more of the ground at once,
+  # which only the game's own exe can take, beside the bytes they write,
+  # which the file's tests check and run
+  "hook/src/ground_pieces\\.rs:.*(replace|in) (install|filled_cave|longer|leave_for)( |$)",
 ]

@@ -25,6 +25,7 @@ pub mod gpu_timer;
 pub mod ground_detail;
 pub mod ground_loads;
 pub mod ground_materials;
+pub mod ground_pieces;
 pub mod ground_tiles;
 pub mod guard;
 pub mod import_calls;

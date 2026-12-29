@@ -1,0 +1,14 @@
+[package]
+name = "acevo-ready-ground"
+description = "Has the free roam ground laid out sixteen pieces at once until it is complete, where the game's four at once left it unfinished as the drive began"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true

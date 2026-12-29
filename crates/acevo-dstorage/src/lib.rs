@@ -197,6 +197,9 @@ fn install_fixes(folder: &Path, left_out: &dyn Fn(&str) -> bool) {
     if !left_out("load-threads") {
         acevo_load_threads::install();
     }
+    if !left_out("ready-ground") {
+        acevo_ready_ground::install();
+    }
 }
 
 /// Starts what only a development build writes down, after every fix is in.
@@ -307,6 +310,7 @@ fn write_summary() {
     acevo_kept_shaders::write_summary();
     acevo_smooth_resume::write_summary();
     acevo_maker_logos::write_summary();
+    acevo_ready_ground::write_summary();
     #[cfg(feature = "diag")]
     acevo_diag::steps_recorder::write_summary();
     #[cfg(feature = "diag")]
