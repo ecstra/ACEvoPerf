@@ -2,9 +2,10 @@
 //! spot. Where a sizing comes to another size, every texture lets go of its
 //! tiles, the game waits for the card, makes the new pool, frees the old one
 //! and loads each texture again. Here a feature can hear that it happened,
-//! since what the mod itself had mapped into a texture is gone then too. And it can have the old pool make room for the new one first.
-//! Without that the card holds both for a moment, a third of a 6 GB card too
-//! much, and Windows moves other things off it.
+//! since what the mod itself had mapped into a texture is gone then too. And
+//! it can have the old pool make room for the new one first. Without that the
+//! card holds both for a moment, a third of a 6 GB card too much, and Windows
+//! moves other things off it.
 //!
 //! The old pool's memory is only given up, not freed, so the game still finds
 //! its object where it was and frees it itself. A loading thread that asks

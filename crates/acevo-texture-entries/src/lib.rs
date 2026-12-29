@@ -1,9 +1,9 @@
-//! Keeps a deleted texture from taking the graphics card down.
-//! Shaders find a texture by its number in one long list. The game gives a
-//! deleted texture's number back and leaves its entry standing, so whoever
-//! still names it has the card read memory that is gone, which ends the game
-//! and at times hangs the whole machine. Here the entry is emptied first, as
-//! the game itself fills the list when it starts, and reads as black.
+//! Keeps a deleted texture from taking the graphics card down. Shaders find a
+//! texture by its number in one long list. The game gives a deleted texture's
+//! number back and leaves its entry standing, so whoever still names it has
+//! the card read memory that is gone, which ends the game and at times hangs
+//! the whole machine. Here the entry is emptied first, as the game itself
+//! fills the list when it starts, and reads as black.
 
 pub mod tally;
 

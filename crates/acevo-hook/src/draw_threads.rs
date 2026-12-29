@@ -1,7 +1,7 @@
 //! The group of threads the game's drawing is shared by, at each known
-//! build's own spots. The frame loop asks for the group once a
-//! frame, on the game's own thread. That is where another number of threads
-//! is started, by the function the game itself uses while it loads.
+//! build's own spots. The frame loop asks for the group once a frame, on the
+//! game's own thread. That is where another number of threads is started, by
+//! the function the game itself uses while it loads.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};

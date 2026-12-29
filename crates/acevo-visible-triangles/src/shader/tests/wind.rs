@@ -1,7 +1,6 @@
 //! Plants in the wind. Where the game's programs put a corner is worked out
-//! here a second time, with twice the digits, as
-//! the documentation has it, and the
-//! check has to hold a leaf against the depth right there.
+//! here a second time, with twice the digits, and the check has to hold a leaf
+//! against the depth right there.
 
 use std::f64::consts::TAU;
 

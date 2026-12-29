@@ -1,7 +1,6 @@
-//! The jump test. A graphics card fault came as a replay was
-//! jumped about in by hand. Here the testbench jumps, to the same places at
-//! the same pace each time, so a launch with the fixes and one without them
-//! go through the same.
+//! The jump test. A graphics card fault came as a replay was jumped about in
+//! by hand. Here the testbench jumps, to the same places at the same pace each
+//! time, so a launch with the fixes and one without them go through the same.
 
 use std::time::{Duration, Instant};
 

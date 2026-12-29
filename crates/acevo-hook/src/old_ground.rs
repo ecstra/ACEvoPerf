@@ -1,7 +1,7 @@
 //! How the game drops a square of the free roam ground that is no longer
 //! near, at each known build's own spot. The job that lays the ground out
-//! does so, and every frame waits for that job. Here a feature
-//! gets the square's file to give back where nobody waits.
+//! does so, and every frame waits for that job. Here a feature gets the
+//! square's file to give back where nobody waits.
 
 use std::ptr;
 use std::sync::OnceLock;

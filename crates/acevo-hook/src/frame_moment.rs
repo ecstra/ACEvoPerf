@@ -1,8 +1,8 @@
 //! The moment a frame shows, at each known build's own spots. The game reads
 //! its clock at the top of a frame, waits for the card, and takes the
-//! physics' cars after that as the last whole step left them. Here
-//! a feature hears the clock after the wait, may say anew how long the frame
-//! took, and may move the frame's own copy of each car.
+//! physics' cars after that as the last whole step left them. Here a feature
+//! hears the clock after the wait, may say anew how long the frame took, and
+//! may move the frame's own copy of each car.
 
 mod car;
 

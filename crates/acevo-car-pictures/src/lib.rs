@@ -1,12 +1,11 @@
-//! Gives the texture memory of the car selection back.
-//! The game loads a picture for each of its car models as that page opens
-//! and keeps them in a store, 278 MB. It empties the store before a race and
-//! forgets it before free roam, and there the vehicle picker of a garage and
-//! the map fill it again, so the world went without that memory until the
-//! game was quit. Here the game empties it before every world and as every
-//! drive begins or goes on, with its own function for it. The map shows none
-//! of them and had its own pieces wait for seconds behind them, so
-//! for it they are left out.
+//! Gives the texture memory of the car selection back. The game loads a
+//! picture for each of its car models as that page opens and keeps them in a
+//! store, 278 MB. It empties the store before a race and forgets it before
+//! free roam, and there the vehicle picker of a garage and the map fill it
+//! again, so the world went without that memory until the game was quit. Here
+//! the game empties it before every world and as every drive begins or goes
+//! on, with its own function for it. The map shows none of them and had its
+//! own pieces wait for seconds behind them, so for it they are left out.
 //!
 //! In free roam the pictures wait for room the world's textures have, and the
 //! game takes two seconds to give that up once it has decided to. As the

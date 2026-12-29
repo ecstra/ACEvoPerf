@@ -1,7 +1,8 @@
-//! Keeps the game's finished shaders from one start to the next. The game has hundreds of them made ready before its menu. The
-//! graphics driver keeps finished ones on its own, but it loses them, and then
-//! it makes every one anew, which takes up to 39 seconds. Here they stand in
-//! a file of the mod's, and the game gets them from there.
+//! Keeps the game's finished shaders from one start to the next. The game has
+//! hundreds of them made ready before its menu. The graphics driver keeps
+//! finished ones on its own, but it loses them, and then it makes every one
+//! anew, which takes up to 39 seconds. Here they stand in a file of the mod's,
+//! and the game gets them from there.
 
 pub mod file;
 pub mod names;

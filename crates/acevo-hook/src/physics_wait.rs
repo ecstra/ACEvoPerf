@@ -1,8 +1,7 @@
 //! How the physics' thread waits for its next step, at each known build's
-//! own spots. The game goes round in a loop that only reads the
-//! clock until the step is due, which takes a whole core. Here the thread
-//! sleeps for the part of that time a policy says, and the loop does the
-//! rest.
+//! own spots. The game goes round in a loop that only reads the clock until
+//! the step is due, which takes a whole core. Here the thread sleeps for the
+//! part of that time a policy says, and the loop does the rest.
 //!
 //! The one entry point that blocks. It never does for longer than the game
 //! would have gone round, and only on the physics' own thread.

@@ -1,7 +1,7 @@
-//! Keeps the physics from standing still while it cleans up. Once
-//! or twice a minute it is done with a whole group of solid shapes, and it
-//! deleted the thousands in there within one step of 3 ms, which took 14 to
-//! 22. Here a thread of the mod's own deletes them.
+//! Keeps the physics from standing still while it cleans up. Once or twice a
+//! minute it is done with a whole group of solid shapes, and it deleted the
+//! thousands in there within one step of 3 ms, which took 14 to 22. Here a
+//! thread of the mod's own deletes them.
 
 pub mod summary;
 

@@ -188,7 +188,7 @@ quit:
     #[test]
     #[expect(
         clippy::assert_is_empty,
-        reason = "an assertion already written changes only on the owner's word"
+        reason = "the test only asks whether the list is empty"
     )]
     fn a_list_without_workers_gives_none() {
         assert!(

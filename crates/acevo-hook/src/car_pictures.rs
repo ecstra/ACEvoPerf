@@ -1,12 +1,12 @@
 //! The game's store of car pictures, at each known build's own spots. The car
 //! selection fills it with one picture for each car model, and the game
-//! empties it before a race and not before free roam. A garage and
-//! the map of free roam fill it too, and nothing empties it as the drive goes
-//! on. Here a feature has the game empty it as any world begins to
-//! load and once the driving screen has opened. A helper of the game's says
-//! that it has, and the main loop empties the store in its next frame, on the
-//! thread the game's own emptying runs on. The map shows none of the pictures
-//! and its own pieces wait behind them, so for it they are left out.
+//! empties it before a race and not before free roam. A garage and the map of
+//! free roam fill it too, and nothing empties it as the drive goes on. Here a
+//! feature has the game empty it as any world begins to load and once the
+//! driving screen has opened. A helper of the game's says that it has, and the
+//! main loop empties the store in its next frame, on the thread the game's own
+//! emptying runs on. The map shows none of the pictures and its own pieces
+//! wait behind them, so for it they are left out.
 
 mod page;
 mod store;

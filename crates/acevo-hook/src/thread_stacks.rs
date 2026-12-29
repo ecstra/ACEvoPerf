@@ -1,7 +1,7 @@
 //! What one of the game's threads is in the middle of, and the calls that
 //! led there. A development build looks now and then to name what a long
-//! frame is spent on, and which thread holds a lock that another
-//! one waits for.
+//! frame is spent on, and which thread holds a lock that another one waits
+//! for.
 //!
 //! The thread stands still only while its registers and its stack are
 //! copied. It may hold any lock then, so nothing else is called meanwhile

@@ -1,9 +1,9 @@
-//! Has each frame show its own moment. The physics works in whole
-//! steps of 3 ms, and the game showed whichever was the last, so the world
-//! shook by up to a step against the car. The traffic moved by a clock the
-//! game reads before it waits for the card, so it shook against the road.
-//! Here the clock is read after the wait, the traffic goes by that, and the
-//! physics' cars and with them the camera are moved to that same moment.
+//! Has each frame show its own moment. The physics works in whole steps of
+//! 3 ms, and the game showed whichever was the last, so the world shook by up
+//! to a step against the car. The traffic moved by a clock the game reads
+//! before it waits for the card, so it shook against the road. Here the clock
+//! is read after the wait, the traffic goes by that, and the physics' cars and
+//! with them the camera are moved to that same moment.
 
 pub mod carry;
 pub mod moments;

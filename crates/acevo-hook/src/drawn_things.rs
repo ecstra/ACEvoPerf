@@ -1,7 +1,6 @@
 //! Where the things of a frame are drawn, on their way to the card, at each
 //! known build's own spots. A development build listens to find what makes
-//! them flash in other places. Nothing here changes what the game
-//! does.
+//! them flash in other places. Nothing here changes what the game does.
 //!
 //! Cars, people and what else is drawn one by one stand in lists made anew
 //! for each frame, and their places reach the card in one of two upload

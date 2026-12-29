@@ -1,9 +1,9 @@
 //! Holds the picture with the check of single triangles against the one
-//! without it. A replay plays once from its start with the check
-//! taking turns, for the speed, and every ten seconds it stands still. Then
-//! the same moment is kept four times, with the check, without it and both
-//! again, so what differs between with and without can be held against what
-//! differs between two of a kind.
+//! without it. A replay plays once from its start with the check taking turns,
+//! for the speed, and every ten seconds it stands still. Then the same moment
+//! is kept four times, with the check, without it and both again, so what
+//! differs between with and without can be held against what differs between
+//! two of a kind.
 
 use std::time::Instant;
 
@@ -14,7 +14,7 @@ use crate::pass::Run;
 use crate::turns::{self, Turns};
 
 /// Seconds of the replay between two moments. Each takes some two and a half
-/// seconds more, and the owner has to wait for all of them.
+/// seconds more, and whoever runs the replay has to wait for all of them.
 const BETWEEN: u32 = 10;
 
 /// How many frames each of the four pictures gets, so the smoothing over

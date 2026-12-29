@@ -1,6 +1,7 @@
 //! Notes when each job of the game's groups of threads runs and on which of
-//! them, for a development build, so it is known what a frame waits for. The job of the free roam ground gets time stamps of its own
-//! on top, as the game's own thread has them in `frame_steps`.
+//! them, for a development build, so it is known what a frame waits for. The
+//! job of the free roam ground gets time stamps of its own on top, as the
+//! game's own thread has them in `frame_steps`.
 
 use std::ops::Range;
 use std::ptr;

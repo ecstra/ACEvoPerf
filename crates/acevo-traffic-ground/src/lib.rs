@@ -1,8 +1,8 @@
-//! Keeps traffic cars from jumping as they come near. The game
-//! sets a car within 50 m of the camera on what a ray found below it, and
-//! keeps that when the car leaves. As the car came near again it stood on
-//! the ground of its last visit for one frame, up to a metre off on hilly
-//! roads. Here an answer only counts for the visit it was asked for in.
+//! Keeps traffic cars from jumping as they come near. The game sets a car
+//! within 50 m of the camera on what a ray found below it, and keeps that when
+//! the car leaves. As the car came near again it stood on the ground of its
+//! last visit for one frame, up to a metre off on hilly roads. Here an answer
+//! only counts for the visit it was asked for in.
 
 pub mod visits;
 

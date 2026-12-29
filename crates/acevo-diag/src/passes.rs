@@ -1,7 +1,7 @@
 //! Counts what each kind of pass draws with a number the card works out, so
 //! the check of single triangles knows the main pass and what its draws look
-//! like. Each of the game's threads counts for itself and adds
-//! its count to the session's as it starts the next stretch.
+//! like. Each of the game's threads counts for itself and adds its count to
+//! the session's as it starts the next stretch.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;

@@ -1,0 +1,95 @@
+# Contributing
+
+Thanks for wanting to help. ACEvoPerf runs inside the game's own process, so a small slip can crash someone's race. Most of what follows is there to stop that.
+
+## Reporting a problem
+
+Open an [issue](https://github.com/ecstra/ACEvoPerf/issues) and tell me:
+
+- your graphics card, processor, RAM and resolution
+- your graphics settings, and whether you play in VR or on triple screens
+- the version of the mod and of the game
+- where it happened, and what you saw before and after
+- your fps with and without the mod, if it is about speed
+
+You can attach `acevo_perf.log` from the game folder. The mod keeps your user name and your folders out of it.
+
+If you know that the game does the same without the mod, say so. Then it is one for Kunos.
+
+## Suggesting a fix
+
+Talk to me in an issue before you write a lot of code. I may already be on it, or have tried it and thrown it out.
+
+A fix has a good chance if it
+
+- helps on any card, at any resolution and any setting, and not on one machine alone
+- looks the same as the game does without it, since nobody should notice the mod but for the speed
+- is something a player cannot get by changing a setting in the menu
+- comes with numbers from before and after
+
+## Building
+
+You need Windows, the [Rust toolchain](https://rustup.rs) and the Visual Studio build tools for C++. The right version of Rust installs itself on the first build.
+
+```bash
+cargo build --release --locked -p acevo-dstorage
+```
+
+That gives you `target/release/dstorage.dll`. Close the game, copy it into the game folder, and start the game. To get rid of it, delete the file.
+
+A build with the recorders and test keys in it, which a player never gets, takes one more flag.
+
+```bash
+cargo build --release --locked -p acevo-dstorage --features diag
+```
+
+`acevo-tools` is a command line tool that reads the game's package, textures, settings and exe. Set `ACEVO_GAME_DIR` to your game folder, or hand it over with `--game`.
+
+```bash
+cargo run --release -p acevo-tools -- pkg info
+```
+
+## How the code is laid out
+
+| Crate | What it is |
+|---|---|
+| `acevo-sys` | Raw bindings to Windows and Direct3D, and where things lie in each version of the game |
+| `acevo-hook` | Safe wrappers over those, and the only other place with unsafe code |
+| `acevo-core` | The log and the plain parts everything shares |
+| `acevo-dstorage` | The `dstorage.dll` the game loads, which switches every fix on |
+| `acevo-diag`, `acevo-testbench` | Recorders and test tools, only in builds with `diag` |
+| `acevo-tools` | The command line tool |
+| all others | One fix each |
+
+A fix is one crate that depends on `acevo-core` and `acevo-hook` and on no other fix. Delete its folder and its lines in `acevo-dstorage`, and it is gone. A test holds everyone to that.
+
+Most numbers in the comments were measured on one laptop with an RTX 3060 and 6 GB of video memory, at 1080p. Where a comment says the reference laptop, it means that one.
+
+## Rules for code inside the game
+
+- Check the version of the game and the exact bytes before you change anything. If either is off, write one line to the log and leave the game alone.
+- Whatever the game calls answers at once. It never waits for a lock the game may hold, and a panic falls back to what the game does on its own.
+- Never find out whether memory is readable by reading it. Ask Windows.
+- `unsafe` stays in `acevo-sys` and `acevo-hook`, one operation to a block, each with a `SAFETY` comment that says why it holds.
+- No `unwrap`, `expect` or indexing outside of tests.
+
+## Before you open a pull request
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --locked
+cargo deny --locked check
+```
+
+New behaviour needs a test, and a bug fix needs one that fails without it. I also run [cargo-mutants](https://mutants.rs) over each change, which plants small bugs and looks whether a test notices.
+
+Then start the game with your build, and say in the pull request what you tried, on which hardware, and what the log said. Keep it to one thing for each pull request.
+
+Commit messages are one line that says what changed for the player or the code, and start with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
+
+Never add files from the game, logs of a session, or anything with a user name in it.
+
+## Licence
+
+ACEvoPerf 0.5 and later is under the [GPL version 3](LICENSE), with the extra permission in the [readme](README.md#licence). By sending a change you agree that it goes out under the same terms.

@@ -2,8 +2,8 @@
 //! has gone on for a while, and writes down what both were busy with where
 //! one takes far too long, for `stalls` to say which. Who holds a lock they
 //! wait for is looked at too, and all workers of the game once a frame is
-//! late. It only runs inside the game, so a launch of the game proves it,
-//! beside the tests of `stalls`.
+//! late. It only runs inside the game, so a launch proves it, beside the
+//! tests of `stalls`.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -90,8 +90,9 @@ pub fn step_ended(counter: i64) {
 
 /// The file in the development build's home folder without which nobody looks
 /// at the threads. Following a thread's calls ended the game once, as it was
-/// paused, since Windows' own way to do it reads wherever a frame points. The walk is the mod's own now, and until it went through some
-/// launches one only does it where it is asked for.
+/// paused, since Windows' own way to do it reads wherever a frame points. The
+/// walk is the mod's own now, and until it went through some launches one only
+/// does it where it is asked for.
 const ASKED: &str = "acevo_look_at_threads.txt";
 
 /// Starts looking where the file for it lies in `home`, writing into the

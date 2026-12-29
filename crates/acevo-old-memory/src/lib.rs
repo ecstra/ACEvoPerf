@@ -1,7 +1,8 @@
-//! Keeps a frame from standing still while old textures go back to the card. About once a second the game's streamer makes textures anew in
-//! another size, and three frames later the game gave back all the old ones
-//! in one frame, which took up to 46 ms while driving. Here they stand in
-//! line, and a frame gives back as many as fit in a millisecond.
+//! Keeps a frame from standing still while old textures go back to the card.
+//! About once a second the game's streamer makes textures anew in another
+//! size, and three frames later the game gave back all the old ones in one
+//! frame, which took up to 46 ms while driving. Here they stand in line, and a
+//! frame gives back as many as fit in a millisecond.
 
 pub mod shares;
 

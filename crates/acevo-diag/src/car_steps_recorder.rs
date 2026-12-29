@@ -1,7 +1,7 @@
 //! Writes down the steps of the physics and the moment each frame takes its
 //! cars, for `car_steps` to lay out. The game's threads only copy into a
 //! queue, and a thread of its own does the rest. It only runs inside the
-//! game, so a launch of the game proves it, beside the tests of `car_steps`.
+//! game, so a launch proves it, beside the tests of `car_steps`.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Write};

@@ -1,8 +1,8 @@
 //! The GPU timer's thread in a development build. It serves the timer in
 //! `acevo-hook`, writes each timed command list to `gpu_steps.csv` in the
 //! session folder, and gives the log a line every 10 s and a summary at
-//! exit. It only runs inside the game, so a launch of the game proves it,
-//! beside the tests of `gpu_steps`.
+//! exit. It only runs inside the game, so a launch proves it, beside the
+//! tests of `gpu_steps`.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;

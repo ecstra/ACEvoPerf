@@ -1,6 +1,5 @@
-# cargo-deny's settings, which the gates run as cargo deny check. The
-# project gets this file once and owns it after, so its approved crates,
-# its licenses and its git sources are its own to list here.
+# The settings of cargo deny check, with the crates, the licenses and the git
+# sources the project takes.
 
 [advisories]
 # Every security advisory fails, and so does a crate version its author
@@ -18,7 +17,7 @@ allow = [
   "Unicode-3.0",
   "Zlib",
 ]
-# A license above that no crate uses is fine, since the list is shared.
+# A license above that no crate uses is fine.
 unused-allowed-license = "allow"
 
 [licenses.private]
@@ -31,20 +30,20 @@ wildcards = "deny"
 # A path dependency inside the project needs no version while it is not
 # published.
 allow-wildcard-paths = true
-# The project's approved crates go in allow, each added on the owner's ok
-# after a check on crates.io. While the list is empty every crate passes.
-# Once it holds one, any crate in the dependency graph missing from it
-# fails, the crates an approved crate pulls in among them, so approving a
-# crate means listing those too. The project's own crates need no entry.
-# The direction they depend in is held by the crate direction test in
-# acevo-core, since cargo-deny refuses a crate named both here and on a
-# deny list with wrappers.
+# The project's approved crates go in allow, each looked at on crates.io
+# before it is added. While the list is empty every crate passes. Once it
+# holds one, any crate in the dependency graph missing from it fails, the
+# crates an approved crate pulls in among them, so approving a crate means
+# listing those too. The project's own crates need no entry. The direction
+# they depend in is held by the crate direction test in acevo-core, since
+# cargo-deny refuses a crate named both here and on a deny list with
+# wrappers.
 allow-workspace = true
 allow = [
-  # Microsoft's Win32 bindings, approved 2026-12-13
+  # Microsoft's Win32 bindings
   "windows-sys",
   "windows-link",
-  # error types, approved 2026-12-13
+  # error types
   "thiserror",
   "thiserror-impl",
   "proc-macro2",
@@ -56,6 +55,6 @@ allow = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Forks and other git sources the owner approved, listed by URL.
+# The approved forks and other git sources, listed by URL.
 allow-git = [
 ]

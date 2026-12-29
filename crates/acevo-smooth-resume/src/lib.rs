@@ -1,7 +1,8 @@
-//! Has the world stand after a pause until the driving screen is built. The game lets it go on at once and builds the screen meanwhile,
-//! which holds up four frames by up to 165 ms, so the car jumped along the
-//! road each time the player went on. Now the picture stands still for that
-//! half second as it did in the pause, and then all goes on in smooth frames.
+//! Has the world stand after a pause until the driving screen is built. The
+//! game lets it go on at once and builds the screen meanwhile, which holds up
+//! four frames by up to 165 ms, so the car jumped along the road each time the
+//! player went on. Now the picture stands still for that half second as it did
+//! in the pause, and then all goes on in smooth frames.
 
 pub mod wait;
 

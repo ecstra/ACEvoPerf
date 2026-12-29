@@ -1,8 +1,8 @@
-//! Has the depth and the sun's shadows share corners. Each
-//! triangle of the game's plants has a tangent of its own, so neighbours
-//! share no corner and the card works out more than twice as many as there
-//! are places. Only the light needs the tangent. So each model gets a second
-//! list of corners here, by which everything that only draws depth goes.
+//! Has the depth and the sun's shadows share corners. Each triangle of the
+//! game's plants has a tangent of its own, so neighbours share no corner and
+//! the card works out more than twice as many as there are places. Only the
+//! light needs the tangent. So each model gets a second list of corners here,
+//! by which everything that only draws depth goes.
 
 pub mod sharing;
 pub mod totals;

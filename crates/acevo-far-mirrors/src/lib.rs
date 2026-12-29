@@ -1,8 +1,8 @@
 //! Has the car's mirrors drawn less often where hardly anything of them can
-//! be seen. From behind the car each is some 25 pixels wide, and
-//! for that the card drew all of the world behind it 60 times a second,
-//! which took 0.9 ms of every frame. The game plans how often by itself and
-//! smooths the frames between, so all that changes is its number.
+//! be seen. From behind the car each is some 25 pixels wide, and for that the
+//! card drew all of the world behind it 60 times a second, which took 0.9 ms
+//! of every frame. The game plans how often by itself and smooths the frames
+//! between, so all that changes is its number.
 
 pub mod rule;
 

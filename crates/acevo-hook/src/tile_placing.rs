@@ -1,8 +1,9 @@
 //! How a loading thread of the game places a texture's tiles, at each known
 //! build's own spot. The graphics driver keeps a lock for all the tiles it is
-//! handed in one call, and a frame that needs the driver meanwhile waits. Here a feature says how many go in each part of the call. A
-//! part names the whole of the texture's region and tells the driver to leave
-//! all tiles but its own as they are, so any call can be cut anywhere.
+//! handed in one call, and a frame that needs the driver meanwhile waits. Here
+//! a feature says how many go in each part of the call. A part names the whole
+//! of the texture's region and tells the driver to leave all tiles but its own
+//! as they are, so any call can be cut anywhere.
 
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};

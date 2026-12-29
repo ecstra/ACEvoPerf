@@ -1,7 +1,7 @@
 //! How the game sets its traffic on the ground, at each known build's own
 //! spots. A car within 50 m of the camera stands on the last answer the game
-//! has for it, and that may be from another road. Here a feature
-//! says whether a car's answer counts. The game's own list is not touched.
+//! has for it, and that may be from another road. Here a feature says whether
+//! a car's answer counts. The game's own list is not touched.
 
 use std::sync::OnceLock;
 

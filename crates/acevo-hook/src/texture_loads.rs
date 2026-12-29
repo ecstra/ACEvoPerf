@@ -1,8 +1,8 @@
 //! The game's question whether a pass of its texture streamer may load, at
 //! each known build's own spot. As a pass comes due the game counts the loads
 //! of any kind that are open, and unless there are none the pass only drops
-//! textures. Here a feature says with how many open it may load all
-//! the same. Nothing else in the exe asks for that count.
+//! textures. Here a feature says with how many open it may load all the same.
+//! Nothing else in the exe asks for that count.
 //!
 //! The question comes at the start of every pass, on the thread that also
 //! reads how long after its end the next one is due. So this is where that

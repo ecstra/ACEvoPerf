@@ -1,7 +1,7 @@
-//! Has the physics' thread sleep while it waits. The game has it
-//! go round in a loop that reads the clock, which takes 99 percent of a core
-//! in a drive for 0.8 ms of work in every 3. On a laptop that heat comes out
-//! of the graphics card's clock.
+//! Has the physics' thread sleep while it waits. The game has it go round in a
+//! loop that reads the clock, which takes 99 percent of a core in a drive for
+//! 0.8 ms of work in every 3. On a laptop that heat comes out of the graphics
+//! card's clock.
 
 pub mod naps;
 

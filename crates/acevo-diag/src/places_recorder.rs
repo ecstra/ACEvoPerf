@@ -1,8 +1,7 @@
 //! Writes down where a frame's things are drawn, for `places` to pick the
 //! ones that jump. The game's threads only copy what they are about to hand
 //! to the card into a queue, and a thread of its own does the rest. It only
-//! runs inside the game, so a launch of the game proves it, beside the tests
-//! of `places`.
+//! runs inside the game, so a launch proves it, beside the tests of `places`.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Write};

@@ -1,7 +1,7 @@
-//! What the game's threads are busy with while a world loads, the
-//! rule for when one does and the rows of its two files. The calls a thread
-//! is in the middle of come again and again, so each kind of them is written
-//! once and has a number from then on.
+//! What the game's threads are busy with while a world loads, the rule for
+//! when one does and the rows of its two files. The calls a thread is in the
+//! middle of come again and again, so each kind of them is written once and
+//! has a number from then on.
 
 use std::collections::HashMap;
 use std::ops::Range;

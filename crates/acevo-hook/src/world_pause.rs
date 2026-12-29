@@ -1,9 +1,9 @@
 //! The pause of the whole world, at each known build's own spots. As the
 //! player goes on, the game lets the world run at once and builds its driving
-//! screen meanwhile, which holds up frames under a car that drives.
-//! Here a feature may have the world stand a while longer and says once a
-//! frame whether it goes on now. The game's own function then lets it go on,
-//! on the game's own thread, as it would have before.
+//! screen meanwhile, which holds up frames under a car that drives. Here a
+//! feature may have the world stand a while longer and says once a frame
+//! whether it goes on now. The game's own function then lets it go on, on the
+//! game's own thread, as it would have before.
 
 use std::ffi::{CStr, c_char};
 use std::ptr;

@@ -1,6 +1,6 @@
 //! Watches the ground's materials inside the game and logs what
-//! `ground_textures` finds. It only hands the game's calls on to it, so 
-//! a launch of the game proves it, not a unit test.
+//! `ground_textures` finds. It only hands the game's calls on to it, so a
+//! launch of the game proves it, not a unit test.
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};

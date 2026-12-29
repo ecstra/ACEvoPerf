@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn the_ground_holds_the_driver_for_one_tile_at_a_time() {
-        // the ground's 81 tiles took up to 123 ms at once in a drive
+        // the ground's 81 tiles took up to 123 ms at once in a measured drive
         let ground = placed(81, 30, 1_500);
         assert_eq!(ground.parts[0].took, Duration::from_micros(3_030));
         assert!(ground.parts[1..].iter().all(|part| part.tiles == 1));

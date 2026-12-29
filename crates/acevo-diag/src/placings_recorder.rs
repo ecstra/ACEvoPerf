@@ -1,7 +1,7 @@
 //! Writes down each texture a loading thread places, for `placings` to lay
 //! out. The loading threads only copy into a queue, and a thread of its own
-//! does the rest. It only runs inside the game, so a launch of the game proves
-//! it, beside the test of `placings`.
+//! does the rest. It only runs inside the game, so a launch proves it, beside
+//! the test of `placings`.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Write};

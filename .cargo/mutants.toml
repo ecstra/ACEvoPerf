@@ -1,4 +1,4 @@
-# cargo-mutants' settings for the mutants gate.
+# cargo-mutants' settings for the mutants check.
 
 # Each worker tests a copy of the project. Without this the copy holds
 # logs/ too, whose captured frames filled the disk.
@@ -10,8 +10,8 @@ gitignore = true
 minimum_test_timeout = 180
 
 # Code that only calls into Windows, the game's DirectStorage core or the
-# game itself, which no unit test can reach. a launch of the game with the
-# mod's log proves it, as the project's rules say for any change to the mod.
+# game itself, which no unit test can reach. A launch of the game with the
+# mod's log proves it, as it does any change to the mod.
 exclude_globs = [
   # the DLL's exports and their setup, called by the game alone
   "crates/acevo-dstorage/src/lib.rs",

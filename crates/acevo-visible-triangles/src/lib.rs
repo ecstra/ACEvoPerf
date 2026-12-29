@@ -1,9 +1,10 @@
-//! Leaves the triangles nobody can see out of the game's depth passes and of its main one. A tree with one leaf in view
-//! was drawn whole in both, all of its corners placed and thrown away. A
-//! check of our own on the graphics card draws first what showed in the frame
-//! before, then holds every other triangle against the depth this very frame
-//! has so far, and draws the ones that may show. The main pass draws the same
-//! ones again. Houses and all else that stands once go the same way.
+//! Leaves the triangles nobody can see out of the game's depth passes and of
+//! its main one. A tree with one leaf in view was drawn whole in both, all of
+//! its corners placed and thrown away. A check of our own on the graphics card
+//! draws first what showed in the frame before, then holds every other
+//! triangle against the depth this very frame has so far, and draws the ones
+//! that may show. The main pass draws the same ones again. Houses and all else
+//! that stands once go the same way.
 
 pub mod boxes;
 pub mod shader;

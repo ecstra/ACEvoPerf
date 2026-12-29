@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn the_textures_of_one_pass_are_gone_before_the_next_and_hold_no_frame_up() {
-        // 128 is the most a pass makes anew, and in a drive one took some 0.2 ms
+        // 128 is the most a pass makes anew, and in a measured drive one took some 0.2 ms
         let frames = frames(128, MB / 4, 200);
         assert!(frames.len() < 40, "{}", frames.len());
         for own in frames {

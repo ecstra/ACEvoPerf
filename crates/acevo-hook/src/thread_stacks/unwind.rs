@@ -1,8 +1,9 @@
 //! One step out of a function, by the tables a program carries for each of
 //! its functions. They say what the function's start did to the stack and to
 //! the registers, and a step out undoes that. Windows does the same for an
-//! exception and reads wherever a register points, which ended the game once. Here every address is asked for first, and one that cannot be
-//! had ends the walk.
+//! exception and reads wherever a register points, which ended the game once.
+//! Here every address is asked for first, and one that cannot be had ends the
+//! walk.
 
 /// The registers a function gives back as it found them, among all, by the
 /// numbers the tables and the processor have for them.

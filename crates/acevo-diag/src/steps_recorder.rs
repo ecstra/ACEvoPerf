@@ -2,8 +2,8 @@
 //! lay out, and what its helpers ran, for `frame_jobs`. That thread only
 //! copies its stamps and their jobs into a queue at the top of a frame, and
 //! a thread of its own does the rest and looks once a second how busy each
-//! of the game's threads is. It only runs inside the game, so  
-//!a launch of the game proves it, beside the tests of the two.
+//! of the game's threads is. It only runs inside the game, so a launch proves
+//! it, beside the tests of the two.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Write};

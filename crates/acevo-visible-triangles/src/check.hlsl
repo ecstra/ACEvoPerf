@@ -24,8 +24,7 @@
 //
 // Two of the game's programs bend a plant in the wind. For those the check
 // works out where they put each corner in this frame, the same way they do, so
-// a leaf is held against the depth where it is drawn. How the wind goes stands
-// in the documentation.
+// a leaf is held against the depth where it is drawn.
 //
 // What stands once, a house above all, the game draws by numbers of its own and
 // not by a command the card fills. So the processor knows how large it is and
@@ -33,8 +32,9 @@
 // tenth of what a dispatch does that it has to read first. The two looks at such
 // draws are compiled on their own, with ALONE set.
 //
-// The mod ships it compiled, one file for each entry point. How that is made
-// after a change here stands in the documentation.
+// The mod ships it compiled, one file for each entry point. After a change
+// here those files have to be compiled and signed again. The test that holds
+// them against this source then prints the lines that belong in check.digests.
 
 #define ROOT \
     "RootConstants(num32BitConstants=11, b0)," \

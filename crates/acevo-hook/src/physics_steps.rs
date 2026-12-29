@@ -1,7 +1,7 @@
 //! The steps of the physics and the moment a frame takes its cars from them,
 //! at each known build's own spots. A development build listens to find what
-//! has to move for a frame to show its own moment. Nothing here
-//! changes what the game does.
+//! has to move for a frame to show its own moment. Nothing here changes what
+//! the game does.
 
 mod read;
 

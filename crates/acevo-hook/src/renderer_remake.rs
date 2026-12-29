@@ -1,10 +1,11 @@
 //! The remaking of the game's renderer, at each known build's own spots. On
 //! a graphics change the game empties its queue of memory to free, destroys
 //! the old renderer into that queue, builds the new one and sizes its
-//! memory pools with the old one still counted. Here a feature is
-//! told of each renderer, may correct the remainder the pools are sized from
-//! and hears what is left once the renderer has settled. When memory is freed stays the game's own, since freeing the old
-//! renderer before the new one is built hung the graphics card.
+//! memory pools with the old one still counted. Here a feature is told of each
+//! renderer, may correct the remainder the pools are sized from and hears what
+//! is left once the renderer has settled. When memory is freed stays the
+//! game's own, since freeing the old renderer before the new one is built hung
+//! the graphics card.
 
 mod flow;
 mod jump;

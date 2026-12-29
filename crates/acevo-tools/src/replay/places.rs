@@ -363,7 +363,7 @@ mod tests {
             }
         });
         for frame in &mut new {
-            // the owner looked from another camera for four seconds
+            // the driver looked from another camera for four seconds
             if (20.0..24.0).contains(&frame.at)
                 && let Some(view) = &mut frame.view
             {
@@ -390,7 +390,7 @@ mod tests {
     fn what_only_one_pass_drove_is_left_out() {
         let old = pass(|_| 14.0);
         let mut new = pass(|_| 14.0);
-        // the owner stopped the pass after 30 s
+        // the driver stopped the pass after 30 s
         new.retain(|frame| frame.at < 30.0);
         let speed = compare(&old, None, &new);
         assert_eq!((speed.compared, speed.left_out), (15, 15));

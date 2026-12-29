@@ -1,8 +1,8 @@
-//! Keeps a frame from waiting while a texture loads. A loading
-//! thread of the game's hands the graphics driver all tiles of a texture in
-//! one call, for which the driver keeps a lock, and a frame that needed the
-//! driver meanwhile stood still for up to 50 ms. Here they go in parts of
-//! some half a millisecond each.
+//! Keeps a frame from waiting while a texture loads. A loading thread of the
+//! game's hands the graphics driver all tiles of a texture in one call, for
+//! which the driver keeps a lock, and a frame that needed the driver meanwhile
+//! stood still for up to 50 ms. Here they go in parts of some half a
+//! millisecond each.
 
 pub mod parts;
 

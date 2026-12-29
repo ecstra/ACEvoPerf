@@ -2,8 +2,8 @@
 //! that the mod is off on a game version it does not know. The stamps the
 //! player was told about are remembered under `LOCALAPPDATA`, so a later
 //! launch on the same version stays quiet. It only reads and writes files
-//! and shows the box inside the game, so a launch of the game proves it,
-//! beside the tests of `acevo_core::unsupported`.
+//! and shows the box inside the game, so a launch proves it, beside the tests
+//! of `acevo_core::unsupported`.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};

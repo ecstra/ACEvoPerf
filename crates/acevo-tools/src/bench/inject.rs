@@ -265,7 +265,7 @@ mod tests {
     #[test]
     #[expect(
         clippy::manual_assert_eq,
-        reason = "an assertion already written stays as it is without the owner's word"
+        reason = "the checks of the new text read alike as plain asserts"
     )]
     fn the_reader_can_go_back_to_the_frame_s_start() {
         let text =

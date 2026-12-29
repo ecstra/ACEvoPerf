@@ -2,9 +2,9 @@
 //! texture load takes tiles from the pool in a loop, and where the pool is full
 //! it yields its fiber and tries again, until a cancel flag its caller
 //! passed is set. Freed tiles come back only as the game thread draws
-//! frames, so a wait the game thread itself waits on never ends.
-//! The loop's yield call is pointed at a stub that hands each pass to the
-//! policy a feature sets, then yields as before.
+//! frames, so a wait the game thread itself waits on never ends. The loop's
+//! yield call is pointed at a stub that hands each pass to the policy a
+//! feature sets, then yields as before.
 
 mod stub;
 

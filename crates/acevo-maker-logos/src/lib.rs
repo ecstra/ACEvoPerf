@@ -1,9 +1,9 @@
-//! Has the logos of the car makers come at once. The vehicle picker
-//! shows 26 of them, each a file of 1,024 by 1,024 texels and 5 MB, and draws
-//! them 96 pixels wide on most screens. In free roam, where the texture pool
-//! is full, they came up to five seconds late, since each took the graphics
-//! driver a tenth of a second and more. Here each is loaded from the level on
-//! that is still enough for the largest screens, a sixteenth of it.
+//! Has the logos of the car makers come at once. The vehicle picker shows 26
+//! of them, each a file of 1,024 by 1,024 texels and 5 MB, and draws them 96
+//! pixels wide on most screens. In free roam, where the texture pool is full,
+//! they came up to five seconds late, since each took the graphics driver a
+//! tenth of a second and more. Here each is loaded from the level on that is
+//! still enough for the largest screens, a sixteenth of it.
 
 pub mod rule;
 

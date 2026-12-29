@@ -1,10 +1,9 @@
-//! Has textures load while a few other loads are open. About once
-//! a second a pass of the game's texture streamer loads what came into view,
-//! and only where not one load of any kind is open. A third of the passes
-//! came with two or three open, so textures that had their room stayed blurry
-//! for another second. Here a few open loads no longer count, and the passes
-//! come four times as often, since most blurry textures only waited for the
-//! next one.
+//! Has textures load while a few other loads are open. About once a second a
+//! pass of the game's texture streamer loads what came into view, and only
+//! where not one load of any kind is open. A third of the passes came with two
+//! or three open, so textures that had their room stayed blurry for another
+//! second. Here a few open loads no longer count, and the passes come four
+//! times as often, since most blurry textures only waited for the next one.
 
 pub mod passes;
 

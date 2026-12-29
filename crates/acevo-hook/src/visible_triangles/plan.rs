@@ -31,7 +31,7 @@ const FEWEST_TRIANGLES: u32 = 64;
 /// The ground, whose corners the game's shader lifts to their height itself.
 const GROUND_TRIANGLES: u32 = 8_192;
 
-/// The same as the fewest for a thing that stands once. In one city
+/// The same as the fewest for a thing that stands once. In one measured city
 /// the 166 draws of 727 that have more hold 9 in 10 of the triangles, and
 /// with the smaller ones too the check costs what they win.
 const FEWEST_ALONE: u32 = 512;
@@ -86,7 +86,7 @@ impl Room {
     /// a headset asked for 3.72 million words. Where leaves keep their number
     /// a forest takes a third more. With less room the fullest frames of a
     /// forest are drawn whole in part, which are the very ones that need the
-    /// check. The city has the most draws, 1,900 in a frame of the owner's.
+    /// check. The city has the most draws, 1,900 in one measured frame.
     pub const SHIPPED: Room = Room {
         draws: 3_072,
         commands: 768 << 10,
@@ -898,7 +898,7 @@ mod tests {
             + own.key_bytes()
             + own.count_bytes()
             + SHOWN_BYTES;
-        // with the depth of the picture, its levels and the tables it stays below 59 MB
+        // with the depth of the reference laptop's picture, its levels and the tables it stays below 59 MB
         assert!(all < 50_500_000, "{all} bytes");
         // the largest frames measured asked for this much, and leaves that keep their number for a third more
         assert!(own.commands > 585_236 && own.words > 3_722_909 / 3 * 4);
@@ -932,7 +932,7 @@ mod tests {
         let groups: Vec<_> = levels.groups().collect();
         assert_eq!(groups, [(1, [2, 1]), (2, [1, 1]), (3, [1, 1])]);
         assert_eq!(levels.bytes(), (64 + 16 + 4) * 4);
-        // the own picture and the largest of them
+        // the reference laptop's own picture and the largest of them
         let bytes = |picture| Levels::of(picture).unwrap().bytes();
         assert_eq!(bytes([1443, 812]), 2_796_200);
         assert_eq!(bytes([3840, 2160]), 22_369_620);

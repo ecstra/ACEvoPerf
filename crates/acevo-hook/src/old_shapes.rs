@@ -1,7 +1,7 @@
 //! How the physics deletes solid shapes it is done with, at each known
 //! build's own spot. It takes a group of them out of its world and then
-//! deletes them one after the other, thousands in one step. Here a
-//! feature gets each group to delete where it does not hold the physics up.
+//! deletes them one after the other, thousands in one step. Here a feature
+//! gets each group to delete where it does not hold the physics up.
 
 use std::sync::OnceLock;
 

@@ -6,8 +6,9 @@
 // it stays as it is. The view, the distances and the fading follow the game's
 // rules. What differs is the test for things hidden behind others.
 //
-// The mod ships it compiled, as culling.dxil. How that is made after a change
-// here stands in the documentation.
+// The mod ships it compiled, as culling.dxil. After a change here that file
+// has to be compiled and signed again. The test that holds the two against
+// each other then prints the two lines that belong in culling.digests.
 
 // The farthest cover hides an object only when it is nearer by this much, so
 // a car that moves away is not hidden by its own place of a frame ago.

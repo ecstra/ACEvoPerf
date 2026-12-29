@@ -1,8 +1,8 @@
 //! Looks at the game's threads 50 times a second while a world loads and
 //! writes down what each is in the middle of, for `load_looks` to say how.
 //! It slows a load a little, so a launch has it only where it asks for it. It
-//! only runs inside the game, so a launch of the game proves it, beside the
-//! tests of `load_looks` and of the walk.
+//! only runs inside the game, so a launch proves it, beside the tests of
+//! `load_looks` and of the walk.
 
 use std::collections::HashMap;
 use std::fs::File;

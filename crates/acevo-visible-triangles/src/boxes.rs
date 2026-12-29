@@ -1,6 +1,6 @@
-//! The box around each 32 triangles of a model. The game hands a
-//! model's corners to the card as they are, so a box made of them as the model
-//! loads holds its triangles wherever a thing is drawn with them.
+//! The box around each 32 triangles of a model. The game hands a model's
+//! corners to the card as they are, so a box made of them as the model loads
+//! holds its triangles wherever a thing is drawn with them.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;

@@ -1,7 +1,8 @@
-//! Looks for the ground material that names a texture the game has deleted. The game keeps its own copy of each material's values, with
-//! the numbers of its textures among them. Here those are held against the
-//! numbers the game gives back, and the writes to the card's material memory
-//! against the places the ground's materials have there.
+//! Looks for the ground material that names a texture the game has deleted.
+//! The game keeps its own copy of each material's values, with the numbers of
+//! its textures among them. Here those are held against the numbers the game
+//! gives back, and the writes to the card's material memory against the places
+//! the ground's materials have there.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};

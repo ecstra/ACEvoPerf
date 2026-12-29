@@ -1,8 +1,8 @@
 //! How often the game draws the car's mirrors, at each known build's own
-//! spots. Once a frame it goes over them and asks its planner
-//! how many get a new picture, with a number of times a second that is the
-//! same from the driver's seat and from far behind the car. Here a feature
-//! says a lower one, knowing how far away they are.
+//! spots. Once a frame it goes over them and asks its planner how many get a
+//! new picture, with a number of times a second that is the same from the
+//! driver's seat and from far behind the car. Here a feature says a lower one,
+//! knowing how far away they are.
 
 use std::ptr;
 use std::sync::OnceLock;

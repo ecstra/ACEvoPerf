@@ -1,10 +1,10 @@
 //! The free roam ground's texture loads, at each known build's own spots.
 //! Near a new square of the ground the game loads its finest levels with no
-//! look at the texture tile pool. Here a feature is asked before
-//! each such load and may hold it back, and it says how many tiles the
-//! game's texture streamer keeps free in each of its passes. Another may
-//! keep the game from loading the finest levels of the heights at all. The
-//! game asks again on every frame for a load that did not start.
+//! look at the texture tile pool. Here a feature is asked before each such
+//! load and may hold it back, and it says how many tiles the game's texture
+//! streamer keeps free in each of its passes. Another may keep the game from
+//! loading the finest levels of the heights at all. The game asks again on
+//! every frame for a load that did not start.
 
 mod stub;
 mod wanted;

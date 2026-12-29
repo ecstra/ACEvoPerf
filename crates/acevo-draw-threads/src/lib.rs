@@ -1,6 +1,6 @@
-//! Shares the game's drawing among more threads. The game gives
-//! it 5 of 16, so its own thread, which the whole frame waits for, does
-//! twice as much of it as any other and caps a drive at some 70 fps.
+//! Shares the game's drawing among more threads. The game gives it 5 of 16, so
+//! its own thread, which the whole frame waits for, does twice as much of it
+//! as any other and caps a drive at some 70 fps.
 //!
 //! The game also cuts a pass into 4 pieces at most, and that has to stay. A
 //! pass has a record with room for four, and the name of the pass right

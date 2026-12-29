@@ -1,8 +1,8 @@
 //! Starts a development build's session: its folder under
 //! `%LOCALAPPDATA%\ACEvoPerf\sessions`, a copy of the mod's log there, and
 //! the exception log and the samplers writing into it. It only makes
-//! folders and starts threads inside the game, so a launch of the game proves
-//! it, not a unit test.
+//! folders and starts threads inside the game, so a launch proves it, not a
+//! unit test.
 
 use std::path::PathBuf;
 

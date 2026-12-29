@@ -1,7 +1,7 @@
 //! The system the game runs on, for the log's header: Windows' real version,
 //! or under Wine, Wine's version and the host it runs on, told apart by the
-//! exports Wine adds to `ntdll.dll`. It only calls into `ntdll`,
-//! so a launch of the game proves it, not a unit test.
+//! exports Wine adds to `ntdll.dll`. It only calls into `ntdll`, so a launch
+//! of the game proves it, not a unit test.
 
 use std::ffi::CStr;
 use std::ptr;

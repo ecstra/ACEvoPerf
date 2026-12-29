@@ -1,6 +1,7 @@
 //! Has the game draw the views of a headset or of three screens into its
-//! normal window, at each known build's own spots, so a test needs neither. The switches are the game's own. Its window has them, and
-//! every renderer reads them there as it is made.
+//! normal window, at each known build's own spots, so a test needs neither.
+//! The switches are the game's own. Its window has them, and every renderer
+//! reads them there as it is made.
 
 use std::sync::OnceLock;
 

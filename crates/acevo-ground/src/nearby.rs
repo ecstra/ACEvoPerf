@@ -17,7 +17,7 @@ use crate::tiles::{Square, Tile};
 const CROWDED: u32 = 60;
 
 /// How long a block may be on its way before the log says so. The slowest
-/// one of a drive took a third of a second.
+/// one in the measured drives took a third of a second.
 pub const LATE: Duration = Duration::from_secs(5);
 
 /// A block to read, for a place on the card.

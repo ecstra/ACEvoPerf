@@ -1,7 +1,8 @@
-//! Has the game's texture streamer serve what is on the screen first. The game ranks a road texture behind the camera above the one
-//! under the car, and it promises room that other textures hold. Here the
-//! asks of each pass get a rank of the mod's own, by what the graphics card
-//! reported, and the room already taken is counted out.
+//! Has the game's texture streamer serve what is on the screen first. The game
+//! ranks a road texture behind the camera above the one under the car, and it
+//! promises room that other textures hold. Here the asks of each pass get a
+//! rank of the mod's own, by what the graphics card reported, and the room
+//! already taken is counted out.
 
 mod hidden;
 mod needs;

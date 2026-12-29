@@ -1,6 +1,7 @@
 //! The ground and the roads around the camera as rows, once a second, to see
-//! which of the two is too coarse where the ground comes through a road. The game hands over its ground once a frame on its own thread,
-//! so a frame is kept only where the sampler waits for one.
+//! which of the two is too coarse where the ground comes through a road. The
+//! game hands over its ground once a frame on its own thread, so a frame is
+//! kept only where the sampler waits for one.
 
 use acevo_core::log::WallClock;
 use acevo_hook::pools::{MeshStreamer, StreamedModel};

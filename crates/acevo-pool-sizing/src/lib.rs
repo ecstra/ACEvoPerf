@@ -1,9 +1,10 @@
-//! Keeps the texture pool and the mesh budget through a graphics change. The game counts the memory in use while the old renderer still
-//! waits to be freed, and sets memory aside for a world that is already
-//! loaded, so it halved both pools for the rest of the session. This crate
-//! corrects that count and frees nothing itself. The game's own
-//! sizing does the rest. Where that needs a texture pool of another size, the
-//! old one makes room first, so the card never holds both.
+//! Keeps the texture pool and the mesh budget through a graphics change. The
+//! game counts the memory in use while the old renderer still waits to be
+//! freed, and sets memory aside for a world that is already loaded, so it
+//! halved both pools for the rest of the session. This crate corrects that
+//! count and frees nothing itself. The game's own sizing does the rest. Where
+//! that needs a texture pool of another size, the old one makes room first, so
+//! the card never holds both.
 
 pub mod rule;
 

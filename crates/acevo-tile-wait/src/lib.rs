@@ -1,10 +1,10 @@
-//! Ends the hang after free roam. Leaving free roam, the game
-//! thread waits for a terrain task while that task waits for a slot in the
-//! full texture tile pool, and slots come back only when the game thread
-//! draws its next frame. Once frames have stopped for good, the stuck load is
-//! cancelled through the game's own cancel path and the teardown carries on.
-//! The same wait can last while the game still draws, so a load
-//! also gives up once the pool has been full for long.
+//! Ends the hang after free roam. Leaving free roam, the game thread waits for
+//! a terrain task while that task waits for a slot in the full texture tile
+//! pool, and slots come back only when the game thread draws its next frame.
+//! Once frames have stopped for good, the stuck load is cancelled through the
+//! game's own cancel path and the teardown carries on. The same wait can last
+//! while the game still draws, so a load also gives up once the pool has been
+//! full for long.
 
 pub mod long_wait;
 pub mod rule;

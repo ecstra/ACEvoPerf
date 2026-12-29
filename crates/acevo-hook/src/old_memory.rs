@@ -1,8 +1,8 @@
 //! How the game gives back textures and buffers the card is done with, at
 //! each known build's own spots. It does so as a frame starts, all that came
 //! together three frames ago at once, and the driver takes its time over
-//! each. Here they stand in line first, and a feature says how
-//! many go in a frame.
+//! each. Here they stand in line first, and a feature says how many go in a
+//! frame.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};

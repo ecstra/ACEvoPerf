@@ -63,7 +63,7 @@ unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 unreachable_pub = "warn"
 # a lint name the toolchain does not know, or one it renamed, only warns
-# even under -D warnings, so these two make a typo here fail the gates
+# even under -D warnings, so these two make a typo here fail the checks
 unknown_lints = "deny"
 renamed_and_removed_lints = "deny"
 
