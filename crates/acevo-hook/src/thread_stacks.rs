@@ -242,6 +242,11 @@ impl Memory for Reading<'_> {
         // SAFETY: a whole word lies there in the copy, as checked right above, and the copy outlives the walk through it.
         Some(unsafe { ptr::with_exposed_provenance::<u64>(at).read() })
     }
+
+    fn entry(&self, at: u64) -> Option<(u64, Entry)> {
+        let (base, entry) = self.function(at).filter(|&(_, entry)| entry != 0)?;
+        Some((base, Entry::read(self, entry)?))
+    }
 }
 
 /// The thread that asks, for another one to look at.

@@ -31,6 +31,10 @@ pub(super) trait Memory {
 
     /// A word of the thread's own stack.
     fn stack(&self, at: u64) -> Option<u64>;
+
+    /// The base of the module that has code at `at`, and what its tables have
+    /// for it.
+    fn entry(&self, at: u64) -> Option<(u64, Entry)>;
 }
 
 /// What the tables have for one part of a function, each a distance from the
@@ -56,6 +60,42 @@ impl Entry {
         };
         let [start, end, data] = [start, end, data].map(u32::from_le_bytes);
         Some(Entry { start, end, data })
+    }
+
+    /// Whether a jump to `to` from this part of a function in the module at
+    /// `base` ends the function. One to another of its parts does not, and
+    /// one to where it starts does, since it is called anew that way.
+    fn is_left_for(self, base: u64, to: u64, memory: &impl Memory) -> bool {
+        let first = self.first_part(base, memory).map(|first| first.start);
+        let start = first.map(|start| base.wrapping_add(u64::from(start)));
+        if start == Some(to) {
+            return true;
+        }
+        let into = to.wrapping_sub(base);
+        if (u64::from(self.start)..u64::from(self.end)).contains(&into) {
+            return false;
+        }
+        let there = memory
+            .entry(to)
+            .and_then(|(base, entry)| entry.first_part(base, memory));
+        first.is_none() || there.map(|there| there.start) != first
+    }
+
+    /// The part the function starts with.
+    fn first_part(self, base: u64, memory: &impl Memory) -> Option<Entry> {
+        let mut part = self;
+        for _ in 0..MOST_PARTS {
+            let next = if part.data & 1 == 1 {
+                base.checked_add(u64::from(part.data & !1))?
+            } else {
+                match Info::read(memory, base.checked_add(u64::from(part.data))?)?.next {
+                    Some(next) => next,
+                    None => return Some(part),
+                }
+            };
+            part = Entry::read(memory, next)?;
+        }
+        None
     }
 }
 
@@ -134,8 +174,7 @@ impl Registers {
             let gone = gone.and_then(|gone| u64::try_from(gone).ok());
             gone.is_some_and(|gone| {
                 let next = self.at.wrapping_add(gone).wrapping_add(long);
-                let to = next.wrapping_add_signed(far).wrapping_sub(base);
-                !(u64::from(entry.start)..u64::from(entry.end)).contains(&to)
+                entry.is_left_for(base, next.wrapping_add_signed(far), memory)
             })
         };
         let over = match *rest {
@@ -416,6 +455,7 @@ mod tests {
     struct Made {
         bytes: HashMap<u64, u8>,
         stack: HashMap<u64, u64>,
+        entries: Vec<Entry>,
     }
 
     impl Memory for Made {
@@ -434,6 +474,13 @@ mod tests {
 
         fn stack(&self, at: u64) -> Option<u64> {
             self.stack.get(&at).copied()
+        }
+
+        fn entry(&self, at: u64) -> Option<(u64, Entry)> {
+            let into = u32::try_from(at - BASE).unwrap();
+            let mut entries = self.entries.iter();
+            let found = entries.find(|entry| (entry.start..entry.end).contains(&into))?;
+            Some((BASE, *found))
         }
     }
 
@@ -750,7 +797,7 @@ mod tests {
             changed.retain(|&(_, held)| held < TOP);
             Some((back, top, changed))
         };
-        let table: [(&[u8], _); 13] = [
+        let table: [(&[u8], _); 14] = [
             // add rsp,30h, pop rbx, ret, more than the table says
             (
                 &[0x48, 0x83, 0xC4, 0x30, 0x5B, 0xC3],
@@ -784,6 +831,8 @@ mod tests {
                 (1, 0x10, vec![(3, 0)]),
             ),
             (&[0x5B, 0xE9, 0, 0, 0, 0x7F], (1, 0x10, vec![(3, 0)])),
+            // one to its own start, which calls it anew
+            (&[0xE9, 0xFB, 0xFE, 0xFF, 0xFF], (0, 8, vec![])),
         ];
         for (code, wanted) in table {
             assert_eq!(ends(code, true), Some(wanted), "{code:X?}");
@@ -791,9 +840,9 @@ mod tests {
             assert_eq!(ends(code, false), by_table, "{code:X?}");
         }
         let inside: [&[u8]; 8] = [
-            // jumps within the function, the last to its first and its last byte
+            // jumps within the function, the last to its second and its last byte
             &[0xEB, 0x10],
-            &[0xE9, 0xFB, 0xFE, 0xFF, 0xFF],
+            &[0xE9, 0xFC, 0xFE, 0xFF, 0xFF],
             &[0xE9, 0xFA, 0x06, 0, 0],
             &[0x48, 0xFF, 0xC0],
             // a pop with something else behind it, and an add that is no end
@@ -815,15 +864,87 @@ mod tests {
         made.stack = [(TOP, 7), (TOP + 8, BACK)].into();
         let start = BASE + u64::from(FUNCTION.start);
         for (far, wanted) in [
-            // to the byte before the function, and to its first
+            // to the byte before the function, to its first, which calls it anew, and to its second
             (0xED, (7, 8, vec![])),
-            (0xEE, (BACK, 16, vec![(3, 7)])),
+            (0xEE, (7, 8, vec![])),
+            (0xEF, (BACK, 16, vec![(3, 7)])),
         ] {
             made.put(start + 0x10, &[0xCC; LONGEST_END]);
             made.put(start + 0x10, &[0xEB, far]);
             let mut registers = thread(0x10);
             registers.step_out(BASE, FUNCTION, true, &made).unwrap();
             assert_eq!(after(registers), wanted, "{far:X}");
+        }
+    }
+
+    #[test]
+    fn a_jump_from_one_part_of_a_function_to_another_does_not_end_it() {
+        let words = |entry: Entry| [entry.start, entry.end, entry.data].map(u32::to_le_bytes);
+        let mut made = Made::default();
+        // the function pushes rbx, and its second part lies elsewhere and keeps rsi
+        made.table(TABLES, [1, 2, 1, 0], &[[2, 0x30]]);
+        let part = Entry {
+            start: 0x3000,
+            end: 0x3100,
+            data: TABLES + 0x100,
+        };
+        made.table(part.data, [1 | 4 << 3, 0, 2, 0], &[[0, 0x64], [0x03, 0x00]]);
+        let behind = BASE + u64::from(part.data) + 8;
+        made.put(behind, words(FUNCTION).as_flattened());
+        // a third part goes on with the second, and an entry names the second
+        let third = Entry {
+            start: 0x3800,
+            end: 0x3900,
+            data: TABLES + 0x200,
+        };
+        made.table(third.data, [1 | 4 << 3, 0, 0, 0], &[]);
+        let behind = BASE + u64::from(third.data) + 4;
+        made.put(behind, words(part).as_flattened());
+        let named = Entry {
+            start: 0x3A00,
+            end: 0x3B00,
+            data: TABLES + 0x301,
+        };
+        made.put(BASE + u64::from(TABLES + 0x300), words(part).as_flattened());
+        // another function, and one whose table cannot be read
+        let other = Entry {
+            start: 0x4000,
+            end: 0x4100,
+            data: TABLES + 0x400,
+        };
+        made.table(other.data, [1, 0, 0, 0], &[]);
+        let torn = Entry {
+            start: 0x4800,
+            end: 0x4900,
+            data: 0x7000_0000,
+        };
+        made.entries = vec![FUNCTION, part, third, named, other, torn];
+        made.stack = [(TOP, 7), (TOP + 8, BACK), (TOP + 0x18, 66)].into();
+        let inside = (BACK, 0x10, vec![(3, 7), (6, 66)]);
+        let over = (7, 8, vec![]);
+        for (to, wanted) in [
+            // to where the function starts, which calls it anew
+            (0x1000, &over),
+            (0x1001, &inside),
+            (0x17FF, &inside),
+            (0x3010, &inside),
+            (0x3820, &inside),
+            (0x3A10, &inside),
+            (0x4000, &over),
+            (0x4850, &over),
+            // a function without tables
+            (0x2000, &over),
+        ] {
+            let at = BASE + u64::from(part.start) + 0x40;
+            let far: i32 = to - 0x3045;
+            let mut code = [0xCC; LONGEST_END];
+            code[0] = 0xE9;
+            code[1..5].copy_from_slice(&far.to_le_bytes());
+            made.put(at, &code);
+            let mut registers = thread(0);
+            registers.at = at;
+            registers.step_out(BASE, part, true, &made).unwrap();
+            assert_eq!(&after(registers), wanted, "{to:X}");
         }
     }
 
