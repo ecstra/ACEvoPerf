@@ -3,7 +3,6 @@
 
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::Mutex;
 
 use acevo_sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
@@ -16,15 +15,10 @@ use acevo_sys::d3d12::{
 };
 
 use super::{
-    ONE_SAMPLE, SoftwareGpuError, answered, buffer, compute_pipeline, device, execute, resource,
-    signature_of,
+    ONE_SAMPLE, SoftwareGpuError, answered, buffer, checked_device, compute_pipeline, execute,
+    resource, signature_of,
 };
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
-
-/// The software card translates a shader for the processor as its first list
-/// runs. With two at once, of two devices even, it reads through a null
-/// pointer in `JITBaseVariable::OptimizeCopy` every other time.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// A picture of one or two floats a texel, row by row.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,7 +69,7 @@ impl Painter {
     /// Makes a pipeline of the compiled `shader`, which reads this many
     /// pictures. Direct3D refuses one that reads anything else.
     pub fn new(shader: &[u8], inputs: u32) -> Result<Painter, SoftwareGpuError> {
-        let device = device()?;
+        let device = checked_device()?;
         let queue = com::create_queue(device.as_ptr(), D3D12_COMMAND_LIST_TYPE_COMPUTE)
             .ok_or(SoftwareGpuError::Failed("CreateCommandQueue"))?;
         let signature = root_signature(&device, inputs)?;
@@ -121,9 +115,7 @@ impl Painter {
         if !com::close(list.as_ptr()) {
             return Err(SoftwareGpuError::Failed("Close"));
         }
-        let turn = ONE_AT_A_TIME.lock();
         execute(&self.device, &self.queue, &[list.as_ptr()])?;
-        drop(turn);
         read(&output, picture)
     }
 

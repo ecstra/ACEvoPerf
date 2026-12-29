@@ -16,14 +16,13 @@ use acevo_sys::d3d12::{
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12BufferViewDesc,
     D3d12ConstantBufferViewDesc, D3d12CopyPlace, D3d12HeapProperties, D3d12Message,
     D3d12PlacedFootprint, D3d12ResourceDesc, D3d12TextureCopyLocation, D3d12TransitionBarrier,
-    DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_TYPELESS, DxgiSampleDesc, GetDebugInterface,
-    ID3d12DebugVtbl, ID3d12DeviceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl,
-    IID_ID3D12_DEBUG, IID_ID3D12_INFO_QUEUE, IID_ID3D12_RESOURCE,
+    DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_TYPELESS, DxgiSampleDesc, ID3d12DeviceVtbl,
+    ID3d12GraphicsCommandListVtbl, ID3d12InfoQueueVtbl, IID_ID3D12_INFO_QUEUE, IID_ID3D12_RESOURCE,
 };
 use acevo_sys::game::layout::MATERIAL_WIND;
 
 use super::samples::Filling;
-use super::{Buffer, RawEntry, SoftwareGpuError, buffer, d3d12_entry, device, execute, made};
+use super::{Buffer, SoftwareGpuError, buffer, checked_device, execute, made};
 use crate::gpu_timer::com::{self, Heap, Owned, vtbl};
 use crate::model_lists;
 use crate::pass_draws::{Asked, Draw, Indices, One, Pass, Vertices};
@@ -238,8 +237,7 @@ fn mark(commands: &mut [OwnCommand], values: u64, [first, second, ..]: [u32; 8])
 
 impl Checker {
     pub fn new(shaders: &Shaders, room: Room) -> Result<Checker, SoftwareGpuError> {
-        check_calls();
-        let device = device()?;
+        let device = checked_device()?;
         let queue = com::create_queue(device.as_ptr(), D3D12_COMMAND_LIST_TYPE_DIRECT)
             .ok_or(SoftwareGpuError::Failed("CreateCommandQueue"))?;
         let card = Card::on(device.clone(), shaders, room)
@@ -714,26 +712,4 @@ impl ReadLists {
 fn words(bytes: &[u8]) -> Vec<u32> {
     let chunks = bytes.as_chunks().0.iter();
     chunks.map(|&bytes| u32::from_le_bytes(bytes)).collect()
-}
-
-/// Has Direct3D check every call of the devices made from here on, where
-/// Windows has its optional part for that.
-fn check_calls() {
-    let Some(entry) = d3d12_entry(c"D3D12GetDebugInterface") else {
-        return;
-    };
-    // SAFETY: D3D12GetDebugInterface has the signature d3d12sdklayers.h gives it.
-    let get = unsafe { std::mem::transmute::<RawEntry, GetDebugInterface>(entry) };
-    let mut out = ptr::null_mut();
-    // SAFETY: the id and the out pointer outlive the call.
-    let result = unsafe { get(&IID_ID3D12_DEBUG, &raw mut out) };
-    if result < 0 {
-        return;
-    }
-    if let Some(debug) = Owned::from_out(out) {
-        // SAFETY: the object is a live ID3D12Debug.
-        let table = unsafe { vtbl::<ID3d12DebugVtbl>(debug.as_ptr()) };
-        // SAFETY: the call takes nothing but the object.
-        unsafe { (table.enable_debug_layer)(debug.as_ptr()) };
-    }
 }

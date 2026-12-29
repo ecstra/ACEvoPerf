@@ -4,6 +4,7 @@
 
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
+use std::sync::{Mutex, Once};
 use std::time::{Duration, Instant};
 
 use acevo_sys::d3d12::{
@@ -17,10 +18,10 @@ use acevo_sys::d3d12::{
     D3D12_TEXTURE_LAYOUT_UNKNOWN, D3d12ComputePipelineStateDesc, D3d12DescriptorRange,
     D3d12HeapProperties, D3d12ResourceDesc, D3d12RootDescriptor, D3d12RootDescriptorTable,
     D3d12RootParameter, D3d12RootParameterBinding, D3d12RootSignatureDesc, D3d12ShaderBytecode,
-    DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc, ID3d12CommandQueueVtbl, ID3d12DeviceVtbl,
-    ID3d12GraphicsCommandListVtbl, ID3d12ResourceVtbl, ID3dBlobVtbl, IID_ID3D12_DEVICE,
-    IID_ID3D12_PIPELINE_STATE, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
-    SerializeRootSignature,
+    DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc, GetDebugInterface, ID3d12CommandQueueVtbl,
+    ID3d12DebugVtbl, ID3d12DeviceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ResourceVtbl,
+    ID3dBlobVtbl, IID_ID3D12_DEBUG, IID_ID3D12_DEVICE, IID_ID3D12_PIPELINE_STATE,
+    IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE, SerializeRootSignature,
 };
 use acevo_sys::win32::{GetProcAddress, HRESULT, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 
@@ -95,7 +96,7 @@ impl Program {
     /// Makes a pipeline of the compiled `shader`, whose registers `layout`
     /// names. Direct3D refuses one that reads a register not named there.
     pub fn new(shader: &[u8], layout: Layout) -> Result<Program, SoftwareGpuError> {
-        let device = device()?;
+        let device = checked_device()?;
         let queue = com::create_queue(device.as_ptr(), D3D12_COMMAND_LIST_TYPE_COMPUTE)
             .ok_or(SoftwareGpuError::Failed("CreateCommandQueue"))?;
         let signature = root_signature(&device, layout)?;
@@ -295,9 +296,15 @@ fn buffer(device: &Owned, bytes: &[u8], length: usize) -> Result<Buffer, Softwar
     })
 }
 
+/// The software card translates a shader for the processor as its first list
+/// runs. With two at once, of two devices even, it reads through a null
+/// pointer in `JITBaseVariable::OptimizeCopy` every other time.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 /// Runs closed lists in one call on a queue of their own kind and waits for
-/// their end.
+/// their end. Whoever comes meanwhile waits for its turn.
 fn execute(device: &Owned, queue: &Owned, lists: &[*mut c_void]) -> Result<(), SoftwareGpuError> {
+    let _turn = ONE_AT_A_TIME.lock();
     let fence =
         com::create_fence(device.as_ptr()).ok_or(SoftwareGpuError::Failed("CreateFence"))?;
     let Ok(count) = u32::try_from(lists.len()) else {
@@ -401,6 +408,14 @@ pub(crate) fn write_level(
     answered("WriteToSubresource", result)
 }
 
+/// The same with every call checked. All that runs a shader for another crate
+/// takes this one, since the checks take away each device made before them.
+fn checked_device() -> Result<Owned, SoftwareGpuError> {
+    static CHECKED: Once = Once::new();
+    CHECKED.call_once(check_calls);
+    device()
+}
+
 /// The software graphics card's Direct3D device.
 pub(crate) fn device() -> Result<Owned, SoftwareGpuError> {
     let adapters = dxgi::adapters()?;
@@ -428,6 +443,28 @@ pub(crate) fn device_on(card: &Adapter) -> Result<Owned, SoftwareGpuError> {
         )
     };
     made("D3D12CreateDevice", result, out)
+}
+
+/// Has Direct3D check every call of the devices made from here on, where
+/// Windows has its optional part for that.
+fn check_calls() {
+    let Some(entry) = d3d12_entry(c"D3D12GetDebugInterface") else {
+        return;
+    };
+    // SAFETY: D3D12GetDebugInterface has the signature d3d12sdklayers.h gives it.
+    let get = unsafe { std::mem::transmute::<RawEntry, GetDebugInterface>(entry) };
+    let mut out = ptr::null_mut();
+    // SAFETY: the id and the out pointer outlive the call.
+    let result = unsafe { get(&IID_ID3D12_DEBUG, &raw mut out) };
+    if result < 0 {
+        return;
+    }
+    if let Some(debug) = Owned::from_out(out) {
+        // SAFETY: the object is a live ID3D12Debug.
+        let table = unsafe { vtbl::<ID3d12DebugVtbl>(debug.as_ptr()) };
+        // SAFETY: the call takes nothing but the object.
+        unsafe { (table.enable_debug_layer)(debug.as_ptr()) };
+    }
 }
 
 type RawEntry = unsafe extern "system" fn() -> isize;
