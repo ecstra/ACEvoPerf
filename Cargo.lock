@@ -3,14 +3,6 @@
 version = 4
 
 [[package]]
-name = "acevo-car-pictures"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
 name = "acevo-core"
 version = "0.0.0"
 dependencies = [
@@ -18,72 +10,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "acevo-corner-shade"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-culling"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-decompression"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
 name = "acevo-diag"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-draw-threads"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-far-mirrors"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-game-memory"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-ground"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
- "thiserror",
-]
-
-[[package]]
-name = "acevo-ground-room"
 version = "0.0.0"
 dependencies = [
  "acevo-core",
@@ -98,111 +25,6 @@ dependencies = [
  "acevo-sys",
  "libmimalloc-sys",
  "thiserror",
-]
-
-[[package]]
-name = "acevo-kept-shaders"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
- "thiserror",
-]
-
-[[package]]
-name = "acevo-load-threads"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-maker-logos"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-model-pieces"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-old-ground"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-old-memory"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-old-shapes"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-own-moment"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-physics-rest"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-pool-sizing"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-ready-ground"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-shared-corners"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-smooth-resume"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
 ]
 
 [[package]]
@@ -221,46 +43,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acevo-texture-entries"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-texture-loads"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-texture-order"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-tile-parts"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-tile-wait"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
 name = "acevo-tools"
 version = "0.0.0"
 dependencies = [
@@ -270,58 +52,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "acevo-traffic-ground"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
-name = "acevo-visible-triangles"
-version = "0.0.0"
-dependencies = [
- "acevo-core",
- "acevo-hook",
-]
-
-[[package]]
 name = "acevoperf"
 version = "0.0.0"
 dependencies = [
- "acevo-car-pictures",
  "acevo-core",
- "acevo-corner-shade",
- "acevo-culling",
- "acevo-decompression",
  "acevo-diag",
- "acevo-draw-threads",
- "acevo-far-mirrors",
- "acevo-game-memory",
- "acevo-ground",
- "acevo-ground-room",
  "acevo-hook",
- "acevo-kept-shaders",
- "acevo-load-threads",
- "acevo-maker-logos",
- "acevo-model-pieces",
- "acevo-old-ground",
- "acevo-old-memory",
- "acevo-old-shapes",
- "acevo-own-moment",
- "acevo-physics-rest",
- "acevo-pool-sizing",
- "acevo-ready-ground",
- "acevo-shared-corners",
- "acevo-smooth-resume",
  "acevo-testbench",
- "acevo-texture-entries",
- "acevo-texture-loads",
- "acevo-texture-order",
- "acevo-tile-parts",
- "acevo-tile-wait",
- "acevo-traffic-ground",
- "acevo-visible-triangles",
+ "drawing",
+ "driving",
+ "ground",
+ "loading",
+ "textures",
+ "video-memory",
 ]
 
 [[package]]
@@ -335,10 +78,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "drawing"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
+name = "driving"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
+
+[[package]]
+name = "ground"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+ "thiserror",
+]
 
 [[package]]
 name = "libmimalloc-sys"
@@ -356,6 +124,15 @@ version = "0.0.0"
 dependencies = [
  "thiserror",
  "windows-sys",
+]
+
+[[package]]
+name = "loading"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+ "thiserror",
 ]
 
 [[package]]
@@ -400,6 +177,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "textures"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
+
+[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -424,6 +209,14 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "video-memory"
+version = "0.0.0"
+dependencies = [
+ "acevo-core",
+ "acevo-hook",
+]
 
 [[package]]
 name = "windows-link"

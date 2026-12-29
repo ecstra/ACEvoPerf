@@ -1,0 +1,14 @@
+[package]
+name = "video-memory"
+description = "The fixes for what lies in video memory, how it gets there and how it leaves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+acevo-core.workspace = true
+acevo-hook.workspace = true
+
+[lints]
+workspace = true

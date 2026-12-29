@@ -35,7 +35,7 @@ impl Lab {
             acevo_testbench::draw_views(views);
         }
         if settings.is_on("corner-shade") {
-            acevo_testbench::keep_both_corner_shades(acevo_corner_shade::shader::SHADERS);
+            acevo_testbench::keep_both_corner_shades(drawing::corner_shade::shader::SHADERS);
         }
         if self.asked.slow_start() {
             acevo_testbench::start_slowly();

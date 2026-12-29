@@ -1,6 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask"]
+members = [
+  "crates/acevo-*",
+  "crates/acevoperf",
+  "crates/features/*",
+  "crates/loader",
+  "xtask",
+]
 # what a plain cargo build makes, the two files a player gets
 default-members = ["crates/acevoperf", "crates/loader"]
 
@@ -14,37 +20,14 @@ publish = false
 acevo-sys = { path = "crates/acevo-sys" }
 acevo-hook = { path = "crates/acevo-hook" }
 acevo-core = { path = "crates/acevo-core" }
-acevo-car-pictures = { path = "crates/acevo-car-pictures" }
-acevo-corner-shade = { path = "crates/acevo-corner-shade" }
-acevo-culling = { path = "crates/acevo-culling" }
-acevo-decompression = { path = "crates/acevo-decompression" }
 acevo-diag = { path = "crates/acevo-diag" }
-acevo-draw-threads = { path = "crates/acevo-draw-threads" }
-acevo-far-mirrors = { path = "crates/acevo-far-mirrors" }
-acevo-game-memory = { path = "crates/acevo-game-memory" }
-acevo-ground = { path = "crates/acevo-ground" }
-acevo-ground-room = { path = "crates/acevo-ground-room" }
-acevo-kept-shaders = { path = "crates/acevo-kept-shaders" }
-acevo-load-threads = { path = "crates/acevo-load-threads" }
-acevo-maker-logos = { path = "crates/acevo-maker-logos" }
-acevo-model-pieces = { path = "crates/acevo-model-pieces" }
-acevo-old-ground = { path = "crates/acevo-old-ground" }
-acevo-old-memory = { path = "crates/acevo-old-memory" }
-acevo-old-shapes = { path = "crates/acevo-old-shapes" }
-acevo-own-moment = { path = "crates/acevo-own-moment" }
-acevo-physics-rest = { path = "crates/acevo-physics-rest" }
-acevo-pool-sizing = { path = "crates/acevo-pool-sizing" }
-acevo-ready-ground = { path = "crates/acevo-ready-ground" }
-acevo-shared-corners = { path = "crates/acevo-shared-corners" }
-acevo-smooth-resume = { path = "crates/acevo-smooth-resume" }
 acevo-testbench = { path = "crates/acevo-testbench" }
-acevo-texture-entries = { path = "crates/acevo-texture-entries" }
-acevo-texture-loads = { path = "crates/acevo-texture-loads" }
-acevo-texture-order = { path = "crates/acevo-texture-order" }
-acevo-tile-parts = { path = "crates/acevo-tile-parts" }
-acevo-tile-wait = { path = "crates/acevo-tile-wait" }
-acevo-traffic-ground = { path = "crates/acevo-traffic-ground" }
-acevo-visible-triangles = { path = "crates/acevo-visible-triangles" }
+drawing = { path = "crates/features/drawing" }
+driving = { path = "crates/features/driving" }
+ground = { path = "crates/features/ground" }
+loading = { path = "crates/features/loading" }
+textures = { path = "crates/features/textures" }
+video-memory = { path = "crates/features/video-memory" }
 libmimalloc-sys = "3.7.3"
 thiserror = "2.0.21"
 windows-sys = { version = "0.101.0", features = [

@@ -13,44 +13,18 @@ crate-type = ["cdylib"]
 # The development build, with the diagnostics and the testbench a player build
 # never carries.
 diag = ["dep:acevo-diag", "dep:acevo-testbench"]
-# The tile wait's safety launch, which cancels after half a second without
-# asking the window, so normal loads cancel some first tiers on purpose.
-tile-wait-safety-test = ["acevo-tile-wait/safety-test"]
 
 [dependencies]
-acevo-car-pictures.workspace = true
 acevo-core.workspace = true
-acevo-corner-shade.workspace = true
-acevo-culling.workspace = true
-acevo-decompression.workspace = true
 acevo-diag = { workspace = true, optional = true }
-acevo-draw-threads.workspace = true
-acevo-far-mirrors.workspace = true
-acevo-game-memory.workspace = true
-acevo-ground.workspace = true
-acevo-ground-room.workspace = true
 acevo-hook.workspace = true
-acevo-kept-shaders.workspace = true
-acevo-load-threads.workspace = true
-acevo-maker-logos.workspace = true
-acevo-model-pieces.workspace = true
-acevo-old-ground.workspace = true
-acevo-old-memory.workspace = true
-acevo-old-shapes.workspace = true
-acevo-own-moment.workspace = true
-acevo-physics-rest.workspace = true
-acevo-pool-sizing.workspace = true
-acevo-ready-ground.workspace = true
-acevo-shared-corners.workspace = true
-acevo-smooth-resume.workspace = true
 acevo-testbench = { workspace = true, optional = true }
-acevo-texture-entries.workspace = true
-acevo-texture-loads.workspace = true
-acevo-texture-order.workspace = true
-acevo-tile-parts.workspace = true
-acevo-tile-wait.workspace = true
-acevo-traffic-ground.workspace = true
-acevo-visible-triangles.workspace = true
+drawing.workspace = true
+driving.workspace = true
+ground.workspace = true
+loading.workspace = true
+textures.workspace = true
+video-memory.workspace = true
 
 [lints]
 workspace = true
