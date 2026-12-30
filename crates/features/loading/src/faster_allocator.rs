@@ -3,7 +3,8 @@
 //! hole of 32 KB and more, of which the game has 16,000. With 12 threads
 //! loading, half their time went into the wait for it. Here the game's own
 //! calls go to mimalloc, which has a heap for each thread. What lies unused
-//! goes back to Windows on a thread of the mod's, so no frame waits for it.
+//! goes back to Windows in small bites on a thread of the mod's, so no frame
+//! waits for it.
 
 pub mod hook;
 pub mod summary;
@@ -25,12 +26,13 @@ const LOG: Feature = Feature::new("loading/faster-allocator");
 /// once it knows the graphics card.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
-/// At every how many of those looks the memory that lies unused goes back,
-/// which is as often as mimalloc would have it.
-const GIVE_BACK_EVERY: u32 = 4;
+/// How long after the last time the memory that lies unused goes back again.
+/// What the game takes in every frame lies unused between two of them too,
+/// and has to be asked for anew then, so it is not done more often.
+const GIVE_BACK_EVERY: Duration = Duration::from_secs(15);
 
-/// Stops the thread that does both, which goes on until the process ends.
-static STOP: OnceLock<Sender<()>> = OnceLock::new();
+/// Stops both threads, which go on until the process ends.
+static STOP: OnceLock<[Sender<()>; 2]> = OnceLock::new();
 
 /// How often memory went back, and the longest that took.
 static GIVEN_BACK: Mutex<(u32, Duration)> = Mutex::new((0, Duration::ZERO));
@@ -49,41 +51,54 @@ pub fn install() {
             return;
         }
     }
-    let (stop, stopped) = mpsc::channel();
-    let started = thread::Builder::new()
-        .name("acevo faster allocator".to_owned())
-        .spawn(move || look_after(&stopped));
-    match started {
-        Ok(_) => {
-            if STOP.set(stop).is_err() {
-                LOG.warning("new libraries were already looked for");
-            }
-        }
-        // mimalloc gives back what lies unused by itself then
-        Err(error) => LOG.warning(&format!("could not look for new libraries, {error}")),
+    let looks = start("acevo faster allocator", look_for_libraries);
+    // apart from the other, since it may take seconds
+    let gives = start("acevo unused memory", give_back_unused);
+    if STOP.set([looks, gives]).is_err() {
+        LOG.warning("the game's memory was already looked after");
     }
 }
 
-/// Looks for new libraries, and gives back memory that lies unused.
-fn look_after(stopped: &Receiver<()>) {
-    // only here, since nobody else would do it
-    give_back::leave_it_to_the_mod();
-    for turn in (1..=GIVE_BACK_EVERY).cycle() {
-        match stopped.recv_timeout(LOOK_EVERY) {
-            Err(RecvTimeoutError::Timeout) => {}
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
-        }
+/// Starts a thread, and answers what stops it.
+fn start(name: &str, work: fn(&Receiver<()>)) -> Sender<()> {
+    let (stop, stopped) = mpsc::channel();
+    let started = thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(move || work(&stopped));
+    if let Err(error) = started {
+        LOG.warning(&format!("could not start the thread {name}, {error}"));
+    }
+    stop
+}
+
+/// Waits so long, and answers whether to go on.
+fn goes_on(stopped: &Receiver<()>, after: Duration) -> bool {
+    stopped.recv_timeout(after) == Err(RecvTimeoutError::Timeout)
+}
+
+fn look_for_libraries(stopped: &Receiver<()>) {
+    while goes_on(stopped, LOOK_EVERY) {
         let new = hook::watch_libraries();
         if new > 0 {
             LOG.info(&format!("{new} more libraries ask whose a piece is"));
         }
-        if turn == GIVE_BACK_EVERY {
-            let start = Instant::now();
-            give_back::now();
-            let took = start.elapsed();
-            let mut given = GIVEN_BACK.lock().unwrap_or_else(PoisonError::into_inner);
-            *given = (given.0.saturating_add(1), given.1.max(took));
-        }
+    }
+}
+
+fn give_back_unused(stopped: &Receiver<()>) {
+    // only here, since nobody else would do it
+    if let Err(error) = give_back::leave_it_to_the_mod() {
+        LOG.warning(&format!(
+            "{error}, so a frame may wait as memory goes back to Windows"
+        ));
+        return;
+    }
+    while goes_on(stopped, GIVE_BACK_EVERY) {
+        let start = Instant::now();
+        give_back::now();
+        let took = start.elapsed();
+        let mut given = GIVEN_BACK.lock().unwrap_or_else(PoisonError::into_inner);
+        *given = (given.0.saturating_add(1), given.1.max(took));
     }
 }
 
@@ -93,7 +108,7 @@ pub fn write_summary() {
     LOG.info(&summary(&hook::given_back_by_libraries()));
     let (times, longest) = *GIVEN_BACK.lock().unwrap_or_else(PoisonError::into_inner);
     LOG.info(&format!(
-        "unused memory went back to Windows {times} times beside the game, the longest in {:.1} ms",
-        longest.as_secs_f64() * 1_000.0
+        "unused memory went back to Windows {times} times in small bites, the longest in {:.1} s",
+        longest.as_secs_f64()
     ));
 }
