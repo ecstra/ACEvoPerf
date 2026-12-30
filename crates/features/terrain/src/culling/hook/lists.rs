@@ -3,6 +3,8 @@
 
 use std::slice;
 
+use super::kept::Taken;
+
 /// The most tiles taken as a list of them, well past the 512 the game's
 /// ground holds.
 const MOST_TILES: i32 = 4096;
@@ -20,6 +22,7 @@ pub(super) struct Optional<T> {
 pub(super) struct Lists {
     pub(super) count: i32,
     pub(super) places: *mut [f32; 3],
+    pub(super) rotations: *const Optional<[f32; 3]>,
     pub(super) scales: *const Optional<[f32; 3]>,
     pub(super) marks: *const Optional<u16>,
 }
@@ -97,10 +100,36 @@ impl Lists {
             marks,
         })
     }
+
+    /// The lists as the game is about to pack them into `object`, each tile
+    /// in a box that is `corners` large at a scale of one.
+    ///
+    /// # Safety
+    ///
+    /// As for `tiles`, whose answer is no longer used.
+    pub(super) unsafe fn taken<'a>(self, object: usize, corners: [f32; 6]) -> Option<Taken<'a>> {
+        // SAFETY: as this function asks.
+        let tiles = unsafe { self.tiles() }?;
+        // SAFETY: null or a pair of the game's, as this function asks.
+        let rotations = unsafe { self.rotations.as_ref() }?;
+        if !rotations.is_there() {
+            return None;
+        }
+        // SAFETY: the game's list of rotations, a separate one of the same length.
+        let rotations = unsafe { slice::from_raw_parts(rotations.list, tiles.places.len()) };
+        Some(Taken {
+            object,
+            corners,
+            places: tiles.places,
+            rotations,
+            scales: tiles.scales,
+            marks: tiles.marks,
+        })
+    }
 }
 
 impl<T> Optional<T> {
-    fn is_there(&self) -> bool {
+    pub(super) fn is_there(&self) -> bool {
         self.there != 0 && !self.list.is_null()
     }
 }
@@ -143,6 +172,7 @@ mod tests {
         let lists = Lists {
             count: 2,
             places: held.places.as_mut_ptr(),
+            rotations: ptr::null(),
             scales: &raw const scales,
             marks: &raw const marks,
         };
@@ -175,6 +205,7 @@ mod tests {
         let whole = Lists {
             count: 2,
             places: held.places.as_mut_ptr(),
+            rotations: ptr::null(),
             scales: &raw const scales,
             marks: &raw const marks,
         };
@@ -212,5 +243,51 @@ mod tests {
         }
         // SAFETY: the lists are this test's own and two long.
         assert!(unsafe { whole.tiles() }.is_some());
+    }
+
+    #[test]
+    fn what_the_game_packs_has_a_rotation_for_each_tile() {
+        let mut held = Held::two_tiles();
+        let scales = there(&mut held.scales);
+        let marks = there(&mut held.marks);
+        let mut turned = [[0.0; 3], [0.0, 90.0, 0.0]];
+        let rotations = there(&mut turned);
+        let none = Optional {
+            there: 0,
+            ..rotations
+        };
+        let lists = Lists {
+            count: 2,
+            places: held.places.as_mut_ptr(),
+            rotations: &raw const rotations,
+            scales: &raw const scales,
+            marks: &raw const marks,
+        };
+        let corners = [0.0, 0.0, 0.0, 32.0, 1000.0, 32.0];
+        // SAFETY: the lists are this test's own, two long, and live past the use.
+        let taken = unsafe { lists.taken(0x1000, corners) };
+        let packed = Taken {
+            object: 0x1000,
+            corners,
+            places: &[[64.0, 0.0, -32.0], [-4096.0, 0.0, 2048.0]],
+            rotations: &[[0.0; 3], [0.0, 90.0, 0.0]],
+            scales: &[[1.0; 3], [64.0; 3]],
+            marks: &[0x0300, 0xFF06],
+        };
+        assert_eq!(taken, Some(packed));
+        for broken in [
+            Lists { count: 0, ..lists },
+            Lists {
+                rotations: ptr::null(),
+                ..lists
+            },
+            Lists {
+                rotations: &raw const none,
+                ..lists
+            },
+        ] {
+            // SAFETY: as above, and what is not whole is refused before it is read.
+            assert!(unsafe { broken.taken(0x1000, corners) }.is_none());
+        }
     }
 }

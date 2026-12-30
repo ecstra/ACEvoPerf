@@ -33,7 +33,7 @@ use engine::clock;
 use engine::window::{self, Key, Sound};
 use game::pools;
 use loading::shader_cache::hook as pipelines;
-use rendering::faster_ui::hook as pages;
+use terrain::culling::hook as ground;
 
 use crate::bench::jump_test::JumpTest;
 use crate::bench::pass::{Pass, Run};
@@ -55,7 +55,7 @@ const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 
 /// The fix the first of them holds against the game's own way. The next one
 /// that is built takes its place here and in `put_under_test`.
-const UNDER_TEST: &str = "the faster search for the pages' styles";
+const UNDER_TEST: &str = "the ground that is laid out only where it changed";
 
 struct Bench {
     save: SaveKey,
@@ -203,7 +203,7 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
 /// Has the fix under test do its work or leave the game its own way. All else
 /// stays on.
 fn put_under_test(on: bool) {
-    pages::rest(!on);
+    ground::rest(!on);
 }
 
 /// Turns what is under test on or off. Only the start and the end are heard,
