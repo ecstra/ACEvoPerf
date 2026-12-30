@@ -14,7 +14,7 @@ const DRIVES: f32 = 5.0;
 
 /// How far the speed on the screen may be from the car's own to count as
 /// even.
-const EVEN: f32 = 0.1;
+const EVEN: f64 = 0.1;
 
 /// One car.
 #[derive(Debug, Default)]
@@ -73,10 +73,8 @@ impl Cars {
             let took = now - before;
             if own > DRIVES && took > 0.0 && took <= LONGEST_LOOK {
                 let way = length(difference(shown.place, place));
-                let speed = f64::from(way) / took * 1_000.0;
-                let off = (speed / f64::from(own) - 1.0).abs();
                 self.driving = self.driving.saturating_add(1);
-                if off <= f64::from(EVEN) {
+                if is_even(f64::from(way) / took * 1_000.0, f64::from(own)) {
                     self.even = self.even.saturating_add(1);
                 }
             }
@@ -107,6 +105,12 @@ impl Cars {
             None => line,
         }
     }
+}
+
+/// Whether a car's speed on the screen is its own.
+// #[gamma::skip(reason = "no two of these numbers are a tenth apart to the last bit")]
+fn is_even(shown: f64, own: f64) -> bool {
+    (shown / own - 1.0).abs() <= EVEN
 }
 
 #[cfg(test)]
@@ -194,12 +198,22 @@ mod tests {
         }
         let mut cars = Cars::default();
         let slow = Packet {
-            speed: [4.9, 0.0, 0.0],
+            speed: [5.0, 0.0, 0.0],
             ..packet(1_000.0, 0.0)
         };
         for now in [1_000.0, 1_003.0, 1_006.0] {
             cars.place(7, slow, now);
         }
         assert_eq!(cars.driving, 0);
+    }
+
+    #[test]
+    fn two_looks_at_one_moment_or_far_apart_say_nothing_of_a_speed() {
+        for (took, counted) in [(-3.0, 0), (0.0, 0), (3.0, 1), (10.0, 1), (10.1, 0)] {
+            let mut cars = Cars::default();
+            cars.place(7, packet(1_000.0, 0.0), 1_050.0);
+            cars.place(7, packet(1_000.0, 0.0), 1_050.0 + took);
+            assert_eq!((cars.driving, cars.even), (counted, counted), "{took}");
+        }
     }
 }

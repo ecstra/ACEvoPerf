@@ -24,6 +24,9 @@ const TURNS_ON: f64 = 1.5;
 /// in metres a second.
 const SLOW: f32 = 2.0;
 
+/// A way shorter than this is none, in metres.
+const STILL: f32 = 0.01;
+
 /// The farthest the time a packet stands for may be from the moment it
 /// arrived, in milliseconds.
 const OFF: f64 = 60.0;
@@ -104,13 +107,12 @@ impl Path {
         }
         let took = if speed < SLOW {
             gap
+        } else if way < STILL {
+            // the server has not moved it since
+            return false;
         } else {
             f64::from(way / speed) * 1_000.0
         };
-        if took < 1.0 {
-            // the server has not moved it since
-            return false;
-        }
         let time = last.time + took;
         let time = time + (packet.arrived - time) * TAKEN_BACK;
         let time = time
@@ -152,10 +154,15 @@ impl Path {
         self.off = [0.0; 3];
     }
 
+    /// The first packet that stands for a later time.
+    // #[gamma::skip(reason = "at the very time of a packet both ways lead to its place")]
+    fn next(&self, time: f64) -> Option<usize> {
+        self.states.iter().position(|state| state.time > time)
+    }
+
     /// Where the packets have the car at the time `time`.
     fn on_its_way(&self, time: f64) -> Option<Shown> {
-        let next = self.states.iter().position(|state| state.time > time);
-        let Some(next) = next else {
+        let Some(next) = self.next(time) else {
             return self.past_the_last(time);
         };
         let to = self.states.get(next)?;
@@ -409,12 +416,55 @@ mod tests {
 
     #[test]
     fn a_car_whose_speed_is_told_wrong_stays_near_its_packets() {
-        // a third too slow, so each way seems to take half as long again
-        let packets = server(40.0, 96.0, 12_000.0, |time| (time * 15.0, 10.0));
-        for (now, place) in shown(&packets) {
-            let behind = now - place / 15.0 * 1_000.0;
-            assert!((30.0..220.0).contains(&behind), "{behind} at {now}");
+        // a third too slow, so each way seems to take half as long again, and twice too fast, so it seems to take half as long
+        // with that it runs ahead for up to 60 ms past each packet, some 20 ms more than it is behind, and what it has not eased back of the ways before doubles to 110
+        for (told, near) in [(10.0, 30.0..220.0), (30.0, -130.0..220.0)] {
+            let packets = server(40.0, 96.0, 12_000.0, |time| (time * 15.0, told));
+            for (now, place) in shown(&packets) {
+                let behind = now - place / 15.0 * 1_000.0;
+                assert!(near.contains(&behind), "{behind} at {now}");
+            }
         }
+    }
+
+    #[test]
+    fn packets_that_come_at_once_stay_in_their_order() {
+        let mut path = Path::default();
+        // told so slow that each packet stands for the latest time it may
+        for (arrived, place) in [(1_000.0, 0.0), (1_100.0, 1.0), (1_200.0, 2.0)] {
+            path.heard(along(arrived, place, 2.0));
+        }
+        // a step later and hardly further, which would be before the last
+        path.heard(along(1_203.0, 2.011, 2.0));
+        let times: Vec<_> = path.states.iter().map(|state| state.time).collect();
+        assert_eq!(times, [1_000.0, 1_160.0, 1_260.0, 1_261.0]);
+        for pair in times.windows(2) {
+            assert!(pair[1] - pair[0] >= 1.0, "{times:?}");
+        }
+    }
+
+    #[test]
+    fn a_car_eases_over_to_where_a_new_packet_has_it() {
+        let mut path = Path::default();
+        path.heard(along(1_000.0, 0.0, 10.0));
+        path.heard(along(1_100.0, 1.0, 10.0));
+        let aside = |path: &Path, now: f64| path.shown(now).unwrap().place[2] + 4_900.0;
+        // two were lost, and in the meantime it went a metre to the side
+        let mut late = along(1_400.0, 4.0, 10.0);
+        late.place[2] += 1.0;
+        let before = path.shown(1_400.0).unwrap().place;
+        path.heard(late);
+        let after = path.shown(1_400.0).unwrap().place;
+        assert!(
+            length(difference(after, before)) < 0.01,
+            "{before:?} {after:?}"
+        );
+        // it is past its last packet from here on, and what it is off goes by a third in each 60 ms or so
+        let off = 1.0 - aside(&path, 1_550.0);
+        assert!((0.2..0.26).contains(&off), "{off}");
+        let ratio = (1.0 - aside(&path, 1_700.0)) / off;
+        assert!((ratio - 0.368).abs() < 0.01, "{ratio}");
+        assert!((aside(&path, 2_600.0) - 1.0).abs() < 0.002);
     }
 
     #[test]
@@ -433,7 +483,13 @@ mod tests {
             // ten metres on, which it can have driven
             (1_300.0, 10.5, false),
             (1_100.0, 9.0, false),
+            (1_100.0, 10.0, false),
             (1_100.0, 10.5, true),
+            // as far as twice what it can have driven, and a little more
+            (1_375.0, 15.0, false),
+            (1_375.0, 15.1, true),
+            // at one and the same moment
+            (1_000.0, 0.5, true),
             (1_100.0, -300.0, true),
             (1_450.0, 1.0, false),
             (1_451.0, 1.0, true),
@@ -514,6 +570,9 @@ mod tests {
         }
         // a quaternion of nothing gives way to the one it goes to
         assert_eq!(super::turned([0.0; 4], [0.0; 4], 0.5), [0.0; 4]);
+        // half a turn away both ways round are as long, and it takes the one it is told
+        let half = super::turned([0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0], 0.25);
+        assert!(half[1] > 0.3, "{half:?}");
     }
 
     #[test]
@@ -536,6 +595,25 @@ mod tests {
         assert_eq!(path.states.len(), 4);
         path.heard(along(1_480.0, 4.8, 10.0));
         assert_eq!(path.states.len(), 4);
+
+        // at the very limits, of its speed, of the difference and of what is a way at all
+        for (gap, place, speed, uneven, kept) in [
+            (100.0, 0.1, 2.0, true, 2),
+            (100.0, 0.1, 1.9, false, 2),
+            (52.5, 0.5, 8.0, false, 2),
+            (52.0, 0.5, 8.0, true, 2),
+            (100.0, 0.01, 10.0, true, 2),
+            (100.0, 0.009, 10.0, false, 1),
+        ] {
+            let mut path = Path::default();
+            path.heard(along(1_000.0, 0.0, speed));
+            let heard = path.heard(along(1_000.0 + gap, place, speed));
+            assert_eq!(
+                (heard, path.states.len()),
+                (uneven, kept),
+                "{gap} {place} {speed}"
+            );
+        }
     }
 
     #[test]

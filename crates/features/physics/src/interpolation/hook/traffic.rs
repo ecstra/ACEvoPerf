@@ -89,5 +89,10 @@ mod tests {
         // SAFETY: as above, and no list lies at 8.
         assert_eq!(unsafe { move_all(8, 0.5) }, None);
         assert_eq!(cars, [first; 2]);
+        // one car fewer than that is a list
+        let mut most = vec![first; MOST];
+        let list = list(most.as_flattened_mut());
+        // SAFETY: the cars are the test's own, and nothing else touches them.
+        assert_eq!(unsafe { move_all(list.as_ptr().addr(), 0.5) }, Some(()));
     }
 }

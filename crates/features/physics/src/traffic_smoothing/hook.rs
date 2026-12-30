@@ -316,6 +316,15 @@ mod tests {
         let none = [0_usize; 6];
         assert_eq!(place_anew(POLICY, none.as_ptr().addr(), 812.0), Some(()));
         assert_eq!(told(), [Told::Look]);
+        // the most there may be, none of which has a packet
+        let slots_of_most = vec![slot(4, 0); MOST];
+        let mut list_of_most = vec![left; MOST];
+        let most = traffic(
+            slots_of_most.as_flattened(),
+            list_of_most.as_flattened_mut(),
+        );
+        assert_eq!(place_anew(POLICY, most.as_ptr().addr(), 812.0), Some(()));
+        assert_eq!(told(), [Told::Look]);
 
         let installed = Installed {
             place: game,
