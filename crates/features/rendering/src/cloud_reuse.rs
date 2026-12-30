@@ -31,7 +31,7 @@ pub fn install() {
     match hook::install(Policy { frame }) {
         Ok(()) => LOG.info("the clouds are kept as the camera changes"),
         Err(error) => LOG.warning(&format!(
-            "{error}, so each change of the camera draws all of them in 32 frames"
+            "{error}, so the game draws all clouds in 32 frames at each change of the camera"
         )),
     }
 }
