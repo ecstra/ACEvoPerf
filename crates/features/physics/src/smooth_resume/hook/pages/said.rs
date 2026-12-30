@@ -23,13 +23,14 @@ type Copy = unsafe extern "system-unwind" fn(message: usize, from: usize) -> usi
 type Delete = unsafe extern "system-unwind" fn(message: usize, memory: u32) -> usize;
 
 /// The most kept, far above what comes in the half second a page takes.
-const MOST: usize = 256;
+pub(super) const MOST: usize = 256;
 
 struct Kept {
     to: usize,
     /// The function table of `to`, by which it is still what it was.
-    table: usize,
+    table_of_to: usize,
     message: usize,
+    delete: Delete,
     place: [usize; 3],
 }
 
@@ -51,9 +52,9 @@ pub(super) unsafe fn keep(merge: usize, to: usize, message: usize, place: usize)
     if kept().len() >= MOST {
         return false;
     }
-    let from = read_pointer(message).filter(|&from| from != 0);
+    let from = read_pointer(message);
     let table = from.and_then(read_pointer);
-    let (Some(from), Some(table), Some(of_to)) = (from, table, read_pointer(to)) else {
+    let (Some(from), Some(table), Some(table_of_to)) = (from, table, read_pointer(to)) else {
         return false;
     };
     if table.checked_add(MESSAGE_MERGE).and_then(read_pointer) != Some(merge) {
@@ -63,19 +64,19 @@ pub(super) unsafe fn keep(merge: usize, to: usize, message: usize, place: usize)
     let new = unsafe { function::<New>(table, MESSAGE_NEW) };
     // SAFETY: as above.
     let copy = unsafe { function::<Copy>(table, MESSAGE_COPY) };
+    // SAFETY: as above.
+    let delete = unsafe { function::<Delete>(table, MESSAGE_DELETE) };
     // SAFETY: the message's own function, which only makes another.
     let own = unsafe { new(from) };
-    if own == 0 {
-        return false;
-    }
     // SAFETY: two messages of one kind, of which the first is the mod's own.
     unsafe { copy(own, from) };
     // SAFETY: the game reads as many bytes there as it says something.
     let place = unsafe { ptr::with_exposed_provenance::<[usize; 3]>(place).read() };
     kept().push(Kept {
         to,
-        table: of_to,
+        table_of_to,
         message: own,
+        delete,
         place,
     });
     true
@@ -88,14 +89,11 @@ pub(super) unsafe fn keep(merge: usize, to: usize, message: usize, place: usize)
 /// `say` is the game's own function, no job of the pages is under way, and
 /// this is the thread the game says things on.
 pub(super) unsafe fn say_all(say: Say) {
-    if !is_any() {
-        return;
-    }
-    for kept in std::mem::take(&mut *kept()) {
-        let table = read_pointer(kept.message).unwrap_or(0);
+    let all = std::mem::take(&mut *kept());
+    for kept in all {
         let mut message = kept.message;
         // an object that is gone hears nothing any more
-        if read_pointer(kept.to) == Some(kept.table) {
+        if read_pointer(kept.to) == Some(kept.table_of_to) {
             let pointer = (&raw mut message).expose_provenance();
             // SAFETY: the game's own function with a message of the mod's own in the place of the game's, which it may take.
             unsafe {
@@ -106,11 +104,9 @@ pub(super) unsafe fn say_all(say: Say) {
                 )
             };
         }
-        if message != 0 && table != 0 {
-            // SAFETY: the table of this message, which has its end first.
-            let delete = unsafe { function::<Delete>(table, MESSAGE_DELETE) };
-            // SAFETY: the mod's own message, which nobody took.
-            unsafe { delete(message, 1) };
+        if message != 0 {
+            // SAFETY: the mod's own message with its own function, and nobody took it.
+            unsafe { (kept.delete)(message, 1) };
         }
     }
 }

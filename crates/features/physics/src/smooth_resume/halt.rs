@@ -129,7 +129,7 @@ mod tests {
 
     use super::*;
 
-    const LONG: Duration = Duration::from_secs(20);
+    const LONG: Duration = Duration::from_secs(10);
     const SHORT: Duration = Duration::from_millis(2);
 
     fn spin_until(done: impl Fn() -> bool) {

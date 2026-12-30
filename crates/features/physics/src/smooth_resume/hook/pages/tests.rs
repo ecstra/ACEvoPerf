@@ -41,6 +41,10 @@ struct Model {
     entered: AtomicU32,
     waits: AtomicU32,
     said: Mutex<Vec<u64>>,
+    /// Whether what hears a message takes it.
+    takes: AtomicBool,
+    /// What the function a script calls says, where it is no nought.
+    script_says: AtomicU64,
     /// The messages that live.
     messages: AtomicI32,
     /// A job that waits for somebody to run it.
@@ -61,6 +65,8 @@ static GAME: Model = Model {
     entered: AtomicU32::new(0),
     waits: AtomicU32::new(0),
     said: Mutex::new(Vec::new()),
+    takes: AtomicBool::new(false),
+    script_says: AtomicU64::new(0),
     messages: AtomicI32::new(0),
     waiting: AtomicBool::new(false),
     helper: Mutex::new(None),
@@ -189,6 +195,11 @@ unsafe extern "system-unwind" fn game_function(_: usize, passed: usize) -> usize
     for _ in 0..4 {
         take_step();
     }
+    let number = GAME.script_says.swap(0, Ordering::Relaxed);
+    if number != 0 {
+        game_says(number);
+        assert_eq!(GAME.said.lock().unwrap().last(), Some(&number));
+    }
     GAME.in_game.store(false, Ordering::SeqCst);
     passed
 }
@@ -225,7 +236,7 @@ unsafe extern "system-unwind" fn enter() -> usize {
 /// When the test that runs began. None takes longer than this, so one whose
 /// job is gone ends too.
 static BEGAN: Mutex<Option<Instant>> = Mutex::new(None);
-const LONGEST_TEST: Duration = Duration::from_secs(30);
+const LONGEST_TEST: Duration = Duration::from_secs(15);
 
 fn is_in_time() {
     let began = BEGAN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -305,12 +316,21 @@ unsafe extern "system-unwind" fn delete_message(at: usize, memory: u32) -> usize
 }
 
 unsafe extern "system-unwind" fn say(to: usize, pointer: usize, place: usize) -> usize {
-    assert_eq!(open().load(Ordering::Acquire), 0, "beside a job");
+    let is_done = open().load(Ordering::Acquire) == 0;
+    let is_of_job = this_thread() == JOB.load(Ordering::Relaxed);
+    assert!(is_done || is_of_job, "beside a job");
     assert_eq!(to, address(&SPEAKER));
+    let pointer = ptr::with_exposed_provenance_mut::<usize>(pointer);
     // SAFETY: a pointer to a message's pointer.
-    let at = unsafe { ptr::with_exposed_provenance::<usize>(pointer).read() };
+    let at = unsafe { pointer.read() };
     // SAFETY: that message, which lives.
     let number = unsafe { message(at) }.number;
+    if GAME.takes.load(Ordering::Relaxed) {
+        // SAFETY: as above.
+        unsafe { pointer.write(0) };
+        // SAFETY: the message it takes, which nobody uses any more.
+        unsafe { delete_message(at, 1) };
+    }
     // SAFETY: where it is said, three words.
     let place = unsafe { ptr::with_exposed_provenance::<[usize; 3]>(place).read() };
     assert_eq!(place, [1, usize::try_from(number).unwrap(), 3]);
@@ -333,9 +353,12 @@ fn game_says(number: u64) {
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
-/// The model at rest, with a helper or without one, for one test alone.
+/// The model at rest, with a helper or without one, for one test alone. A test
+/// that failed leaves a job behind, so those after it fail at once.
 fn game(steps: u32, has_helper: bool) -> MutexGuard<'static, ()> {
-    let alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let alone = ONE_AT_A_TIME.lock().expect("a test before failed");
+    assert!(!UNDER_WAY.load(Ordering::Relaxed), "a page is left");
+    assert!(!said::is_any(), "a message is left");
     OWN.get_or_init(|| Own {
         start,
         run,
@@ -452,6 +475,35 @@ fn a_world_that_can_stand_waits_for_its_pages() {
     assert_eq!(GAME.taken.load(Ordering::Relaxed), 1_000);
 }
 
+/// He leaves the server just as a page stands, and the next world waits.
+#[test]
+fn a_page_that_stands_as_the_world_changes_is_waited_for() {
+    let _alone = game(2_000, true);
+    assert_eq!(frame(true, || {}).1, None);
+    assert!(UNDER_WAY.load(Ordering::Relaxed));
+    assert!(frame(false, || {}).1.is_some());
+    assert!(!UNDER_WAY.load(Ordering::Relaxed));
+    assert_eq!(GAME.taken.load(Ordering::Relaxed), 2_000);
+    // and the frame after it has a page of its own
+    frame(false, || {});
+    assert_eq!(GAME.taken.load(Ordering::Relaxed), 4_000);
+}
+
+/// A thread that is not the pages' and one that comes by late change nothing.
+#[test]
+fn a_step_nobody_waits_for_goes_on() {
+    let _alone = game(4, true);
+    let before = left();
+    for job in [0, this_thread()] {
+        JOB.store(job, Ordering::Relaxed);
+        // SAFETY: as the engine calls it.
+        unsafe { on_step(ISOLATE_OF_VIEWS, ptr::null_mut()) };
+    }
+    JOB.store(0, Ordering::Relaxed);
+    assert_eq!(left(), before);
+    assert!(!HALT.stands());
+}
+
 #[test]
 fn a_job_the_frame_runs_itself_does_not_stand() {
     let _alone = game(1_000, false);
@@ -508,6 +560,89 @@ fn what_the_game_says_meanwhile_is_said_later_in_its_order() {
     assert_eq!(*GAME.said.lock().unwrap(), all);
     assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
     assert_eq!(GAME.waits.load(Ordering::Relaxed), 0);
+}
+
+/// A page's own thread may say things while its script is in the game, and
+/// those never wait.
+#[test]
+fn what_a_script_has_the_game_say_is_said_at_once() {
+    let _alone = game(2_000, true);
+    GAME.calls_game_every.store(5, Ordering::Relaxed);
+    until_built(2_000, |number| {
+        game_says(1_000 + u64::from(number));
+        GAME.script_says
+            .store(1 + u64::from(number), Ordering::Relaxed);
+    });
+    let said = GAME.said.lock().unwrap().clone();
+    assert!(said.len() > 5, "{said:?}");
+    // the game's own first one came before the page
+    assert_eq!(said[0], 1_000);
+    assert!(said[1..].iter().all(|number| *number < 1_000), "{said:?}");
+    // the rest is said before the next page
+    GAME.steps.store(1, Ordering::Relaxed);
+    frame(true, || {});
+    assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn a_message_may_be_taken_and_one_to_nobody_is_dropped() {
+    let _alone = game(2_000, true);
+    GAME.takes.store(true, Ordering::Relaxed);
+    assert_eq!(frame(true, || {}).1, None);
+    let table = SPEAKER[0].load(Ordering::Relaxed);
+    let page = until_built(2_000, |number| {
+        if number == 0 {
+            game_says(7);
+        }
+    });
+    assert!(page.is_some());
+    frame(true, || {});
+    assert_eq!(*GAME.said.lock().unwrap(), [7]);
+    // the next one's object is gone before it is said
+    assert!(UNDER_WAY.load(Ordering::Relaxed));
+    assert_eq!(frame(true, || game_says(8)).1, None);
+    SPEAKER[0].store(table + 8, Ordering::Relaxed);
+    until_built(2_000, |_| {});
+    GAME.steps.store(1, Ordering::Relaxed);
+    frame(true, || {});
+    SPEAKER[0].store(table, Ordering::Relaxed);
+    GAME.takes.store(false, Ordering::Relaxed);
+    assert_eq!(*GAME.said.lock().unwrap(), [7]);
+    assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn more_than_anybody_says_has_the_page_built_first() {
+    let _alone = game(2_000, true);
+    assert_eq!(frame(true, || {}).1, None);
+    let most = u64::try_from(said::MOST).unwrap();
+    frame(true, || {
+        for number in 0..most {
+            game_says(number);
+        }
+        assert_eq!(GAME.waits.load(Ordering::Relaxed), 0);
+        game_says(most);
+        assert_eq!(GAME.waits.load(Ordering::Relaxed), 1);
+    });
+    let all: Vec<u64> = (0..=most).collect();
+    assert_eq!(*GAME.said.lock().unwrap(), all);
+}
+
+#[test]
+fn a_script_is_reached_on_another_thread_and_with_its_isolate() {
+    let _alone = game(4, true);
+    let own = this_thread();
+    for (job, isolate, reached) in [
+        (own + 1, ISOLATE_OF_VIEWS, true),
+        (own, ISOLATE_OF_VIEWS, false),
+        (0, ISOLATE_OF_VIEWS, false),
+        (own + 1, 0, false),
+    ] {
+        JOB.store(job, Ordering::Relaxed);
+        ISOLATE.store(isolate, Ordering::Relaxed);
+        assert_eq!(is_reached(), reached, "{job} {isolate}");
+    }
+    JOB.store(0, Ordering::Relaxed);
 }
 
 #[test]

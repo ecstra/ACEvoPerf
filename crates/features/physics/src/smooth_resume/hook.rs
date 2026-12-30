@@ -198,19 +198,17 @@ unsafe extern "system-unwind" fn on_menu(jobs: usize, open: usize) -> usize {
     };
     let start = (HELD.load(Ordering::Relaxed) != 0).then(Instant::now);
     // a world that stands waits for the driving screen, so its frames do too
-    if start.is_none() {
-        // SAFETY: the arguments the game passed, at the end of the pages' turn.
-        match unsafe { pages::wait(jobs, open, goes_on_behind_pages) } {
-            Waited::NotHere => {}
-            Waited::Over => return 0,
-            Waited::Built(page) => {
-                guard((), || (own.policy.built_beside)(page));
-                return 0;
-            }
+    let may_stand = || start.is_none() && goes_on_behind_pages();
+    // SAFETY: the arguments the game passed, at the end of the pages' turn.
+    let answer = match unsafe { pages::wait(jobs, open, may_stand) } {
+        // SAFETY: the game's own function with the arguments the game passed.
+        Waited::NotHere => unsafe { (own.menu)(jobs, open) },
+        Waited::Over => 0,
+        Waited::Built(page) => {
+            guard((), || (own.policy.built_beside)(page));
+            0
         }
-    }
-    // SAFETY: the game's own function with the arguments the game passed.
-    let answer = unsafe { (own.menu)(jobs, open) };
+    };
     if let Some(start) = start {
         let took = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
         MENU.store(took, Ordering::Relaxed);
