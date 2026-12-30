@@ -79,6 +79,7 @@ exclude-files = [
   # files of the same name with what they work out
   "crates/game/src/frame_end.rs",
   "crates/game/src/pools.rs",
+  "crates/features/loading/src/async_car_unload/hook.rs",
   "crates/features/loading/src/shader_cache/hook.rs",
   "crates/features/physics/src/idle_sleep/hook.rs",
   "crates/features/physics/src/smooth_resume/hook.rs",

@@ -81,6 +81,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::With(|folders| loading::shader_cache::install(&folders.own)),
                 Some(loading::shader_cache::write_summary),
             ),
+            fix(
+                "async-car-unload",
+                "Removes other players' cars in the background (fewer stutters online)",
+                Start::Alone(loading::async_car_unload::install),
+                Some(loading::async_car_unload::write_summary),
+            ),
         ],
     },
     Group {
