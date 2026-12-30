@@ -301,8 +301,6 @@ mod tests {
         for (format, state, is_never_copied) in
             [(28, 0xC0, false), (28, 0xC0, true), (99, 0xC0, true)]
         {
-            // nothing is looked up for a texture the game may copy
-            assert!(is_never_copied || KINDS.get().is_none());
             IS_NEVER_COPIED.set(is_never_copied);
             let mut out = ptr::null_mut();
             let desc = asked(format);
@@ -320,6 +318,8 @@ mod tests {
             assert_eq!(result, 0);
             let texture = Owned::from_out(out).unwrap();
             assert_eq!(com::description(texture.as_ptr()).format, format);
+            // the card is not even looked up for a texture the game may copy
+            assert_eq!(KINDS.get().is_some(), is_never_copied);
         }
         // Windows' own card is Microsoft's
         assert_eq!(made(), (Some(Kinds::One), 0, 0));
