@@ -90,6 +90,8 @@ mod tests {
                         let place = on_place(0x1000);
                         all_came.wait();
                         assert_eq!(on_place(0x1000), place);
+                        // however often, it is one thread
+                        assert_eq!(on_place(0x2000), place);
                         place
                     })
                 })
