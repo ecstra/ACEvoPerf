@@ -165,7 +165,8 @@ impl Patience {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::{Condvar, Mutex};
+    use std::thread::{self, ThreadId};
 
     use super::*;
 
@@ -216,9 +217,218 @@ mod tests {
     static WAITED_FOR: AtomicI32 = AtomicI32::new(2);
     static COUNTS_PAGES: AtomicI32 = AtomicI32::new(1);
 
-    unsafe extern "system-unwind" fn run_one(_: usize) -> bool {
+    unsafe extern "system-unwind" fn run_one(group: usize) -> bool {
+        // SAFETY: the first word of a group here is a queue that lives, or nought.
+        let queue = unsafe { place::<AtomicUsize>(group, 0) }.load(Ordering::Relaxed);
+        if queue != 0 {
+            // SAFETY: as above.
+            return unsafe { place::<Queue>(queue, 0) }.run_next();
+        }
         WAITED_FOR.fetch_sub(1, Ordering::Relaxed);
         true
+    }
+
+    /// What a job of the queue below does.
+    enum Work {
+        /// Takes so long.
+        Lasts(Duration),
+        /// Waits for what this counts.
+        WaitsFor(&'static AtomicI32),
+    }
+
+    struct Job {
+        /// Laid out as the game's, first of all.
+        words: [usize; 13],
+        work: Work,
+    }
+
+    /// A queue that works as the game's, with one lock, and helpers that
+    /// sleep until one of them is woken for a job.
+    struct Queue {
+        group: Vec<AtomicUsize>,
+        ring: Vec<AtomicUsize>,
+        lock: Mutex<bool>,
+        woken: Condvar,
+        /// How often the thread that made it ran the pages' job.
+        own: ThreadId,
+        taken_by_own: AtomicU32,
+    }
+
+    impl Queue {
+        const SLOTS: usize = 16;
+
+        fn new() -> &'static Queue {
+            let words = |count: usize| (0..count).map(|_| AtomicUsize::new(0)).collect::<Vec<_>>();
+            let queue: &'static Queue = Box::leak(Box::new(Queue {
+                group: words(0x148 / 8),
+                ring: words(Queue::SLOTS),
+                lock: Mutex::new(false),
+                woken: Condvar::new(),
+                own: thread::current().id(),
+                taken_by_own: AtomicU32::new(0),
+            }));
+            let from = queue.ring.as_ptr().expose_provenance();
+            let end = from + Queue::SLOTS * size_of::<usize>();
+            let this = ptr::from_ref(queue).expose_provenance();
+            for (at, word) in [(0, this), (GROUP_RING, from), (GROUP_RING_END, end)] {
+                queue.group[at / 8].store(word, Ordering::Relaxed);
+            }
+            queue
+        }
+
+        fn address(&self) -> usize {
+            self.group.as_ptr().expose_provenance()
+        }
+
+        fn number(&self, at: usize) -> &AtomicI32 {
+            // SAFETY: half a word of the group, which lives as long.
+            unsafe { place(self.address(), at) }
+        }
+
+        /// Puts a job in and wakes one helper.
+        fn post(&self, counted: &'static AtomicI32, work: Work) {
+            let words = job(address(counted));
+            let job: &'static Job = Box::leak(Box::new(Job { words, work }));
+            counted.fetch_add(1, Ordering::Relaxed);
+            let _lock = self.lock.lock().unwrap();
+            let head = usize::try_from(self.number(GROUP_HEAD).load(Ordering::Relaxed)).unwrap();
+            let count = usize::try_from(self.number(GROUP_COUNT).load(Ordering::Relaxed)).unwrap();
+            assert!(count < Queue::SLOTS);
+            let job = ptr::from_ref(job).expose_provenance();
+            self.ring[(head + count) % Queue::SLOTS].store(job, Ordering::Relaxed);
+            self.number(GROUP_COUNT).fetch_add(1, Ordering::Relaxed);
+            self.woken.notify_one();
+        }
+
+        fn run_next(&self) -> bool {
+            let guard = self.lock.lock().unwrap();
+            if self.number(GROUP_COUNT).load(Ordering::Relaxed) == 0 {
+                return false;
+            }
+            let head = self.number(GROUP_HEAD).load(Ordering::Relaxed);
+            let slot = usize::try_from(head).unwrap();
+            let job = self.ring[slot].load(Ordering::Relaxed);
+            let next = i32::try_from((slot + 1) % Queue::SLOTS).unwrap();
+            self.number(GROUP_HEAD).store(next, Ordering::Relaxed);
+            self.number(GROUP_COUNT).fetch_sub(1, Ordering::Relaxed);
+            drop(guard);
+            // SAFETY: a job put in above, which lives for good.
+            let job = unsafe { place::<Job>(job, 0) };
+            let counted = job.words[JOB_COUNTED_BY / 8];
+            if counted == PAGES.load(Ordering::Relaxed) && thread::current().id() == self.own {
+                self.taken_by_own.fetch_add(1, Ordering::Relaxed);
+            }
+            match job.work {
+                Work::Lasts(time) => {
+                    let start = Instant::now();
+                    while start.elapsed() < time {
+                        hint::spin_loop();
+                    }
+                }
+                // SAFETY: this queue's group, and a number its jobs count down.
+                Work::WaitsFor(number) => unsafe { on_wait(self.address(), address(number)) },
+            }
+            // SAFETY: a number that lives for good.
+            unsafe { place::<AtomicI32>(counted, 0) }.fetch_sub(1, Ordering::Release);
+            true
+        }
+
+        /// Runs jobs until told to stop, as a helper does.
+        fn help(&self) {
+            loop {
+                while self.run_next() {}
+                let stops = self.lock.lock().unwrap();
+                if *stops {
+                    return;
+                }
+                if self.number(GROUP_COUNT).load(Ordering::Relaxed) == 0 {
+                    drop(self.woken.wait(stops).unwrap());
+                }
+            }
+        }
+
+        fn stop(&self) {
+            *self.lock.lock().unwrap() = true;
+            self.woken.notify_all();
+        }
+    }
+
+    fn counter() -> &'static AtomicI32 {
+        Box::leak(Box::default())
+    }
+
+    const PAGES_TAKE: Duration = Duration::from_millis(2);
+    const SHORT: Duration = Duration::from_micros(50);
+
+    /// Frames of a game whose own thread puts the pages' job in, then a
+    /// short one that waits for another behind it, and waits for that. At the
+    /// end of each it waits for the pages. Answers how often it ran the pages'
+    /// job itself while it waited for the short one.
+    fn frames(count: u32, helpers: usize, wait: impl Fn(usize, usize)) -> u32 {
+        let queue = Queue::new();
+        let [pages, short, behind] = [counter(), counter(), counter()];
+        PAGES.store(address(pages), Ordering::Relaxed);
+        let mut taken = 0;
+        thread::scope(|scope| {
+            for _ in 0..helpers {
+                scope.spawn(|| queue.help());
+            }
+            for _ in 0..count {
+                queue.post(pages, Work::Lasts(PAGES_TAKE));
+                // counted before the one that waits for it can run
+                queue.post(behind, Work::Lasts(SHORT));
+                queue.post(short, Work::WaitsFor(behind));
+                let before = queue.taken_by_own.load(Ordering::Relaxed);
+                wait(queue.address(), address(short));
+                taken += queue.taken_by_own.load(Ordering::Relaxed) - before;
+                wait(queue.address(), address(pages));
+                let left = [pages, short, behind].map(|number| number.load(Ordering::Acquire));
+                assert_eq!(left, [0; 3], "a job was lost or ran twice");
+            }
+            queue.stop();
+        });
+        taken
+    }
+
+    fn own_wait(group: usize, counted: usize) {
+        // SAFETY: a queue of the tests and a number its jobs count down.
+        unsafe { on_wait(group, counted) };
+    }
+
+    /// The game's own waiting, instruction by instruction.
+    fn game_wait(group: usize, counted: usize) {
+        // SAFETY: as above.
+        while unsafe { place::<AtomicI32>(counted, 0) }.load(Ordering::Acquire) > 0 {
+            // SAFETY: as above.
+            if !unsafe { run_one(group) } {
+                hint::spin_loop();
+            }
+        }
+    }
+
+    #[test]
+    fn every_job_is_done_with_any_number_of_helpers() {
+        let _alone = ALONE.lock().unwrap();
+        OWN.get_or_init(|| Own { run_one, post });
+        // with none and with one there is nobody who could take the pages' job in time
+        for helpers in [0, 1, 2, 6] {
+            frames(20, helpers, own_wait);
+        }
+    }
+
+    #[test]
+    #[ignore = "says how often the frame's own thread takes the pages' job, which hangs on how busy the machine is, run by hand with --ignored"]
+    #[expect(clippy::print_stdout, reason = "what a run by hand is for")]
+    fn the_frame_s_thread_leaves_the_pages_job() {
+        let _alone = ALONE.lock().unwrap();
+        OWN.get_or_init(|| Own { run_one, post });
+        for helpers in [1, 3, 12] {
+            let before = frames(1_000, helpers, game_wait);
+            let now = frames(1_000, helpers, own_wait);
+            println!(
+                "{helpers} helpers, the pages' job on the frame's own thread in {before} of 1000 frames as the game does it and in {now} with the mod"
+            );
+        }
     }
 
     unsafe extern "system-unwind" fn post(group: usize, counted: usize, job: usize) {
@@ -233,7 +443,7 @@ mod tests {
     #[test]
     fn a_wait_leaves_the_pages_job_for_a_while_and_ends() {
         let _alone = ALONE.lock().unwrap();
-        assert!(OWN.set(Own { run_one, post }).is_ok());
+        OWN.get_or_init(|| Own { run_one, post });
         let pages = address(&COUNTS_PAGES);
         // SAFETY: a stand in for the game's function, which takes any numbers.
         unsafe { on_post(5, pages, 6) };
