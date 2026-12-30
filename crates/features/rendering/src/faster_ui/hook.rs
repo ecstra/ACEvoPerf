@@ -3,7 +3,7 @@
 //! which picks the rules an element may have and hands those to the engine.
 //! The lists it sorts for that are sorted anew after the engine has put a
 //! rule into any or taken one out. And a text that is empty is not set to an
-//! empty one again.
+//! empty one again, and each page runs a script of the mod's before its own.
 
 #![expect(
     unsafe_code,
@@ -11,6 +11,7 @@
 )]
 
 mod read;
+mod script;
 mod stub;
 
 use std::cell::{OnceCell, RefCell};
@@ -139,13 +140,16 @@ pub fn install() -> Result<(), InstallError> {
     if ENGINE.get().is_some() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let (_, version) = running()?;
+    let (game, version) = running()?;
     let places = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     let library = process::modules()
         .into_iter()
         .find(|module| module.name().eq_ignore_ascii_case(LIBRARY))
         .ok_or(InstallError::NoLibrary)?;
-    install_in(Image::of(&library), places)
+    let library = Image::of(&library);
+    game.check(&places.game_runs())?;
+    install_in(library, places)?;
+    script::install(game, library, places)
 }
 
 fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {

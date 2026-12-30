@@ -80,7 +80,26 @@ pub struct Places {
     /// it to be taken out.
     pub children: usize,
     pub children_bytes: [u8; 33],
+    /// Handing a view a script that runs in each page it loads from then on,
+    /// before the page's own. It takes the view and a text that ends in a
+    /// nought, and keeps a copy.
+    pub add_script: usize,
+    pub add_script_bytes: [u8; 56],
+    /// In the exe and not in the library, where the game has just made the
+    /// view of its menus and the driving screen and sets it up, `mov
+    /// rcx,[rdi+1C8h]`, `mov rax,[rcx]`, two numbers, the view's own function
+    /// for a limit of its caches, and last what keeps the view.
+    pub new_view: usize,
+    pub new_view_bytes: [u8; 62],
 }
+
+/// Where the call of the view's function stands in `Places::new_view`, whole
+/// with its place in the view's table.
+pub const LIMIT_CALL: usize = 21;
+pub const LIMIT_CALL_LEN: usize = 6;
+
+/// In the function table of a view, the one for a limit of its caches.
+pub const TABLE_LIMIT: usize = 0x188;
 
 /// How much of `Places::empty_text` gives way, up to the element in `rcx`.
 pub const EMPTY_TEXT_LEN: usize = 13;
@@ -180,8 +199,13 @@ impl Places {
         }
     }
 
-    /// Every run of bytes, as `Image::check` takes them.
-    pub fn runs(&self) -> [(usize, &[u8]); 19] {
+    /// The bytes of the exe, as `Image::check` takes them.
+    pub fn game_runs(&self) -> [(usize, &[u8]); 1] {
+        [(self.new_view, &self.new_view_bytes)]
+    }
+
+    /// Every run of bytes of the library.
+    pub fn runs(&self) -> [(usize, &[u8]); 20] {
         let [first_call, second_call] = self.search_calls;
         let [first_call_bytes, second_call_bytes] = &self.search_call_bytes;
         let [classes, rest] = self.loops;
@@ -207,6 +231,7 @@ impl Places {
             (self.empty_text, &self.empty_text_bytes),
             (self.empty_text_past, &self.empty_text_past_bytes),
             (self.children, &self.children_bytes),
+            (self.add_script, &self.add_script_bytes),
         ]
     }
 }
@@ -393,6 +418,24 @@ static V0_10_2: Places = Places {
         0x8B, 0x46, 0x24, 0xC1, 0xE8, 0x1A, 0xA8, 0x01, 0x74, 0x09, 0x83, 0xF9, 0x01, 0x0F, 0x84,
         0x58, 0x01, 0x00, 0x00,
     ],
+    add_script: 0x47_9CE0,
+    add_script_bytes: [
+        0x40, 0x55, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x89, 0x74, 0x24, 0x70, //
+        0x48, 0x8B, 0xE9, 0x48, 0x8B, 0xF2, // mov rbp,rcx, mov rsi,rdx
+        0xE8, 0x5A, 0x59, 0xD5, 0xFF, 0x48, 0x8D, 0x4C, 0x24, 0x60, 0xE8, 0x20, 0x3F, 0xC3, 0xFF,
+        0x48, 0x85, 0xF6, 0x0F, 0x84, 0x6D, 0x01, 0x00, 0x00, // no script
+        0x48, 0x89, 0x5C, 0x24, 0x68, 0x48, 0xC7, 0xC3, 0xFF, 0xFF, 0xFF, 0xFF, 0x48, 0x89, 0x7C,
+    ],
+    new_view: 0xE7_AD4A,
+    new_view_bytes: [
+        0x48, 0x8B, 0x8F, 0xC8, 0x01, 0x00, 0x00, // mov rcx,[rdi+1C8h]
+        0x48, 0x8B, 0x01, // mov rax,[rcx]
+        0xBA, 0x04, 0x00, 0x00, 0x00, 0x41, 0xB8, 0x80, 0x00, 0x00, 0x00, //
+        0xFF, 0x90, 0x88, 0x01, 0x00, 0x00, // call [rax+188h]
+        0x48, 0x8B, 0x8F, 0xB8, 0x01, 0x00, 0x00, 0x48, 0x8B, 0x87, 0xC8, 0x01, 0x00, 0x00, 0x48,
+        0x89, 0x81, 0xF8, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x8F, 0xB8, 0x01, 0x00, 0x00, 0x48, 0x8B,
+        0x87, 0xF8, 0x00, 0x00, 0x00,
+    ],
 };
 
 #[cfg(test)]
@@ -501,6 +544,20 @@ mod tests {
             assert_eq!(bytes[9..EMPTY_TEXT_LEN], [0x49, 0x8B, 0x4F, 0x10]);
             assert_eq!(bytes[EMPTY_TEXT_LEN..][..2], [0x48, 0x8D]);
             assert_eq!(word(&pages.children_bytes, 2), ELEMENT_CHILD_COUNT);
+        }
+    }
+
+    #[test]
+    fn a_new_view_s_limit_is_set_where_the_mod_stands() {
+        for pages in known() {
+            let bytes = &pages.new_view_bytes;
+            let call = &bytes[LIMIT_CALL..LIMIT_CALL + LIMIT_CALL_LEN];
+            assert_eq!(call[..2], [0xFF, 0x90]);
+            assert_eq!(word(call, 2), TABLE_LIMIT);
+            // the view is taken out of the place it is kept behind it again
+            assert_eq!(bytes[..3], [0x48, 0x8B, 0x8F]);
+            assert_eq!(bytes[34..37], [0x48, 0x8B, 0x87]);
+            assert_eq!(word(bytes, 3), word(bytes, 37));
         }
     }
 

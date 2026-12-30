@@ -11,6 +11,10 @@
 //!   in every frame, and styled and laid out anew for it. The map has one for
 //!   each player of the server, in a list nobody has open. Here a text that
 //!   is empty stays as it is.
+//! - The map and the pause menu read the state of free roam in every frame,
+//!   which on a server is another each time, by things they do not show, and
+//!   then work out that whole list and every point of the map again. Here
+//!   they read it ten times a second and leave those things out.
 
 pub mod hook;
 pub mod places;
@@ -28,7 +32,7 @@ const LOG: Feature = Feature::new("rendering/faster-ui");
 pub fn install() {
     match hook::install() {
         Ok(()) => {
-            LOG.info("the pages' styles are searched only among the rules an element can have, and texts that stay empty are left alone");
+            LOG.info("the pages' styles are searched only among the rules an element can have, texts that stay empty are left alone, and the map reads the state of free roam ten times a second");
         }
         Err(error) => LOG.warning(&format!(
             "{error}, so the menus, the map and the driving screen take as long as without the mod"
