@@ -121,15 +121,35 @@ pub struct IDxgiAdapter3Vtbl {
 pub struct IDxgiSwapChain3Vtbl {
     pub unknown: IUnknownVtbl,
     pub object_and_device: [Unused; 5],
-    pub present: Unused,
+    pub present: unsafe extern "system" fn(this: *mut c_void, interval: u32, flags: u32) -> HRESULT,
     pub get_buffer: unsafe extern "system" fn(
         this: *mut c_void,
         number: u32,
         riid: *const GUID,
         buffer: *mut *mut c_void,
     ) -> HRESULT,
-    pub sizes_and_waits: [Unused; 26],
+    pub sizes: [Unused; 8],
+    pub get_desc1:
+        unsafe extern "system" fn(this: *mut c_void, desc: *mut DxgiSwapChainDesc1) -> HRESULT,
+    pub waits: [Unused; 17],
     pub get_current_back_buffer_index: unsafe extern "system" fn(this: *mut c_void) -> u32,
+}
+
+/// `DXGI_SWAP_CHAIN_DESC1`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DxgiSwapChainDesc1 {
+    pub width: u32,
+    pub height: u32,
+    pub format: i32,
+    pub stereo: i32,
+    pub samples: [u32; 2],
+    pub buffer_usage: u32,
+    pub buffer_count: u32,
+    pub scaling: i32,
+    pub swap_effect: i32,
+    pub alpha_mode: i32,
+    pub flags: u32,
 }
 
 const SLOT: usize = size_of::<usize>();
@@ -138,6 +158,9 @@ const SLOT: usize = size_of::<usize>();
 pub const CURRENT_PICTURE_SLOT: usize =
     offset_of!(IDxgiSwapChain3Vtbl, get_current_back_buffer_index) / SLOT;
 const _: () = assert!(CURRENT_PICTURE_SLOT == 36);
+const _: () = assert!(offset_of!(IDxgiSwapChain3Vtbl, present) == 8 * SLOT);
+const _: () = assert!(offset_of!(IDxgiSwapChain3Vtbl, get_desc1) == 18 * SLOT);
+const _: () = assert!(size_of::<DxgiSwapChainDesc1>() == 48);
 const _: () = assert!(offset_of!(IDxgiSwapChain3Vtbl, get_buffer) == 9 * SLOT);
 const _: () = assert!(size_of::<DxgiAdapterDesc1>() == 312);
 const _: () = assert!(size_of::<DxgiQueryVideoMemoryInfo>() == 32);

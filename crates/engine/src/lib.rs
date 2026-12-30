@@ -27,5 +27,6 @@ pub mod window;
 // the graphics card and the disk
 pub mod com;
 pub mod dstorage;
+pub mod orders;
 #[cfg(any(test, feature = "software-gpu"))]
 pub mod software_gpu;

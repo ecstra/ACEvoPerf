@@ -38,7 +38,7 @@ use crate::sys::d3d12::{
 use crate::sys::dxgi::IUnknownVtbl;
 use crate::sys::win32::GUID;
 
-use crate::process;
+use crate::{orders, process};
 
 /// The longest debug name read, in bytes.
 const LONGEST_NAME: usize = 512;
@@ -239,8 +239,14 @@ pub fn clock_calibration(queue: *mut c_void) -> Option<Calibration> {
 }
 
 /// Has the queue set `fence` to `value` once the work handed to it before
-/// is done.
+/// is done. Where what is asked of the queue goes into a line, this does too.
 pub fn signal(queue: *mut c_void, fence: *mut c_void, value: u64) -> bool {
+    if let Some(line) = orders::line().filter(|line| line.takes(queue))
+        && let (Some(queue), Some(fence)) = (NonNull::new(queue), NonNull::new(fence))
+    {
+        line.signal(queue, fence, value);
+        return true;
+    }
     // SAFETY: the queue is a live ID3D12CommandQueue.
     let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
     // SAFETY: the fence is a live ID3D12Fence of the queue's own device.

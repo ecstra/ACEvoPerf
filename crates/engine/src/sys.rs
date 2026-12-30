@@ -47,9 +47,9 @@ pub mod win32 {
         GetCurrentThreadId, GetProcessAffinityMask, GetProcessId, GetProcessIdOfThread,
         GetThreadDescription, GetThreadTimes, InitializeCriticalSection, LeaveCriticalSection,
         OpenThread, ResumeThread, SetThreadPriority, SetWaitableTimer, SuspendThread,
-        THREAD_GET_CONTEXT, THREAD_PRIORITY_LOWEST, THREAD_QUERY_INFORMATION,
-        THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME, TIMER_ALL_ACCESS,
-        WaitForSingleObject,
+        THREAD_GET_CONTEXT, THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_LOWEST,
+        THREAD_QUERY_INFORMATION, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SUSPEND_RESUME,
+        TIMER_ALL_ACCESS, WaitForSingleObject,
     };
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
