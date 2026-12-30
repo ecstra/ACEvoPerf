@@ -49,12 +49,11 @@ pub(super) unsafe fn read_element<'a>(kinds: Kinds, element: usize) -> Option<El
     let classes = unsafe { place::<*const usize>(element, ELEMENT_CLASSES).read() };
     // SAFETY: as above, how many there are.
     let count = unsafe { place::<u32>(element, ELEMENT_CLASS_COUNT).read() };
-    let classes = match usize::try_from(count) {
+    let classes = if classes.is_null() {
+        &[]
+    } else {
         // SAFETY: so many pointers lie there, one behind the other.
-        Ok(count) if count > 0 && !classes.is_null() => unsafe {
-            std::slice::from_raw_parts(classes, count)
-        },
-        _ => &[],
+        unsafe { std::slice::from_raw_parts(classes, usize::try_from(count).unwrap_or(0)) }
     };
     Some(Element {
         tag,

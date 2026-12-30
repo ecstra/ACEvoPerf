@@ -140,7 +140,7 @@ fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
     // first what keeps the lists right, then what uses them
     for (change, ours) in [(add, on_add), (remove, on_remove)] {
         let cave = Cave::to(image, ours as usize)?;
-        jump_instead(image, change.function, &change.start, cave.address())?;
+        jump_instead(image, change.function, &change.start(), cave.address())?;
     }
     for (site, own, code) in sites {
         overwrite(image, site, own, &code)?;
@@ -152,7 +152,7 @@ fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
 fn start_again(image: Image, change: &Change) -> Result<Changing, PatchError> {
     let behind = change.function.checked_add(START_LEN);
     let behind = image.at(behind.ok_or(PatchError::OutOfReach)?)?;
-    let cave = Cave::with(image, &stub::own(&change.start, behind))?;
+    let cave = Cave::with(image, &stub::own(&change.start(), behind))?;
     // SAFETY: the cave has the function's checked first instructions and goes on behind them, so it is the engine's own function, which takes a sheet, a rule and at most one thing more.
     Ok(unsafe { std::mem::transmute::<usize, Changing>(cave.address()) })
 }

@@ -86,7 +86,13 @@ impl LaidElement {
         for (index, class) in asked.classes.iter().enumerate() {
             classes.put(index * 8, text(class));
         }
-        memory.put(ELEMENT_CLASSES, classes.at());
+        // one that never had a class has no room for any
+        let room = if asked.classes.is_empty() {
+            0
+        } else {
+            classes.at()
+        };
+        memory.put(ELEMENT_CLASSES, room);
         memory.put(ELEMENT_CLASS_COUNT, 0xEEEE_0000_0000 | asked.classes.len());
         let mut beside = vec![classes];
         if asked.kind.len() <= 22 {
@@ -337,13 +343,14 @@ fn an_element_is_read_with_its_name_and_classes() {
 fn an_own_kind_s_name_is_read_from_where_the_element_keeps_it() {
     let table = own_table();
     let long = "ks-page-with-a-name-that-does-not-fit-within";
-    let endless = "k".repeat(300);
+    let [longest, endless] = [256, 257].map(|len| "k".repeat(len));
     for (tag, kind, stands_for) in [
         (OWN_KINDS[0], "ks-page", kind_name(b"ks-page")),
         (OWN_KINDS[1], "ks-page", kind_name(b"ks-page")),
         (OWN, "KS-Page", kind_name(b"ks-page")),
         (OWN, "", kind_name(b"")),
         (OWN, long, kind_name(long.as_bytes())),
+        (OWN, &longest, kind_name(longest.as_bytes())),
         (OWN, &endless, None),
         (OWN, "ks-größe", None),
     ] {

@@ -60,9 +60,15 @@ pub struct Places {
 /// A function whose first instructions give way to a jump.
 pub struct Change {
     pub function: usize,
-    pub start: [u8; START_LEN],
-    /// What follows, which shows that it is still the same.
-    pub behind: [u8; 27],
+    pub bytes: [u8; 32],
+}
+
+impl Change {
+    /// The bytes that give way, whole instructions.
+    pub fn start(&self) -> [u8; START_LEN] {
+        let [b0, b1, b2, b3, b4, ..] = self.bytes;
+        [b0, b1, b2, b3, b4]
+    }
 }
 
 /// The length of a loop.
@@ -142,7 +148,7 @@ impl Places {
     }
 
     /// Every run of bytes, as `Image::check` takes them.
-    pub fn runs(&self) -> [(usize, &[u8]); 15] {
+    pub fn runs(&self) -> [(usize, &[u8]); 13] {
         let [classes, rest] = self.loops;
         let [classes_bytes, rest_bytes] = &self.loop_bytes;
         let [add, remove] = &self.changes;
@@ -158,10 +164,8 @@ impl Places {
             (self.which, &self.which_bytes),
             (self.own_name, &self.own_name_bytes),
             (self.text, &self.text_bytes),
-            (add.function, &add.start),
-            (add.function + START_LEN, &add.behind),
-            (remove.function, &remove.start),
-            (remove.function + START_LEN, &remove.behind),
+            (add.function, &add.bytes),
+            (remove.function, &remove.bytes),
         ]
     }
 }
@@ -297,18 +301,16 @@ static V0_10_2: Places = Places {
     changes: [
         Change {
             function: 0x3E_9C40,
-            // mov [rsp+10h],rdx
-            start: [0x48, 0x89, 0x54, 0x24, 0x10],
-            behind: [
+            bytes: [
+                0x48, 0x89, 0x54, 0x24, 0x10, // mov [rsp+10h],rdx
                 0x53, 0x56, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x7A, 0x68, 0x00, 0x48, 0x8B, 0xF2,
                 0x4C, 0x89, 0x64, 0x24, 0x68, 0x48, 0x8B, 0xD9, 0x45, 0x0F, 0xB6, 0xE0, 0x75,
             ],
         },
         Change {
             function: 0x3F_0100,
-            // push rbx, push rsi, push r14
-            start: [0x40, 0x53, 0x56, 0x41, 0x56],
-            behind: [
+            bytes: [
+                0x40, 0x53, 0x56, 0x41, 0x56, // push rbx, push rsi, push r14
                 0x48, 0x83, 0xEC, 0x30, 0x83, 0x7A, 0x68, 0x00, 0x4C, 0x8B, 0xF2, 0x48, 0x8B, 0xD9,
                 0x0F, 0x85, 0xC9, 0x00, 0x00, 0x00, 0x83, 0x7A, 0x58, 0x00, 0x0F, 0x85, 0xBF,
             ],
@@ -404,6 +406,15 @@ mod tests {
             assert_eq!(word(&pages.own_name_bytes, 12), ELEMENT_KIND_NAME);
             assert_eq!(usize::from(pages.text_bytes[15]), TEXT_WITHIN);
             assert_eq!(usize::from(pages.text_bytes[33]), TEXT_ELSEWHERE);
+        }
+    }
+
+    #[test]
+    fn what_gives_way_to_a_jump_is_whole_instructions() {
+        for pages in known() {
+            let [add, remove] = &pages.changes;
+            assert_eq!(add.start(), [0x48, 0x89, 0x54, 0x24, 0x10]);
+            assert_eq!(remove.start(), [0x40, 0x53, 0x56, 0x41, 0x56]);
         }
     }
 
