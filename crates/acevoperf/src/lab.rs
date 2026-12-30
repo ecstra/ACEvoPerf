@@ -9,7 +9,7 @@ use ::lab::record::asked::{self, Asked};
 use ::lab::record::session_start::{self, Folders};
 use ::lab::record::{
     car_steps_recorder, experiment_apply, gpu_timing, ground_watch, load_looks_recorder, passes,
-    places_recorder, placings_recorder, stalls_recorder, steps_recorder,
+    places_recorder, placings_recorder, stalls_recorder, steps_recorder, system_memory_recorder,
 };
 use engine::guard::guard;
 
@@ -90,4 +90,5 @@ pub(crate) fn write_summaries() {
     stalls_recorder::write_summary();
     placings_recorder::write_summary();
     gpu_timing::write_summary();
+    system_memory_recorder::write_summary();
 }

@@ -33,6 +33,8 @@ pub mod stalls_recorder;
 pub mod steps;
 pub mod steps_recorder;
 pub mod streamer;
+pub mod system_memory;
+pub mod system_memory_recorder;
 pub mod texture_record;
 
 use base::log::Feature;

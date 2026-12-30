@@ -424,7 +424,7 @@ fn create_csv(beside: &Path, name: &str, header: &str) -> Option<File> {
 }
 
 /// The adapter the game uses, once it uses one.
-fn pick(adapters: &[Adapter]) -> Option<&Adapter> {
+pub(super) fn pick(adapters: &[Adapter]) -> Option<&Adapter> {
     let uses: Vec<AdapterUse> = adapters
         .iter()
         .map(|adapter| AdapterUse {

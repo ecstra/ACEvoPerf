@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use base::log;
 use engine::clock;
 
-use crate::record::{LOG, exception_log, gpu_timing, sampler, session};
+use crate::record::{LOG, exception_log, gpu_timing, sampler, session, system_memory_recorder};
 
 /// Where a development build keeps its files.
 #[derive(Debug, Default)]
@@ -39,6 +39,7 @@ pub fn start() -> Folders {
                 folder.display()
             ));
             exception_log::start(&folder);
+            system_memory_recorder::install(&folder);
             sampler::start(&folder);
             gpu_timing::start(&folder);
             Some(folder)

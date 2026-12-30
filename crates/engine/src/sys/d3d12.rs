@@ -12,6 +12,7 @@ use super::dxgi::IUnknownVtbl;
 use drawing::{D3d12DepthViewDesc, D3d12GraphicsPipelineStateDesc};
 
 pub mod drawing;
+pub mod memory;
 pub mod pipelines;
 
 pub const IID_ID3D12_DEVICE: GUID = GUID::from_u128(0x1898_19f1_1db6_4b57_be54_1821_339b_85f7);
@@ -421,7 +422,11 @@ pub struct ID3d12ObjectVtbl {
         data: *mut c_void,
     ) -> HRESULT,
     pub set_private_data: Unused,
-    pub set_private_data_interface: Unused,
+    pub set_private_data_interface: unsafe extern "system" fn(
+        this: *mut c_void,
+        guid: *const GUID,
+        data: *mut c_void,
+    ) -> HRESULT,
     pub set_name: unsafe extern "system" fn(this: *mut c_void, name: *const u16) -> HRESULT,
 }
 

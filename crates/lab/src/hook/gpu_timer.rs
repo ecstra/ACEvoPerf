@@ -16,14 +16,16 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU64, AtomicUsize,
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use engine::clock;
 use engine::com::{self, Owned};
 use engine::guard::guard;
 use engine::sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_DIRECT, ExecuteCommandLists,
 };
 use engine::sys::dstorage::{CreateQueue, DStorageQueueDesc};
-use engine::sys::win32::{GUID, HRESULT, PAGE_READWRITE, VirtualProtect};
-use engine::{clock, process};
+use engine::sys::win32::{GUID, HRESULT};
+
+use super::vtable_slot::{SLOT_BYTES, SlotError, point};
 
 /// The most queues the timer keeps apart. Others pass through untimed.
 const MOST_QUEUES: usize = 8;
@@ -40,19 +42,14 @@ const CALIBRATION_PERIOD: Duration = Duration::from_secs(1);
 /// `IDStorageFactory::CreateQueue` and `ID3D12CommandQueue::ExecuteCommandLists`.
 const CREATE_QUEUE_SLOT: usize = 3;
 const EXECUTE_SLOT: usize = 10;
-const SLOT_BYTES: usize = size_of::<usize>();
 
 /// Why the timer could not hook what it needed.
 #[derive(Debug, thiserror::Error)]
 pub enum GpuTimerError {
     #[error("DirectStorage handed back no factory")]
     NoFactory,
-    #[error("the {0} slot holds an address in no loaded module")]
-    Outside(&'static str),
-    #[error("Windows refused to make the {0} slot writable")]
-    Protect(&'static str),
-    #[error("the {0} slot could not be read or written")]
-    Write(&'static str),
+    #[error(transparent)]
+    Slot(#[from] SlotError),
     #[error("the game's device could not make a {0}")]
     Create(&'static str),
 }
@@ -192,60 +189,13 @@ pub unsafe fn watch_factory(factory: *mut *mut c_void) -> Result<Option<String>,
         return Ok(None);
     }
     let vtable = com::vtable_address(object).ok_or(GpuTimerError::NoFactory)?;
-    point(
+    let module = point(
         vtable + CREATE_QUEUE_SLOT * SLOT_BYTES,
         (create_queue as CreateQueue) as usize,
         &CREATE_QUEUE,
         "CreateQueue",
-    )
-    .map(Some)
-}
-
-/// Points the vtable slot at `slot` at `replacement`, after checking it
-/// holds an address inside a loaded module, which `original` keeps before
-/// the slot changes. Answers the module's name.
-fn point(
-    slot: usize,
-    replacement: usize,
-    original: &AtomicPtr<c_void>,
-    name: &'static str,
-) -> Result<String, GpuTimerError> {
-    let mut held = [0; SLOT_BYTES];
-    if !process::read_memory(slot, &mut held) {
-        return Err(GpuTimerError::Write(name));
-    }
-    let held = usize::from_le_bytes(held);
-    let module = process::module_at(held).ok_or(GpuTimerError::Outside(name))?;
-    original.store(ptr::with_exposed_provenance_mut(held), Ordering::Release);
-    let mut old = 0;
-    // SAFETY: the eight bytes are a vtable slot inside a loaded module, read above.
-    let writable = unsafe {
-        VirtualProtect(
-            ptr::without_provenance(slot),
-            SLOT_BYTES,
-            PAGE_READWRITE,
-            &raw mut old,
-        )
-    };
-    if writable == 0 {
-        return Err(GpuTimerError::Protect(name));
-    }
-    let written = process::write_memory(slot, &replacement.to_le_bytes());
-    let mut ignored = 0;
-    // SAFETY: puts back the protection read above on the same eight bytes. Where it fails the slot stays writable, which changes nothing it does.
-    unsafe {
-        VirtualProtect(
-            ptr::without_provenance(slot),
-            SLOT_BYTES,
-            old,
-            &raw mut ignored,
-        )
-    };
-    if written {
-        Ok(module.name)
-    } else {
-        Err(GpuTimerError::Write(name))
-    }
+    )?;
+    Ok(Some(module))
 }
 
 unsafe extern "system" fn create_queue(
@@ -321,13 +271,13 @@ fn install(notices: &mut Vec<Notice>) {
         .ok_or(GpuTimerError::Create("command queue"))
         .and_then(|queue| {
             let vtable = com::vtable_address(queue.as_ptr())
-                .ok_or(GpuTimerError::Write("ExecuteCommandLists"))?;
-            point(
+                .ok_or(SlotError::Write("ExecuteCommandLists"))?;
+            Ok(point(
                 vtable + EXECUTE_SLOT * SLOT_BYTES,
                 (execute_command_lists as ExecuteCommandLists) as usize,
                 &EXECUTE,
                 "ExecuteCommandLists",
-            )
+            )?)
         });
     notices.push(match hooked {
         Ok(module) => Notice::Hooked { module },

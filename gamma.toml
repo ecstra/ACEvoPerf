@@ -117,6 +117,8 @@ exclude-files = [
   "crates/features/rendering/src/triangle_culling/hook/card.rs",
   "crates/features/rendering/src/triangle_culling/hook/recorder.rs",
   "crates/lab/src/hook/gpu_timer.rs",
+  "crates/lab/src/hook/system_memory.rs",
+  "crates/lab/src/hook/vtable_slot.rs",
 
   # the threads and files of a test build inside the game, beside the files
   # with what they write
@@ -134,6 +136,7 @@ exclude-files = [
   "crates/lab/src/record/session_start.rs",
   "crates/lab/src/record/stalls_recorder.rs",
   "crates/lab/src/record/steps_recorder.rs",
+  "crates/lab/src/record/system_memory_recorder.rs",
 
   # the command line tool's entry, and its work with a compiler and a player
   "crates/tools/src/main.rs",
