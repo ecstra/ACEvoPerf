@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::hook::{Asked, Pass, Sight};
+use super::hook::{Asked, Known, Pass, Sight};
 use super::needs::Needs;
 
 /// The class the game ranks the player's own car in.
@@ -30,7 +30,8 @@ pub enum Place {
     /// What the card shows, up to the detail it needs there.
     OnScreen,
     OwnCarMiddling,
-    /// What the card never reports, which may be on the screen or not.
+    /// What the card never reports, which may be on the screen or not, and
+    /// all of a drawing on the road.
     UnreportedLittle,
     OwnCar,
     /// One level more than the card needs, for what comes nearer.
@@ -62,15 +63,16 @@ pub fn place(asked: &Asked) -> Place {
         _ => rest,
     };
     if asked.class == OWN_CAR {
-        let rest = if asked.hidden {
-            Place::OwnCarHidden
-        } else {
-            Place::OwnCar
+        let rest = match asked.known {
+            Known::Hidden => Place::OwnCarHidden,
+            Known::Nothing | Known::Drawing => Place::OwnCar,
         };
         return by_texels(Place::OwnCarLittle, Place::OwnCarMiddling, rest);
     }
     let level = u32::from(asked.level);
     match asked.sight {
+        // a few strips, asked for only where they are before the camera
+        Sight::Never if asked.known == Known::Drawing => Place::UnreportedLittle,
         Sight::Never => by_texels(
             Place::UnreportedLittle,
             Place::UnreportedMiddling,
@@ -282,7 +284,7 @@ mod tests {
         level: 1,
         loaded: 0,
         rank: 34_850,
-        hidden: false,
+        known: Known::Nothing,
     };
 
     /// The card's word for needing the level of this many texels of a
@@ -339,7 +341,7 @@ mod tests {
     fn what_nobody_sees_of_the_car_gives_way_above_1024_texels() {
         let suit = Asked {
             class: 0,
-            hidden: true,
+            known: Known::Hidden,
             ..ROAD
         };
         for (asked, expected) in [
@@ -361,7 +363,7 @@ mod tests {
         let least_and_most = |asked: Asked| [0, u16::MAX].map(|rank| Asked { rank, ..asked });
         let suit = Asked {
             class: 0,
-            hidden: true,
+            known: Known::Hidden,
             ..ROAD
         };
         let paint = Asked { class: 0, ..ROAD };
@@ -382,6 +384,38 @@ mod tests {
             assert!(rank(&suit_least[0]) >= rank(&after), "{after:?}");
             assert!(rank(&suit_most[0]) >= rank(&after), "{after:?}");
         }
+    }
+
+    #[test]
+    fn a_drawing_on_the_road_gets_all_of_its_detail_before_the_rest() {
+        // a strip along the road, which the card never reports
+        let drawing = Asked {
+            width: 1024,
+            height: 4096,
+            levels: 4,
+            known: Known::Drawing,
+            ..ROAD
+        };
+        assert_eq!(place(&at(0, drawing)), Place::Coarsest);
+        for level in 1..4 {
+            assert_eq!(place(&at(level, drawing)), Place::UnreportedLittle);
+        }
+        // the finest comes behind the others of its place and before the paint of the car at its finest
+        let little = at(1, ROAD);
+        let paint = Asked {
+            class: 0,
+            rank: u16::MAX,
+            ..at(4, ROAD)
+        };
+        assert!(rank(&little) > rank(&at(3, drawing)));
+        assert!(rank(&at(3, drawing)) > rank(&paint));
+        // where the card does report one it goes by that
+        let seen = Asked {
+            sight: Sight::Now { detail: needs(512) },
+            ..drawing
+        };
+        assert_eq!(place(&at(1, seen)), Place::Nearer);
+        assert_eq!(place(&at(3, seen)), Place::TooFine);
     }
 
     #[test]
@@ -574,7 +608,11 @@ mod tests {
                                     level: u8::try_from(level).unwrap(),
                                     loaded: i32::try_from(loaded).unwrap(),
                                     rank: u16::try_from(15_000 + more - 300 * level).unwrap(),
-                                    hidden: class == 0 && side == 4096,
+                                    known: match (class, side) {
+                                        (0, 4096) => Known::Hidden,
+                                        (6, 4096) => Known::Drawing,
+                                        _ => Known::Nothing,
+                                    },
                                 })
                             })
                             .collect();

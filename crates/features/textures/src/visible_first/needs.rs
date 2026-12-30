@@ -136,6 +136,8 @@ impl Need {
 
 #[cfg(test)]
 mod tests {
+    use crate::visible_first::hook::Known;
+
     use super::*;
 
     /// A texture of 4096 texels with five levels, the coarsest of 256.
@@ -149,7 +151,7 @@ mod tests {
         level: 1,
         loaded: 0,
         rank: 25_000,
-        hidden: false,
+        known: Known::Nothing,
     };
 
     /// The card's word for needing this many texels of it.

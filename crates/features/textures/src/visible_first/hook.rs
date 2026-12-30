@@ -24,8 +24,8 @@ use engine::process::read_pointer;
 use game::{Unknown, running};
 
 use super::places::Places;
-use pass::{Ask, Hidden};
-pub use pass::{Asked, Pass, Sight};
+use pass::{Ask, Words};
+pub use pass::{Asked, Known, Pass, Sight};
 
 /// The most asks a pass is ordered for, far above what the game has.
 const MOST_ASKS: usize = 0x1_0000;
@@ -45,9 +45,8 @@ pub struct Policy {
     /// Told of a pass that did not read as the mod knows it, which so keeps
     /// the game's own ranks.
     pub unread: fn(),
-    /// Told the path of each texture once, and answers whether nobody sees
-    /// it at its finest where it belongs to the player's own car.
-    pub hidden: fn(&str) -> bool,
+    /// Told the path of each texture once, and answers what it says of it.
+    pub known: fn(&str) -> Known,
 }
 
 struct Installed {
@@ -56,7 +55,7 @@ struct Installed {
     rule: usize,
     policy: Policy,
     /// One pass runs at a time, so no pass waits for another here.
-    hidden: Mutex<Hidden>,
+    words: Mutex<Words>,
 }
 
 /// Set before any call reaches the mod.
@@ -100,7 +99,7 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
         sort: unsafe { std::mem::transmute::<usize, Sort>(sort) },
         rule: image.at(order.rule)?,
         policy,
-        hidden: Mutex::new(Hidden::new(policy.hidden)),
+        words: Mutex::new(Words::new(policy.known)),
     };
     if INSTALLED.set(installed).is_err() {
         return Err(InstallError::AlreadyInstalled);
@@ -163,11 +162,9 @@ fn rank(streamer: usize, asks: &mut [Ask], installed: &Installed) -> u32 {
     let started = Instant::now();
     let policy = &installed.policy;
     let pass = {
-        let mut hidden = installed
-            .hidden
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        pass::read(streamer, asks, &mut hidden)
+        let words = installed.words.lock();
+        let mut words = words.unwrap_or_else(PoisonError::into_inner);
+        pass::read(streamer, asks, &mut words)
     };
     let Some(pass) = pass else {
         (policy.unread)();
@@ -219,13 +216,13 @@ mod tests {
             order: |pass| (0..).take(pass.asks.len()).collect(),
             took: |_| (),
             unread: || UNREAD.store(true, Ordering::SeqCst),
-            hidden: |_| false,
+            known: |_| Known::Nothing,
         };
         let installed = Installed {
             sort,
             rule: RULE,
             policy,
-            hidden: Mutex::new(Hidden::new(policy.hidden)),
+            words: Mutex::new(Words::new(policy.known)),
         };
         assert!(INSTALLED.set(installed).is_ok());
 

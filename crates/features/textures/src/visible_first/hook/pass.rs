@@ -64,8 +64,17 @@ pub struct Asked {
     /// The game's own rank.
     pub rank: u16,
     pub sight: Sight,
-    /// What the feature said of the texture's path.
-    pub hidden: bool,
+    pub known: Known,
+}
+
+/// What the feature says of a texture by its path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Known {
+    Nothing,
+    /// Nobody sees it at its finest where it belongs to the player's own car.
+    Hidden,
+    /// A drawing on the road.
+    Drawing,
 }
 
 /// Everything a pass is asked for.
@@ -79,27 +88,27 @@ pub struct Pass {
 
 /// What the feature said of each texture's path, by the texture's key. That
 /// is the hash of the path, so a word once given holds for the session.
-pub(super) struct Hidden {
-    ask: fn(&str) -> bool,
-    said: HashMap<u64, bool>,
+pub(super) struct Words {
+    ask: fn(&str) -> Known,
+    said: HashMap<u64, Known>,
 }
 
-impl Hidden {
-    pub(super) fn new(ask: fn(&str) -> bool) -> Hidden {
-        Hidden {
+impl Words {
+    pub(super) fn new(ask: fn(&str) -> Known) -> Words {
+        Words {
             ask,
             said: HashMap::new(),
         }
     }
 
     /// The feature's word on the texture with this key, whose object reads
-    /// as `texture`. One whose path cannot be read hides nothing.
-    fn of(&mut self, key: u64, texture: &[u8]) -> bool {
+    /// as `texture`. Of one whose path cannot be read nothing is known.
+    fn of(&mut self, key: u64, texture: &[u8]) -> Known {
         if let Some(&said) = self.said.get(&key) {
             return said;
         }
         let Some(path) = path(texture) else {
-            return false;
+            return Known::Nothing;
         };
         let said = (self.ask)(&path);
         self.said.insert(key, said);
@@ -109,11 +118,11 @@ impl Hidden {
 
 /// Reads the pass the streamer at `streamer` is about to sort, or nothing
 /// where any of it does not read as the mod knows it.
-pub(super) fn read(streamer: usize, asks: &[Ask], hidden: &mut Hidden) -> Option<Pass> {
+pub(super) fn read(streamer: usize, asks: &[Ask], words: &mut Words) -> Option<Pass> {
     let sights = Sights::read(streamer)?;
     let textures: HashMap<u64, Texture> = records(streamer)?
         .iter()
-        .map(|record| Texture::read(record, &sights, hidden))
+        .map(|record| Texture::read(record, &sights, words))
         .collect::<Option<_>>()?;
     let asked: HashSet<u64> = asks.iter().map(|ask| ask.texture).collect();
     let held = textures
@@ -155,7 +164,7 @@ struct Texture {
 
 impl Texture {
     /// The texture of one of the streamer's records, by its key.
-    fn read(record: &[u8], sights: &Sights, hidden: &mut Hidden) -> Option<(u64, Texture)> {
+    fn read(record: &[u8], sights: &Sights, words: &mut Words) -> Option<(u64, Texture)> {
         let mut bytes = [0; layout::TEXTURE_BYTES];
         if !read_memory(word(record, layout::RECORD_TEXTURE)?, &mut bytes) {
             return None;
@@ -175,7 +184,7 @@ impl Texture {
                 class: *record.get(layout::RECORD_CLASS)?,
                 rank: 0,
                 sight: sights.of(count(&bytes, layout::TEXTURE_NUMBER)?),
-                hidden: hidden.of(key, &bytes),
+                known: words.of(key, &bytes),
             },
             tiles: count(&bytes, places::TEXTURE_TILES_PENDING)?
                 .saturating_add(count(&bytes, layout::TEXTURE_TILES)?),
@@ -384,7 +393,7 @@ pub(super) mod tests {
 
     /// A pass read by a feature that hides nothing.
     fn read(streamer: usize, asks: &[Ask]) -> Option<Pass> {
-        super::read(streamer, asks, &mut Hidden::new(|_| false))
+        super::read(streamer, asks, &mut Words::new(|_| Known::Nothing))
     }
 
     pub(in crate::visible_first::hook) const ROAD: Made = ([4096, 2048], 5, [0, 4], 6, 1);
@@ -419,7 +428,7 @@ pub(super) mod tests {
             class: 6,
             rank,
             sight,
-            hidden: false,
+            known: Known::Nothing,
         };
         let car = Asked {
             texture: 0xA1,
@@ -431,7 +440,7 @@ pub(super) mod tests {
             class: 0,
             rank: 58_000,
             sight: Sight::Never,
-            hidden: false,
+            known: Known::Nothing,
         };
         let before = Sight::Before {
             detail: 23,
@@ -462,14 +471,20 @@ pub(super) mod tests {
         game.name(0, r"content\characters\2_suits\suit_2.texture");
         game.name(1, r"content\roads\tarmac_ä.texture");
         // the third has a path the game never set
-        let mut hidden = Hidden::new(|path| {
+        let mut words = Words::new(|path| {
             HEARD.with_borrow_mut(|heard| heard.push(path.to_owned()));
-            path.contains("characters")
+            if path.contains("characters") {
+                Known::Hidden
+            } else {
+                Known::Drawing
+            }
         });
         let asks = [ask(0xA0, 9, 0), ask(0xA1, 9, 0), ask(0xA2, 9, 0)];
         for _ in 0..3 {
-            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut hidden).unwrap();
-            let said: Vec<bool> = pass.asks.iter().map(|asked| asked.hidden).collect();
+            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut words).unwrap();
+            let known: Vec<Known> = pass.asks.iter().map(|asked| asked.known).collect();
+            assert_eq!(known, [Known::Hidden, Known::Drawing, Known::Drawing]);
+            let said: Vec<bool> = known.iter().map(|&known| known == Known::Hidden).collect();
             assert_eq!(said, [true, false, false]);
         }
         let mut heard = HEARD.with_borrow_mut(std::mem::take);
@@ -494,11 +509,11 @@ pub(super) mod tests {
             layout::TEXTURE_PATH,
             0x10_u64.to_le_bytes(),
         );
-        let mut hidden = Hidden::new(|_| true);
+        let mut words = Words::new(|_| Known::Hidden);
         let mut said = |game: &Game| {
             let asks = [ask(0xA0, 9, 0)];
-            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut hidden);
-            pass.unwrap().asks[0].hidden
+            let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut words);
+            pass.unwrap().asks[0].known == Known::Hidden
         };
         assert!(!said(&game));
         game.kept[0].copy_from_slice(&good);
