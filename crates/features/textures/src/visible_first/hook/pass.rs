@@ -73,8 +73,10 @@ pub enum Known {
     Nothing,
     /// Nobody sees it at its finest where it belongs to the player's own car.
     Hidden,
-    /// The driver looks right at it, and the card never reports it.
-    LookedAt,
+    /// A drawing on the road.
+    Drawing,
+    /// It is anything else of a track.
+    OfATrack,
 }
 
 /// Everything a pass is asked for.
@@ -476,14 +478,14 @@ pub(super) mod tests {
             if path.contains("characters") {
                 Known::Hidden
             } else {
-                Known::LookedAt
+                Known::Drawing
             }
         });
         let asks = [ask(0xA0, 9, 0), ask(0xA1, 9, 0), ask(0xA2, 9, 0)];
         for _ in 0..3 {
             let pass = super::read(game.streamer.as_ptr().addr(), &asks, &mut words).unwrap();
             let known: Vec<Known> = pass.asks.iter().map(|asked| asked.known).collect();
-            assert_eq!(known, [Known::Hidden, Known::LookedAt, Known::LookedAt]);
+            assert_eq!(known, [Known::Hidden, Known::Drawing, Known::Drawing]);
             let said: Vec<bool> = known.iter().map(|&known| known == Known::Hidden).collect();
             assert_eq!(said, [true, false, false]);
         }

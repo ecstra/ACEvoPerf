@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 use super::hook::{Asked, Known, Pass, Sight};
 use super::needs::Needs;
 
-/// The class the game ranks the player's own car in.
+/// The class the game ranks the player's own car in, and the one of all that
+/// has the material of particles and is before the camera.
 const OWN_CAR: u8 = 0;
+const PARTICLES: u8 = 5;
 
 /// The longer side, in texels, of what everything gets before anything gets
 /// more, and of the next step.
@@ -65,14 +67,14 @@ pub fn place(asked: &Asked) -> Place {
     if asked.class == OWN_CAR {
         let rest = match asked.known {
             Known::Hidden => Place::OwnCarHidden,
-            Known::Nothing | Known::LookedAt => Place::OwnCar,
+            Known::Nothing | Known::Drawing | Known::OfATrack => Place::OwnCar,
         };
         return by_texels(Place::OwnCarLittle, Place::OwnCarMiddling, rest);
     }
     let level = u32::from(asked.level);
     match asked.sight {
         // a few of them, asked for only where they are before the camera
-        Sight::Never if asked.known == Known::LookedAt => Place::UnreportedLittle,
+        Sight::Never if is_to_be_read(asked) => Place::UnreportedLittle,
         Sight::Never => by_texels(
             Place::UnreportedLittle,
             Place::UnreportedMiddling,
@@ -97,6 +99,19 @@ pub fn place(asked: &Asked) -> Place {
                 Place::LongAgo
             }
         }
+    }
+}
+
+/// Whether this is something people look right at though the card never
+/// reports it, a drawing on the road or what a track shows with the material
+/// of particles. That is every screen with a video, every board that changes
+/// and every light that blinks, and all of them on any track come to some
+/// 12 MB at once. What flies about, smoke and sparks, is of no track.
+fn is_to_be_read(asked: &Asked) -> bool {
+    match asked.known {
+        Known::Drawing => true,
+        Known::OfATrack => asked.class == PARTICLES,
+        Known::Nothing | Known::Hidden => false,
     }
 }
 
@@ -393,7 +408,7 @@ mod tests {
             width: 1024,
             height: 4096,
             levels: 4,
-            known: Known::LookedAt,
+            known: Known::Drawing,
             ..ROAD
         };
         assert_eq!(place(&at(0, drawing)), Place::Coarsest);
@@ -415,6 +430,39 @@ mod tests {
             ..drawing
         };
         assert_eq!(place(&at(1, seen)), Place::Nearer);
+        assert_eq!(place(&at(3, seen)), Place::TooFine);
+    }
+
+    #[test]
+    fn a_video_beside_the_road_gets_all_of_its_detail_and_smoke_does_not() {
+        // a sheet of pictures on a screen, and what else has its material or its place
+        let video = Asked {
+            width: 2048,
+            height: 2048,
+            levels: 4,
+            class: 5,
+            known: Known::OfATrack,
+            ..ROAD
+        };
+        let smoke = Asked {
+            known: Known::Nothing,
+            ..video
+        };
+        let wall = Asked { class: 7, ..video };
+        for level in 1..4 {
+            assert_eq!(place(&at(level, video)), Place::UnreportedLittle);
+        }
+        for other in [smoke, wall] {
+            assert_eq!(place(&at(1, other)), Place::UnreportedLittle);
+            assert_eq!(place(&at(2, other)), Place::UnreportedMiddling);
+            assert_eq!(place(&at(3, other)), Place::Unreported);
+        }
+        assert_eq!(place(&at(0, video)), Place::Coarsest);
+        // where the card does report one it goes by that
+        let seen = Asked {
+            sight: Sight::Now { detail: needs(512) },
+            ..video
+        };
         assert_eq!(place(&at(3, seen)), Place::TooFine);
     }
 
@@ -610,7 +658,7 @@ mod tests {
                                     rank: u16::try_from(15_000 + more - 300 * level).unwrap(),
                                     known: match (class, side) {
                                         (0, 4096) => Known::Hidden,
-                                        (6, 4096) => Known::LookedAt,
+                                        (6, 4096) => Known::Drawing,
                                         _ => Known::Nothing,
                                     },
                                 })

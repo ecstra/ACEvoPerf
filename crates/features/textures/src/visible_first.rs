@@ -4,9 +4,9 @@
 //! rank of the mod's own, by what the graphics card reported, and the room
 //! already taken is counted out.
 
+mod drawings;
 mod hidden;
 pub mod hook;
-mod looked_at;
 mod needs;
 pub mod places;
 pub mod rule;
@@ -60,12 +60,17 @@ fn order(pass: &Pass) -> Vec<u16> {
     totals().order(pass, Instant::now())
 }
 
+/// The folder with all tracks in the game's package.
+const TRACKS: &str = r"content\tracks\";
+
 /// What a texture's path says of it.
 fn known(path: &str) -> Known {
     if hidden::is_hidden(path) {
         Known::Hidden
-    } else if looked_at::is_looked_at(path) {
-        Known::LookedAt
+    } else if drawings::is_drawing(path) {
+        Known::Drawing
+    } else if path.to_ascii_lowercase().starts_with(TRACKS) {
+        Known::OfATrack
     } else {
         Known::Nothing
     }
@@ -97,12 +102,21 @@ mod tests {
             ),
             (
                 r"content\tracks\nurburgring\content\textures\graffiti_general_2.texture",
-                Known::LookedAt,
+                Known::Drawing,
             ),
             (
-                r"content\tracks\common_assets\textures\gravel\gravel_base\base_albedo.texture",
+                r"content\tracks\common_assets\textures\flipbooks\led_evo_4096_64f.texture",
+                Known::OfATrack,
+            ),
+            (
+                r"CONTENT\TRACKS\NURBURGRING\CONTENT\TEXTURES\ENTRANCE_1.TEXTURE",
+                Known::OfATrack,
+            ),
+            (
+                r"content\particles\smoke\smoke_long\smoke_3_10x9.texture",
                 Known::Nothing,
             ),
+            ("", Known::Nothing),
         ] {
             assert_eq!(known(path), says, "{path}");
         }
