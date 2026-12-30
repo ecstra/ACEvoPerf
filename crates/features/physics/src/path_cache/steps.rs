@@ -4,9 +4,9 @@
 
 use std::collections::HashMap;
 
-/// The pieces whose steps are kept, above what all people on paths are on at
-/// once. Past that all are measured anew.
-const KEPT: usize = 2_048;
+/// The pieces whose steps are kept, some 5 MB of them, where a drive of five
+/// minutes passed 2,000. Past that all are measured anew.
+const KEPT: usize = 8_192;
 
 /// What tells one piece of a path from another, and from another path that
 /// stands at the same place in memory later.
