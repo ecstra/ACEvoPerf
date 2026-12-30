@@ -231,7 +231,7 @@ fn follow(line: &Line, queue: *mut c_void, chain: *mut c_void) {
     line.follow(queue);
     if CHAIN.swap(chain.addr(), Ordering::Relaxed) != chain.addr() {
         line.settle();
-        round().begin();
+        *round() = Round::new();
     }
 }
 

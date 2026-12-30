@@ -382,8 +382,10 @@ mod tests {
         did: Mutex<Vec<(Did, ThreadId)>>,
         is_shut: Mutex<bool>,
         opened: Condvar,
-        /// What a signal and a picture answer.
+        /// What a signal and a picture answer, and a chain asked for its
+        /// description.
         answer: Mutex<HRESULT>,
+        describes: Mutex<HRESULT>,
     }
 
     impl Told {
@@ -466,12 +468,12 @@ mod tests {
     }
 
     unsafe extern "system" fn describe(
-        _this: *mut c_void,
+        this: *mut c_void,
         desc: *mut DxgiSwapChainDesc1,
     ) -> HRESULT {
         // SAFETY: the line hands over room for one.
         unsafe { (*desc).buffer_count = 2 };
-        0
+        *told(this).describes.lock().unwrap()
     }
 
     /// A queue, a fence, two lists and a swap chain, by their numbers.
@@ -760,8 +762,10 @@ mod tests {
         started.lists(queue, &[]);
         settle(other);
         assert_eq!(objects.told.did(), []);
-        while_it_opens(&objects.told, || settle(queue.as_ptr()));
-        assert_eq!(objects.told.did(), [Did::Lists(0, vec![])]);
+        while_it_opens(&objects.told, || {
+            settle(queue.as_ptr());
+            assert_eq!(objects.told.did(), [Did::Lists(0, vec![])]);
+        });
         started.follow(std::ptr::null_mut());
         assert!(!started.follows());
     }
@@ -833,6 +837,21 @@ mod tests {
         });
         // SAFETY: a window this thread made.
         assert_ne!(unsafe { DestroyWindow(window) }, 0);
+    }
+
+    #[test]
+    fn a_chain_nobody_can_describe_has_no_pictures() {
+        static HEARD: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+        let objects = Objects::new();
+        let line = Line::new(|shown| HEARD.lock().unwrap().push(shown.pictures));
+        beside(&line, || {
+            for answer in [0, 1, -1] {
+                *objects.told.describes.lock().unwrap() = answer;
+                line.picture(objects.at(CHAIN), 0, 0);
+                line.settle();
+            }
+        });
+        assert_eq!(*HEARD.lock().unwrap(), [2, 2, 0]);
     }
 
     #[test]

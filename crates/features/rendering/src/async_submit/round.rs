@@ -67,15 +67,6 @@ impl Round {
         }
     }
 
-    /// Another chain takes the place of the one before, whose pictures are
-    /// all shown, and nobody knows yet how it goes round.
-    pub fn begin(&mut self) {
-        *self = Round {
-            told: self.told,
-            ..Round::new()
-        };
-    }
-
     pub fn next(&self) -> Next {
         match self.waiting {
             0 => Next::Ask,
@@ -127,8 +118,7 @@ impl Round {
     /// The number behind the one the chain told last. With one picture alone
     /// it would be the one still to be shown.
     fn behind(&self) -> Option<u32> {
-        let told = self.told.filter(|&told| told < self.pictures)?;
-        let behind = told.checked_add(1)?.checked_rem(self.pictures)?;
+        let behind = self.told?.checked_add(1)?.checked_rem(self.pictures)?;
         (self.pictures > 1).then_some(behind)
     }
 }
@@ -305,10 +295,8 @@ mod tests {
     #[test]
     fn another_chain_has_to_go_round_for_a_while_too() {
         let mut chain = Chain::trusted(3);
-        // it was asked for its first number before the end of its first frame
         chain.now = 0;
-        assert_eq!(chain.start(), 0);
-        chain.round.begin();
+        chain.round = Round::new();
         chain.round.handed();
         assert_eq!(chain.round.next(), Next::Wait);
         assert_eq!(chain.show(QUICK), News::Nothing);
