@@ -306,6 +306,73 @@ mod tests {
         assert_eq!(with[..5], [0xE8, 1, 2, 3, 4]);
     }
 
+    /// The copies the game's own code makes, each by the numbers of the place
+    /// it goes to and of the car it takes, in the order they come.
+    static COPIES: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
+
+    const CAR: usize = 0x46F0;
+    const FIRST_CAR: usize = 0x10_0000;
+
+    unsafe extern "system-unwind" fn copy(to: usize, from: usize) {
+        let number = |at: usize| (at - FIRST_CAR) / CAR;
+        COPIES.lock().unwrap().push((number(to), number(from)));
+    }
+
+    /// The game's code for the gap with its call sent to the stand in above,
+    /// as a function of the row's object and the car's number.
+    fn closing(gap: &[u8]) -> Cave {
+        const CALL: usize = 43;
+        const END: usize = 67;
+        // from where it reads the row's end to the last jump, which leads to the way out
+        let mut code = [
+            // four pushes, sub rsp,28h, mov rbp,rcx, mov edi,edx
+            &[0x53, 0x56, 0x57, 0x55, 0x48, 0x83, 0xEC, 0x28][..],
+            &[0x48, 0x8B, 0xE9, 0x8B, 0xFA],
+            &gap[7..END],
+            // add rsp,28h, four pops, ret
+            &[0x48, 0x83, 0xC4, 0x28, 0x5D, 0x5F, 0x5E, 0x5B, 0xC3],
+        ]
+        .concat();
+        let call = 13 + CALL - 7;
+        assert_eq!(code[call], 0xE8);
+        let way = i32::try_from(code.len() - call - 5).unwrap();
+        code[call + 1..call + 5].copy_from_slice(&way.to_le_bytes());
+        code.extend(code::jump(copy as *const () as usize));
+        Cave::with(Image::main().unwrap(), &code).unwrap()
+    }
+
+    #[test]
+    fn the_row_of_cars_is_closed_with_one_copy() {
+        type Close = unsafe extern "system" fn(row: *const [usize; 7], number: u32);
+        let car = Places::of(Version::V0_10_2).unwrap();
+        let mut ours = car.gap.bytes.to_vec();
+        ours[car.gap.at..][..car.gap.len].copy_from_slice(&car.last_fills_gap);
+        let [own, ours] = [car.gap.bytes, &ours].map(closing);
+        let copies = |code: &Cave, cars: usize, number: usize| {
+            // SAFETY: the code above, which takes these two and keeps what it has to.
+            let close = unsafe { std::mem::transmute::<usize, Close>(code.address()) };
+            // the start lies at 28h of the object and the end at 30h
+            let mut row = [0; 7];
+            [row[5], row[6]] = [FIRST_CAR, FIRST_CAR + cars * CAR];
+            // SAFETY: as above, with an object of the test's own.
+            unsafe { close(&raw const row, u32::try_from(number).unwrap()) };
+            std::mem::take(&mut *COPIES.lock().unwrap())
+        };
+        for cars in 1..=25 {
+            for number in 0..cars {
+                // the game moves each car behind the gap one place down
+                let each: Vec<_> = (number + 1..cars).map(|car| (car - 1, car)).collect();
+                assert_eq!(copies(&own, cars, number), each);
+                // and the mod the last one alone
+                let last: Vec<_> = (number + 1 < cars)
+                    .then_some((number, cars - 1))
+                    .into_iter()
+                    .collect();
+                assert_eq!(copies(&ours, cars, number), last, "{number} of {cars}");
+            }
+        }
+    }
+
     #[test]
     fn a_program_whose_bytes_differ_is_left_alone() {
         // the test's own program has none of the game's code
