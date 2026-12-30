@@ -44,6 +44,7 @@ fn text(letters: &str) -> usize {
         let own: &'static [u8] = [letters.as_bytes(), &[0]].concat().leak();
         own.as_ptr().expose_provenance()
     })
+    .take(100)
     .find(|&at| {
         let bit = |at| Condition::Class(at).bit();
         !kinds.contains(&bit(at)) && texts.iter().all(|(_, other)| bit(*other) != bit(at))
