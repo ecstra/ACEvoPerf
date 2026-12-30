@@ -31,7 +31,7 @@ pub enum Place {
     OnScreen,
     OwnCarMiddling,
     /// What the card never reports, which may be on the screen or not, and
-    /// all of a drawing on the road.
+    /// all of a drawing on the road or a video beside it.
     UnreportedLittle,
     OwnCar,
     /// One level more than the card needs, for what comes nearer.
@@ -65,14 +65,14 @@ pub fn place(asked: &Asked) -> Place {
     if asked.class == OWN_CAR {
         let rest = match asked.known {
             Known::Hidden => Place::OwnCarHidden,
-            Known::Nothing | Known::Drawing => Place::OwnCar,
+            Known::Nothing | Known::LookedAt => Place::OwnCar,
         };
         return by_texels(Place::OwnCarLittle, Place::OwnCarMiddling, rest);
     }
     let level = u32::from(asked.level);
     match asked.sight {
-        // a few strips, asked for only where they are before the camera
-        Sight::Never if asked.known == Known::Drawing => Place::UnreportedLittle,
+        // a few of them, asked for only where they are before the camera
+        Sight::Never if asked.known == Known::LookedAt => Place::UnreportedLittle,
         Sight::Never => by_texels(
             Place::UnreportedLittle,
             Place::UnreportedMiddling,
@@ -393,7 +393,7 @@ mod tests {
             width: 1024,
             height: 4096,
             levels: 4,
-            known: Known::Drawing,
+            known: Known::LookedAt,
             ..ROAD
         };
         assert_eq!(place(&at(0, drawing)), Place::Coarsest);
@@ -610,7 +610,7 @@ mod tests {
                                     rank: u16::try_from(15_000 + more - 300 * level).unwrap(),
                                     known: match (class, side) {
                                         (0, 4096) => Known::Hidden,
-                                        (6, 4096) => Known::Drawing,
+                                        (6, 4096) => Known::LookedAt,
                                         _ => Known::Nothing,
                                     },
                                 })

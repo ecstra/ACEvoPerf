@@ -4,9 +4,9 @@
 //! rank of the mod's own, by what the graphics card reported, and the room
 //! already taken is counted out.
 
-mod drawings;
 mod hidden;
 pub mod hook;
+mod looked_at;
 mod needs;
 pub mod places;
 pub mod rule;
@@ -39,7 +39,7 @@ pub fn install() {
         known,
     }) {
         Ok(()) => LOG.info(
-            "the textures on the screen and the drawings on the road get their room first, and what nobody sees of the player's car gets its finest detail last",
+            "the textures on the screen, the drawings on the road and the videos beside it get their room first, and what nobody sees of the player's car gets its finest detail last",
         ),
         Err(error) => LOG.warning(&format!(
             "{error}, so textures on the screen may stay blurry while others take their room"
@@ -64,8 +64,8 @@ fn order(pass: &Pass) -> Vec<u16> {
 fn known(path: &str) -> Known {
     if hidden::is_hidden(path) {
         Known::Hidden
-    } else if drawings::is_drawing(path) {
-        Known::Drawing
+    } else if looked_at::is_looked_at(path) {
+        Known::LookedAt
     } else {
         Known::Nothing
     }
@@ -97,7 +97,7 @@ mod tests {
             ),
             (
                 r"content\tracks\nurburgring\content\textures\graffiti_general_2.texture",
-                Known::Drawing,
+                Known::LookedAt,
             ),
             (
                 r"content\tracks\common_assets\textures\gravel\gravel_base\base_albedo.texture",
