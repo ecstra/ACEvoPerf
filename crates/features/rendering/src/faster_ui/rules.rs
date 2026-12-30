@@ -26,7 +26,7 @@ pub enum Condition {
 impl Condition {
     /// Its bit in the traits of an element that meets it. None where that has
     /// no trait for it, or where nearly each page has one above everything.
-    fn bit(self) -> Option<u16> {
+    pub(super) fn bit(self) -> Option<u16> {
         match self {
             Condition::OwnKind(kind) => Some(kind_bit(kind)),
             Condition::Name(text) | Condition::Class(text) => Some(text_bit(text)),

@@ -117,6 +117,9 @@ fn pause() {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Instant;
+
     use engine::sys::win32::{MEM_COMMIT, MEM_RELEASE, MEMORY_BASIC_INFORMATION, VirtualQuery};
 
     use super::*;
@@ -172,6 +175,102 @@ mod tests {
         assert_eq!(there(piece, bytes), bytes / MB, "some went by themselves");
         now();
         there(piece, bytes) < bytes / MB
+    }
+
+    /// What the threads below go by.
+    #[derive(Default)]
+    struct Signs {
+        /// Whether a frame counts.
+        counts: AtomicBool,
+        stop: AtomicBool,
+    }
+
+    /// Works as a thread of the game's does in each frame, with one large
+    /// piece and many small ones, until told to stop. Answers the longest that
+    /// took in a frame that counts, in milliseconds.
+    fn longest_work(large: usize, signs: &Signs) -> f64 {
+        let mut longest = 0.0_f64;
+        while !signs.stop.load(Ordering::Relaxed) {
+            let counts = signs.counts.load(Ordering::Relaxed);
+            let start = Instant::now();
+            let pieces = (0..300).map(|each| 300 + each * 20).chain([large]);
+            let pieces: Vec<_> = pieces.map(touched).collect();
+            for piece in pieces {
+                // SAFETY: it came from mimalloc and nobody has it any more.
+                unsafe { mimalloc::mi_free(piece) };
+            }
+            if counts {
+                longest = longest.max(start.elapsed().as_secs_f64() * 1_000.0);
+            }
+            wait(4);
+        }
+        longest
+    }
+
+    fn touched(bytes: usize) -> *mut c_void {
+        // SAFETY: mimalloc takes any size.
+        let piece = unsafe { mimalloc::mi_malloc(bytes) };
+        for at in (0..bytes).step_by(4096) {
+            // SAFETY: a byte of the piece.
+            unsafe { piece.cast::<u8>().wrapping_add(at).write_volatile(1) };
+        }
+        piece
+    }
+
+    fn wait(millis: u64) {
+        #[expect(clippy::disallowed_methods, reason = "a frame has its pace")]
+        thread::sleep(Duration::from_millis(millis));
+    }
+
+    /// Runs 14 such threads while the memory of some cars, 800 MB, comes and
+    /// goes a few times. Answers the longest that one of a frame's works took
+    /// from where the memory lay unused, for the one with 8 MB in each frame,
+    /// as the ground has it, and for the others.
+    fn longest_frame(gives: impl Fn()) -> [f64; 2] {
+        let signs = Signs::default();
+        thread::scope(|scope| {
+            let signs = &signs;
+            let start = |large| scope.spawn(move || longest_work(large, signs));
+            let ground = start(8 * MB);
+            let others: Vec<_> = (0..13).map(|_| start(MB / 4)).collect();
+            for _ in 0..5 {
+                let cars: Vec<_> = (0..1_800).map(|each| touched(4_096 + each * 511)).collect();
+                for piece in cars {
+                    // SAFETY: as above.
+                    unsafe { mimalloc::mi_free(piece) };
+                }
+                signs.counts.store(true, Ordering::Relaxed);
+                gives();
+                wait(300);
+                signs.counts.store(false, Ordering::Relaxed);
+                wait(50);
+            }
+            signs.stop.store(true, Ordering::Relaxed);
+            let others = others.into_iter().map(|work| work.join().unwrap());
+            [ground.join().unwrap(), others.fold(0.0, f64::max)]
+        })
+    }
+
+    #[test]
+    #[ignore = "takes some 10 s of all processors and says how long, run by hand with --ignored"]
+    #[expect(clippy::print_stdout, reason = "what a run by hand is for")]
+    fn nobody_waits_long_while_memory_goes_back() {
+        // SAFETY: a number any thread may set.
+        unsafe { mimalloc::mi_option_set(mimalloc::mi_option_purge_delay, 25) };
+        let own_way = longest_frame(|| {});
+        leave_it_to_the_mod().unwrap();
+        let calm = longest_frame(|| {});
+        let at_once = longest_frame(|| {
+            // SAFETY: as in `now`, without the bites.
+            unsafe { mimalloc::mi_arenas_purge() };
+        });
+        let bites = longest_frame(now);
+        println!("the longest work of a frame, with 8 MB and with little");
+        println!("  nothing goes back                 {calm:.1?} ms");
+        println!("  as mimalloc does it by itself     {own_way:.1?} ms");
+        println!("  all at once on another thread     {at_once:.1?} ms");
+        println!("  in bites on another thread        {bites:.1?} ms");
+        assert!(bites.iter().all(|longest| *longest < 5.0));
     }
 
     #[test]

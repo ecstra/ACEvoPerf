@@ -27,17 +27,29 @@ const KINDS: Kinds = Kinds {
     fixed_name: FIXED_NAME,
 };
 
-/// A text as the engine keeps each once, by its address.
+/// A text as the engine keeps each once, by its address. Two that share a bit
+/// in what is known of an element could pass for one another, which costs the
+/// engine a look and would have a test here fail once in a while. So each
+/// lies where it has a bit of its own.
 fn text(letters: &str) -> usize {
     static TEXTS: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
     let mut texts = TEXTS.lock().unwrap();
     if let Some((_, at)) = texts.iter().find(|(own, _)| own == letters) {
         return *at;
     }
-    let own: &'static [u8] = [letters.as_bytes(), &[0]].concat().leak();
-    let at = own.as_ptr().expose_provenance();
-    texts.push((letters.to_owned(), at));
-    at
+    let kinds = ["ks-page", "ks-map", "ks-title", "ks-a"];
+    let kinds = kinds.map(|kind| kind_name(kind.as_bytes()).unwrap());
+    let kinds = kinds.map(|kind| Condition::OwnKind(kind).bit());
+    let at = std::iter::repeat_with(|| {
+        let own: &'static [u8] = [letters.as_bytes(), &[0]].concat().leak();
+        own.as_ptr().expose_provenance()
+    })
+    .find(|&at| {
+        let bit = |at| Condition::Class(at).bit();
+        !kinds.contains(&bit(at)) && texts.iter().all(|(_, other)| bit(*other) != bit(at))
+    });
+    texts.push((letters.to_owned(), at.unwrap()));
+    at.unwrap()
 }
 
 /// Eight bytes at a time, so that all in it lies as the engine's.
