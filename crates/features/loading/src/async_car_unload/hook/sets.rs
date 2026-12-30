@@ -26,6 +26,10 @@ const BUDGET: Duration = Duration::from_micros(500);
 /// whole world goes, and what is above them goes at once as it always did.
 const MOST: usize = 4_096;
 
+/// The most steps through a tree, two for each node of one that has as many
+/// as may wait.
+const STEPS: usize = 8_192;
+
 /// All that is done for the cars in a frame, with what the main loop passes.
 type Update = unsafe extern "system-unwind" fn(place: usize, passed: usize) -> usize;
 
@@ -58,6 +62,7 @@ static LET_GO: AtomicU64 = AtomicU64::new(0);
 static LONGEST: AtomicU64 = AtomicU64::new(0);
 
 /// Stands at the two calls, whose bytes the caller has checked.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
 pub(super) fn install(image: Image, car: &Places) -> Result<bool, PatchError> {
     let own = Own {
         // SAFETY: the checked call passes these two alone and reads no answer.
@@ -123,14 +128,18 @@ unsafe extern "system-unwind" fn on_erase(tree: usize, again: usize, node: usize
 unsafe fn keep_all(node: usize, waiting: &mut VecDeque<usize>) {
     let mut above = Vec::new();
     let mut at = node;
-    while waiting.len() < MOST {
+    for _ in 0..STEPS {
         // SAFETY: a node of the tree, or the one that says it is none.
-        while !unsafe { is_none(at) } && above.len() < MOST {
+        if !unsafe { is_none(at) } {
             above.push(at);
             // SAFETY: a node of the tree, which has the next one there.
             at = unsafe { word(at.wrapping_add(NODE_RIGHT)).read() };
+            continue;
         }
         let Some(own) = above.pop() else { return };
+        if waiting.len() >= MOST {
+            return;
+        }
         // SAFETY: a node of the tree, whose shared pointer has its count there.
         let count = unsafe { word(own.wrapping_add(NODE_COUNT)).replace(0) };
         if count != 0 {
@@ -171,15 +180,13 @@ unsafe fn let_go_of_some() {
         // SAFETY: a count the mod took out of the game's own tree, with the share the tree had.
         unsafe { let_go_of(count) };
         gone += 1;
-        if start.elapsed() >= BUDGET {
+        if BUDGET.checked_sub(start.elapsed()).is_none() {
             break;
         }
     }
-    if gone > 0 {
-        let took = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
-        LET_GO.fetch_add(gone, Ordering::Relaxed);
-        LONGEST.fetch_max(took, Ordering::Relaxed);
-    }
+    let took = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
+    LET_GO.fetch_add(gone, Ordering::Relaxed);
+    LONGEST.fetch_max(took, Ordering::Relaxed);
 }
 
 /// Gives up one share of what a count is for, as the game does.
@@ -239,7 +246,7 @@ fn this_thread() -> u32 {
 #[cfg(test)]
 mod tests {
     use std::sync::MutexGuard;
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::{AtomicBool, AtomicUsize};
 
     use super::*;
 
@@ -355,12 +362,20 @@ mod tests {
     unsafe extern "system-unwind" fn update(place: usize, passed: usize) -> usize {
         assert_eq!((place, passed), (2, 3));
         let node = GOES.swap(0, Ordering::Relaxed);
-        if node != 0 {
-            // SAFETY: the tree of the test.
-            unsafe { on_erase(1, 1, node) };
+        // SAFETY: the tree of the test.
+        let goes = || unsafe { on_erase(1, 1, node) };
+        if node != 0 && ON_ANOTHER_THREAD.swap(false, Ordering::Relaxed) {
+            std::thread::scope(|scope| {
+                scope.spawn(goes);
+            });
+        } else if node != 0 {
+            goes();
         }
         0
     }
+
+    /// Whether a loading thread is the one that gives it back.
+    static ON_ANOTHER_THREAD: AtomicBool = AtomicBool::new(false);
 
     /// The tests share what the game has once.
     fn alone() -> MutexGuard<'static, ()> {
@@ -428,9 +443,18 @@ mod tests {
         let _alone = alone();
         let counts: Vec<Count> = (0..7).map(|number| count(number, 1, 1)).collect();
         let nodes = tree(&counts);
-        // SAFETY: the tree of the test, outside of the main loop's part for the cars.
+        frame();
+        // SAFETY: the tree of the test, behind the main loop's part for the cars.
         unsafe { on_erase(1, 1, at(&nodes[3])) };
         let own: Vec<usize> = [6, 5, 4, 3, 2, 1, 0].map(|index| at(&counts[index])).into();
+        assert_eq!(*FOUND.lock().unwrap(), own);
+        assert!(WAITING.lock().unwrap().is_empty());
+        // and one that a loading thread gives back meanwhile
+        let nodes = tree(&counts);
+        FOUND.lock().unwrap().clear();
+        ON_ANOTHER_THREAD.store(true, Ordering::Relaxed);
+        GOES.store(at(&nodes[3]), Ordering::Relaxed);
+        frame();
         assert_eq!(*FOUND.lock().unwrap(), own);
         assert!(WAITING.lock().unwrap().is_empty());
         // a tree without a node has nothing to keep

@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use base::header::System;
 use engine::com::{self, Owned, vtbl};
 use engine::guard::guard;
+use engine::patch::Cave;
 use engine::patch::code::jump;
-use engine::patch::{Cave, PatchError};
 use engine::sys::d3d12::{D3d12ResourceDesc, ID3d12DeviceVtbl, IID_ID3D12_RESOURCE};
 use engine::sys::win32::{GUID, HRESULT};
 use engine::{dxgi, system};
@@ -57,14 +57,11 @@ static MADE: AtomicU32 = AtomicU32::new(0);
 static REFUSED: AtomicU32 = AtomicU32::new(0);
 
 /// Stands where the game has a texture made, once its bytes are checked.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
 pub fn install() -> Result<(), InstallError> {
     let (image, version) = running()?;
     let places = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     image.check(&[places.make.place()])?;
-    let own = places.make.own().ok_or(PatchError::OutOfReach)?;
-    if !own.starts_with(&PASSES_DEVICE) {
-        return Err(PatchError::OutOfReach.into());
-    }
     let ours: Make = on_make;
     let cave = Cave::with(image, &[&PASSES_DEVICE[..], &jump(ours as usize)].concat())?;
     places.make.call_instead(image, cave.address())?;
@@ -95,10 +92,7 @@ unsafe extern "system-unwind" fn on_make(
         let desc = unsafe { desc.as_ref()? };
         // SAFETY: the id the game passes, which lives as long too.
         let riid = unsafe { riid.as_ref()? };
-        if !clear.is_null() || !is_resource(riid) || out.is_null() {
-            return None;
-        }
-        let format = quicker(desc, state)?;
+        let format = quicker_for(desc, state, clear, riid, out)?;
         if *KINDS.get_or_init(|| kinds_of(device)) != Kinds::Two {
             return None;
         }
@@ -126,21 +120,35 @@ fn make_as(device: *mut c_void, desc: &D3d12ResourceDesc, format: u32) -> Option
 
 fn kinds_of(device: *mut c_void) -> Kinds {
     let vendor = dxgi::vendor_of(com::adapter_luid(device));
-    let is_windows = !matches!(system::system(), System::Wine { .. });
-    kinds(vendor, is_windows && com::reads_in_other_formats(device))
+    let reads_in_others = com::reads_in_other_formats(device);
+    kinds(vendor, &system::system(), reads_in_others)
 }
 
-fn kinds(vendor: Option<u32>, reads_in_others: bool) -> Kinds {
-    match (vendor, reads_in_others) {
-        (Some(NVIDIA), true) => Kinds::Two,
-        (Some(NVIDIA) | None, _) => Kinds::Unable,
-        (Some(_), _) => Kinds::One,
+/// Under Wine the way to a texture of another format was never tried.
+fn kinds(vendor: Option<u32>, system: &System, reads_in_others: bool) -> Kinds {
+    match (vendor, system, reads_in_others) {
+        (Some(NVIDIA), System::Windows { .. } | System::Unknown, true) => Kinds::Two,
+        (Some(NVIDIA) | None, _, _) => Kinds::Unable,
+        (Some(_), _, _) => Kinds::One,
     }
 }
 
-fn is_resource(riid: &GUID) -> bool {
+/// The quicker format for what the game asks for, where it asks for a plain
+/// texture and has a place for it.
+fn quicker_for(
+    desc: &D3d12ResourceDesc,
+    state: i32,
+    clear: *const c_void,
+    riid: &GUID,
+    out: *mut *mut c_void,
+) -> Option<u32> {
     let parts = |id: &GUID| (id.data1, id.data2, id.data3, id.data4);
-    parts(riid) == parts(&IID_ID3D12_RESOURCE)
+    let is_plain = clear.is_null() && parts(riid) == parts(&IID_ID3D12_RESOURCE);
+    if is_plain && !out.is_null() {
+        quicker(desc, state)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -148,6 +156,7 @@ mod tests {
     use std::ptr;
 
     use engine::software_gpu;
+    use engine::sys::d3d12::IID_ID3D12_DEVICE;
 
     use super::super::formats::tests::asked;
     use super::*;
@@ -198,14 +207,47 @@ mod tests {
 
     #[test]
     fn only_nvidia_s_cards_have_two_kinds() {
-        for (vendor, reads_in_others, kind) in [
-            (Some(0x10DE), true, Kinds::Two),
-            (Some(0x10DE), false, Kinds::Unable),
-            (Some(0x1002), true, Kinds::One),
-            (Some(0x8086), false, Kinds::One),
-            (None, true, Kinds::Unable),
+        let windows = System::Windows {
+            major: 10,
+            minor: 0,
+            build: 26_100,
+        };
+        let wine = System::Wine {
+            version: None,
+            host: None,
+        };
+        for (vendor, system, reads_in_others, kind) in [
+            (Some(0x10DE), &windows, true, Kinds::Two),
+            (Some(0x10DE), &System::Unknown, true, Kinds::Two),
+            (Some(0x10DE), &windows, false, Kinds::Unable),
+            (Some(0x10DE), &wine, true, Kinds::Unable),
+            (Some(0x1002), &windows, true, Kinds::One),
+            (Some(0x1002), &wine, true, Kinds::One),
+            (Some(0x8086), &windows, false, Kinds::One),
+            (None, &windows, true, Kinds::Unable),
         ] {
-            assert_eq!(kinds(vendor, reads_in_others), kind, "{vendor:X?}");
+            let found = kinds(vendor, system, reads_in_others);
+            assert_eq!(found, kind, "{vendor:X?} {system:?}");
         }
+    }
+
+    #[test]
+    fn only_a_plain_texture_is_made_another_way() {
+        let own = asked(28);
+        let clear = [0_u32; 5];
+        let clear = ptr::from_ref(&clear).cast::<c_void>();
+        let mut place = ptr::null_mut();
+        let place = &raw mut place;
+        let resource = &IID_ID3D12_RESOURCE;
+        for (clear, riid, out, format) in [
+            (ptr::null(), resource, place, Some(36)),
+            (clear, resource, place, None),
+            (ptr::null(), &IID_ID3D12_DEVICE, place, None),
+            // the game may ask whether it could be made alone
+            (ptr::null(), resource, ptr::null_mut(), None),
+        ] {
+            assert_eq!(quicker_for(&own, 0xC0, clear, riid, out), format);
+        }
+        assert_eq!(quicker_for(&own, 0, ptr::null(), resource, place), None);
     }
 }
