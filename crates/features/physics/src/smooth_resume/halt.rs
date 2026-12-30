@@ -76,11 +76,12 @@ impl Halt {
             return Step::Ran;
         }
         let held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let (_held, waited) = self
+        let _held = self
             .changed
             .wait_timeout_while(held, longest, |()| self.stands())
             .unwrap_or_else(PoisonError::into_inner);
-        if waited.timed_out() && self.stands() {
+        // nobody can let it go on while the lock is held here
+        if self.stands() {
             self.stage.store(RUNS, Ordering::Release);
             return Step::Left;
         }
@@ -105,15 +106,17 @@ impl Halt {
             if self.stands() {
                 return End::Stands;
             }
-            if !asked && start.elapsed() >= budget && within_reach() {
+            let is_late = budget.checked_sub(start.elapsed()).is_none();
+            if !asked && is_late && within_reach() {
                 asked = true;
                 // first the word, since the script may come by at once
                 self.ask();
                 interrupt();
             }
-            if !help() {
-                hint::spin_loop();
+            if help() {
+                continue;
             }
+            hint::spin_loop();
         }
         if asked {
             self.go_on();

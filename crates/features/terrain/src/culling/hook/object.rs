@@ -182,6 +182,8 @@ mod tests {
         assert_eq!(size_of::<Object>(), 0xF0);
         assert_eq!(offset_of!(Turn, there), 0x40);
         assert_eq!(offset_of!(Corners, box_of_one), 0x8);
+        let own = made_up::CORNERS.box_of_one();
+        assert_eq!(own, [0.0, 0.0, 0.0, 32.0, 1000.0, 32.0]);
     }
 
     #[test]
@@ -205,6 +207,20 @@ mod tests {
         object.empty_it();
         // SAFETY: as above.
         assert_eq!(unsafe { Object::packed(&raw const object) }, None);
+    }
+
+    #[test]
+    fn a_list_as_long_as_any_may_be_is_read() {
+        let many = vec![[7; 8]; MOST_ROWS];
+        let span = many.as_ptr_range();
+        let list = Rows {
+            first: span.start,
+            end: span.end,
+            room: span.end,
+        };
+        // SAFETY: the rows are this test's own.
+        let seen = unsafe { list.all() };
+        assert_eq!(seen.map(<[_]>::len), Some(MOST_ROWS));
     }
 
     #[test]

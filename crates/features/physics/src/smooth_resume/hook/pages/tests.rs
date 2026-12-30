@@ -40,6 +40,8 @@ struct Model {
     names: AtomicU32,
     entered: AtomicU32,
     waits: AtomicU32,
+    /// How often the engine was asked to come by.
+    interrupts: AtomicU32,
     said: Mutex<Vec<u64>>,
     /// Whether what hears a message takes it.
     takes: AtomicBool,
@@ -64,6 +66,7 @@ static GAME: Model = Model {
     names: AtomicU32::new(0),
     entered: AtomicU32::new(0),
     waits: AtomicU32::new(0),
+    interrupts: AtomicU32::new(0),
     said: Mutex::new(Vec::new()),
     takes: AtomicBool::new(false),
     script_says: AtomicU64::new(0),
@@ -212,6 +215,7 @@ unsafe extern "C" fn interrupt_engine(isolate: usize, comes_by: ComesBy, with: *
         return unsafe { engine(against_v8::isolate(), comes_by, with) };
     }
     assert_eq!(isolate, ISOLATE_OF_VIEWS);
+    GAME.interrupts.fetch_add(1, Ordering::Relaxed);
     GAME.asked.store(comes_by as usize, Ordering::Release);
 }
 
@@ -387,6 +391,7 @@ fn game(steps: u32, has_helper: bool) -> MutexGuard<'static, ()> {
         &GAME.names,
         &GAME.entered,
         &GAME.waits,
+        &GAME.interrupts,
     ] {
         count.store(0, Ordering::Relaxed);
     }
@@ -426,6 +431,8 @@ fn frame(may_stand: bool, before: impl FnOnce()) -> (Duration, Option<Beside>) {
     let stands = UNDER_WAY.load(Ordering::Relaxed);
     assert_eq!(stands, open().load(Ordering::Acquire) > 0);
     assert_eq!(stands, BETWEEN.load(Ordering::SeqCst));
+    // a script can be reached only while there is one
+    assert_eq!(stands, JOB.load(Ordering::SeqCst) != 0);
     assert!(
         !(stands && GAME.in_game.load(Ordering::SeqCst)),
         "in the game"
@@ -471,7 +478,31 @@ fn a_short_script_is_waited_for() {
 #[test]
 fn a_world_that_can_stand_waits_for_its_pages() {
     let _alone = game(1_000, true);
+    GAME.calls_game_every.store(10, Ordering::Relaxed);
     assert_eq!(frame(false, || {}).1, None);
+    assert_eq!(GAME.taken.load(Ordering::Relaxed), 1_000 + 100 * 4);
+    // and nobody asks its script for anything
+    assert_eq!(GAME.interrupts.load(Ordering::Relaxed), 0);
+}
+
+/// The frame's thread is gone for longer than any frame takes, as where it
+/// waits for something the script holds.
+#[test]
+fn a_page_that_is_left_standing_goes_on_by_itself() {
+    let _alone = game(1_000, true);
+    let before = left();
+    let page = until_built(2_000, |number| {
+        if number == 1 {
+            // from here on the page may go on, which is what it is for
+            GAME.alone.store(false, Ordering::SeqCst);
+            while left() == before {
+                is_in_time();
+                thread::yield_now();
+            }
+        }
+    });
+    assert!(page.is_some());
+    assert_eq!(left(), before + 1);
     assert_eq!(GAME.taken.load(Ordering::Relaxed), 1_000);
 }
 
