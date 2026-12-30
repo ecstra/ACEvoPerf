@@ -13,7 +13,7 @@
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use engine::patch::{Image, PatchError};
 use game::{Unknown, running};
@@ -164,7 +164,7 @@ fn trial(theirs: &Functions) -> Option<Trial> {
     {
         return None;
     }
-    let mut numbers = Numbers(0x9E37_79B9_7F4A_7C15);
+    let mut numbers = Numbers(1);
     for _ in 0..SUMS {
         let (first, second) = (numbers.matrix(), numbers.matrix());
         let products = [theirs, &OURS].map(|functions| multiply(functions, &first, &second));
@@ -183,12 +183,17 @@ fn trial(theirs: &Functions) -> Option<Trial> {
         for _ in 0..SUMS {
             first = multiply(functions, &first, &second);
         }
-        let took = begun.elapsed().as_secs_f64();
+        let took = begun.elapsed();
         std::hint::black_box(first);
-        took * 1e9 / f64::from(SUMS)
+        nanoseconds(took, SUMS)
     });
     let [theirs, ours] = times;
     Some(Trial { theirs, ours })
+}
+
+/// How long each of so many took.
+fn nanoseconds(all: Duration, many: u32) -> f64 {
+    all.as_secs_f64() * 1e9 / f64::from(many)
 }
 
 fn multiply(functions: &Functions, first: &Matrix, second: &Matrix) -> Matrix {
@@ -229,21 +234,18 @@ fn empty_box(functions: &Functions) -> Box {
 
 /// Numbers of every size a place or a turn in the world has, the same ones
 /// each time.
-struct Numbers(u64);
+struct Numbers(u16);
 
 impl Numbers {
     fn matrix(&mut self) -> Matrix {
         Matrix::default().map(|column| column.map(|_| self.next()))
     }
 
-    /// The next one, from -4,096 to 4,096 with a part behind the point.
+    /// The next one, from -4,096 to 4,096 with a part behind the point. The
+    /// rule passes every `u16` once before one comes again.
     fn next(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        let [_, _, _, _, low, high, sign, _] = self.0.to_le_bytes();
-        let size = f32::from(u16::from_le_bytes([low, high])) / 16.0;
-        if sign & 1 == 0 { size } else { -size }
+        self.0 = self.0.wrapping_mul(25_173).wrapping_add(13_849);
+        f32::from(self.0.cast_signed()) / 8.0
     }
 }
 
@@ -363,6 +365,38 @@ mod tests {
         unsafe { (*measured).reach /= 2.0 };
     }
 
+    unsafe extern "system" fn measure_from_the_world_s_middle(measured: *mut Box) {
+        // SAFETY: the test hands over a whole box of its own.
+        let of = unsafe { &mut *measured };
+        (of.middle, of.reach) = sums::middle_and_reach([0.0; 3], of.other);
+    }
+
+    unsafe extern "system" fn measure_to_the_world_s_middle(measured: *mut Box) {
+        // SAFETY: the test hands over a whole box of its own.
+        let of = unsafe { &mut *measured };
+        (of.middle, of.reach) = sums::middle_and_reach(of.corner, [0.0; 3]);
+    }
+
+    unsafe extern "system" fn box_with_its_old_corner(room: *mut Box) -> *mut Box {
+        // SAFETY: the test hands over a whole box of its own.
+        let corner = unsafe { (*room).corner };
+        // SAFETY: as above.
+        unsafe { box_of_a_kind(room) };
+        // SAFETY: as above.
+        unsafe { (*room).corner = corner };
+        room
+    }
+
+    unsafe extern "system" fn box_with_its_old_reach(room: *mut Box) -> *mut Box {
+        // SAFETY: the test hands over a whole box of its own.
+        let reach = unsafe { (*room).reach };
+        // SAFETY: as above.
+        unsafe { box_of_a_kind(room) };
+        // SAFETY: as above.
+        unsafe { (*room).reach = reach };
+        room
+    }
+
     unsafe extern "system" fn box_of_a_kind(room: *mut Box) -> *mut Box {
         CALLED.set(CALLED.get() + 1_000_000);
         let empty = Box {
@@ -449,12 +483,41 @@ mod tests {
                 ..GAME
             },
             Functions {
+                measure: measure_from_the_world_s_middle,
+                ..GAME
+            },
+            Functions {
+                measure: measure_to_the_world_s_middle,
+                ..GAME
+            },
+            Functions {
                 empty_box: box_that_is_not_empty,
+                ..GAME
+            },
+            Functions {
+                empty_box: box_with_its_old_corner,
+                ..GAME
+            },
+            Functions {
+                empty_box: box_with_its_old_reach,
                 ..GAME
             },
         ] {
             assert_eq!(trial(&other), None);
         }
+    }
+
+    #[test]
+    fn a_time_is_shared_out_among_all_that_took_it() {
+        assert_eq!(nanoseconds(Duration::from_micros(3), 100), 30.0);
+    }
+
+    #[test]
+    fn the_numbers_go_by_their_rule() {
+        let mut numbers = Numbers(0);
+        // 13,849, and that by 25,173 and 13,849 more is 5,319 times 65,536 and 48,742, which is 16,794 short of one more
+        let first = [numbers.next(), numbers.next()];
+        assert_eq!(first, [13_849.0 / 8.0, -16_794.0 / 8.0]);
     }
 
     #[test]
