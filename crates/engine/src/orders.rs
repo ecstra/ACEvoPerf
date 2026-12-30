@@ -549,7 +549,6 @@ mod tests {
         let (over, hears) = mpsc::channel();
         thread::spawn(move || {
             if hears.recv_timeout(LONG) == Err(RecvTimeoutError::Timeout) {
-                eprintln!("a test hangs");
                 std::process::abort();
             }
         });
@@ -573,7 +572,6 @@ mod tests {
 
     /// Runs `with` beside a line's thread, which ends behind it.
     fn beside(line: &Line, with: impl FnOnce()) {
-        let _over = watch();
         struct Ends<'a>(&'a Line);
         impl Drop for Ends<'_> {
             fn drop(&mut self) {
@@ -581,6 +579,7 @@ mod tests {
                 self.0.came.notify_all();
             }
         }
+        let _over = watch();
         thread::scope(|scope| {
             scope.spawn(|| line.work());
             let _ends = Ends(line);
