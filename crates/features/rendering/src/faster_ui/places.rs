@@ -1,0 +1,414 @@
+//! Where the engine behind the game's pages holds an element against the
+//! rules of a style sheet, `cohtml.WindowsDesktop.dll`.
+//!
+//! A rule is one selector with its parts, `.menu div.title` has two, and each
+//! part is a row of conditions. The last part is for the element itself and
+//! lies in the rule, the others are for those it lies in, the nearest first.
+//! The engine files a rule by the class its last part starts with, and all
+//! whose last part starts otherwise lie in one list, some 2,100 for the
+//! game's pages. It goes through the list of each class the element has and
+//! through that one, and holds the element against every rule in them.
+
+use base::game_build::Version;
+
+/// The library the game shows its pages with.
+pub const LIBRARY: &str = "cohtml.WindowsDesktop.dll";
+
+pub struct Places {
+    /// The time stamp in the library's header.
+    pub stamp: u32,
+    /// The two loops over a list of rules, for each class and for the rest,
+    /// `mov rdx,[rbx]`, `lea rcx,[rbp-29h]`, `call`, `add rbx,8`,
+    /// `cmp rbx,rdi`, `jne`, with the list's next rule in `rbx`, its end in
+    /// `rdi` and what the engine knows of the element at `rbp-29h`.
+    pub loops: [usize; 2],
+    pub loop_bytes: [[u8; LOOP_LEN]; 2],
+    /// Holding the element against one rule, which takes what the engine
+    /// knows in `rcx` and the rule in `rdx`. The element is the first thing
+    /// the first pointer in there goes to.
+    pub rule: usize,
+    pub rule_bytes: [u8; 127],
+    /// Holding an element against a part.
+    pub part: usize,
+    pub part_bytes: [u8; 142],
+    /// The conditions it asks for one after the other, up to where the name
+    /// of an element of a page's own kind is held against the rule's, and the
+    /// table that says where each kind of condition is looked at.
+    pub condition: usize,
+    pub condition_bytes: [u8; 205],
+    pub kinds: usize,
+    pub kinds_bytes: [u8; 32],
+    /// Going from an element to all it lies in, to the one right above it,
+    /// and what says which of the two a rule asks for.
+    pub above: usize,
+    pub above_bytes: [u8; 76],
+    pub right_above: usize,
+    pub right_above_bytes: [u8; 44],
+    pub which: usize,
+    pub which_bytes: [u8; 42],
+    /// What answers with the name of an element of a page's own kind, in
+    /// small letters, and how it reads the text the element keeps it in.
+    pub own_name: usize,
+    pub own_name_bytes: [u8; 24],
+    pub text: usize,
+    pub text_bytes: [u8; 40],
+    /// Putting a rule into a sheet's lists and taking one out, the only two
+    /// that change them.
+    pub changes: [Change; 2],
+}
+
+/// A function whose first instructions give way to a jump.
+pub struct Change {
+    pub function: usize,
+    pub start: [u8; START_LEN],
+    /// What follows, which shows that it is still the same.
+    pub behind: [u8; 27],
+}
+
+/// The length of a loop.
+pub const LOOP_LEN: usize = 21;
+
+/// How much of a function's start a jump takes the place of.
+pub const START_LEN: usize = 5;
+
+/// In a rule, its last part. From there, the pointer to the parts above, how
+/// many there are, a `u32`, and the pointer to one byte for each that says
+/// how it is reached.
+pub const RULE_LAST: usize = 0x20;
+pub const LAST_ABOVE: usize = 0x40;
+pub const LAST_ABOVE_COUNT: usize = 0x48;
+pub const LAST_REACHES: usize = 0x50;
+
+/// The bytes that say a part is for anything the element lies in and for what
+/// it lies right in. Others are for what stands beside it.
+pub const REACH_ABOVE: u8 = 0;
+pub const REACH_RIGHT_ABOVE: u8 = 1;
+
+/// The length of a part. In it, its first condition, the pointer to the
+/// others and how many of those there are, a `u32`.
+pub const PART_LEN: usize = 0x40;
+pub const PART_FIRST: usize = 0;
+pub const PART_OTHERS: usize = 0x30;
+pub const PART_OTHER_COUNT: usize = 0x38;
+
+/// The length of a condition. In it, its kind, a byte, its value, and the
+/// pointer to the name where it asks for a page's own kind of element.
+pub const CONDITION_LEN: usize = 0x30;
+pub const CONDITION_KIND: usize = 0;
+pub const CONDITION_VALUE: usize = 8;
+pub const CONDITION_KIND_NAME: usize = 0x10;
+
+/// The kinds the mod looks at itself. A tag's value is one byte, a name's and
+/// a class' a pointer to its text.
+pub const KIND_ANYTHING: u8 = 0;
+pub const KIND_TAG: u8 = 1;
+pub const KIND_NAME: u8 = 2;
+pub const KIND_CLASS: u8 = 3;
+
+/// The two tags an element of a page's own kind has, which is told by its
+/// name too.
+pub const OWN_KINDS: [u8; 2] = [0x97, 0x99];
+
+/// In an element, its flags, whose first bit says that it is one and no text
+/// or page, its tag, a byte, what it lies in, the pointer to its name, whose
+/// text is empty where it has none, the pointer to its classes and how many
+/// of those there are, a `u32`.
+pub const ELEMENT_FLAGS: usize = 0x20;
+pub const ELEMENT_TAG: usize = 0x28;
+pub const ELEMENT_PARENT: usize = 0x30;
+pub const ELEMENT_NAME: usize = 0x1E8;
+pub const ELEMENT_CLASSES: usize = 0x1F0;
+pub const ELEMENT_CLASS_COUNT: usize = 0x1F8;
+
+/// In the function table of an element, the one that answers with the name of
+/// its kind. Where that is `Places::own_name`, the element keeps it in a text.
+pub const TABLE_KIND_NAME: usize = 0x130;
+pub const ELEMENT_KIND_NAME: usize = 0x238;
+
+/// Where a text has its letters. The first bit of its first byte says that
+/// they lie in the text itself, behind that byte, which holds twice their
+/// number. Otherwise a pointer to them stands further back, and the first
+/// eight bytes hold that number.
+pub const TEXT_WITHIN: usize = 1;
+pub const TEXT_ELSEWHERE: usize = 0x10;
+
+impl Places {
+    /// The places in this version, where the mod knows them.
+    pub fn of(version: Version) -> Option<&'static Places> {
+        match version {
+            Version::V0_10_1 => None,
+            Version::V0_10_2 => Some(&V0_10_2),
+        }
+    }
+
+    /// Every run of bytes, as `Image::check` takes them.
+    pub fn runs(&self) -> [(usize, &[u8]); 15] {
+        let [classes, rest] = self.loops;
+        let [classes_bytes, rest_bytes] = &self.loop_bytes;
+        let [add, remove] = &self.changes;
+        [
+            (classes, classes_bytes),
+            (rest, rest_bytes),
+            (self.rule, &self.rule_bytes),
+            (self.part, &self.part_bytes),
+            (self.condition, &self.condition_bytes),
+            (self.kinds, &self.kinds_bytes),
+            (self.above, &self.above_bytes),
+            (self.right_above, &self.right_above_bytes),
+            (self.which, &self.which_bytes),
+            (self.own_name, &self.own_name_bytes),
+            (self.text, &self.text_bytes),
+            (add.function, &add.start),
+            (add.function + START_LEN, &add.behind),
+            (remove.function, &remove.start),
+            (remove.function + START_LEN, &remove.behind),
+        ]
+    }
+}
+
+static V0_10_2: Places = Places {
+    stamp: 0x6754_39C7,
+    loops: [0x3E_EE50, 0x3E_EDF2],
+    loop_bytes: [
+        [
+            0x48, 0x8B, 0x13, 0x48, 0x8D, 0x4D, 0xD7, 0xE8, 0x14, 0x00, 0x00, 0x00, 0x48, 0x83,
+            0xC3, 0x08, 0x48, 0x3B, 0xDF, 0x75, 0xEB,
+        ],
+        [
+            0x48, 0x8B, 0x13, 0x48, 0x8D, 0x4D, 0xD7, 0xE8, 0x72, 0x00, 0x00, 0x00, 0x48, 0x83,
+            0xC3, 0x08, 0x48, 0x3B, 0xDF, 0x75, 0xEB,
+        ],
+    ],
+    rule: 0x3E_EE70,
+    rule_bytes: [
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18,
+        0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xEC, 0x60, //
+        0x48, 0x8B, 0x01, // mov rax,[rcx]
+        0x48, 0x8D, 0x7A, 0x20, // lea rdi,[rdx+20h], the last part
+        0x48, 0x8B, 0x69, 0x08, 0x48, 0x8B, 0xF2, 0x4C, 0x8B, 0xF1, 0x4C, 0x8B, 0xC5, 0x48, 0x8B,
+        0xCF, //
+        0x4C, 0x8B, 0x38, // mov r15,[rax], the element
+        0x49, 0x8B, 0xD7, 0xE8, 0xC6, 0xED, 0xFF, 0xFF, // against the last part
+        0x8B, 0xD8, 0x85, 0xC0, 0x74, 0x3F, // done where it is a no
+        0x8B, 0x4F, 0x48, // mov ecx,[rdi+48h], how many are above
+        0x48, 0xFF, 0xC1, 0x48, 0x83, 0xF9, 0x01, 0x76, 0x33, 0x49, 0x8B, 0xD7, 0x48, 0x89, 0x7C,
+        0x24, 0x40, 0x48, 0x8D, 0x4C, 0x24, 0x40, 0x48, 0xC7, 0x44, 0x24, 0x48, 0x01, 0x00, 0x00,
+        0x00, 0x48, 0x89, 0x6C, 0x24, 0x50, 0xE8, 0xF4, 0xF2, 0xFF, 0xFF, 0x8B, 0xC8, 0x85, 0xC0,
+        0x75, 0x04, 0x33, 0xDB, 0xEB, 0x09, 0x8D, 0x43, 0xFE, 0x83, 0xF8, 0x01, 0x0F, 0x47, 0xD9,
+    ],
+    part: 0x3E_DC70,
+    part_bytes: [
+        0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x56, 0x57, 0x41, 0x56, 0x48,
+        0x83, 0xEC, 0x30, //
+        0x8B, 0x71, 0x38, // mov esi,[rcx+38h], how many others
+        0x33, 0xDB, 0x48, 0xFF, 0xC6, 0xC7, 0x44, 0x24, 0x50, 0x01, 0x00, 0x00, 0x00, 0x49, 0x8B,
+        0xE8, 0x4C, 0x8B, 0xF2, 0x48, 0x8B, 0xF9, 0x0F, 0x1F, 0x44, 0x00, 0x00, 0x48, 0x3B, 0xDE,
+        0x74, 0x42, 0x48, 0x85, 0xDB, 0x75, 0x05, 0x48, 0x8B, 0xCF, 0xEB, 0x13, //
+        0x48, 0x8B, 0x47, 0x30, // mov rax,[rdi+30h], the others
+        0x48, 0x8D, 0x0C, 0x5B, 0x48, 0xC1, 0xE1, 0x04, // times 30h
+        0x48, 0x83, 0xC0, 0xD0, 0x48, 0x03, 0xC8, 0x48, 0x8D, 0x44, 0x24, 0x50, 0x45, 0x33, 0xC9,
+        0x4C, 0x8B, 0xC5, 0x48, 0x89, 0x44, 0x24, 0x20, 0x49, 0x8B, 0xD6, 0xE8, 0xF6, 0xFC, 0xFF,
+        0xFF, 0x84, 0xC0, 0x74, 0x05, 0x48, 0xFF, 0xC3, 0xEB, 0xBD, 0x33, 0xC0, 0xEB, 0x04, 0x8B,
+        0x44, 0x24, 0x50, 0x48, 0x8B, 0x5C, 0x24, 0x58, 0x48, 0x8B, 0x6C, 0x24, 0x60, 0x48, 0x83,
+        0xC4, 0x30, 0x41, 0x5E, 0x5F, 0x5E, 0xC3,
+    ],
+    condition: 0x3E_D9D0,
+    condition_bytes: [
+        0x40, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x48, 0x8B, 0xD9, 0x4C, 0x8B, 0xDA, //
+        0x0F, 0xB6, 0x09, // movzx ecx,byte ptr [rcx], the kind
+        0x83, 0xF9, 0x07, 0x77, 0x4A, 0x48, 0x8D, 0x15, 0x15, 0x26, 0xC1, 0xFF, //
+        0x44, 0x8B, 0x94, 0x8A, 0x48, 0xDC, 0x3E, 0x00, // mov r10d,[rdx+rcx*4+3EDC48h]
+        0x4C, 0x03, 0xD2, 0x41, 0xFF, 0xE2, //
+        0xB0, 0x01, 0x48, 0x83, 0xC4, 0x40, 0x5B, 0xC3, // anything, a yes
+        0x49, 0x8B, 0x8B, 0xF0, 0x01, 0x00, 0x00, // a class, mov rcx,[r11+1F0h]
+        0x41, 0x8B, 0x83, 0xF8, 0x01, 0x00, 0x00, // mov eax,[r11+1F8h]
+        0x48, 0x8D, 0x14, 0xC1, 0x48, 0x3B, 0xCA, 0x74, 0x16, //
+        0x48, 0x8B, 0x43, 0x08, // mov rax,[rbx+8]
+        0x0F, 0x1F, 0x40, 0x00, 0x48, 0x39, 0x01, 0x74, 0xD4, 0x48, 0x83, 0xC1, 0x08, 0x48, 0x3B,
+        0xCA, 0x75, 0xF2, 0x32, 0xC0, 0x48, 0x83, 0xC4, 0x40, 0x5B, 0xC3, //
+        0x49, 0x8B, 0x83, 0xE8, 0x01, 0x00, 0x00, // a name, mov rax,[r11+1E8h]
+        0x48, 0x39, 0x43, 0x08, 0x75, 0xEB, 0x80, 0x38, 0x00, 0x74, 0xE6, 0xB0, 0x01, 0x48, 0x83,
+        0xC4, 0x40, 0x5B, 0xC3, //
+        0x0F, 0xB6, 0x43, 0x08, // a tag, movzx eax,byte ptr [rbx+8]
+        0x41, 0x3A, 0x43, 0x28, // cmp al,[r11+28h]
+        0x74, 0x0B, 0x32, 0xDB, 0x0F, 0xB6, 0xC3, 0x48, 0x83, 0xC4, 0x40, 0x5B, 0xC3, //
+        0x04, 0x69, 0xA8, 0xFD, // add al,69h, test al,0FDh, a page's own kinds
+        0x74, 0x0B, 0xB3, 0x01, 0x0F, 0xB6, 0xC3, 0x48, 0x83, 0xC4, 0x40, 0x5B, 0xC3, //
+        0x49, 0x8B, 0x03, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0x8B, 0xCB, //
+        0xFF, 0x90, 0x30, 0x01, 0x00, 0x00, // call [rax+130h], the element's kind
+        0xF6, 0x00, 0x01, // test byte ptr [rax],1
+        0x48, 0x8D, 0x50, 0x01, // lea rdx,[rax+1]
+        0x75, 0x04, 0x48, 0x8B, 0x50, 0x10, // mov rdx,[rax+10h]
+        0x48, 0x8D, 0x4B, 0x10, // lea rcx,[rbx+10h], the rule's
+        0xE8, 0xD3, 0xC2, 0x00, 0x00,
+    ],
+    kinds: 0x3E_DC48,
+    kinds_bytes: [
+        0xF9, 0xD9, 0x3E, 0x00, 0x50, 0xDA, 0x3E, 0x00, 0x36, 0xDA, 0x3E, 0x00, 0x01, 0xDA, 0x3E,
+        0x00, 0x2E, 0xDA, 0x3E, 0x00, 0xF9, 0xDA, 0x3E, 0x00, 0xFA, 0xDB, 0x3E, 0x00, 0x38, 0xDC,
+        0x3E, 0x00,
+    ],
+    above: 0x3E_DD00,
+    above_bytes: [
+        0x48, 0x89, 0x5C, 0x24, 0x18, 0x57, 0x48, 0x83, 0xEC, 0x60, //
+        0x48, 0x8B, 0x7A, 0x30, // mov rdi,[rdx+30h]
+        0x48, 0x8B, 0xD9, 0x48, 0x85, 0xFF, 0x0F, 0x84, 0xD9, 0x00, 0x00, 0x00, //
+        0xF6, 0x47, 0x20, 0x01, // test byte ptr [rdi+20h],1
+        0x0F, 0x84, 0xCF, 0x00, 0x00, 0x00, 0x48, 0x89, 0x6C, 0x24, 0x70, 0x48, 0x89, 0x74, 0x24,
+        0x78, 0x48, 0x8B, 0x71, 0x08, 0x48, 0x8B, 0x09, 0x48, 0x85, 0xF6, 0x74, 0x12, //
+        0x48, 0x8B, 0x49, 0x40, // mov rcx,[rcx+40h], the parts above
+        0x48, 0x8B, 0xD6, 0x48, 0xC1, 0xE2, 0x06, // times 40h
+        0x48, 0x83, 0xC1, 0xC0, 0x48, 0x03, 0xCA,
+    ],
+    right_above: 0x3E_E2C7,
+    right_above_bytes: [
+        0x0F, 0x10, 0x0B, //
+        0x48, 0x8B, 0x47, 0x30, // mov rax,[rdi+30h]
+        0xF2, 0x0F, 0x10, 0x43, 0x10, 0x33, 0xDB, 0x0F, 0x29, 0x4C, 0x24, 0x30, 0xF2, 0x0F, 0x11,
+        0x44, 0x24, 0x40, 0x48, 0x85, 0xC0, 0x0F, 0x84, 0xC0, 0x00, 0x00, 0x00, //
+        0xF6, 0x40, 0x20, 0x01, // test byte ptr [rax+20h],1
+        0x8B, 0xFB, 0x48, 0x0F, 0x45, 0xF8,
+    ],
+    which: 0x3E_E225,
+    which_bytes: [
+        0x48, 0x8B, 0x03, //
+        0x48, 0x8B, 0x48, 0x50, // mov rcx,[rax+50h]
+        0x0F, 0xB6, 0x44, 0x31, 0xFF, // movzx eax,byte ptr [rcx+rsi-1]
+        0x0F, 0xB6, 0xC8, 0x84, 0xC0, 0x0F, 0x84, 0x81, 0x01, 0x00, 0x00, // 0, all above
+        0x83, 0xE9, 0x01, 0x0F, 0x84, 0x82, 0x00, 0x00, 0x00, // 1, right above
+        0x83, 0xE9, 0x01, 0x74, 0x4B, 0x83, 0xF9, 0x01, 0x74, 0x14,
+    ],
+    own_name: 0x1A_E4C0,
+    own_name_bytes: [
+        0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xDA, //
+        0x48, 0x8D, 0x91, 0x38, 0x02, 0x00, 0x00, // lea rdx,[rcx+238h]
+        0x48, 0x8B, 0xCB, 0xE8, 0xC8, 0x06, 0xF3, 0xFF,
+    ],
+    text: 0xD_EBC0,
+    text_bytes: [
+        0x48, 0x8B, 0xF9, //
+        0x0F, 0xB6, 0x02, 0xA8, 0x01, 0x74, 0x11, // movzx eax,byte ptr [rdx], test al,1
+        0x8B, 0xD8, 0x48, 0x8D, 0x72, 0x01, // lea rsi,[rdx+1]
+        0x48, 0xD1, 0xEB, 0x48, 0xFF, 0xC3, 0x48, 0x03, 0xDA, 0xEB, 0x0D, //
+        0x48, 0x8B, 0x1A, // mov rbx,[rdx]
+        0x48, 0x8B, 0x72, 0x10, // mov rsi,[rdx+10h]
+        0x48, 0xD1, 0xEB, 0x48, 0x03, 0xDE,
+    ],
+    changes: [
+        Change {
+            function: 0x3E_9C40,
+            // mov [rsp+10h],rdx
+            start: [0x48, 0x89, 0x54, 0x24, 0x10],
+            behind: [
+                0x53, 0x56, 0x57, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x7A, 0x68, 0x00, 0x48, 0x8B, 0xF2,
+                0x4C, 0x89, 0x64, 0x24, 0x68, 0x48, 0x8B, 0xD9, 0x45, 0x0F, 0xB6, 0xE0, 0x75,
+            ],
+        },
+        Change {
+            function: 0x3F_0100,
+            // push rbx, push rsi, push r14
+            start: [0x40, 0x53, 0x56, 0x41, 0x56],
+            behind: [
+                0x48, 0x83, 0xEC, 0x30, 0x83, 0x7A, 0x68, 0x00, 0x4C, 0x8B, 0xF2, 0x48, 0x8B, 0xD9,
+                0x0F, 0x85, 0xC9, 0x00, 0x00, 0x00, 0x83, 0x7A, 0x58, 0x00, 0x0F, 0x85, 0xBF,
+            ],
+        },
+    ],
+};
+
+#[cfg(test)]
+mod tests {
+    use engine::patch::code::call_target;
+
+    use super::*;
+
+    /// Where the call in a run of bytes goes that starts so far into it.
+    fn call(run: usize, bytes: &[u8], at: usize) -> Option<usize> {
+        call_target(run + at, bytes[at..at + 5].try_into().unwrap())
+    }
+
+    fn word(bytes: &[u8], at: usize) -> usize {
+        u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize
+    }
+
+    fn known() -> impl Iterator<Item = &'static Places> {
+        Version::ALL.into_iter().filter_map(Places::of)
+    }
+
+    #[test]
+    fn each_goes_on_to_the_next() {
+        for pages in known() {
+            for (run, bytes) in pages.loops.into_iter().zip(&pages.loop_bytes) {
+                assert_eq!(call(run, bytes, 7), Some(pages.rule));
+            }
+            assert_eq!(call(pages.rule, &pages.rule_bytes, 53), Some(pages.part));
+            // the way above starts a little before it says which way that is
+            let above = call(pages.rule, &pages.rule_bytes, 103).unwrap();
+            assert!(above < pages.which && pages.which - above < 0x80);
+            let which = &pages.which_bytes;
+            let right_above = pages.which + 32 + word(which, 28);
+            assert_eq!(right_above, pages.right_above);
+            assert_eq!(
+                call(pages.part, &pages.part_bytes, 101),
+                Some(pages.condition)
+            );
+            assert_eq!(word(&pages.condition_bytes, 31), pages.kinds);
+            let text = call(pages.own_name, &pages.own_name_bytes, 19).unwrap();
+            assert!(text < pages.text && pages.text - text < 0x40);
+        }
+    }
+
+    #[test]
+    fn the_bytes_name_the_places_in_a_rule() {
+        for pages in known() {
+            assert_eq!(usize::from(pages.rule_bytes[30]), RULE_LAST);
+            assert_eq!(usize::from(pages.rule_bytes[66]), LAST_ABOVE_COUNT);
+            assert_eq!(usize::from(pages.above_bytes[61]), LAST_ABOVE);
+            assert_eq!(1 << pages.above_bytes[68], PART_LEN);
+            assert_eq!(usize::from(pages.which_bytes[6]), LAST_REACHES);
+            assert_eq!(usize::from(pages.part_bytes[20]), PART_OTHER_COUNT);
+            assert_eq!(usize::from(pages.part_bytes[66]), PART_OTHERS);
+            assert_eq!(3 << pages.part_bytes[74], CONDITION_LEN);
+            assert_eq!(usize::from(pages.condition_bytes[199]), CONDITION_KIND_NAME);
+        }
+    }
+
+    #[test]
+    fn the_bytes_name_the_places_in_an_element() {
+        for pages in known() {
+            let conditions = &pages.condition_bytes;
+            let [any, tag, name, class] = [KIND_ANYTHING, KIND_TAG, KIND_NAME, KIND_CLASS]
+                .map(|kind| word(&pages.kinds_bytes, usize::from(kind) * 4) - pages.condition);
+            assert_eq!(conditions[any..any + 2], [0xB0, 0x01]);
+            assert_eq!(word(conditions, class + 3), ELEMENT_CLASSES);
+            assert_eq!(word(conditions, class + 10), ELEMENT_CLASS_COUNT);
+            assert_eq!(usize::from(conditions[class + 26]), CONDITION_VALUE);
+            assert_eq!(word(conditions, name + 3), ELEMENT_NAME);
+            assert_eq!(usize::from(conditions[name + 10]), CONDITION_VALUE);
+            assert_eq!(usize::from(conditions[tag + 3]), CONDITION_VALUE);
+            assert_eq!(usize::from(conditions[tag + 7]), ELEMENT_TAG);
+            // the two tags that pass `add al,69h`, `test al,0FDh`
+            let own = (0..=255_u8)
+                .filter(|kind| kind.wrapping_add(conditions[tag + 22]) & conditions[tag + 24] == 0);
+            assert!(own.eq(OWN_KINDS));
+            assert_eq!(word(conditions, tag + 51), TABLE_KIND_NAME);
+
+            for (bytes, parent, flags) in [
+                (&pages.above_bytes[..], 13, 28),
+                (&pages.right_above_bytes[..], 6, 36),
+            ] {
+                assert_eq!(usize::from(bytes[parent]), ELEMENT_PARENT);
+                assert_eq!(usize::from(bytes[flags]), ELEMENT_FLAGS);
+                assert_eq!(bytes[flags + 1], 1);
+            }
+            assert_eq!(word(&pages.own_name_bytes, 12), ELEMENT_KIND_NAME);
+            assert_eq!(usize::from(pages.text_bytes[15]), TEXT_WITHIN);
+            assert_eq!(usize::from(pages.text_bytes[33]), TEXT_ELSEWHERE);
+        }
+    }
+
+    #[test]
+    fn the_version_players_have_is_known() {
+        assert!(Places::of(Version::V0_10_2).is_some());
+    }
+}

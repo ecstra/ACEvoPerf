@@ -57,6 +57,7 @@ cheaper-mirrors = true      # Updates mirrors less often in chase cam (more FPS)
 cloud-reuse = true          # Keeps the clouds when the camera changes (no FPS drop)
 multithreading = true       # Uses more CPU threads (more FPS when the CPU is the limit)
 better-ao = true            # Better ambient occlusion (no dark ghosting around moving objects)
+faster-ui = true            # Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)
 
 [physics]
 enabled = true

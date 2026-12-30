@@ -12,7 +12,6 @@ mod stub;
 
 use std::ptr;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use engine::guard::guard;
 use engine::patch::{Cave, PatchError};
@@ -33,9 +32,6 @@ pub struct Policy {
 
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Policy> = OnceLock::new();
-
-/// Whether the game's own way is asked for.
-static RESTS: AtomicBool = AtomicBool::new(false);
 
 /// Why each change of the camera draws all clouds in 32 frames.
 #[derive(Debug, thiserror::Error)]
@@ -73,12 +69,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
-/// Asks for the game's own way, or for the feature's again, for a test that
-/// holds one against the other.
-pub fn rest(rests: bool) {
-    RESTS.store(rests, Ordering::Relaxed);
-}
-
 /// The game is about to say how much of the clouds the frame draws, and
 /// neither the renderer nor the first frame asks for all of them. Anything but
 /// nought has it set its own 32 frames.
@@ -92,9 +82,6 @@ extern "system" fn on_clouds(clouds: usize, view: usize) -> u32 {
     let answer = INSTALLED
         .get()
         .and_then(|policy| guard(None, || (policy.frame)(&scene, cut)));
-    if RESTS.load(Ordering::Relaxed) {
-        return own_way;
-    }
     match answer {
         None => own_way,
         Some(Answer::Keep) => 0,
@@ -295,15 +282,6 @@ mod tests {
             assert_eq!(TOLD.lock().unwrap().pop(), Some((scene, cut)));
         }
 
-        // where it rests the game has its way, and the feature still hears of each frame
-        rest(true);
-        for (cut, past) in [(true, false), (false, true)] {
-            let (clouds, view) = (clouds(0), view(300.0, cut));
-            assert_eq!(asked(&cave, &clouds, &view).0, past);
-            assert_eq!(clouds.word(CLOUDS_WHOLE_FRAMES), 0);
-            assert!(TOLD.lock().unwrap().pop().is_some());
-        }
-        rest(false);
         assert_eq!(on_clouds(0, 1), 0);
         assert_eq!(on_clouds(1, 0), 0);
         assert!(TOLD.lock().unwrap().is_empty());

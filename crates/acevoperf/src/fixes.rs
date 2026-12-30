@@ -239,6 +239,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::Alone(rendering::better_ao::install),
                 None,
             ),
+            fix(
+                "faster-ui",
+                "Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)",
+                Start::Alone(rendering::faster_ui::install),
+                Some(rendering::faster_ui::write_summary),
+            ),
         ],
     },
     Group {

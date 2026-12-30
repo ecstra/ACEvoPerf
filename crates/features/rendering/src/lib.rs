@@ -4,6 +4,7 @@
 pub mod better_ao;
 pub mod cheaper_mirrors;
 pub mod cloud_reuse;
+pub mod faster_ui;
 pub mod multithreading;
 pub mod occlusion_culling;
 pub mod shared;
