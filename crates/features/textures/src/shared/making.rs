@@ -2,14 +2,17 @@
 //! texture of its files goes through one function, which reads the size, the
 //! levels and where their tiles lie from a description beside the data. Here
 //! a feature may leave out the finest levels of a picture nobody draws that
-//! large. The game's function then gets a copy of the description that begins
-//! at a coarser level, and makes and loads the texture as it does any other.
-//! The game's own description is never written to, since it may be used again.
+//! large, or the coarsest of one the game would show too coarse. The game's
+//! function then gets a copy of the description with the levels between, and
+//! makes and loads the texture as it does any other. The game's own
+//! description is never written to, since it may be used again.
 
 #![expect(
     unsafe_code,
-    reason = "the hook this fix has in the game, and the functions of the game behind it"
+    reason = "the hook these fixes have in the game, and the functions of the game behind it"
 )]
+
+pub mod places;
 
 use std::ptr;
 use std::slice;
@@ -19,7 +22,7 @@ use engine::guard::guard;
 use engine::patch::{Image, PatchError};
 use game::{Unknown, running};
 
-use super::places::{self, Places};
+use self::places::Places;
 
 /// Makes a texture in the room at `texture`, which it answers. The mod hands
 /// all but the description on as it came. It may throw, and an exception of
@@ -47,24 +50,30 @@ pub struct Picture<'a> {
     pub levels: u32,
 }
 
+/// How many levels a picture is made without.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Cut {
+    pub finest: u32,
+    pub coarsest: u32,
+}
+
 /// What a feature is asked and told, on any of the game's loading threads, so
 /// it answers at once.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy {
-    /// How many of a picture's finest levels are left out. Only pictures with
-    /// one face and levels in tiles are asked about.
-    pub leave_out: fn(&Picture<'_>) -> u32,
-    /// The picture is made without so many.
-    pub left_out: fn(&Picture<'_>, levels: u32),
+    /// Which levels of a picture are left out. Only pictures with one face and
+    /// levels in tiles are asked about.
+    pub leave_out: fn(&Picture<'_>) -> Cut,
+    /// The picture is made without these.
+    pub left_out: fn(&Picture<'_>, Cut),
 }
 
-struct Installed {
-    make: Make,
-    policy: Policy,
-}
+/// The game's own function, set before any call reaches the mod.
+static MAKE: OnceLock<Make> = OnceLock::new();
 
-/// Set before any call reaches the mod.
-static INSTALLED: OnceLock<Installed> = OnceLock::new();
+/// One for each fix that has a say. Of two that leave levels out of the same
+/// picture the first counts.
+static POLICIES: [OnceLock<Policy>; 2] = [OnceLock::new(), OnceLock::new()];
 
 /// Why every texture is made as its file says.
 #[derive(Debug, thiserror::Error)]
@@ -79,23 +88,30 @@ pub enum InstallError {
     Patch(#[from] PatchError),
 }
 
-/// Checks the build and every byte, then has `policy` say how large a texture
-/// is made.
+/// Has `policy` say how large a texture is made. The first fix to ask puts
+/// the hook in.
 pub fn install(policy: Policy) -> Result<(), InstallError> {
-    // the first install changed the bytes checked below
-    if INSTALLED.get().is_some() {
-        return Err(InstallError::AlreadyInstalled);
+    // the first install changed the bytes the hook checks
+    if MAKE.get().is_none() {
+        stand_in()?;
     }
+    if POLICIES.iter().any(|place| place.set(policy).is_ok()) {
+        Ok(())
+    } else {
+        Err(InstallError::AlreadyInstalled)
+    }
+}
+
+/// Checks the build and every byte, then stands before the game's function.
+// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
+fn stand_in() -> Result<(), InstallError> {
     let (image, version) = running()?;
     let making = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     check(image, making)?;
     let make = image.at(making.make.function)?;
-    let installed = Installed {
-        // SAFETY: the start of the game's function, whose bytes checked above and those of its callers show these seven values and the texture it answers.
-        make: unsafe { std::mem::transmute::<usize, Make>(make) },
-        policy,
-    };
-    if INSTALLED.set(installed).is_err() {
+    // SAFETY: the start of the game's function, whose bytes checked above and those of its callers show these seven values and the texture it answers.
+    let make = unsafe { std::mem::transmute::<usize, Make>(make) };
+    if MAKE.set(make).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
     let ours: Make = on_make;
@@ -128,18 +144,21 @@ unsafe extern "system-unwind" fn on_make(
     a6: usize,
     a7: usize,
 ) -> usize {
-    let Some(installed) = INSTALLED.get() else {
+    let Some(make) = MAKE.get() else {
         return texture;
     };
-    let mut smaller = guard(None, || {
-        // SAFETY: the game's own name and description, which its function is about to read at the same places.
-        unsafe { smaller(named, description, installed.policy) }
+    let mut cut = guard(None, || {
+        let mut policies = POLICIES.iter().filter_map(OnceLock::get);
+        policies.find_map(|&policy| {
+            // SAFETY: the game's own name and description, which its function is about to read at the same places.
+            unsafe { cut(named, description, policy) }
+        })
     });
-    let handed = smaller
+    let handed = cut
         .as_mut()
         .map_or(description, Description::settle_and_address);
     // SAFETY: the game's own function with the arguments the game passed, or in the description's place a copy that outlives the call, and the function only reads it and keeps copies.
-    unsafe { (installed.make)(texture, named, handed, a4, a5, a6, a7) }
+    unsafe { make(texture, named, handed, a4, a5, a6, a7) }
 }
 
 /// A copy of one of the game's descriptions, and of where its tiles lie, laid
@@ -165,7 +184,7 @@ impl Description {
 ///
 /// # Safety
 /// The game is about to make a texture by this name and description.
-unsafe fn smaller(named: usize, address: usize, policy: Policy) -> Option<Description> {
+unsafe fn cut(named: usize, address: usize, policy: Policy) -> Option<Description> {
     // SAFETY: a description of the game's own is this large, and a copy of its bytes is nothing but bytes.
     let head = unsafe {
         ptr::with_exposed_provenance::<[u8; places::DESCRIPTION_BYTES]>(address).read_unaligned()
@@ -186,11 +205,12 @@ unsafe fn smaller(named: usize, address: usize, policy: Policy) -> Option<Descri
         levels: number(&head, places::LEVELS)?,
     };
     let out = (policy.leave_out)(&picture);
-    if out == 0 {
+    if out == Cut::default() {
         return None;
     }
-    // at least the coarsest is left
-    let levels = picture.levels.checked_sub(out).filter(|&left| left > 0)?;
+    // at least one is left
+    let levels = picture.levels.checked_sub(out.finest)?;
+    let levels = levels.checked_sub(out.coarsest).filter(|&left| left > 0)?;
     // SAFETY: a description of a texture in tiles points at where they lie, which is this large.
     let mut tiles = unsafe {
         ptr::with_exposed_provenance::<[u8; places::TILES_BYTES]>(own_tiles).read_unaligned()
@@ -203,7 +223,8 @@ unsafe fn smaller(named: usize, address: usize, policy: Policy) -> Option<Descri
             return None;
         }
         let numbers = pointer(&tiles, list + places::LIST_NUMBERS)?;
-        let skipped = usize::try_from(out).ok()?.checked_mul(size_of::<u32>())?;
+        let skipped = usize::try_from(out.finest).ok()?;
+        let skipped = skipped.checked_mul(size_of::<u32>())?;
         let numbers = numbers.checked_add(skipped)?;
         put(&mut tiles, length, &levels.to_le_bytes());
         put(
@@ -213,7 +234,7 @@ unsafe fn smaller(named: usize, address: usize, policy: Policy) -> Option<Descri
         );
     }
     let mut head = head;
-    let size = |whole: u32| whole.checked_shr(out).unwrap_or(0).max(1);
+    let size = |whole: u32| whole.checked_shr(out.finest).unwrap_or(0).max(1);
     for (at, value) in [
         (places::WIDTH, size(picture.width)),
         (places::HEIGHT, size(picture.height)),
@@ -344,19 +365,38 @@ mod tests {
 
     /// Leaves out as many levels as the name has letters behind its first,
     /// and fails on one name.
-    fn leave_out(picture: &Picture<'_>) -> u32 {
+    fn leave_out(picture: &Picture<'_>) -> Cut {
         let name = String::from_utf16(picture.name).unwrap();
         assert_ne!(name, "fails", "the mod's own work failed");
-        u32::try_from(picture.name.len() - 1).unwrap()
+        Cut {
+            finest: u32::try_from(picture.name.len() - 1).unwrap(),
+            coarsest: 0,
+        }
     }
 
-    fn left_out(picture: &Picture<'_>, levels: u32) {
+    fn left_out(picture: &Picture<'_>, cut: Cut) {
         let name = String::from_utf16(picture.name).unwrap();
+        let levels = cut.finest + 100 * cut.coarsest;
         LEFT_OUT.lock().unwrap().push((name, picture.width, levels));
     }
 
     const POLICY: Policy = Policy {
         leave_out,
+        left_out,
+    };
+
+    /// Another fix, which has its say on two names of one letter, and on one
+    /// the first cuts already.
+    const OTHER: Policy = Policy {
+        leave_out: |picture| {
+            let (finest, coarsest) = match picture.name {
+                [0x76] => (0, picture.levels - 1),
+                [0x77] => (1, 2),
+                [0x61, 0x62, 0x63] => (5, 5),
+                _ => (0, 0),
+            };
+            Cut { finest, coarsest }
+        },
         left_out,
     };
 
@@ -487,14 +527,10 @@ mod tests {
 
     #[test]
     fn a_texture_begins_at_the_level_the_feature_says() {
-        assert!(
-            INSTALLED
-                .set(Installed {
-                    make,
-                    policy: POLICY
-                })
-                .is_ok()
-        );
+        assert!(MAKE.set(make).is_ok());
+        for policy in [POLICY, OTHER] {
+            assert!(install(policy).is_ok());
+        }
         assert!(matches!(
             install(POLICY),
             Err(InstallError::AlreadyInstalled)
@@ -512,6 +548,21 @@ mod tests {
         assert_eq!(told, [("abc".to_owned(), 1_024, 2)]);
         // the same one again, since the game's description is as it was
         assert_eq!(texture("abc", &logo).0, read);
+
+        // the finest level of a video alone, as large as it was
+        let (video, all) = made([2_048, 2_048], 3);
+        let (read, told) = texture("v", &video);
+        assert_eq!((read.size, read.levels), ([2_048, 2_048], 1));
+        assert_eq!(read.first_tiles, all.first_tiles[..1]);
+        assert_eq!(read.tile_counts, all.tile_counts[..1]);
+        assert_eq!(read.rows, all.rows);
+        assert_eq!(told, [("v".to_owned(), 2_048, 200)]);
+        // some from both ends, and more from both than there are
+        let (read, told) = texture("w", &logo);
+        assert_eq!((read.size, read.levels), ([512, 512], 8));
+        assert_eq!(read.first_tiles, [64, 80, 84, 85, 86, 87, 88, 89]);
+        assert_eq!(told, [("w".to_owned(), 1_024, 201)]);
+        assert_eq!(texture("w", &video), (all, Vec::new()));
 
         // none left out, and a side that cannot get any smaller
         assert_eq!(texture("a", &logo), (whole, Vec::new()));
@@ -547,7 +598,7 @@ mod tests {
             let at = named.0.as_ptr().expose_provenance();
             let head = other.head.as_ptr().expose_provenance();
             // SAFETY: the name and the description are laid out as the game's and outlive the call.
-            unsafe { smaller(at, head, QUIET) }.is_some()
+            unsafe { cut(at, head, QUIET) }.is_some()
         };
         assert!(asked(&made([1_024, 1_024], 11).0));
         let changes: [fn(&mut [u8]); 5] = [

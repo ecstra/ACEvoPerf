@@ -39,6 +39,7 @@ visible-first = true        # Loads what you are looking at first (less blur)
 faster-streaming = true     # Checks for blurry textures 4x as often (signs and roads get sharp sooner)
 thumbnail-cleanup = true    # Unloads car thumbnails after use (frees VRAM, the map opens faster)
 smaller-logos = true        # Loads car brand logos at the size you see (near instant)
+sharp-videos = true         # Sharp videos on the big screens beside the road
 
 [vram]
 enabled = true
@@ -59,8 +60,8 @@ cheaper-mirrors = true      # Updates mirrors less often in chase cam (more FPS)
 cloud-reuse = true          # Keeps the clouds when the camera changes (no FPS drop)
 multithreading = true       # Uses more CPU threads (more FPS when the CPU is the limit)
 better-ao = true            # Better ambient occlusion (no dark ghosting around moving objects)
-faster-ui = true            # Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)
 fast-math = true            # Faster math for everything that moves (more FPS when the CPU is the limit)
+faster-ui = true            # Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)
 
 [physics]
 enabled = true
