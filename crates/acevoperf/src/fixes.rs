@@ -275,6 +275,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Some(physics::traffic_jump_fix::write_summary),
             ),
             fix(
+                "traffic-smoothing",
+                "Smooth traffic on online servers (cars stop jerking forward)",
+                Start::Alone(physics::traffic_smoothing::install),
+                Some(physics::traffic_smoothing::write_summary),
+            ),
+            fix(
                 "grass-jump-fix",
                 "Cars no longer get thrown into the air on grass",
                 Start::Alone(physics::grass_jump_fix::install),

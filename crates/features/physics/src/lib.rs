@@ -8,3 +8,4 @@ pub mod interpolation;
 pub mod shared;
 pub mod smooth_resume;
 pub mod traffic_jump_fix;
+pub mod traffic_smoothing;
