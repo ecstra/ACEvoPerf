@@ -358,6 +358,7 @@ impl Line {
 mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, AtomicUsize};
+    use std::sync::mpsc::{self, RecvTimeoutError};
 
     use crate::sys::dxgi::IUnknownVtbl;
 
@@ -542,8 +543,37 @@ mod tests {
         }
     }
 
+    /// Ends the program where whoever holds the answer still does so after a
+    /// long time, since a test of threads that wait for each other may hang.
+    fn watch() -> mpsc::Sender<()> {
+        let (over, hears) = mpsc::channel();
+        thread::spawn(move || {
+            if hears.recv_timeout(LONG) == Err(RecvTimeoutError::Timeout) {
+                eprintln!("a test hangs");
+                std::process::abort();
+            }
+        });
+        over
+    }
+
+    /// Opens the gate from another thread while this one runs `with`, which
+    /// has to wait for it.
+    fn while_it_opens(told: &Arc<Told>, with: impl FnOnce()) {
+        let told = Arc::clone(told);
+        let opens = thread::spawn(move || {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_millis(20) {
+                thread::yield_now();
+            }
+            told.shut(false);
+        });
+        with();
+        opens.join().unwrap();
+    }
+
     /// Runs `with` beside a line's thread, which ends behind it.
     fn beside(line: &Line, with: impl FnOnce()) {
+        let _over = watch();
         struct Ends<'a>(&'a Line);
         impl Drop for Ends<'_> {
             fn drop(&mut self) {
@@ -713,6 +743,28 @@ mod tests {
             assert_eq!(objects.told.did(), [Did::Lists(0, vec![])]);
             assert!(line.takes(other) && !line.takes(queue));
         });
+    }
+
+    #[test]
+    fn the_program_s_one_line_is_waited_for_where_it_takes_the_queue() {
+        let _over = watch();
+        let objects = Objects::new();
+        let (queue, other) = (objects.at(QUEUE), objects.at(2).as_ptr());
+        assert!(line().is_none());
+        let started = start(|_| ()).unwrap();
+        assert!(std::ptr::eq(started, line().unwrap()));
+        assert!(!started.follows());
+        started.follow(queue.as_ptr());
+        assert!(started.follows());
+
+        objects.told.shut(true);
+        started.lists(queue, &[]);
+        settle(other);
+        assert_eq!(objects.told.did(), []);
+        while_it_opens(&objects.told, || settle(queue.as_ptr()));
+        assert_eq!(objects.told.did(), [Did::Lists(0, vec![])]);
+        started.follow(std::ptr::null_mut());
+        assert!(!started.follows());
     }
 
     #[test]
