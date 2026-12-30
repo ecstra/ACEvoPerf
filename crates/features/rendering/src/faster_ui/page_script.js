@@ -5,6 +5,11 @@
 // every frame. On a server it is another each time, and the map then works
 // out the row of every player and every point again. Here it gets its place
 // in the table, and a change in what the page does not show is none.
+//
+// The small map of the driving screen rests at a zoom that is the very edge
+// between two sizes of its tiles. Each start and each stop took away one of
+// the two layers that make its ground dark and brought another in tile by
+// tile, so the ground flashed. A hair above the edge the tiles stay.
 (() => {
     const STATE = "ModelUIFreeRoamState";
 
@@ -45,6 +50,24 @@
             current === window[STATE] ? differs(current, incoming) : own.call(ui, current, incoming);
     };
 
+    const SMALL_MAP = "ks-hud-minimap";
+    const ZOOM_AT_REST = 1.001;
+
+    const steadyMap = (ui) => {
+        const own = ui.registerModule;
+        if (typeof own !== "function") return;
+        ui.registerModule = function (name, made) {
+            const layout = name === SMALL_MAP && made && made.prototype.layoutFrame;
+            if (typeof layout === "function") {
+                made.prototype.layoutFrame = function () {
+                    if (this.targetScale < ZOOM_AT_REST) this.targetScale = ZOOM_AT_REST;
+                    return layout.call(this);
+                };
+            }
+            return own.call(this, name, made);
+        };
+    };
+
     // The page's script puts its class there before it reads anything.
     Object.defineProperty(window, "ksUI", {
         configurable: true,
@@ -58,6 +81,7 @@
                 value: ui,
             });
             improve(ui);
+            steadyMap(ui);
         },
     });
 })();
