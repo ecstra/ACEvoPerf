@@ -208,6 +208,11 @@ mod tests {
         for camera in [[x, y - 21.0, z], [x, y, z + 21.0], [x + 15.0, y, z + 20.0]] {
             assert_eq!(cut_to(Scene { camera, ..HERE }), Answer::Whole(3));
         }
+        let above = Scene {
+            camera: [x, y + 21.0, z],
+            ..HERE
+        };
+        assert_eq!(cut_to(above), Answer::Whole(3));
     }
 
     #[test]
@@ -330,6 +335,11 @@ mod tests {
         assert_eq!(driven().summary(), None);
         let mut redraw = driven();
         redraw.frame(&off(6.0), true);
+        // one that kept them is worth a line, and so is one of each
+        assert!(redraw.summary().is_some());
+        let mut each = redraw;
+        each.frame(&off(300.0), true);
+        assert!(each.summary().is_some());
         redraw.frame(&HERE, true);
         redraw.frame(&off(300.0), true);
         assert_eq!(
