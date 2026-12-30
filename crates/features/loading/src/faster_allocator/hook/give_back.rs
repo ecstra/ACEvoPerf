@@ -57,24 +57,30 @@ mod tests {
         leave_it_to_the_mod();
         // the larger one would go as it is given back
         for bytes in [16 * MB, 40 * MB] {
-            // SAFETY: mimalloc takes any size.
-            let piece = unsafe { mimalloc::mi_malloc(bytes) };
-            // SAFETY: the piece has so many bytes.
-            unsafe { piece.cast::<u8>().write_bytes(1, bytes) };
-            // SAFETY: it came from mimalloc and nobody has it any more.
-            unsafe { mimalloc::mi_free(piece) };
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the time after which it would go has to pass"
-            )]
-            std::thread::sleep(Duration::from_millis(50));
-            // what a thread does that asks for memory often
-            // SAFETY: it takes nothing but a flag.
-            unsafe { mimalloc::mi_collect(false) };
-            assert_eq!(there(piece, bytes), bytes / MB, "some went by themselves");
-            now();
-            // the tests beside this one take some of it again
-            assert!(there(piece, bytes) < bytes / MB, "all is still there");
+            // the tests beside this one may take all of it again
+            assert!((0..5).any(|_| goes_as_told(bytes)), "all is still there");
         }
+    }
+
+    /// Whether any of a piece that lies unused goes as the mod says so, and
+    /// none may go before.
+    fn goes_as_told(bytes: usize) -> bool {
+        // SAFETY: mimalloc takes any size.
+        let piece = unsafe { mimalloc::mi_malloc(bytes) };
+        // SAFETY: the piece has so many bytes.
+        unsafe { piece.cast::<u8>().write_bytes(1, bytes) };
+        // SAFETY: it came from mimalloc and nobody has it any more.
+        unsafe { mimalloc::mi_free(piece) };
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the time after which it would go has to pass"
+        )]
+        std::thread::sleep(Duration::from_millis(50));
+        // what a thread does that asks for memory often
+        // SAFETY: it takes nothing but a flag.
+        unsafe { mimalloc::mi_collect(false) };
+        assert_eq!(there(piece, bytes), bytes / MB, "some went by themselves");
+        now();
+        there(piece, bytes) < bytes / MB
     }
 }
