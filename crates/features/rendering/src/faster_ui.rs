@@ -13,6 +13,8 @@ pub mod rules;
 
 use base::log::Feature;
 
+use self::hook::Totals;
+
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("rendering/faster-ui");
 
@@ -31,10 +33,16 @@ pub fn install() {
 
 /// Writes the session's totals, for the summary at the end of the log.
 pub fn write_summary() {
-    let [lists, rules, asked] = hook::counts();
-    if lists > 0 {
+    let Totals {
+        searches,
+        rules,
+        asked,
+        first,
+        unread,
+    } = hook::totals();
+    if searches > 0 {
         LOG.info(&format!(
-            "{lists} lists of style rules were gone through, and {asked} of their {rules} rules were left to the pages' engine"
+            "{searches} times the styles of a part of a page were searched, and {asked} of {rules} rules were left to the pages' engine, with {first} lists of them that were new and {unread} for a part the mod cannot read"
         ));
     }
 }

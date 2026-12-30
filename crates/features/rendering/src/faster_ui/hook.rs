@@ -12,23 +12,28 @@
 mod read;
 mod stub;
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use engine::guard::guard;
-use engine::patch::{Cave, Image, PatchError, jump_instead, overwrite};
+use engine::patch::{Cave, Image, PatchError, jump_instead, overwrite, redirect_call};
 use engine::process;
 use game::{Unknown, running};
 
 use super::places::{Change, LIBRARY, Places, RULE_LAST, START_LEN};
-use super::rules::{Sorted, may_fit};
+use super::rules::{Above, Sorted, may_fit};
 use read::{Kinds, above, above_conditions, place, read_conditions, read_element};
 
-/// The engine's holding of an element against one rule. It may throw, and an
-/// exception of its own passes through the mod's frame to its handler.
+/// The engine's search for the rules of an element in a sheet, with one thing
+/// more and where the rules found go. It may throw, and an exception of its
+/// own passes through the mod's frame to its handler.
+type Search =
+    unsafe extern "system-unwind" fn(sheet: usize, element: usize, more: usize, found: usize);
+
+/// The engine's holding of an element against one rule, which may throw too.
 type Rule = unsafe extern "system-unwind" fn(known: usize, rule: usize);
 
 /// What stands in the place of a loop, with the list, its end and what the
@@ -40,6 +45,7 @@ type Changing =
     unsafe extern "system-unwind" fn(sheet: usize, rule: usize, more: usize, last: usize) -> usize;
 
 struct Own {
+    search: Search,
     rule: Rule,
     changing: [Changing; 2],
     kinds: Kinds,
@@ -54,8 +60,23 @@ static RESTS: AtomicBool = AtomicBool::new(false);
 /// How often a rule was put into a list or taken out of one.
 static CHANGES: AtomicU64 = AtomicU64::new(0);
 
-/// The lists gone through, the rules in them and those handed to the engine.
-static COUNTS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+/// What was searched, for the summary at the end of the log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    /// How often an element's rules were searched in a sheet.
+    pub searches: u64,
+    /// The rules in the lists that were gone through for that, and how many
+    /// of them went on to the engine.
+    pub rules: u64,
+    pub asked: u64,
+    /// The lists of which all went on to it, those gone through for the first
+    /// time and those for an element the mod cannot read.
+    pub first: u64,
+    pub unread: u64,
+}
+
+/// `Totals`, in its order.
+static COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 
 /// The lists one thread has sorted. The engine looks for rules on several, and
 /// one that has its own never waits for another.
@@ -69,6 +90,19 @@ struct Kept {
     lists: HashMap<(usize, usize), Option<Sorted>>,
     /// Room for the places picked, taken along from one search to the next.
     picked: Vec<u32>,
+    /// What is above the element whose rules are searched now, from its first
+    /// list that needs it to its last.
+    above: OnceCell<Above>,
+}
+
+/// Which rules of a list go on to the engine.
+enum Picked {
+    /// Those at these places.
+    Only(Vec<u32>),
+    /// All, since the list was not gone through before.
+    AllOfNew,
+    /// All, since the mod cannot read the element.
+    AllUnread,
 }
 
 thread_local! {
@@ -113,16 +147,20 @@ fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
         return Err(InstallError::OtherLibrary);
     }
     image.check(&places.runs())?;
-    let ours: Rules = on_rules;
+    let (ours, our_search): (Rules, Search) = (on_rules, on_search);
     let rules = Cave::to(image, ours as usize)?;
+    let search = Cave::to(image, our_search as usize)?;
     let [add, remove] = &places.changes;
     let [on_add, on_remove]: [Changing; 2] = [on_change::<0>, on_change::<1>];
     let own = Own {
+        // SAFETY: both checked calls of it pass these four and read nothing it answers.
+        search: unsafe { std::mem::transmute::<usize, Search>(image.at(places.search)?) },
         // SAFETY: the checked bytes of both loops call it with what the engine knows in rcx and the rule in rdx, and read nothing it answers.
         rule: unsafe { std::mem::transmute::<usize, Rule>(image.at(places.rule)?) },
         changing: [start_again(image, add)?, start_again(image, remove)?],
         kinds: Kinds {
             own_name: image.at(places.own_name)?,
+            fixed_name: image.at(places.fixed_name)?,
         },
     };
     let sites = places
@@ -141,6 +179,9 @@ fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
     for (change, ours) in [(add, on_add), (remove, on_remove)] {
         let cave = Cave::to(image, ours as usize)?;
         jump_instead(image, change.function, &change.start(), cave.address())?;
+    }
+    for call in places.search_calls {
+        redirect_call(image, call, places.search, search.address())?;
     }
     for (site, own, code) in sites {
         overwrite(image, site, own, &code)?;
@@ -163,10 +204,43 @@ pub fn rest(rests: bool) {
     RESTS.store(rests, Ordering::Relaxed);
 }
 
-/// The lists gone through so far, the rules in them and how many of those
-/// went on to the engine.
-pub fn counts() -> [u64; 3] {
-    COUNTS.each_ref().map(|count| count.load(Ordering::Relaxed))
+/// What was searched so far.
+pub fn totals() -> Totals {
+    let counts = COUNTS.each_ref().map(|count| count.load(Ordering::Relaxed));
+    let [searches, rules, asked, first, unread] = counts;
+    Totals {
+        searches,
+        rules,
+        asked,
+        first,
+        unread,
+    }
+}
+
+/// Adds to what was searched, in the order of `Totals`.
+fn count(more: [usize; 5]) {
+    for (count, more) in COUNTS.iter().zip(more) {
+        count.fetch_add(u64::try_from(more).unwrap_or(0), Ordering::Relaxed);
+    }
+}
+
+/// The engine searches the rules of an element in a sheet, by the lists in
+/// `on_rules`.
+unsafe extern "system-unwind" fn on_search(
+    sheet: usize,
+    element: usize,
+    more: usize,
+    found: usize,
+) {
+    // what was above the one before, or above this one a while ago
+    guard((), || {
+        KEPT.with_borrow_mut(|kept| kept.above = OnceCell::new());
+    });
+    count([1, 0, 0, 0, 0]);
+    if let Some(own) = ENGINE.get() {
+        // SAFETY: the engine's own function with the arguments it passed.
+        unsafe { (own.search)(sheet, element, more, found) };
+    }
 }
 
 /// The engine puts a rule into a list, or takes one out.
@@ -191,47 +265,55 @@ unsafe extern "system-unwind" fn on_rules(first: usize, end: usize, known: usize
         return;
     };
     let rules = end.wrapping_sub(first) / size_of::<usize>();
-    let picked = if RESTS.load(Ordering::Relaxed) {
-        None
-    } else {
-        // SAFETY: the list, what the engine knows and all they lead to are the engine's own, and it goes through them the same way.
-        guard(None, || unsafe { pick(own.kinds, first, end, known) })
-    };
     let hand_on = |place_in_list: usize| {
         // SAFETY: the list has a pointer to a rule at each of its places.
         let rule = unsafe { rule_at(first, place_in_list) };
         // SAFETY: the engine's own function with what its loop passed it.
         unsafe { (own.rule)(known, rule) };
     };
-    let asked = if let Some(picked) = picked {
-        let places = picked.iter().filter_map(|&at| usize::try_from(at).ok());
-        places.for_each(hand_on);
-        let asked = picked.len();
-        guard((), || KEPT.with_borrow_mut(|kept| kept.picked = picked));
-        asked
-    } else {
+    if RESTS.load(Ordering::Relaxed) {
         (0..rules).for_each(hand_on);
-        rules
-    };
-    for (count, more) in COUNTS.iter().zip([1, rules, asked]) {
-        count.fetch_add(u64::try_from(more).unwrap_or(0), Ordering::Relaxed);
+        return;
     }
+    // SAFETY: the list, what the engine knows and all they lead to are the engine's own, and it goes through them the same way.
+    let work = || unsafe { pick(own.kinds, first, end, known) };
+    // a failure in there leaves the whole list to the engine
+    let picked = guard(Picked::AllUnread, work);
+    let (asked, first_time, unread) = match picked {
+        Picked::Only(picked) => {
+            let places = picked.iter().filter_map(|&at| usize::try_from(at).ok());
+            places.for_each(hand_on);
+            let asked = picked.len();
+            guard((), || KEPT.with_borrow_mut(|kept| kept.picked = picked));
+            (asked, 0, 0)
+        }
+        Picked::AllOfNew => {
+            (0..rules).for_each(hand_on);
+            (rules, 1, 0)
+        }
+        Picked::AllUnread => {
+            (0..rules).for_each(hand_on);
+            (rules, 0, 1)
+        }
+    };
+    count([0, rules, asked, first_time, unread]);
 }
 
-/// The places of the rules the element may have, in the list's order. None
-/// where all have to go to the engine.
+/// The places of the rules the element may have, in the list's order.
 ///
 /// # Safety
 /// From `first` to `end` lie pointers to rules of the engine's, and `known`
 /// is what it knows of one of its elements. All live, and nothing changes
 /// them meanwhile.
-unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Option<Vec<u32>> {
+unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Picked {
     // SAFETY: what the engine knows starts with a pointer to where it keeps the element, as its checked own function reads it.
     let kept_at = unsafe { place::<usize>(known, 0).read() };
     // SAFETY: as above.
     let address = unsafe { place::<usize>(kept_at, 0).read() };
     // SAFETY: the element is alive for the call.
-    let element = unsafe { read_element(kinds, address) }?;
+    let Some(element) = (unsafe { read_element(kinds, address) }) else {
+        return Picked::AllUnread;
+    };
     KEPT.with_borrow_mut(|kept| {
         let changes = CHANGES.load(Ordering::Acquire);
         if kept.changes != changes {
@@ -241,7 +323,7 @@ unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Option<V
         let list = match kept.lists.entry((first, end)) {
             Entry::Vacant(new) => {
                 new.insert(None);
-                return None;
+                return Picked::AllOfNew;
             }
             Entry::Occupied(known) => known.into_mut(),
         };
@@ -249,7 +331,8 @@ unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Option<V
         let sorted = list.get_or_insert_with(|| unsafe { sort(first, end) });
         let mut picked = std::mem::take(&mut kept.picked);
         // SAFETY: the caller vouches for the element, and so for all it lies in.
-        sorted.pick(&element, || unsafe { above(kinds, address) }, &mut picked);
+        let look = || unsafe { above(kinds, address) };
+        sorted.pick(&element, &kept.above, look, &mut picked);
         picked.retain(|&at| {
             // SAFETY: the list has a pointer to a rule at each of its places.
             let rule = unsafe { rule_at(first, usize::try_from(at).unwrap_or(0)) };
@@ -257,7 +340,7 @@ unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Option<V
             let conditions = unsafe { read_conditions(rule.wrapping_add(RULE_LAST)) };
             may_fit(conditions, &element)
         });
-        Some(picked)
+        Picked::Only(picked)
     })
 }
 

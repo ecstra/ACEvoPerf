@@ -14,10 +14,11 @@ use super::*;
 /// the rules found go.
 type Search = unsafe extern "system-unwind" fn(usize, usize, usize, usize);
 
-/// In the known build, the search, putting a rule in and taking one out, and
-/// the function table of an element of a page's own kind.
+/// In the known build, the search, and the function tables of an element of a
+/// page's own kind and of the page itself.
 const SEARCH: usize = 0x3E_EC00;
 const OWN_KIND_TABLE: usize = 0x62_33A8;
+const PAGE_TABLE: usize = 0x63_5DB8;
 
 /// In a sheet, its table of lists by class, the list of all others and the
 /// page it is for.
@@ -83,12 +84,13 @@ struct Names {
     kinds: Vec<String>,
 }
 
-/// A page some twelve deep, every element behind the one it lies in.
+/// A page some twelve deep, every element behind the one it lies in, and the
+/// first in the page itself.
 fn page(numbers: &mut Numbers, names: &Names, table: usize, document: usize) -> Vec<LaidElement> {
     let mut page: Vec<LaidElement> = Vec::new();
     for index in 0..400_usize {
         let parent = match index {
-            0 => 0,
+            0 => document,
             _ => page[index - 1 - numbers.below(index.min(24))].at(),
         };
         let classes: Vec<_> = (0..numbers.below(5))
@@ -225,14 +227,17 @@ fn sheet(others: &[usize], by_class: &[(usize, Vec<usize>)], document: usize) ->
 }
 
 /// What the search finds for each element, three numbers for each rule, and
-/// how long it takes for all.
-fn search_all(search: Search, made: &Made) -> (Vec<Vec<u64>>, Duration) {
+/// how long it takes for all. Before each one `between` is read, which leaves
+/// nothing of the page in the processor's caches where it is large, as the
+/// game does from one element to the next.
+fn search_all(search: Search, made: &Made, between: &[u64]) -> (Vec<Vec<u64>>, Duration) {
     let room = Memory::new(ROOM * 24);
     let mut took = Duration::ZERO;
     let found = made
         .page
         .iter()
         .map(|element| {
+            std::hint::black_box(between.iter().step_by(8).fold(0, |all, one| all ^ one));
             let mut answer = [room.at() as u64, (ROOM as u64) << 32];
             let started = Instant::now();
             // SAFETY: a sheet, an element and room for the answer laid out as the engine's.
@@ -309,8 +314,13 @@ fn the_mod_finds_the_rules_the_engine_finds() {
     let places = Places::of(Version::V0_10_2).unwrap();
     // SAFETY: the search of the known build, whose bytes the install below checks.
     let search = unsafe { std::mem::transmute::<usize, Search>(image.at(SEARCH).unwrap()) };
+    // the page itself is what every element lies in at last, and one too by its flags
     let mut document = Memory::new(0x2000);
     let at = document.at();
+    document.put(0, image.at(PAGE_TABLE).unwrap());
+    document.put(ELEMENT_FLAGS, 3);
+    document.put(ELEMENT_TAG, usize::from(OWN_KINDS[0]));
+    document.put(ELEMENT_NAME, text(""));
     document.put(0x38, at);
     document.put(0x248, at);
     // where it notes them, with room for all
@@ -318,34 +328,40 @@ fn the_mod_finds_the_rules_the_engine_finds() {
     document.put(0x228, noted.at());
     document.put(0x230, 64);
     let table = image.at(OWN_KIND_TABLE).unwrap();
+    let large = vec![1; 24 << 17];
     let cases = [(120, 20), (1_500, 3)].map(|(classes, each)| {
         let made = made(classes, each, table, at);
-        search_all(search, &made);
-        let engine = search_all(search, &made);
-        (made, engine)
+        search_all(search, &made, &[]);
+        let engine = search_all(search, &made, &[]);
+        let took = search_all(search, &made, &large).1;
+        (made, engine, took)
     });
 
     install_in(image, places).unwrap();
-    for (made, (engine, engine_took)) in &cases {
+    // where the engine's two calls of its search go now
+    let search: Search = on_search;
+    for (made, (engine, engine_took), engine_cold) in &cases {
         let found: usize = engine.iter().map(|own| own.len() / 3).sum();
         assert!(found > 400, "only {found} rules fit");
         // the first time through a list all of it is the engine's
-        assert_eq!(search_all(search, made).0, *engine);
-        assert_eq!(search_all(search, made).0, *engine);
-        let before = counts();
-        let ours_took = search_all(search, made).1;
-        let [lists, rules, asked] = counts();
+        assert_eq!(search_all(search, made, &[]).0, *engine);
+        assert_eq!(search_all(search, made, &[]).0, *engine);
+        let before = totals();
+        let ours_took = search_all(search, made, &[]).1;
+        let now = totals();
+        assert_eq!((now.first, now.unread), (before.first, 0));
         println!(
-            "{found} rules found in {} lists of {}, the engine asked {} times, {engine_took:?} without the mod, {ours_took:?} with it",
-            lists - before[0],
-            rules - before[1],
-            asked - before[2]
+            "{found} rules found among {}, the engine asked for {} of them, {engine_took:?} without the mod, {ours_took:?} with it",
+            now.rules - before.rules,
+            now.asked - before.asked
         );
+        let ours_cold = search_all(search, made, &large).1;
+        println!("  from cold caches {engine_cold:?} without the mod, {ours_cold:?} with it");
     }
 
     // the engine takes a rule out, and puts it in again behind all others
     let [add, remove] = &places.changes;
-    let (made, (before, _)) = &cases[0];
+    let (made, (before, _), _) = &cases[0];
     // one that fits something, and that the engine keeps in this list
     let gone = made.others.iter().find(|rule| {
         let parts = rule.memory.0[(RULE_LAST + 0x48) / 8] & 0xFF;
@@ -360,10 +376,10 @@ fn the_mod_finds_the_rules_the_engine_finds() {
         let change = unsafe { std::mem::transmute::<usize, Changing>(function) };
         // SAFETY: a sheet and a rule laid out as the engine's, with room for one more.
         unsafe { change(made.sheet.memory.at(), gone, 1, 0) };
-        search_all(search, made);
-        let (ours, _) = search_all(search, made);
+        search_all(search, made, &[]);
+        let (ours, _) = search_all(search, made, &[]);
         rest(true);
-        let (engine, _) = search_all(search, made);
+        let (engine, _) = search_all(search, made, &[]);
         rest(false);
         assert_eq!(ours, engine);
         assert_eq!(has_it(&ours), there);

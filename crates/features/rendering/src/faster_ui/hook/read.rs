@@ -6,8 +6,8 @@ use crate::faster_ui::places::{
     CONDITION_KIND, CONDITION_KIND_NAME, CONDITION_LEN, CONDITION_VALUE, ELEMENT_CLASS_COUNT,
     ELEMENT_CLASSES, ELEMENT_FLAGS, ELEMENT_KIND_NAME, ELEMENT_NAME, ELEMENT_PARENT, ELEMENT_TAG,
     KIND_ANYTHING, KIND_CLASS, KIND_NAME, KIND_TAG, LAST_ABOVE, LAST_ABOVE_COUNT, LAST_REACHES,
-    OWN_KINDS, PART_FIRST, PART_LEN, PART_OTHER_COUNT, PART_OTHERS, REACH_ABOVE, REACH_RIGHT_ABOVE,
-    TABLE_KIND_NAME, TEXT_ELSEWHERE, TEXT_WITHIN,
+    NAMED_BY_TEXT, OWN_KINDS, PART_FIRST, PART_LEN, PART_OTHER_COUNT, PART_OTHERS, REACH_ABOVE,
+    REACH_RIGHT_ABOVE, TABLE_KIND_NAME, TEXT_ELSEWHERE, TEXT_WITHIN,
 };
 use crate::faster_ui::rules::{Above, Condition, Element, kind_name};
 
@@ -24,7 +24,12 @@ pub(super) struct Kinds {
     /// The address of the function that answers with the name the element
     /// keeps itself.
     pub(super) own_name: usize,
+    /// And of the one of all others, the page itself among them.
+    pub(super) fixed_name: usize,
 }
+
+/// An element of a page's own kind has a name the mod cannot read.
+struct Unreadable;
 
 /// What the mod asks of an element. None where its kind has a name the mod
 /// cannot read.
@@ -37,7 +42,7 @@ pub(super) unsafe fn read_element<'a>(kinds: Kinds, element: usize) -> Option<El
     let tag = unsafe { place::<u8>(element, ELEMENT_TAG).read() };
     let kind = if OWN_KINDS.contains(&tag) {
         // SAFETY: the caller vouches for the element.
-        Some(unsafe { read_kind_name(kinds, element) }?)
+        unsafe { read_kind_name(kinds, element) }.ok()?
     } else {
         None
     };
@@ -63,17 +68,28 @@ pub(super) unsafe fn read_element<'a>(kinds: Kinds, element: usize) -> Option<El
     })
 }
 
-/// What stands for the name of an element of a page's own kind.
+/// What stands for the name of an element of a page's own kind, and none for
+/// one no rule can ask for.
 ///
 /// # Safety
 /// As for `read_element`.
-unsafe fn read_kind_name(kinds: Kinds, element: usize) -> Option<u64> {
+unsafe fn read_kind_name(kinds: Kinds, element: usize) -> Result<Option<u64>, Unreadable> {
     // SAFETY: the caller vouches for the element, which starts with its table.
     let table = unsafe { place::<usize>(element, 0).read() };
     // SAFETY: the engine calls the function there for every element of these tags.
     let answers = unsafe { place::<usize>(table, TABLE_KIND_NAME).read() };
+    if answers == kinds.fixed_name {
+        // SAFETY: the caller vouches for the element, which has flags.
+        let flags = unsafe { place::<u8>(element, ELEMENT_FLAGS).read() };
+        // the page itself is `#document`, and all others have a `#` or a `<` too
+        return if flags & NAMED_BY_TEXT == 0 {
+            Ok(None)
+        } else {
+            Err(Unreadable)
+        };
+    }
     if answers != kinds.own_name {
-        return None;
+        return Err(Unreadable);
     }
     let text = element.wrapping_add(ELEMENT_KIND_NAME);
     // SAFETY: that function reads the text the element keeps there.
@@ -88,10 +104,11 @@ unsafe fn read_kind_name(kinds: Kinds, element: usize) -> Option<u64> {
         (letters, twice >> 1)
     };
     if len > LONGEST_NAME {
-        return None;
+        return Err(Unreadable);
     }
     // SAFETY: the text has so many letters.
-    kind_name(unsafe { std::slice::from_raw_parts(place(letters, 0), len) })
+    let name = kind_name(unsafe { std::slice::from_raw_parts(place(letters, 0), len) });
+    name.map(Some).ok_or(Unreadable)
 }
 
 /// What an element lies in, up to the page.

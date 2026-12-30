@@ -17,10 +17,15 @@ const OWN: u8 = OWN_KINDS[1];
 /// A kind of condition the engine alone looks at.
 const STATE: u8 = 5;
 
-/// Where a function lies that answers with the name an element keeps.
+/// Where a function lies that answers with the name an element keeps, and one
+/// whose answers are always the same.
 const OWN_NAME: usize = 0x1234_5678;
+const FIXED_NAME: usize = 0x1234_9ABC;
 
-const KINDS: Kinds = Kinds { own_name: OWN_NAME };
+const KINDS: Kinds = Kinds {
+    own_name: OWN_NAME,
+    fixed_name: FIXED_NAME,
+};
 
 /// A text as the engine keeps each once, by its address.
 fn text(letters: &str) -> usize {
@@ -117,11 +122,26 @@ impl LaidElement {
     }
 }
 
-/// A function table whose elements keep the name of their kind.
-fn own_table() -> Memory {
+/// A function table whose elements keep the name of their kind, or have one
+/// that is always the same.
+fn table(answers: usize) -> Memory {
     let mut table = Memory::new(TABLE_KIND_NAME + 8);
-    table.put(TABLE_KIND_NAME, OWN_NAME);
+    table.put(TABLE_KIND_NAME, answers);
     table
+}
+
+/// The page itself, which is an element by its flags and has a tag of a
+/// page's own kinds.
+fn laid_page(table: &Memory) -> LaidElement {
+    let asked = Asked {
+        tag: OWN_KINDS[0],
+        kind: "",
+        name: "",
+        classes: &[],
+    };
+    let mut page = LaidElement::new(&asked, 0, table.at());
+    page.memory.put(ELEMENT_FLAGS, 3);
+    page
 }
 
 /// A condition as a test writes it, its kind, its value and the name of a
@@ -203,10 +223,15 @@ fn lay_condition(memory: &mut Memory, at: usize, (kind, value, own): Wanted<'_>)
     memory.put(at + 0x10, text(own));
 }
 
+/// The elements held against a rule and the rules.
 static HELD: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
 
 unsafe extern "system-unwind" fn own_rule(known: usize, rule: usize) {
-    HELD.lock().unwrap().push((known, rule));
+    // SAFETY: what `own_search` knows of an element, which starts with where it keeps it.
+    let kept_at = unsafe { place::<usize>(known, 0).read() };
+    // SAFETY: as above.
+    let element = unsafe { place::<usize>(kept_at, 0).read() };
+    HELD.lock().unwrap().push((element, rule));
 }
 
 /// Answers with what it was passed, so that nothing gets lost on the way.
@@ -218,9 +243,40 @@ unsafe extern "system-unwind" fn own_removing(a: usize, b: usize, _: usize, _: u
     a * 10 + b
 }
 
+/// Goes through a sheet of one list, from `sheet` on to `end`.
+unsafe extern "system-unwind" fn own_search(sheet: usize, element: usize, more: usize, end: usize) {
+    assert_eq!(more, 7, "it gets what the engine was passed");
+    let known = [(&raw const element).expose_provenance(), 5];
+    // SAFETY: the test's own list of rules and element, laid out as the engine's.
+    unsafe { on_rules(sheet, end, known.as_ptr().expose_provenance()) };
+}
+
+/// Rules, and whether a big red title in an open part of the page may have
+/// each.
+fn rules_for_the_open_title() -> Vec<(LaidRule, bool)> {
+    let open: Above<'_> = (REACH_ABOVE, &[class("open")]);
+    let shut: Above<'_> = (REACH_ABOVE, &[class("shut")]);
+    let page: Above<'_> = (REACH_RIGHT_ABOVE, &[own_kind(OWN, "KS-Page")]);
+    let anything = (KIND_ANYTHING, 0, "");
+    vec![
+        (LaidRule::new(&[tag(DIV)], &[]), true),
+        (LaidRule::new(&[tag(DIV + 1)], &[]), false),
+        (LaidRule::new(&[name("title"), class("red")], &[]), true),
+        (LaidRule::new(&[name("other")], &[]), false),
+        (LaidRule::new(&[anything, class("blue")], &[]), false),
+        (LaidRule::new(&[class("big"), class("blue")], &[]), false),
+        (LaidRule::new(&[class("big"), class("red")], &[open]), true),
+        (LaidRule::new(&[tag(DIV)], &[shut]), false),
+        (LaidRule::new(&[(STATE, 1, "")], &[shut]), true),
+        (LaidRule::new(&[own_kind(OWN, "ks-page")], &[]), false),
+        (LaidRule::new(&[tag(DIV)], &[page]), true),
+    ]
+}
+
 #[test]
 fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
     let own = Own {
+        search: own_search,
         rule: own_rule,
         changing: [own_adding, own_removing],
         kinds: KINDS,
@@ -228,67 +284,79 @@ fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
     assert!(ENGINE.set(own).is_ok());
     assert!(matches!(install(), Err(InstallError::AlreadyInstalled)));
 
-    let table = own_table();
-    let own_page = Asked {
-        tag: OWN,
-        kind: "ks-page",
-        name: "",
-        classes: &["open"],
+    let [own, fixed] = [OWN_NAME, FIXED_NAME].map(table);
+    let page = laid_page(&fixed);
+    let mut part = |class| {
+        let asked = Asked {
+            tag: OWN,
+            kind: "ks-page",
+            name: "",
+            classes: &[class],
+        };
+        LaidElement::new(&asked, page.at(), own.at())
     };
-    let page = LaidElement::new(&own_page, 0, table.at());
+    let [open_part, shut_part] = ["open", "shut"].map(&mut part);
     let asked = Asked {
         tag: DIV,
         kind: "",
         name: "title",
         classes: &["big", "red"],
     };
-    let element = LaidElement::new(&asked, page.at(), 0);
-    let kept_at = element.at();
-    let known = [(&raw const kept_at).expose_provenance(), 5];
-    let known = known.as_ptr().expose_provenance();
+    let mut element = LaidElement::new(&asked, open_part.at(), 0);
 
-    let open: Above<'_> = (REACH_ABOVE, &[class("open")]);
-    let shut: Above<'_> = (REACH_ABOVE, &[class("shut")]);
-    let rules = [
-        (LaidRule::new(&[tag(DIV)], &[]), true),
-        (LaidRule::new(&[tag(DIV + 1)], &[]), false),
-        (LaidRule::new(&[name("title"), class("red")], &[]), true),
-        (LaidRule::new(&[name("other")], &[]), false),
-        (
-            LaidRule::new(&[(KIND_ANYTHING, 0, ""), class("blue")], &[]),
-            false,
-        ),
-        (LaidRule::new(&[class("big"), class("blue")], &[]), false),
-        (LaidRule::new(&[class("big"), class("red")], &[open]), true),
-        (LaidRule::new(&[tag(DIV)], &[shut]), false),
-        (LaidRule::new(&[(STATE, 1, "")], &[shut]), true),
-        (LaidRule::new(&[own_kind(OWN, "ks-page")], &[]), false),
-        (
-            LaidRule::new(
-                &[tag(DIV)],
-                &[(REACH_RIGHT_ABOVE, &[own_kind(OWN, "KS-Page")])],
-            ),
-            true,
-        ),
-    ];
+    let rules = rules_for_the_open_title();
     let list: Vec<usize> = rules.iter().map(|(rule, _)| rule.at()).collect();
-    let run = |list: &[usize]| {
+    let at = element.at();
+    let run_for = |element: usize, list: &[usize]| {
         let first = list.as_ptr().expose_provenance();
-        // SAFETY: a list of rules and an element laid out as the engine's, and a stand in for its own function.
-        unsafe { on_rules(first, first + size_of_val(list), known) };
+        // SAFETY: a list of rules and an element laid out as the engine's, and stand ins for its own functions.
+        unsafe { on_search(first, element, 7, first + size_of_val(list)) };
         std::mem::take(&mut *HELD.lock().unwrap())
     };
-    let all: Vec<_> = list.iter().map(|rule| (known, *rule)).collect();
+    let run = |list: &[usize]| run_for(at, list);
+    let all: Vec<_> = list.iter().map(|rule| (at, *rule)).collect();
     let may: Vec<_> = rules
         .iter()
         .filter(|(_, may)| *may)
-        .map(|(rule, _)| (known, rule.at()))
+        .map(|(rule, _)| (at, rule.at()))
         .collect();
     // the first time through a list the engine does all of it
     assert_eq!(run(&list), all);
     assert_eq!(run(&list), may);
     assert_eq!(run(&list), may);
-    assert_eq!(counts(), [3, 33, 21]);
+    let mut wanted = Totals {
+        searches: 3,
+        rules: 33,
+        asked: 21,
+        first: 1,
+        unread: 0,
+    };
+    assert_eq!(totals(), wanted);
+
+    // and all for an element it cannot read
+    let asked = Asked {
+        tag: OWN,
+        kind: "ks-größe",
+        name: "",
+        classes: &[],
+    };
+    let unread = LaidElement::new(&asked, page.at(), own.at());
+    assert_eq!(run_for(unread.at(), &list).len(), list.len());
+    wanted = Totals {
+        searches: 4,
+        rules: 44,
+        asked: 32,
+        unread: 1,
+        ..wanted
+    };
+    assert_eq!(totals(), wanted);
+
+    // the element is moved into another, so what was above it no longer counts
+    element.memory.put(ELEMENT_PARENT, shut_part.at());
+    let moved: Vec<_> = [0, 2, 7, 8, 10].map(|place| (at, list[place])).into();
+    assert_eq!(run(&list), moved);
+    element.memory.put(ELEMENT_PARENT, open_part.at());
+    assert_eq!(run(&list), may);
     assert_eq!(run(&[]), []);
     assert_eq!(run(&[]), []);
 
@@ -341,7 +409,7 @@ fn an_element_is_read_with_its_name_and_classes() {
 
 #[test]
 fn an_own_kind_s_name_is_read_from_where_the_element_keeps_it() {
-    let table = own_table();
+    let [own, fixed, other] = [OWN_NAME, FIXED_NAME, 0x1234_0000].map(table);
     let long = "ks-page-with-a-name-that-does-not-fit-within";
     let [longest, endless] = [256, 257].map(|len| "k".repeat(len));
     for (tag, kind, stands_for) in [
@@ -360,27 +428,28 @@ fn an_own_kind_s_name_is_read_from_where_the_element_keeps_it() {
             name: "",
             classes: &[],
         };
-        let element = LaidElement::new(&asked, 0, table.at());
+        let element = LaidElement::new(&asked, 0, own.at());
         // SAFETY: an element laid out as the engine's.
         let read = unsafe { read_element(KINDS, element.at()) };
         assert_eq!(read.map(|read| read.kind), stands_for.map(Some), "{kind}");
     }
-    // one that answers in another way
-    let other = Memory::new(TABLE_KIND_NAME + 8);
-    let asked = Asked {
-        tag: OWN,
-        kind: "ks-page",
-        name: "",
-        classes: &[],
-    };
-    let element = LaidElement::new(&asked, 0, other.at());
+    // the page itself has a name no rule can ask for
+    let mut page = laid_page(&fixed);
     // SAFETY: as above.
-    assert!(unsafe { read_element(KINDS, element.at()) }.is_none());
+    let read = unsafe { read_element(KINDS, page.at()) }.unwrap();
+    assert_eq!((read.tag, read.kind), (OWN_KINDS[0], None));
+    // one that is named by a text elsewhere, and one that answers in another way
+    page.memory.put(ELEMENT_FLAGS, 0x41);
+    // SAFETY: as above.
+    assert!(unsafe { read_element(KINDS, page.at()) }.is_none());
+    let page = laid_page(&other);
+    // SAFETY: as above.
+    assert!(unsafe { read_element(KINDS, page.at()) }.is_none());
 }
 
 #[test]
 fn all_an_element_lies_in_is_found_up_to_the_page() {
-    let table = own_table();
+    let [own, fixed, other] = [OWN_NAME, FIXED_NAME, 0x1234_0000].map(table);
     let laid = |tag, kind, name, class, parent, table| {
         let asked = Asked {
             tag,
@@ -390,54 +459,46 @@ fn all_an_element_lies_in_is_found_up_to_the_page() {
         };
         LaidElement::new(&asked, parent, table)
     };
-    // the page is no element, and nothing is read above it
-    let mut page = laid(DIV, "", "page", "page", 1, 0);
-    page.memory.put(ELEMENT_FLAGS, 0xFF02);
-    let outer = laid(OWN, "ks-map", "", "outer", page.at(), table.at());
-    let inner = laid(DIV, "", "inner", "list", outer.at(), 0);
-    let element = laid(DIV, "", "self", "self", inner.at(), 0);
-    // SAFETY: elements laid out as the engine's.
-    let all = unsafe { above(KINDS, element.at()) };
-    let has = |wanted: Condition| {
+    // whether something above `element` may meet `wanted`
+    let has = |element: &LaidElement, wanted: Condition| {
         let mut sorted = Sorted::default();
         sorted.file(0, [Condition::Anything], [wanted]);
-        // SAFETY: as above.
-        let element = unsafe { read_element(KINDS, element.at()) }.unwrap();
+        // SAFETY: an element laid out as the engine's.
+        let read = unsafe { read_element(KINDS, element.at()) }.unwrap();
         let mut picked = Vec::new();
-        sorted.pick(&element, || all.clone(), &mut picked);
+        // SAFETY: as above, and so are all it lies in.
+        let look = || unsafe { above(KINDS, element.at()) };
+        sorted.pick(&read, &OnceCell::new(), look, &mut picked);
         picked == [0]
     };
-    assert!(has(Condition::OwnKind(OWN, kind_name(b"ks-map").unwrap())));
-    for name in ["outer", "list"] {
-        assert!(has(Condition::Class(text(name))), "{name}");
-    }
-    assert!(has(Condition::Name(text("inner"))));
-    for name in ["page", "self"] {
-        assert!(!has(Condition::Class(text(name))), "{name}");
+
+    // the way ends at the page itself, or at what is no element and has nothing to read above it
+    let mut no_element = laid(DIV, "", "page", "page", 1, 0);
+    no_element.memory.put(ELEMENT_FLAGS, 0xFF02);
+    for top in [laid_page(&fixed), no_element] {
+        let outer = laid(OWN, "ks-map", "", "outer", top.at(), own.at());
+        let inner = laid(DIV, "", "inner", "list", outer.at(), 0);
+        let element = laid(DIV, "", "self", "self", inner.at(), 0);
+        let map = Condition::OwnKind(OWN, kind_name(b"ks-map").unwrap());
+        assert!(has(&element, map));
+        assert!(has(&element, Condition::Name(text("inner"))));
+        for name in ["outer", "list"] {
+            assert!(has(&element, Condition::Class(text(name))), "{name}");
+        }
+        for name in ["page", "self"] {
+            assert!(!has(&element, Condition::Class(text(name))), "{name}");
+        }
     }
 
     // above one whose name cannot be read there may be anything
-    let unknown = Memory::new(TABLE_KIND_NAME + 8);
-    let odd = laid(OWN, "ks-odd", "", "odd", 0, unknown.at());
+    let odd = laid(OWN, "ks-odd", "", "odd", 0, other.at());
     let element = laid(DIV, "", "self", "self", odd.at(), 0);
-    // SAFETY: as above.
-    let all = unsafe { above(KINDS, element.at()) };
-    let mut sorted = Sorted::default();
-    sorted.file(0, [Condition::Anything], [Condition::Class(text("page"))]);
-    let mut picked = Vec::new();
-    // SAFETY: as above.
-    let read = unsafe { read_element(KINDS, element.at()) }.unwrap();
-    sorted.pick(&read, || all, &mut picked);
-    assert_eq!(picked, [0]);
-
+    assert!(has(&element, Condition::Class(text("page"))));
     // and in one that lies in itself, which no page has, the way ends too
     let mut round = laid(DIV, "", "round", "round", 0, 0);
     let at = round.at();
     round.memory.put(ELEMENT_PARENT, at);
-    // SAFETY: as above.
-    let all = unsafe { above(KINDS, at) };
-    sorted.pick(&read, || all, &mut picked);
-    assert_eq!(picked, [0]);
+    assert!(has(&round, Condition::Class(text("page"))));
 }
 
 #[test]

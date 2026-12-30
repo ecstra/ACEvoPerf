@@ -4,6 +4,7 @@
 //! classes and names above it are there. What is left out is a sure no, and
 //! what is left is for the engine to say.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 /// One condition of a part of a rule, or none that is known.
@@ -29,6 +30,7 @@ pub enum Condition {
 pub struct Element<'a> {
     pub tag: u8,
     /// Of an element of a page's own kind, what `kind_name` makes of its name.
+    /// None for the others, and for one with a name no rule can ask for.
     pub kind: Option<u64>,
     /// None where it has none.
     pub name: Option<usize>,
@@ -36,11 +38,13 @@ pub struct Element<'a> {
 }
 
 /// What stands for the name of an own kind of element, in which big and small
-/// letters are the same. None where it has letters outside of ASCII, of which
-/// the engine may think otherwise.
+/// letters are the same. None where it has anything but plain letters, digits
+/// and dashes. The engine may think otherwise of big letters outside of ASCII,
+/// and the names it gives a page itself or a text have a `#` or a `<`.
 pub fn kind_name(name: &[u8]) -> Option<u64> {
+    let plain = |letter: &u8| letter.is_ascii_alphanumeric() || matches!(letter, b'-' | b'_');
     // FNV-1a
-    name.is_ascii().then(|| {
+    name.iter().all(plain).then(|| {
         name.iter().fold(0xCBF2_9CE4_8422_2325, |hash, letter| {
             (hash ^ u64::from(letter.to_ascii_lowercase())).wrapping_mul(0x0100_0000_01B3)
         })
@@ -182,11 +186,13 @@ impl Sorted {
     }
 
     /// Puts the places of the rules `element` may have into `picked`, in the
-    /// list's order. `above` is asked for what is above it at most once.
+    /// list's order. `above` keeps what is above the element from one of its
+    /// lists to the next, and `look` finds it where the first rule needs it.
     pub fn pick(
         &self,
         element: &Element<'_>,
-        above: impl FnOnce() -> Above,
+        above: &OnceCell<Above>,
+        look: impl Fn() -> Above,
         picked: &mut Vec<u32>,
     ) {
         picked.clear();
@@ -201,10 +207,10 @@ impl Sorted {
             .filter_map(|key| self.keyed.get(&key))
             .flatten()
             .chain(&self.others);
-        let above = std::cell::LazyCell::new(above);
+        let has = |&bit: &u16| above.get_or_init(&look).has(bit);
         picked.extend(
             filed
-                .filter(|rule| rule.needs.iter().flatten().all(|&bit| above.has(bit)))
+                .filter(|rule| rule.needs.iter().flatten().all(has))
                 .map(|rule| rule.place),
         );
         picked.sort_unstable();
@@ -266,7 +272,10 @@ mod tests {
         assert_eq!(kind_name(b"ks-Slider"), kind_name(b"KS-slider"));
         assert_ne!(kind_name(b"ks-slider"), kind_name(b"ks-slide"));
         assert_ne!(kind_name(b"ks-ab"), kind_name(b"ks-ba"));
-        assert_eq!(kind_name("ks-größe".as_bytes()), None);
+        assert_ne!(kind_name(b"ks_ab"), kind_name(b"ks-ab"));
+        for name in ["ks-größe", "#document", "<unknown>"] {
+            assert_eq!(kind_name(name.as_bytes()), None);
+        }
         assert!(kind_name(b"").is_some());
     }
 
@@ -282,14 +291,14 @@ mod tests {
             sorted.file(place, last.iter().copied(), above.iter().copied());
         }
         let mut picked = vec![99];
-        let above = || {
+        let look = || {
             let mut all = Above::none();
             for element in above {
                 all.add(element);
             }
             all
         };
-        sorted.pick(element, above, &mut picked);
+        sorted.pick(element, &OnceCell::new(), look, &mut picked);
         picked
     }
 
@@ -357,8 +366,16 @@ mod tests {
         sorted.file(0, [Tag(DIV)], []);
         sorted.file(1, [Tag(DIV + 1)], [Class(0x700)]);
         let mut picked = Vec::new();
-        sorted.pick(&ELEMENT, || panic!("nobody asked"), &mut picked);
+        let above = OnceCell::new();
+        sorted.pick(&ELEMENT, &above, || panic!("nobody asked"), &mut picked);
         assert_eq!(picked, [0]);
+
+        // and then only once for all of the element's lists
+        sorted.file(2, [Tag(DIV)], [Class(0x700)]);
+        sorted.pick(&ELEMENT, &above, Above::anything, &mut picked);
+        assert_eq!(picked, [0, 2]);
+        sorted.pick(&ELEMENT, &above, || panic!("asked again"), &mut picked);
+        assert_eq!(picked, [0, 2]);
     }
 
     #[test]
@@ -366,9 +383,9 @@ mod tests {
         let mut sorted = Sorted::default();
         sorted.file(0, [Tag(DIV)], [Class(0x700), Name(0x123)]);
         let mut picked = Vec::new();
-        sorted.pick(&ELEMENT, Above::anything, &mut picked);
+        sorted.pick(&ELEMENT, &OnceCell::new(), Above::anything, &mut picked);
         assert_eq!(picked, [0]);
-        sorted.pick(&ELEMENT, Above::none, &mut picked);
+        sorted.pick(&ELEMENT, &OnceCell::new(), Above::none, &mut picked);
         assert_eq!(picked, []);
     }
 

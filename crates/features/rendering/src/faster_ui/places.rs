@@ -17,6 +17,11 @@ pub const LIBRARY: &str = "cohtml.WindowsDesktop.dll";
 pub struct Places {
     /// The time stamp in the library's header.
     pub stamp: u32,
+    /// The search for the rules of one element in one sheet, which has both
+    /// loops below, and the only two calls of it. It takes four things.
+    pub search: usize,
+    pub search_calls: [usize; 2],
+    pub search_call_bytes: [[u8; 5]; 2],
     /// The two loops over a list of rules, for each class and for the rest,
     /// `mov rdx,[rbx]`, `lea rcx,[rbp-29h]`, `call`, `add rbx,8`,
     /// `cmp rbx,rdi`, `jne`, with the list's next rule in `rbx`, its end in
@@ -52,6 +57,12 @@ pub struct Places {
     pub own_name_bytes: [u8; 24],
     pub text: usize,
     pub text_bytes: [u8; 40],
+    /// What answers with the name of all others, up to where that is a text
+    /// of the element's. The rest have one that is always the same, such as
+    /// `#document` for the page itself, which is an element by its flags and
+    /// has a tag of a page's own kinds.
+    pub fixed_name: usize,
+    pub fixed_name_bytes: [u8; 45],
     /// Putting a rule into a sheet's lists and taking one out, the only two
     /// that change them.
     pub changes: [Change; 2],
@@ -115,8 +126,12 @@ pub const KIND_CLASS: u8 = 3;
 /// name too.
 pub const OWN_KINDS: [u8; 2] = [0x97, 0x99];
 
+/// The bit of an element's flags that says its name is a text of its own,
+/// where `Places::fixed_name` answers.
+pub const NAMED_BY_TEXT: u8 = 1 << 6;
+
 /// In an element, its flags, whose first bit says that it is one and no text
-/// or page, its tag, a byte, what it lies in, the pointer to its name, whose
+/// or the like, its tag, a byte, what it lies in, the pointer to its name, whose
 /// text is empty where it has none, the pointer to its classes and how many
 /// of those there are, a `u32`.
 pub const ELEMENT_FLAGS: usize = 0x20;
@@ -148,11 +163,15 @@ impl Places {
     }
 
     /// Every run of bytes, as `Image::check` takes them.
-    pub fn runs(&self) -> [(usize, &[u8]); 13] {
+    pub fn runs(&self) -> [(usize, &[u8]); 16] {
+        let [first_call, second_call] = self.search_calls;
+        let [first_call_bytes, second_call_bytes] = &self.search_call_bytes;
         let [classes, rest] = self.loops;
         let [classes_bytes, rest_bytes] = &self.loop_bytes;
         let [add, remove] = &self.changes;
         [
+            (first_call, first_call_bytes),
+            (second_call, second_call_bytes),
             (classes, classes_bytes),
             (rest, rest_bytes),
             (self.rule, &self.rule_bytes),
@@ -164,6 +183,7 @@ impl Places {
             (self.which, &self.which_bytes),
             (self.own_name, &self.own_name_bytes),
             (self.text, &self.text_bytes),
+            (self.fixed_name, &self.fixed_name_bytes),
             (add.function, &add.bytes),
             (remove.function, &remove.bytes),
         ]
@@ -172,6 +192,12 @@ impl Places {
 
 static V0_10_2: Places = Places {
     stamp: 0x6754_39C7,
+    search: 0x3E_EC00,
+    search_calls: [0x3E_F678, 0x3E_FD12],
+    search_call_bytes: [
+        [0xE8, 0x83, 0xF5, 0xFF, 0xFF],
+        [0xE8, 0xE9, 0xEE, 0xFF, 0xFF],
+    ],
     loops: [0x3E_EE50, 0x3E_EDF2],
     loop_bytes: [
         [
@@ -298,6 +324,16 @@ static V0_10_2: Places = Places {
         0x48, 0x8B, 0x72, 0x10, // mov rsi,[rdx+10h]
         0x48, 0xD1, 0xEB, 0x48, 0x03, 0xDE,
     ],
+    fixed_name: 0x39_25B0,
+    fixed_name_bytes: [
+        0x40, 0x56, 0x48, 0x83, 0xEC, 0x40, 0x48, 0x8B, 0xF2, //
+        0x8B, 0x51, 0x20, // mov edx,[rcx+20h]
+        0x8B, 0xC2, 0xC1, 0xE8, 0x06, 0xA8, 0x01, // shr eax,6, test al,1
+        0x74, 0x18, // on to the others
+        0x48, 0x8D, 0x91, 0x68, 0x01, 0x00, 0x00, // lea rdx,[rcx+168h]
+        0x48, 0x8B, 0xCE, 0xE8, 0xCC, 0xC5, 0xD4, 0xFF, 0x48, 0x8B, 0xC6, 0x48, 0x83, 0xC4, 0x40,
+        0x5E, 0xC3,
+    ],
     changes: [
         Change {
             function: 0x3E_9C40,
@@ -340,8 +376,12 @@ mod tests {
     #[test]
     fn each_goes_on_to_the_next() {
         for pages in known() {
+            for (run, bytes) in pages.search_calls.into_iter().zip(&pages.search_call_bytes) {
+                assert_eq!(call(run, bytes, 0), Some(pages.search));
+            }
             for (run, bytes) in pages.loops.into_iter().zip(&pages.loop_bytes) {
                 assert_eq!(call(run, bytes, 7), Some(pages.rule));
+                assert!((pages.search..pages.rule).contains(&run));
             }
             assert_eq!(call(pages.rule, &pages.rule_bytes, 53), Some(pages.part));
             // the way above starts a little before it says which way that is
@@ -403,6 +443,8 @@ mod tests {
                 assert_eq!(usize::from(bytes[flags]), ELEMENT_FLAGS);
                 assert_eq!(bytes[flags + 1], 1);
             }
+            assert_eq!(usize::from(pages.fixed_name_bytes[11]), ELEMENT_FLAGS);
+            assert_eq!(1 << pages.fixed_name_bytes[16], NAMED_BY_TEXT);
             assert_eq!(word(&pages.own_name_bytes, 12), ELEMENT_KIND_NAME);
             assert_eq!(usize::from(pages.text_bytes[15]), TEXT_WITHIN);
             assert_eq!(usize::from(pages.text_bytes[33]), TEXT_ELSEWHERE);
