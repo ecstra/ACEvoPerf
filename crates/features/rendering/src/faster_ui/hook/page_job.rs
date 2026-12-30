@@ -120,7 +120,7 @@ unsafe fn next_is(group: usize, pages: usize) -> bool {
         .ok()
         .and_then(|head| head.checked_mul(size_of::<usize>()))
         .and_then(|offset| ring.checked_add(offset));
-    let Some(slot) = slot.filter(|slot| ring != 0 && *slot < end) else {
+    let Some(slot) = slot.filter(|slot| *slot < end) else {
         return false;
     };
     // SAFETY: a slot of the group's queue, by the check above.
@@ -165,10 +165,16 @@ impl Patience {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+
+    /// Both numbers are for all threads, and the tests run beside each other.
+    static ALONE: Mutex<()> = Mutex::new(());
 
     #[test]
     fn a_helper_has_half_a_millisecond() {
+        let _alone = ALONE.lock().unwrap();
         let start = Instant::now();
         let after = |micros| move || start + Duration::from_micros(micros);
         let mut patience = Patience::default();
@@ -186,27 +192,74 @@ mod tests {
         assert_eq!(left_and_taken(), (before.0 + 2, before.1 + 1));
     }
 
+    /// A job laid out as the game's, as far as it is looked at.
+    fn job(counted: usize) -> [usize; 13] {
+        let mut words = [0; 13];
+        words[JOB_COUNTED_BY / 8] = counted;
+        words
+    }
+
+    /// A group with four slots in its queue, and `count` jobs in it from
+    /// `head` on.
+    fn group(ring: &[usize; 5], head: usize, count: usize) -> [usize; 0x148 / 8] {
+        let from = ring.as_ptr().expose_provenance();
+        let mut words = [0; 0x148 / 8];
+        words[GROUP_RING / 8] = from;
+        words[GROUP_RING_END / 8] = from + 4 * size_of::<usize>();
+        // the place it goes in at next stands beside it, a number of 32 bits
+        words[GROUP_HEAD / 8] = 7 << 32 | head;
+        words[GROUP_COUNT / 8] = 9 << 32 | count;
+        words
+    }
+
+    /// What the test's thread waits for, and what counts the pages' job.
+    static WAITED_FOR: AtomicI32 = AtomicI32::new(2);
+    static COUNTS_PAGES: AtomicI32 = AtomicI32::new(1);
+
+    unsafe extern "system-unwind" fn run_one(_: usize) -> bool {
+        WAITED_FOR.fetch_sub(1, Ordering::Relaxed);
+        true
+    }
+
+    unsafe extern "system-unwind" fn post(group: usize, counted: usize, job: usize) {
+        assert_eq!((group, counted, job), (5, address(&COUNTS_PAGES), 6));
+        COUNTS_PAGES.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn address(number: &AtomicI32) -> usize {
+        ptr::from_ref(number).expose_provenance()
+    }
+
+    #[test]
+    fn a_wait_leaves_the_pages_job_for_a_while_and_ends() {
+        let _alone = ALONE.lock().unwrap();
+        assert!(OWN.set(Own { run_one, post }).is_ok());
+        let pages = address(&COUNTS_PAGES);
+        // SAFETY: a stand in for the game's function, which takes any numbers.
+        unsafe { on_post(5, pages, 6) };
+        assert_eq!(COUNTS_PAGES.load(Ordering::Relaxed), 2);
+        assert_eq!(PAGES.load(Ordering::Relaxed), pages);
+        let job = job(pages);
+        let ring = [job.as_ptr().expose_provenance(); 5];
+        let group = group(&ring, 0, 1);
+        let start = Instant::now();
+        // SAFETY: a group laid out as the game's, and a number that goes down.
+        unsafe {
+            on_wait(group.as_ptr().expose_provenance(), address(&WAITED_FOR));
+        };
+        assert!(start.elapsed() >= HELPERS_HAVE);
+        assert_eq!(WAITED_FOR.load(Ordering::Relaxed), 0);
+    }
+
     #[test]
     fn the_next_job_is_told_by_what_counts_it() {
         let (pages, other) = (0x1234_5678_usize, 0x8765_4321_usize);
-        let job = |counted: usize| {
-            let mut words = [0_usize; 13];
-            words[JOB_COUNTED_BY / 8] = counted;
-            words
-        };
-        let jobs = [job(other), job(pages)];
-        let mut ring = [0_usize; 4];
-        for (slot, job) in ring[1..].iter_mut().zip(&jobs) {
-            *slot = job.as_ptr().expose_provenance();
-        }
-        let from = ring.as_ptr().expose_provenance();
+        let [first, second] = [job(other), job(pages)];
+        let [first, second] = [&first, &second].map(|job| job.as_ptr().expose_provenance());
+        // the last one lies behind the end
+        let ring = [0, first, second, 0, second];
         let next = |head: usize, count: usize, pages: usize| {
-            let mut group = [0_usize; 0x148 / 8];
-            group[GROUP_RING / 8] = from;
-            group[GROUP_RING_END / 8] = from + size_of_val(&ring);
-            // the place it goes in at next stands beside it, a number of 32 bits
-            group[GROUP_HEAD / 8] = 7 << 32 | head;
-            group[GROUP_COUNT / 8] = 9 << 32 | count;
+            let group = group(&ring, head, count);
             // SAFETY: a group laid out as the game's, as far as it is looked at.
             unsafe { next_is(group.as_ptr().expose_provenance(), pages) }
         };
