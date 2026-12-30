@@ -61,6 +61,11 @@ impl Owned {
         self.0.as_ptr()
     }
 
+    /// The object itself, which is never null.
+    pub fn object(&self) -> NonNull<c_void> {
+        self.0
+    }
+
     /// Takes the reference a creating call wrote into `out`, where it wrote one.
     pub fn from_out(out: *mut c_void) -> Option<Owned> {
         NonNull::new(out).map(Owned)
@@ -236,6 +241,23 @@ pub fn clock_calibration(queue: *mut c_void) -> Option<Calibration> {
     let result = unsafe { (vtbl.get_clock_calibration)(queue, &raw mut gpu, &raw mut cpu) };
     let counter = i64::try_from(cpu).ok()?;
     (result >= 0).then_some(Calibration { gpu, counter })
+}
+
+/// Hands closed lists to the queue, all in one call. Where what is asked of
+/// the queue goes into a line, this does too.
+pub fn execute(queue: *mut c_void, lists: &[NonNull<c_void>]) {
+    if let Some(line) = orders::line().filter(|line| line.takes(queue))
+        && let Some(queue) = NonNull::new(queue)
+    {
+        line.lists(queue, lists);
+        return;
+    }
+    let lists: Vec<*mut c_void> = lists.iter().map(|list| list.as_ptr()).collect();
+    let count = u32::try_from(lists.len()).unwrap_or_default();
+    // SAFETY: the queue is a live ID3D12CommandQueue.
+    let vtbl = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
+    // SAFETY: as many closed lists of the queue's own device and kind as it says, in an array that outlives the call.
+    unsafe { (vtbl.execute_command_lists)(queue, count, lists.as_ptr()) };
 }
 
 /// Has the queue set `fence` to `value` once the work handed to it before

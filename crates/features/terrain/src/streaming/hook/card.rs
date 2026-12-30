@@ -10,6 +10,7 @@ use std::marker::PhantomData;
 use std::ptr::NonNull;
 
 use engine::com::{self, Owned, vtbl};
+use engine::orders;
 use engine::sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
     D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST,
@@ -341,6 +342,8 @@ impl Card {
             return Err(CardError::Failed("Close"));
         }
 
+        // a block is mapped at once, so the frame that still reads what was there has to be with the card
+        orders::settle(queue.as_ptr());
         turn.fills.clear();
         for fill in fills {
             if !turn.fills.contains(fill.heights) {
@@ -349,10 +352,7 @@ impl Card {
                 map(queue, self.memory.as_ptr(), fill.heights, of_it);
             }
         }
-        // SAFETY: the queue is a live ID3D12CommandQueue.
-        let table = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue.as_ptr()) };
-        // SAFETY: one closed list of the queue's own device and kind, in an array that outlives the call.
-        unsafe { (table.execute_command_lists)(queue.as_ptr(), 1, &raw const list) };
+        com::execute(queue.as_ptr(), &[self.list.object()]);
         self.asked = self.asked.saturating_add(1);
         turn.done_at = self.asked;
         self.turns.rotate_left(1);

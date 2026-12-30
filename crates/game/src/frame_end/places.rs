@@ -22,6 +22,13 @@ pub struct Places {
     /// `jne`, `mov rcx,[rax+..]`, `mov rax,[rcx]`, `jmp [rax+..]`.
     pub chain_of: usize,
     pub chain_of_bytes: [u8; 23],
+    /// Asking whether DLSS makes frames of its own, with the renderer in
+    /// `rcx`, `movzx eax,[rcx+..]`, `ret`.
+    pub dlss_makes: usize,
+    pub dlss_makes_bytes: [u8; 8],
+    /// Asking whether FSR does, `lea rcx,[rsi+..]`, `cmp [rcx+..],al`.
+    pub fsr_makes: usize,
+    pub fsr_makes_bytes: [u8; 10],
 }
 
 /// In the renderer, the holders of the queue it draws on and of the swap
@@ -34,6 +41,10 @@ pub const CHAIN_HOLDER: [usize; 2] = [0x20, 0x28];
 /// In the renderer, the pointer to the streaming object, as the start and the
 /// end of a frame take it.
 pub const FRAMES_STREAMING: usize = 0x160;
+
+/// In the renderer, a byte that is not nought while DLSS makes frames of its
+/// own between the game's, and one while FSR does.
+pub const MAKES_FRAMES: [usize; 2] = [0x9E, 0xB8 + 0x76];
 
 impl Places {
     /// The places in this version, where the mod knows them.
@@ -69,6 +80,10 @@ static V0_10_2: Places = Places {
         0x48, 0x8B, 0x49, 0x28, 0x48, 0x85, 0xC9, 0x75, 0x04, 0x48, 0x8B, 0x48, 0x20, 0x48, 0x8B,
         0x01, 0x48, 0xFF, 0xA0, 0x20, 0x01, 0x00, 0x00,
     ],
+    dlss_makes: 0x1F0_3530,
+    dlss_makes_bytes: [0x0F, 0xB6, 0x81, 0x9E, 0x00, 0x00, 0x00, 0xC3],
+    fsr_makes: 0x1F1_CD9B,
+    fsr_makes_bytes: [0x48, 0x8D, 0x8E, 0xB8, 0x00, 0x00, 0x00, 0x38, 0x41, 0x76],
 };
 
 #[cfg(test)]
@@ -93,6 +108,16 @@ mod tests {
             let holder = [usize::from(chain[12]), usize::from(chain[3])];
             assert_eq!(CHAIN_HOLDER, holder);
             assert_eq!(displacement(chain, 19), Some(CURRENT_PICTURE_SLOT * 8));
+        }
+    }
+
+    #[test]
+    fn the_bytes_name_the_marks_of_frames_a_card_makes() {
+        for end in Version::ALL.into_iter().filter_map(Places::of) {
+            let fsr = displacement(&end.fsr_makes_bytes, 3)
+                .map(|object| object + usize::from(end.fsr_makes_bytes[9]));
+            let dlss = displacement(&end.dlss_makes_bytes, 3);
+            assert_eq!([dlss, fsr], MAKES_FRAMES.map(Some));
         }
     }
 

@@ -20,10 +20,17 @@ use std::time::{Duration, Instant};
 
 use crate::com::{Owned, vtbl};
 use crate::guard::guard;
-use crate::process;
 use crate::sys::d3d12::ID3d12CommandQueueVtbl;
 use crate::sys::dxgi::{DxgiSwapChainDesc1, IDxgiSwapChain3Vtbl};
 use crate::sys::win32::HRESULT;
+use crate::{process, window};
+
+/// How long whoever waits for the line leaves its windows alone. Showing a
+/// picture may send a message to the window it is shown in, and where that
+/// window's own thread waits for the picture neither would ever go on. It is
+/// longer than any screen takes for a picture, so nothing else is answered
+/// in the middle of a frame.
+const ANSWERS_EVERY: Duration = Duration::from_millis(100);
 
 /// A call the thread makes.
 enum Order {
@@ -93,22 +100,31 @@ pub struct Line {
 
 static LINE: OnceLock<Line> = OnceLock::new();
 
+/// The name of the thread that makes the calls.
+pub const THREAD: &str = "acevoperf orders";
+
 /// Starts the thread, which `shown` is called on behind each picture. It
 /// follows no queue yet.
 pub fn start(shown: fn(&Shown)) -> io::Result<&'static Line> {
     let line = LINE.get_or_init(|| Line::new(shown));
-    thread::Builder::new()
-        .name("acevoperf orders".to_owned())
-        .spawn(|| {
-            process::hurry();
-            line.work();
-        })?;
+    thread::Builder::new().name(THREAD.to_owned()).spawn(|| {
+        process::hurry();
+        line.work();
+    })?;
     Ok(line)
 }
 
 /// The line, once somebody started it.
 pub fn line() -> Option<&'static Line> {
     LINE.get()
+}
+
+/// Waits until all that was asked of `queue` is done, for a call that has no
+/// place in the line.
+pub fn settle(queue: *mut c_void) {
+    if let Some(line) = line().filter(|line| line.takes(queue)) {
+        line.settle();
+    }
 }
 
 impl Line {
@@ -130,6 +146,11 @@ impl Line {
             self.settle();
             self.queue.store(queue.addr(), Ordering::Release);
         }
+    }
+
+    /// Whether it takes anything at all.
+    pub fn follows(&self) -> bool {
+        self.queue.load(Ordering::Acquire) != 0
     }
 
     /// Whether what this thread asks of `queue` belongs into the line.
@@ -212,9 +233,17 @@ impl Line {
         if self.is_worker() {
             return;
         }
-        let state = self.lock();
-        let waited = self.done.wait_while(state, |state| !is_so(state));
-        drop(waited.unwrap_or_else(PoisonError::into_inner));
+        let mut state = self.lock();
+        while !is_so(&state) {
+            let waited = self.done.wait_timeout(state, ANSWERS_EVERY);
+            let (again, waited) = waited.unwrap_or_else(PoisonError::into_inner);
+            state = again;
+            if waited.timed_out() {
+                drop(state);
+                window::answer_other_threads();
+                state = self.lock();
+            }
+        }
     }
 
     fn is_worker(&self) -> bool {
@@ -712,6 +741,47 @@ mod tests {
             line.settle();
         });
         assert_eq!(*SAID.lock().unwrap(), Some(false));
+    }
+
+    #[test]
+    fn a_window_answers_the_line_while_its_own_thread_waits_for_it() {
+        use crate::sys::win32::{
+            CreateWindowExW, DestroyWindow, HWND_MESSAGE, SendMessageW, WM_NULL,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: a window without a picture, of a class every process has, with a name that outlives the call.
+        let window = unsafe {
+            CreateWindowExW(
+                0,
+                class.as_ptr(),
+                std::ptr::null(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                HWND_MESSAGE,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            )
+        };
+        assert!(!window.is_null());
+        let line = Line::new(|_| ());
+        beside(&line, || {
+            line.call(Call {
+                run: |_, window| {
+                    let window = std::ptr::with_exposed_provenance_mut(window);
+                    // SAFETY: the test's own window, which it takes away only behind this.
+                    unsafe { SendMessageW(window, WM_NULL, 0, 0) };
+                },
+                kind: 0,
+                with: window.expose_provenance(),
+            });
+            line.settle();
+        });
+        // SAFETY: a window this thread made.
+        assert_ne!(unsafe { DestroyWindow(window) }, 0);
     }
 
     #[test]

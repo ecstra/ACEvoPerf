@@ -11,8 +11,7 @@ use engine::sys::d3d12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_PRESENT,
     D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
     D3D12_TEXTURE_DATA_PITCH_ALIGNMENT, D3d12CopyPlace, D3d12PlacedFootprint, D3d12ResourceDesc,
-    D3d12TextureCopyLocation, D3d12TransitionBarrier, ID3d12CommandQueueVtbl,
-    ID3d12GraphicsCommandListVtbl,
+    D3d12TextureCopyLocation, D3d12TransitionBarrier, ID3d12GraphicsCommandListVtbl,
 };
 
 use super::texels::{Kind, TEXEL};
@@ -212,10 +211,7 @@ impl Copier {
         if !com::close(list) {
             return Err(PictureError::Failed("Close"));
         }
-        // SAFETY: the queue is a live ID3D12CommandQueue.
-        let table = unsafe { vtbl::<ID3d12CommandQueueVtbl>(queue) };
-        // SAFETY: one closed list of the queue's own device and kind, in an array that outlives the call.
-        unsafe { (table.execute_command_lists)(queue, 1, &raw const list) };
+        com::execute(queue, &[self.list.object()]);
         self.asked = self.asked.saturating_add(1);
         if com::signal(queue, self.fence.as_ptr(), self.asked) {
             Ok(())

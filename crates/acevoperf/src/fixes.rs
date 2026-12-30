@@ -263,6 +263,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::Alone(rendering::fast_math::install),
                 None,
             ),
+            fix(
+                "async-submit",
+                "Sends frames to the GPU on an extra thread (more FPS when the CPU is the limit)",
+                Start::Alone(rendering::async_submit::install),
+                Some(rendering::async_submit::write_summary),
+            ),
         ],
     },
     Group {

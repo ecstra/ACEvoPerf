@@ -13,6 +13,7 @@ use std::sync::{Mutex, PoisonError, TryLockError};
 
 use base::bmp::Picture;
 use engine::com::{self, Owned};
+use engine::orders;
 use engine::sys::d3d12::IID_ID3D12_RESOURCE;
 use engine::sys::dxgi::IDxgiSwapChain3Vtbl;
 use game::frame_end::{self, FrameEnd};
@@ -101,6 +102,8 @@ fn take(end: &FrameEnd, number: u32) {
 fn start(copier: &mut Option<Copier>, end: &FrameEnd) -> Result<(), PictureError> {
     let queue = end.queue().ok_or(PictureError::Missing("queue"))?;
     let chain = end.chain().ok_or(PictureError::Missing("swap chain"))?;
+    // the chain tells this frame's picture only once the one before is shown
+    orders::settle(queue);
     let picture = current_picture(chain).ok_or(PictureError::Failed("GetBuffer"))?;
     let copier = match copier {
         Some(copier) => copier,

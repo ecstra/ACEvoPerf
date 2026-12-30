@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
+use engine::orders;
+
 /// The files' names and their headers. The calls of a stack are parted by
 /// `<`, the innermost first.
 pub const LOOKS: (&str, &str) = ("acevo_load_looks.csv", "counter,thread,name,stack\n");
@@ -43,10 +45,13 @@ impl Loading {
     }
 }
 
-/// Whether a thread is one that has a part in a load, by its name.
+/// Whether a thread is one that has a part in a load, by its name. Of the
+/// mod's own that is only the one that sends the game's frames.
 pub fn has_a_part(name: &str) -> bool {
-    !name.starts_with("acevo")
-        && (name == "GameThread" || name.starts_with("Physics") || name.contains("Worker"))
+    if name.starts_with("acevo") {
+        return name == orders::THREAD;
+    }
+    name == "GameThread" || name.starts_with("Physics") || name.contains("Worker")
 }
 
 /// Whether the thread at `index` of `count` is looked at in this round, where
@@ -166,6 +171,7 @@ mod tests {
             "Resource Manager Worker 11",
             "Render Worker 0",
             "DirectStorage Worker",
+            "acevoperf orders",
         ] {
             assert!(has_a_part(name), "{name}");
         }

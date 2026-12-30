@@ -4,8 +4,9 @@ use std::ptr;
 
 use crate::sys::win32::{
     BOOL, EnumWindows, GetAsyncKeyState, GetCurrentProcessId, GetForegroundWindow,
-    GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION,
-    MessageBeep, VIRTUAL_KEY, VK_CONTROL, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
+    GetWindowThreadProcessId, HWND, IsHungAppWindow, LPARAM, MB_ICONERROR, MB_ICONINFORMATION, MSG,
+    MessageBeep, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, VIRTUAL_KEY, VK_CONTROL, VK_F6,
+    VK_F7, VK_F8, VK_F9, VK_SHIFT,
 };
 
 use crate::guard::guard;
@@ -51,6 +52,23 @@ pub fn play(sound: Sound) {
     };
     // SAFETY: MessageBeep takes the sound's number and queues it. Where it cannot, nothing is heard, which is all it is for.
     unsafe { MessageBeep(kind) };
+}
+
+/// Has the windows of the calling thread answer what other threads sent them
+/// and wait for, for a thread that waits for one of those. What stands in
+/// the thread's queue of messages stays there.
+pub fn answer_other_threads() {
+    let mut message = MSG::default();
+    // SAFETY: the message outlives the call, which writes into it only where it finds one.
+    unsafe {
+        PeekMessageW(
+            &raw mut message,
+            ptr::null_mut(),
+            0,
+            0,
+            PM_NOREMOVE | PM_QS_SENDMESSAGE,
+        )
+    };
 }
 
 /// Whether every one of `keys` is held down while a window of the game's own

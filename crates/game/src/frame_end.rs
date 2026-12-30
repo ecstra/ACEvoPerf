@@ -13,9 +13,11 @@ use engine::com;
 use engine::guard::guard;
 use engine::listeners::Listeners;
 use engine::patch::PatchError;
-use engine::process::read_pointer;
+use engine::process::{read_memory, read_pointer};
 
-use self::places::{CHAIN_HOLDER, FRAMES_STREAMING, Places, RENDERER_CHAIN, RENDERER_QUEUE};
+use self::places::{
+    CHAIN_HOLDER, FRAMES_STREAMING, MAKES_FRAMES, Places, RENDERER_CHAIN, RENDERER_QUEUE,
+};
 use crate::layout::QUEUE_HOLDER;
 use crate::{Unknown, running};
 
@@ -66,6 +68,18 @@ impl FrameEnd {
         read_pointer(self.renderer.checked_add(FRAMES_STREAMING)?)
     }
 
+    /// Whether DLSS or FSR makes frames of its own between the game's.
+    pub fn makes_frames(&self) -> bool {
+        MAKES_FRAMES.into_iter().any(|at| {
+            let mut mark = [0];
+            let read = self
+                .renderer
+                .checked_add(at)
+                .is_some_and(|at| read_memory(at, &mut mark));
+            read && mark != [0]
+        })
+    }
+
     /// The object one of the renderer's holders stands for, its second
     /// pointer or the first where that is null, as the game takes it.
     fn held(&self, holder: usize, [first, second]: [usize; 2]) -> Option<*mut c_void> {
@@ -97,6 +111,8 @@ fn patch() -> Result<(), InstallError> {
         (end.queue, &end.queue_bytes),
         (end.queue_of, &end.queue_of_bytes),
         (end.chain_of, &end.chain_of_bytes),
+        (end.dlss_makes, &end.dlss_makes_bytes),
+        (end.fsr_makes, &end.fsr_makes_bytes),
     ])?;
     let done = image.at(end.done.thunk)?;
     // SAFETY: the thunk goes to the game's own call at the end of a frame, and the bytes checked before it show the renderer in rcx.

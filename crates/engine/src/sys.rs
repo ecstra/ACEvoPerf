@@ -54,10 +54,14 @@ pub mod win32 {
     pub use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_F6, VK_F7, VK_F8, VK_F9, VK_SHIFT,
     };
+    #[cfg(test)]
+    pub use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, HWND_MESSAGE, SendMessageW, WM_NULL,
+    };
     pub use windows_sys::Win32::UI::WindowsAndMessaging::{
         DisableProcessWindowsGhosting, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId,
         IsHungAppWindow, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
-        MessageBoxW,
+        MSG, MessageBoxW, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW,
     };
     pub use windows_sys::core::{BOOL, GUID, HRESULT, PWSTR};
 }
