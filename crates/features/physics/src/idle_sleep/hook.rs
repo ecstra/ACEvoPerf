@@ -12,7 +12,6 @@
 )]
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use engine::fine_timer::FineTimer;
 use engine::guard::guard;
@@ -59,9 +58,6 @@ struct Installed {
 
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
-
-/// Whether the game's own way is asked for.
-static RESTS: AtomicBool = AtomicBool::new(false);
 
 /// Why the physics waits as the game has it.
 #[derive(Debug, thiserror::Error)]
@@ -110,12 +106,6 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
-/// Asks for the game's own way, or for the sleep again, for a test that
-/// holds one against the other.
-pub fn rest(rests: bool) {
-    RESTS.store(rests, Ordering::Relaxed);
-}
-
 /// The loop reads the clock, at its top. Whatever this answers is the time
 /// the game goes on with.
 unsafe extern "system-unwind" fn on_ask(controller: usize) -> f64 {
@@ -134,9 +124,6 @@ unsafe extern "system-unwind" fn on_ask(controller: usize) -> f64 {
     }
     if left < 0.0 {
         guard((), || (installed.policy.starts)(-left));
-        return now;
-    }
-    if RESTS.load(Ordering::Relaxed) {
         return now;
     }
     let asked = guard(None, || (installed.policy.waits)(left));
@@ -184,7 +171,7 @@ unsafe fn look(controller: usize) -> (f64, bool) {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
-    use std::sync::atomic::AtomicU64;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::*;
 
@@ -292,14 +279,6 @@ mod tests {
         assert_eq!(run(&over, 1.0, &[501.0]), (501.0, vec![]));
         // one mark alone is no pause
         let own = run(&may_pause, -1.0, &[498.0]);
-        assert_eq!(own, (498.0, vec![Told::Waits(2.0)]));
-        // the game's own way is asked for
-        rest(true);
-        assert_eq!(run(&controller, 1.0, &[498.0]), (498.0, vec![]));
-        let own = run(&controller, 1.0, &[501.0]);
-        assert_eq!(own, (501.0, vec![Told::Starts(1.0)]));
-        rest(false);
-        let own = run(&controller, -1.0, &[498.0]);
         assert_eq!(own, (498.0, vec![Told::Waits(2.0)]));
     }
 }

@@ -54,6 +54,7 @@ occlusion-culling = true    # Skips objects hidden behind others (more FPS)
 triangle-culling = true     # Skips triangles you can't see (more FPS in forests and towns)
 vertex-reuse = true         # Handles identical vertices only once (more FPS near fields and plants)
 cheaper-mirrors = true      # Updates mirrors less often in chase cam (more FPS)
+cloud-reuse = true          # Keeps the clouds when the camera changes (no FPS drop)
 multithreading = true       # Uses more CPU threads (more FPS when the CPU is the limit)
 better-ao = true            # Better ambient occlusion (no dark ghosting around moving objects)
 

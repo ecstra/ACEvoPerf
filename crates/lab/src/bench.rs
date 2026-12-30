@@ -33,7 +33,7 @@ use engine::clock;
 use engine::window::{self, Key, Sound};
 use game::pools;
 use loading::shader_cache::hook as pipelines;
-use physics::idle_sleep::hook as physics_wait;
+use rendering::cloud_reuse::hook as clouds;
 
 use crate::bench::jump_test::JumpTest;
 use crate::bench::pass::{Pass, Run};
@@ -55,7 +55,7 @@ const SAVE_KEYS: [Key; 3] = [Key::Control, Key::Shift, Key::F9];
 
 /// The fix the first of them holds against the game's own way. The next one
 /// that is built takes its place here and in `put_under_test`.
-const UNDER_TEST: &str = "the sleep of the physics between its steps";
+const UNDER_TEST: &str = "the clouds kept as the camera changes";
 
 struct Bench {
     save: SaveKey,
@@ -203,7 +203,7 @@ fn step(recording: &Recording, playing: Option<Playing>, frame: &Frame) -> Wish 
 /// Has the fix under test do its work or leave the game its own way. All else
 /// stays on.
 fn put_under_test(on: bool) {
-    physics_wait::rest(!on);
+    clouds::rest(!on);
 }
 
 /// Turns what is under test on or off. Only the start and the end are heard,

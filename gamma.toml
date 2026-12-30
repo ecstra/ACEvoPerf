@@ -82,6 +82,7 @@ exclude-files = [
   "crates/features/loading/src/shader_cache/hook.rs",
   "crates/features/physics/src/idle_sleep/hook.rs",
   "crates/features/physics/src/smooth_resume/hook.rs",
+  "crates/features/rendering/src/cloud_reuse/hook.rs",
   "crates/features/rendering/src/multithreading/hook.rs",
   "crates/features/rendering/src/shared/pass_draws.rs",
   "crates/features/rendering/src/shared/shader_handover.rs",

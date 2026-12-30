@@ -222,6 +222,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Some(rendering::cheaper_mirrors::write_summary),
             ),
             fix(
+                "cloud-reuse",
+                "Keeps the clouds when the camera changes (no FPS drop)",
+                Start::Alone(rendering::cloud_reuse::install),
+                Some(rendering::cloud_reuse::write_summary),
+            ),
+            fix(
                 "multithreading",
                 "Uses more CPU threads (more FPS when the CPU is the limit)",
                 Start::Alone(rendering::multithreading::install),
