@@ -1,8 +1,10 @@
 //! Keeps a frame from waiting while a car is removed. On a server cars come
-//! and go all the time, and the game gave back all of one within a frame,
-//! which took 17 ms and up to 30. Half of that is its animations and a good
-//! quarter the small blocks of its materials, thousands of each. Here a
-//! thread of the mod's own gives those back.
+//! and go all the time, and the game took out all of one within a frame, which
+//! took 17 ms and up to 30. Half of that is its animations and a good quarter
+//! the small blocks of its materials, thousands of each. Here a thread of the
+//! mod's own gives those back. Most of the rest was that the game copied every
+//! car behind the one that went, and that all its materials went at once. Now
+//! one car is copied, and the materials go over the next frames.
 
 pub mod hook;
 pub mod places;
@@ -13,8 +15,8 @@ use std::sync::OnceLock;
 use base::aside::Aside;
 use base::log::Feature;
 
-use self::hook::Part;
-use self::summary::summary;
+use self::hook::{Part, sets};
+use self::summary::{over_frames, summary};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("loading/async-car-unload");
@@ -61,5 +63,9 @@ fn take(part: Part) {
 pub fn write_summary() {
     if let Some(aside) = ASIDE.get() {
         LOG.info(&summary(&aside.totals()));
+        let (sets, longest) = sets::let_go();
+        if let Some(line) = over_frames(sets, longest) {
+            LOG.info(&line);
+        }
     }
 }

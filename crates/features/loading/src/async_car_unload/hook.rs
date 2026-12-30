@@ -1,17 +1,21 @@
-//! How the game gives back the parts of a car that goes, at each known
-//! build's own spots. Here a feature gets the two that take most of it, to
-//! give them back where they do not hold a frame up.
+//! How the game takes a car out that goes, at each known build's own spots.
+//! Here a feature gets the two parts of it that are nothing but memory, to
+//! give them back where they do not hold a frame up. Its sets of materials go
+//! over the next frames, and the row of all cars is closed by its last one
+//! alone, where the game copied each car behind the gap.
 
 #![expect(
     unsafe_code,
     reason = "the hooks this fix has in the game, and the memory of the game it gives back"
 )]
 
+pub mod sets;
+
 use std::ptr;
 use std::sync::OnceLock;
 
 use engine::guard::guard;
-use engine::patch::{Cave, PatchError, call_instead, redirect_call};
+use engine::patch::{Cave, PatchError, call_instead, overwrite, redirect_call};
 use game::{Unknown, running};
 
 use super::places::{BLOCK_LEN, HEAD_LAST, Places};
@@ -132,7 +136,10 @@ pub fn install(take: Take) -> Result<(), InstallError> {
     let out_of_reach = PatchError::OutOfReach;
     let call = car.animations.checked_add(car.call_at);
     let head = car.chain.checked_add(car.chain_at);
-    let (Some(call), Some(head)) = (call, head) else {
+    let next_car = car.gap.run.checked_add(car.gap.at);
+    let (Some(call), Some(head), Some(next_car), Some(next_car_bytes)) =
+        (call, head, next_car, car.gap.own())
+    else {
         return Err(out_of_reach.into());
     };
     let gives_way = car.chain_bytes.get(car.chain_at..).ok_or(out_of_reach)?;
@@ -141,6 +148,10 @@ pub fn install(take: Take) -> Result<(), InstallError> {
     }
     redirect_call(image, call, car.row_way, row.address())?;
     call_instead(image, head, gives_way, chain.address())?;
+    if !sets::install(image, car)? {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    overwrite(image, next_car, next_car_bytes, &car.last_fills_gap)?;
     Ok(())
 }
 
