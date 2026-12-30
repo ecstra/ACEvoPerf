@@ -37,6 +37,11 @@ pub struct Pages {
     /// game's source it is said, 24 bytes, into `r8`.
     pub say: Thunk,
     pub said_at: (usize, [u8; 9]),
+    /// The game's word to its pages that another page is to come, such as the
+    /// menu as the player pauses, `mov rcx,rdi`, `call rsi`, with the message
+    /// and its place in `rdx` and `r8` as above and what says it in `rsi`,
+    /// the jump of `say`.
+    pub change: CodeSpot,
     /// What every message's table has at `MESSAGE_MERGE`.
     pub merge: Thunk,
     /// Running the next job of a group, where there is one.
@@ -95,6 +100,7 @@ impl Pages {
             (self.views.0, &self.views.1[..]),
             (self.had_turn.0, &self.had_turn.1),
             (self.said_at.0, &self.said_at.1),
+            self.change.place(),
             (self.run_one.0, &self.run_one.1),
         ]);
         runs
@@ -211,6 +217,18 @@ pub(super) const V0_10_2: Pages = Pages {
             0xC5, 0xFB, 0x10, 0x4E, 0x10, // vmovsd xmm1,[rsi+10h]
         ],
     ),
+    change: CodeSpot {
+        run: 0x7D_90A3,
+        bytes: &[
+            0x4C, 0x8D, 0x85, 0x10, 0x05, 0x00, 0x00, // lea r8,[rbp+510h], the place
+            0x48, 0x8D, 0x54, 0x24, 0x30, // lea rdx,[rsp+30h], the message's pointer
+            0x48, 0x8B, 0xCF, // mov rcx,rdi
+            0xFF, 0xD6, // call rsi
+            0x90, // nop
+        ],
+        at: 12,
+        len: 5,
+    },
     merge: Thunk {
         at: 0xA_EC87,
         jump: [0xE9, 0xB4, 0xA3, 0xE1, 0x02],
@@ -316,6 +334,10 @@ mod tests {
                 pages.handler.own(),
                 Some(&[0x49, 0x8B, 0xCD, 0xFF, 0x50, 0x08][..])
             );
+            assert_eq!(
+                pages.change.own(),
+                Some(&[0x48, 0x8B, 0xCF, 0xFF, 0xD6][..])
+            );
             // `mov [rsp+10h],rsi`, and the next one starts the same way
             assert_eq!(pages.enter.1[ENTER_LEN], pages.enter.1[0]);
         }
@@ -335,12 +357,13 @@ mod tests {
                 pages.nameplates.at,
                 pages.say.at,
                 pages.said_at.0,
+                pages.change.run,
                 pages.merge.function,
                 pages.run_one.0,
             ] {
                 assert!(game.contains(&at), "{at:#X}");
             }
-            assert_eq!(game.len(), 16);
+            assert_eq!(game.len(), 17);
             let library = pages.library_runs().map(|run| run.0);
             let looked = [pages.enter.0, pages.handler.run, pages.isolate.0];
             assert_eq!(library, looked);

@@ -49,10 +49,18 @@ struct Model {
     script_says: AtomicU64,
     /// The messages that live.
     messages: AtomicI32,
+    /// Whether the world goes on behind the pages, and whether a turn has no
+    /// job.
+    goes_on: AtomicBool,
+    is_idle: AtomicBool,
     /// A job that waits for somebody to run it.
     waiting: AtomicBool,
     helper: Mutex<Option<Sender<()>>>,
 }
+
+/// A message from here on has a script of as many steps build another page.
+const CHANGES: u64 = 1_000_000;
+const STEPS_OF_CHANGE: u32 = 600;
 
 static GAME: Model = Model {
     menus: [const { AtomicU64::new(0) }; 0x100 / 8],
@@ -71,6 +79,8 @@ static GAME: Model = Model {
     takes: AtomicBool::new(false),
     script_says: AtomicU64::new(0),
     messages: AtomicI32::new(0),
+    goes_on: AtomicBool::new(true),
+    is_idle: AtomicBool::new(false),
     waiting: AtomicBool::new(false),
     helper: Mutex::new(None),
 };
@@ -147,6 +157,9 @@ fn job() {
 
 unsafe extern "system-unwind" fn start(menus: usize, _: f32, _: usize) -> usize {
     assert_eq!(open().load(Ordering::Acquire), 0, "two jobs at once");
+    if GAME.is_idle.load(Ordering::Relaxed) {
+        return 0;
+    }
     let turn = ptr::with_exposed_provenance_mut::<u8>(menus + MENUS_TURN);
     // SAFETY: a byte of the model's own object.
     unsafe { turn.write(1) };
@@ -338,6 +351,11 @@ unsafe extern "system-unwind" fn say(to: usize, pointer: usize, place: usize) ->
     // SAFETY: where it is said, three words.
     let place = unsafe { ptr::with_exposed_provenance::<[usize; 3]>(place).read() };
     assert_eq!(place, [1, usize::try_from(number).unwrap(), 3]);
+    if number >= CHANGES {
+        for _ in 0..STEPS_OF_CHANGE {
+            take_step();
+        }
+    }
     GAME.said.lock().unwrap().push(number);
     0
 }
@@ -355,6 +373,20 @@ fn game_says(number: u64) {
     unsafe { delete_message(own, 1) };
 }
 
+/// The game says that another page is to come, by `says`. Answers how long
+/// that took it.
+fn game_changes_page(number: u64, says: Say) -> Duration {
+    let own = Message::boxed(CHANGES + number);
+    let place = [1, usize::try_from(CHANGES + number).unwrap(), 3];
+    let start = Instant::now();
+    // SAFETY: all three live past the call, laid out as the game's.
+    unsafe { on_change(address(&SPEAKER), address(&own), address(&place), says) };
+    let took = start.elapsed();
+    // SAFETY: the message made above, which the call does not keep.
+    unsafe { delete_message(own, 1) };
+    took
+}
+
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// The model at rest, with a helper or without one, for one test alone. A test
@@ -369,6 +401,8 @@ fn game(steps: u32, has_helper: bool) -> MutexGuard<'static, ()> {
         fresh_list,
         nameplates,
         say,
+        says: on_say as *const () as usize,
+        goes_on: || GAME.goes_on.load(Ordering::Relaxed),
         merge: MERGE,
         wait: wait_as_the_game,
         run_one,
@@ -591,6 +625,80 @@ fn what_the_game_says_meanwhile_is_said_later_in_its_order() {
     assert_eq!(*GAME.said.lock().unwrap(), all);
     assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
     assert_eq!(GAME.waits.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn another_page_comes_beside_the_frames_too() {
+    let _alone = game(4, true);
+    let whole = STEP * STEPS_OF_CHANGE;
+    frame(true, || {});
+    let mut frames = 0;
+    let page = until_built(2_000, |number| {
+        if number == 0 {
+            assert!(game_changes_page(1, on_say) < whole / 2);
+            // what comes behind it waits for it
+            game_says(7);
+        }
+        frames = number + 1;
+        assert!(GAME.said.lock().unwrap().is_empty());
+    });
+    assert!(frames > 3, "{frames} frames");
+    assert!(!page.unwrap().line(Instant::now()).ends_with("at once"));
+    assert_eq!(*GAME.said.lock().unwrap(), [CHANGES + 1, 7]);
+    assert_eq!(GAME.waits.load(Ordering::Relaxed), 0);
+    assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
+}
+
+/// Another way than the game's own to say things.
+unsafe extern "system-unwind" fn says_otherwise(_: usize, _: usize, _: usize) -> usize {
+    GAME.said.lock().unwrap().push(5);
+    0
+}
+
+#[test]
+fn another_page_comes_at_once_where_the_world_stands() {
+    let _alone = game(4, true);
+    frame(true, || {});
+    GAME.goes_on.store(false, Ordering::Relaxed);
+    frame(true, || {
+        GAME.alone.store(false, Ordering::SeqCst);
+        game_changes_page(1, on_say);
+        assert_eq!(*GAME.said.lock().unwrap(), [CHANGES + 1]);
+    });
+    GAME.goes_on.store(true, Ordering::Relaxed);
+    // and so it does where something the mod does not know says it
+    frame(true, || {
+        game_changes_page(2, says_otherwise);
+        assert_eq!(*GAME.said.lock().unwrap(), [CHANGES + 1, 5]);
+    });
+    assert!(!said::is_any());
+}
+
+#[test]
+fn what_was_kept_is_said_though_no_job_comes_for_it() {
+    let _alone = game(4, true);
+    frame(true, || {});
+    GAME.is_idle.store(true, Ordering::Relaxed);
+    game_changes_page(1, on_say);
+    let turn = || {
+        // SAFETY: the stand in for the game's function.
+        unsafe { on_start(menus(), 1.0, 0) };
+        GAME.said.lock().unwrap().clone()
+    };
+    // the first turn leaves it to its job, which there is none of
+    assert_eq!(turn(), []);
+    assert_eq!(turn(), [CHANGES + 1]);
+    assert_eq!(turn(), [CHANGES + 1]);
+    GAME.is_idle.store(false, Ordering::Relaxed);
+    // and the next one goes the usual way again
+    frame(true, || {
+        game_changes_page(2, on_say);
+        assert_eq!(GAME.said.lock().unwrap().len(), 1);
+    });
+    until_built(2_000, |_| {});
+    let said = GAME.said.lock().unwrap().clone();
+    assert_eq!(said, [CHANGES + 1, CHANGES + 2]);
+    assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
 }
 
 /// A page's own thread may say things while its script is in the game, and

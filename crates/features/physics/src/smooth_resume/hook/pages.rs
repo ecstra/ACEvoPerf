@@ -4,7 +4,9 @@
 //! script go on in the same part of it in which the game runs its pages. So
 //! the two never run beside each other where the game has them run one after
 //! the other, and what the frame's own thread wants of the pages meanwhile has
-//! the job run to its end first.
+//! the job run to its end first. What the game says meanwhile is kept, and the
+//! word that another page is to come always is, since a script of 15 to 25 ms
+//! follows it. The job says all that before anything else.
 
 pub(super) mod said;
 
@@ -59,6 +61,10 @@ type Enter = unsafe extern "system-unwind" fn() -> usize;
 /// belongs to and what the script passes.
 type Handler = unsafe extern "system-unwind" fn(handler: usize, passed: usize) -> usize;
 
+/// The game's word that another page is to come, with what says it.
+type Change =
+    unsafe extern "system-unwind" fn(to: usize, message: usize, place: usize, says: Say) -> usize;
+
 /// V8's own call to have a script that runs come by a function at its next
 /// step, by the isolate it runs in.
 type Interrupt = unsafe extern "C" fn(isolate: usize, comes_by: ComesBy, with: *mut c_void);
@@ -70,6 +76,10 @@ pub(super) struct Own {
     fresh_list: FreshList,
     nameplates: Nameplates,
     say: Say,
+    /// The jump by which the game says things, which leads to the mod first.
+    says: usize,
+    /// Whether the world goes on behind the pages.
+    goes_on: fn() -> bool,
     /// What every message has in its table, by which it is told.
     merge: usize,
     wait: Jobs,
@@ -107,6 +117,9 @@ static BETWEEN: AtomicBool = AtomicBool::new(false);
 /// Whether that job was done outside of a turn, so that what it painted waits
 /// for the end of the next one.
 static PAINTED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the job of this turn is to say what was kept before its scripts.
+static HANDED: AtomicBool = AtomicBool::new(false);
 
 /// What runs that job, and the count of open ones.
 static JOBS: AtomicUsize = AtomicUsize::new(0);
@@ -165,6 +178,8 @@ pub(super) fn install(game: Image, places: &Pages, wait: Jobs) -> Result<(), Ins
         },
         // SAFETY: the function's checked first bytes take these three and read no more.
         say: unsafe { std::mem::transmute::<usize, Say>(game.at(places.say.function)?) },
+        says: game.at(places.say.at)?,
+        goes_on: super::goes_on_behind_pages,
         merge: game.at(places.merge.at)?,
         wait,
         // SAFETY: the game's own waiting calls it with the group and reads a byte of its answer.
@@ -190,6 +205,15 @@ pub(super) fn install(game: Image, places: &Pages, wait: Jobs) -> Result<(), Ins
     places.say.go_to_ours(game, say as usize)?;
     places.start.go_to_ours(game, start as usize)?;
     places.run.go_to_ours(game, run as usize)?;
+    // mov rcx,rdi as it was, and mov r9,rsi, so that the mod has what says it too
+    let change: Change = on_change;
+    let takes_both = [
+        &[0x48, 0x8B, 0xCF, 0x4C, 0x8B, 0xCE][..],
+        &jump(change as usize),
+    ]
+    .concat();
+    let ours = Cave::with(game, &takes_both)?;
+    places.change.call_instead(game, ours.address())?;
     Ok(())
 }
 
@@ -287,8 +311,13 @@ unsafe extern "system-unwind" fn on_start(menus: usize, time: f32, more: usize) 
     if PAINTED.swap(false, Ordering::Relaxed) {
         return 0;
     }
-    // SAFETY: no job is under way, and this is the thread the game says it on.
-    unsafe { said::say_all(own.say) };
+    // what was kept is said by the job of this turn, whose scripts can stop
+    let is_any = said::is_any();
+    if HANDED.swap(is_any, Ordering::AcqRel) && is_any {
+        HANDED.store(false, Ordering::Release);
+        // SAFETY: no job is under way, the turn before had none either, and this is the thread the game says it on.
+        unsafe { said::say_all(own.say) };
+    }
     // SAFETY: the game's own function with what it passed.
     unsafe { (own.start)(menus, time, more) }
 }
@@ -310,6 +339,10 @@ unsafe extern "system-unwind" fn on_run(menus: usize, time: f32, views: usize) -
         JOB.store(this_thread(), Ordering::Release);
         Some(Running)
     });
+    if HANDED.swap(false, Ordering::AcqRel) {
+        // SAFETY: this job is the only one at the pages, and the engine's functions may be called on any thread as long as it is one at a time.
+        unsafe { said::say_all(own.say) };
+    }
     // SAFETY: the game's own function with what it passed.
     let answer = unsafe { (own.run)(menus, time, views) };
     drop(running);
@@ -325,6 +358,30 @@ unsafe extern "system-unwind" fn on_nameplates(names: usize, time: f32, more: us
     }
     // SAFETY: the game's own function with what it passed.
     unsafe { (own.nameplates)(names, time, more) }
+}
+
+/// The game tells its pages that another is to come, which has a script build
+/// all of it right there, for 15 to 25 ms as the player pauses. Where the
+/// world goes on behind the pages it is kept, so the job of the next turn says
+/// it, and that script stops as any other does.
+unsafe extern "system-unwind" fn on_change(
+    to: usize,
+    message: usize,
+    place: usize,
+    says: Say,
+) -> usize {
+    let is_kept = OWN.get().is_some_and(|own| {
+        let is_known = says as usize == own.says && this_thread() == FRAME.load(Ordering::Relaxed);
+        is_known
+            && guard(false, own.goes_on)
+            // SAFETY: what the game passed, whose message and place live as long as this call.
+            && unsafe { said::keep(own.merge, to, message, place) }
+    });
+    if is_kept {
+        return 0;
+    }
+    // SAFETY: the game's own call with what it passed.
+    unsafe { says(to, message, place) }
 }
 
 /// The game says something to its pages. While a job stands, and until all that
