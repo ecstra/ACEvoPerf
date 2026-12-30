@@ -676,8 +676,9 @@ fn another_page_comes_at_once_where_the_world_stands() {
 
 #[test]
 fn what_was_kept_is_said_though_no_job_comes_for_it() {
-    let _alone = game(4, true);
-    frame(true, || {});
+    let _alone = game(2_000, true);
+    // waited for to its end, since a page that stands keeps what is said
+    frame(false, || {});
     GAME.is_idle.store(true, Ordering::Relaxed);
     game_changes_page(1, on_say);
     let turn = || {
