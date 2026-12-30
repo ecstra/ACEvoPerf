@@ -152,7 +152,7 @@ mod tests {
             put(0x24 + 4 * axis, &speed.to_le_bytes());
         }
         put(0x30, &41_u16.to_le_bytes());
-        put(0x38, &812_345.5_f64.to_le_bytes());
+        put(0x00, &812_345.5_f64.to_le_bytes());
         let at = bytes.as_ptr().addr();
         // SAFETY: the stand in and the reading only look at the packet above.
         unsafe { on_take(7, 9_003.0, at, 100.0) };

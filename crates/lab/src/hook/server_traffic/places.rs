@@ -12,21 +12,21 @@ pub struct Places {
     pub take_thunk_bytes: [u8; 5],
     pub takes: usize,
     /// In there, the reads of the car's number, `movzx ebp,word [r8+..]`, of
-    /// the server's time, `vsubsd xmm0,xmm6,[rsi+..]`, and of the first
+    /// the server's time, `mov rax,[rsi]`, and of the first
     /// numbers of its place and its speed, `mov eax,[rsi+..]`.
     pub number: (usize, [u8; 5]),
-    pub sent: (usize, [u8; 5]),
+    pub sent: (usize, [u8; 3]),
     pub place: (usize, [u8; 3]),
     pub speed: (usize, [u8; 3]),
 }
 
-/// A packet, and in it the car's place and speed, an `f32` for each axis, its
-/// number, a `u16`, and the server's time, an `f64` in milliseconds.
+/// A packet, and in it the server's time, an `f64` in milliseconds, the car's
+/// place and speed, an `f32` for each axis, and its number, a `u16`.
 pub const PACKET_BYTES: usize = 0x40;
 pub const PACKET_PLACE: usize = 0x08;
 pub const PACKET_SPEED: usize = 0x24;
 pub const PACKET_NUMBER: usize = 0x30;
-pub const PACKET_SENT: usize = 0x38;
+pub const PACKET_SENT: usize = 0x00;
 
 impl Places {
     /// The places in this version, where the mod knows them.
@@ -53,7 +53,7 @@ static V0_10_2: Places = Places {
     take_thunk_bytes: [0xE9, 0x49, 0xB5, 0x4F, 0x02],
     takes: 0x267_8580,
     number: (0x267_858F, [0x41, 0x0F, 0xB7, 0x68, 0x30]),
-    sent: (0x267_85E7, [0xC5, 0xCB, 0x5C, 0x46, 0x38]),
+    sent: (0x267_863F, [0x48, 0x8B, 0x06]),
     place: (0x267_87C0, [0x8B, 0x46, 0x08]),
     speed: (0x267_87F0, [0x8B, 0x46, 0x24]),
 };
@@ -73,7 +73,8 @@ mod tests {
             let last = |bytes: &[u8]| bytes.last().copied().map(usize::from);
             assert_eq!(last(traffic.take.bytes), Some(PACKET_BYTES));
             assert_eq!(last(&traffic.number.1), Some(PACKET_NUMBER));
-            assert_eq!(last(&traffic.sent.1), Some(PACKET_SENT));
+            // no byte behind the instruction, so the packet's first number
+            assert_eq!((traffic.sent.1[2] >> 6, PACKET_SENT), (0, 0));
             assert_eq!(last(&traffic.place.1), Some(PACKET_PLACE));
             assert_eq!(last(&traffic.speed.1), Some(PACKET_SPEED));
         }
