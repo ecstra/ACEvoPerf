@@ -5,6 +5,12 @@
 // every frame. On a server it is another each time, and the map then works
 // out the row of every player and every point again. Here it gets its place
 // in the table, and a change in what the page does not show is none.
+//
+// The small map of the driving screen lays two sizes of tiles on each other,
+// and each brings half of the dark ground with it. Where the zoom goes from
+// one pair of sizes to the next, a size is taken away before the new one is
+// loaded, so the ground got lighter for a moment at each start and stop.
+// Here the ground lies still and only the roads change.
 (() => {
     const STATE = "ModelUIFreeRoamState";
 
@@ -45,6 +51,40 @@
             current === window[STATE] ? differs(current, incoming) : own.call(ui, current, incoming);
     };
 
+    const SMALL_MAP = "ks-hud-minimap";
+
+    // Two empty tiles under the real ones, in the look the page's styles give
+    // a tile, and the real ones keep their roads alone.
+    const layGround = (map) => {
+        if (!map.mapTiles || !map.tileMap) return;
+        for (const path in map.tileMap) map.tileMap[path].style.backgroundColor = "transparent";
+        map.ground ??= [0, 1].map(() => {
+            const layer = document.createElement("div");
+            layer.classList.add("tile", "visible");
+            Object.assign(layer.style, { left: "0px", top: "0px", width: "100%", height: "100%", zIndex: 0 });
+            return layer;
+        });
+        // the page empties the map as the window changes its size
+        for (const layer of map.ground) {
+            if (!layer.parentNode) map.mapTiles.appendChild(layer);
+        }
+    };
+
+    const steadyMap = (ui) => {
+        const own = ui.registerModule;
+        if (typeof own !== "function") return;
+        ui.registerModule = function (name, made) {
+            const render = name === SMALL_MAP && made && made.prototype.render;
+            if (typeof render === "function") {
+                made.prototype.render = function (...tiles) {
+                    render.apply(this, tiles);
+                    layGround(this);
+                };
+            }
+            return own.call(this, name, made);
+        };
+    };
+
     // The page's script puts its class there before it reads anything.
     Object.defineProperty(window, "ksUI", {
         configurable: true,
@@ -58,6 +98,7 @@
                 value: ui,
             });
             improve(ui);
+            steadyMap(ui);
         },
     });
 })();
