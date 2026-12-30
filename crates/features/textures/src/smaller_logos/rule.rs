@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::shared::making::Picture;
+use super::hook::Picture;
 
 /// The longest side a logo needs, in texels. The page draws one at 6 rem and
 /// the chosen one at 8, and a rem is a 67.5th of the window's height at most.

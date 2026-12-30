@@ -157,12 +157,6 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::Alone(textures::smaller_logos::install),
                 Some(textures::smaller_logos::write_summary),
             ),
-            fix(
-                "sharp-videos",
-                "Sharp videos on the big screens beside the road",
-                Start::Alone(textures::sharp_videos::install),
-                None,
-            ),
         ],
     },
     Group {
@@ -258,16 +252,16 @@ pub(crate) const GROUPS: [Group; 6] = [
                 None,
             ),
             fix(
-                "fast-math",
-                "Faster math for everything that moves (more FPS when the CPU is the limit)",
-                Start::Alone(rendering::fast_math::install),
-                None,
-            ),
-            fix(
                 "faster-ui",
                 "Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)",
                 Start::Alone(rendering::faster_ui::install),
                 Some(rendering::faster_ui::write_summary),
+            ),
+            fix(
+                "fast-math",
+                "Faster math for everything that moves (more FPS when the CPU is the limit)",
+                Start::Alone(rendering::fast_math::install),
+                None,
             ),
         ],
     },

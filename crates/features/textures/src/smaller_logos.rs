@@ -5,12 +5,14 @@
 //! tenth of a second and more. Here each is loaded from the level on that is
 //! still enough for the largest screens, a sixteenth of it.
 
+pub mod hook;
+pub mod places;
 pub mod rule;
 
 use base::log::Feature;
 
+use self::hook::{Picture, Policy};
 use self::rule::Totals;
-use crate::shared::making::{self, Cut, Picture, Policy};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("textures/smaller-logos");
@@ -22,13 +24,10 @@ static TOTALS: Totals = Totals::new();
 /// of.
 pub fn install() {
     let policy = Policy {
-        leave_out: |picture| Cut {
-            finest: rule::leave_out(picture),
-            ..Cut::default()
-        },
+        leave_out: rule::leave_out,
         left_out,
     };
-    match making::install(policy) {
+    match hook::install(policy) {
         Ok(()) => {
             LOG.info("the logos of the car makers are loaded no larger than any screen draws them");
         }
@@ -44,8 +43,8 @@ pub fn write_summary() {
 }
 
 /// A loading thread makes a logo without so many levels.
-fn left_out(picture: &Picture<'_>, cut: Cut) {
-    if let Some(line) = TOTALS.count(picture, cut.finest) {
+fn left_out(picture: &Picture<'_>, levels: u32) {
+    if let Some(line) = TOTALS.count(picture, levels) {
         LOG.info(&line);
     }
 }

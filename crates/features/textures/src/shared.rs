@@ -1,5 +1,4 @@
 //! What more than one fix needs of the game's textures, its question whether
-//! they may load and the place where it makes them.
+//! they may load.
 
 pub mod loads;
-pub mod making;
