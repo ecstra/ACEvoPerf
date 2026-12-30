@@ -15,16 +15,19 @@ use std::time::{Duration, Instant};
 use engine::clock;
 
 use crate::hook::physics_steps::{self, Frame, Listener, Step};
+use crate::hook::server_traffic::{self, Packet};
 use crate::record::car_steps::{
-    CARS, CLOCKS, Clocks, OTHER_CARS, Totals, fits, other_bytes, step_bytes,
+    CARS, CLOCKS, Clocks, OTHER_CARS, SERVER_TRAFFIC, Totals, fits, other_bytes, step_bytes,
+    traffic_row,
 };
 use crate::record::{LOG, load_looks_recorder, stalls_recorder, steps_recorder};
 
 /// How often the files are written out to disk.
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
 
-/// The most that waits for the thread, about two seconds of steps.
-const QUEUE: usize = 1_024;
+/// The most that waits for the thread, some seconds of steps and of a
+/// server's traffic.
+const QUEUE: usize = 4_096;
 
 /// The cars of a step that are written down whole, the player's, where all
 /// others are written down in short.
@@ -35,6 +38,7 @@ enum Heard {
     Frame(i64, Frame),
     Taken(i64, f64),
     Step(i64, Step),
+    Traffic(i64, Packet),
 }
 
 /// The running thread, which runs until the process ends.
@@ -106,6 +110,12 @@ pub fn install(folder: &Path) {
             "{error}, so the physics' steps are not written down"
         )),
     }
+    match server_traffic::install(|packet| hand_over(Heard::Traffic(now(), packet))) {
+        Ok(()) => LOG.info("what a server sends of its traffic is written down"),
+        Err(error) => LOG.warning(&format!(
+            "{error}, so what a server sends of its traffic is not written down"
+        )),
+    }
 }
 
 fn now() -> i64 {
@@ -139,24 +149,29 @@ struct Files {
     clocks: BufWriter<File>,
     cars: BufWriter<File>,
     others: BufWriter<File>,
+    traffic: BufWriter<File>,
 }
 
 impl Files {
     fn create(folder: &Path) -> io::Result<Files> {
-        let (name, header) = CLOCKS;
-        let mut clocks = BufWriter::new(File::create(folder.join(name))?);
-        clocks.write_all(header.as_bytes())?;
+        let table = |(name, header): (&str, &str)| -> io::Result<BufWriter<File>> {
+            let mut file = BufWriter::new(File::create(folder.join(name))?);
+            file.write_all(header.as_bytes())?;
+            Ok(file)
+        };
         Ok(Files {
-            clocks,
+            clocks: table(CLOCKS)?,
             cars: BufWriter::new(File::create(folder.join(CARS))?),
             others: BufWriter::new(File::create(folder.join(OTHER_CARS))?),
+            traffic: table(SERVER_TRAFFIC)?,
         })
     }
 
     fn flush(&mut self) -> io::Result<()> {
         self.clocks.flush()?;
         self.cars.flush()?;
-        self.others.flush()
+        self.others.flush()?;
+        self.traffic.flush()
     }
 }
 
@@ -182,6 +197,10 @@ fn follow(files: &mut Files, heard: &Receiver<Heard>) -> io::Result<()> {
                     totals.frames = totals.frames.saturating_add(1);
                     files.clocks.write_all(line.as_bytes())?;
                 }
+            }
+            Heard::Traffic(counter, packet) => {
+                let row = traffic_row(counter, &packet);
+                files.traffic.write_all(row.as_bytes())?;
             }
             Heard::Step(counter, step) => {
                 totals.steps = totals.steps.saturating_add(1);

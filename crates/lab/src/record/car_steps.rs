@@ -1,8 +1,10 @@
 //! Puts each frame's clock beside the step of the physics it shows, for
 //! `acevo_clocks.csv`, and lays out the cars of each step, for
-//! `acevo_cars.bin`.
+//! `acevo_cars.bin`, and what a server sends of its traffic, for
+//! `acevo_server_traffic.csv`.
 
 use crate::hook::physics_steps::{Frame, Step};
+use crate::hook::server_traffic::Packet;
 
 pub const CLOCKS: (&str, &str) = (
     "acevo_clocks.csv",
@@ -10,6 +12,10 @@ pub const CLOCKS: (&str, &str) = (
 );
 pub const CARS: &str = "acevo_cars.bin";
 pub const OTHER_CARS: &str = "acevo_other_cars.bin";
+pub const SERVER_TRAFFIC: (&str, &str) = (
+    "acevo_server_traffic.csv",
+    "counter,arrived_ms,sent_ms,car,x,y,z,speed_x,speed_y,speed_z\n",
+);
 
 /// The most bytes of cars written into both files together, more than an hour
 /// with one car and some 25 minutes with a hundred.
@@ -61,6 +67,20 @@ pub fn other_bytes(counter: i64, step: &Step) -> Vec<u8> {
     bytes.extend(len.to_le_bytes());
     bytes.extend(&step.others);
     bytes
+}
+
+/// The line of a packet of a server's traffic.
+pub fn traffic_row(counter: i64, packet: &Packet) -> String {
+    let Packet {
+        arrived,
+        sent,
+        number,
+        place: [x, y, z],
+        speed: [speed_x, speed_y, speed_z],
+    } = packet;
+    format!(
+        "{counter},{arrived:.3},{sent:.3},{number},{x:.3},{y:.3},{z:.3},{speed_x:.3},{speed_y:.3},{speed_z:.3}\n"
+    )
 }
 
 /// Whether `more` bytes still fit behind the ones `written`.
@@ -192,6 +212,24 @@ mod tests {
             online.summary(),
             "9000 frames took their cars from 40000 steps of the physics, with up to 2 cars in one"
         );
+    }
+
+    #[test]
+    fn a_packet_of_the_traffic_is_a_line_with_both_clocks() {
+        let packet = Packet {
+            arrived: 9_003.0,
+            sent: 812_345.5,
+            number: 41,
+            place: [3_510.5, 611.0, -4_900.25],
+            speed: [22.25, 0.0, -1.5],
+        };
+        let row = traffic_row(1_234, &packet);
+        assert_eq!(
+            row,
+            "1234,9003.000,812345.500,41,3510.500,611.000,-4900.250,22.250,0.000,-1.500\n"
+        );
+        let columns = SERVER_TRAFFIC.1.split(',').count();
+        assert_eq!(row.split(',').count(), columns);
     }
 
     #[test]

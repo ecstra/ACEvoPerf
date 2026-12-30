@@ -106,6 +106,7 @@ exclude-files = [
   "crates/lab/src/hook/physics_steps.rs",
   "crates/lab/src/hook/pictures.rs",
   "crates/lab/src/hook/replays.rs",
+  "crates/lab/src/hook/server_traffic.rs",
   "crates/lab/src/hook/views.rs",
 
   # calls into Direct3D 12, which the tests of the crates with the shaders run

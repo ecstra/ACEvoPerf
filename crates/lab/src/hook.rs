@@ -17,6 +17,7 @@ pub mod menu_pictures;
 pub mod physics_steps;
 pub mod pictures;
 pub mod replays;
+pub mod server_traffic;
 pub mod system_memory;
 pub mod thread_stacks;
 pub mod views;
