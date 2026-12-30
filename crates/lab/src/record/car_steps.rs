@@ -9,9 +9,11 @@ pub const CLOCKS: (&str, &str) = (
     "frame_counter,frame_ms,took_s,taken_counter,step_end_ms\n",
 );
 pub const CARS: &str = "acevo_cars.bin";
+pub const OTHER_CARS: &str = "acevo_other_cars.bin";
 
-/// The most bytes of cars written, some nine minutes with two cars.
-pub const MOST_BYTES: u64 = 1 << 30;
+/// The most bytes of cars written into both files together, more than an hour
+/// with one car and some 25 minutes with a hundred.
+pub const MOST_BYTES: u64 = 1 << 32;
 
 /// The top of a frame that has not taken its cars yet.
 #[derive(Debug, Default)]
@@ -47,6 +49,20 @@ pub fn step_bytes(counter: i64, step: &Step) -> Vec<u8> {
     bytes
 }
 
+/// The bytes of the cars of a step that are kept in short, its counter and
+/// how many bytes of them follow, then those. A step without any has none.
+pub fn other_bytes(counter: i64, step: &Step) -> Vec<u8> {
+    if step.others.is_empty() {
+        return Vec::new();
+    }
+    let len = u32::try_from(step.others.len()).unwrap_or(u32::MAX);
+    let mut bytes = Vec::new();
+    bytes.extend(counter.to_le_bytes());
+    bytes.extend(len.to_le_bytes());
+    bytes.extend(&step.others);
+    bytes
+}
+
 /// Whether `more` bytes still fit behind the ones `written`.
 pub fn fits(written: u64, more: usize) -> bool {
     u64::try_from(more)
@@ -62,6 +78,8 @@ pub struct Totals {
     pub steps: u64,
     /// Steps whose cars found no room.
     pub left_out: u64,
+    /// The most cars the physics had in one step.
+    pub most_cars: usize,
 }
 
 impl Totals {
@@ -70,8 +88,12 @@ impl Totals {
             frames,
             steps,
             left_out,
+            most_cars,
         } = self;
-        let line = format!("{frames} frames took their cars from {steps} steps of the physics");
+        let mut line = format!("{frames} frames took their cars from {steps} steps of the physics");
+        if *most_cars > 1 {
+            line = format!("{line}, with up to {most_cars} cars in one");
+        }
         if *left_out > 0 {
             format!("{line}, and the cars of {left_out} steps found no room in their file")
         } else {
@@ -117,6 +139,7 @@ mod tests {
             time: 6_003.0,
             cars: 21,
             first: vec![7, 8, 9],
+            others: vec![1],
         };
         let mut bytes = Vec::new();
         bytes.extend(1_234_i64.to_le_bytes());
@@ -147,6 +170,7 @@ mod tests {
             frames: 9_000,
             steps: 40_000,
             left_out: 0,
+            most_cars: 1,
         };
         assert_eq!(
             totals.summary(),
@@ -160,5 +184,31 @@ mod tests {
             full.summary(),
             "9000 frames took their cars from 40000 steps of the physics, and the cars of 12 steps found no room in their file"
         );
+        let online = Totals {
+            most_cars: 2,
+            ..totals
+        };
+        assert_eq!(
+            online.summary(),
+            "9000 frames took their cars from 40000 steps of the physics, with up to 2 cars in one"
+        );
+    }
+
+    #[test]
+    fn the_other_cars_of_a_step_stand_behind_its_counter() {
+        let mut step = Step {
+            end: 9_003.0,
+            time: 6_003.0,
+            cars: 3,
+            first: vec![7],
+            others: vec![4, 5, 6],
+        };
+        let mut bytes = Vec::new();
+        bytes.extend(1_234_i64.to_le_bytes());
+        bytes.extend(3_u32.to_le_bytes());
+        bytes.extend([4, 5, 6]);
+        assert_eq!(other_bytes(1_234, &step), bytes);
+        step.others.clear();
+        assert_eq!(other_bytes(1_234, &step), Vec::<u8>::new());
     }
 }

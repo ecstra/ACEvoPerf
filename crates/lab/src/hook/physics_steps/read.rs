@@ -1,9 +1,12 @@
 //! Reads the clock of a frame and the physics' cars, laid out as the game
 //! keeps them.
 
+use std::ops::Range;
+
 use engine::process::{read_counts, read_memory, read_words};
 use physics::interpolation::places::{
-    CAR_BYTES, FRAME_CLOCK_TOOK, PHYSICS_CARS_TIME, PHYSICS_TIME,
+    CAR_BYTES, CAR_MATRICES, CAR_SPEED, CAR_TURNING, FRAME_CLOCK_TOOK, PHYSICS_CARS_TIME,
+    PHYSICS_TIME,
 };
 use physics::shared::PHYSICS_STEP_END;
 
@@ -32,6 +35,42 @@ pub struct Step {
     pub cars: usize,
     /// The first of them, `CAR_BYTES` each.
     pub first: Vec<u8>,
+    /// The ones behind those, `Other::BYTES` each.
+    pub others: Vec<u8>,
+}
+
+/// What is kept of a car behind the first ones, all the mod moves it by.
+struct Other;
+
+impl Other {
+    /// The third axis of its body, which ends in a number of no use, its
+    /// place, its speed and its turning, by their bytes in the car.
+    const PARTS: [Range<usize>; 3] = [
+        CAR_MATRICES + 32..CAR_MATRICES + 60,
+        CAR_SPEED..CAR_SPEED + 12,
+        CAR_TURNING..CAR_TURNING + 12,
+    ];
+    const FIRST: usize = CAR_MATRICES + 32;
+
+    const BYTES: usize = 52;
+
+    /// The most of them kept of a step, more than any server lets in.
+    const MOST: usize = 512;
+
+    /// What is kept of the car at `car`.
+    fn read(car: usize) -> Option<Vec<u8>> {
+        // one reading for all of it, since each is a call into Windows
+        let mut read = [0; CAR_TURNING + 12 - Self::FIRST];
+        if !read_memory(car.checked_add(Self::FIRST)?, &mut read) {
+            return None;
+        }
+        let mut kept = Vec::with_capacity(Self::BYTES);
+        for Range { start, end } in Self::PARTS {
+            let part = start.checked_sub(Self::FIRST)?..end.checked_sub(Self::FIRST)?;
+            kept.extend(read.get(part)?);
+        }
+        Some(kept)
+    }
 }
 
 /// The clock at `clock`, just read by the game.
@@ -60,15 +99,23 @@ pub(super) fn step(cars: usize, most: usize) -> Option<Step> {
     if !bytes.is_multiple_of(CAR_BYTES) || count > MOST {
         return None;
     }
+    let start = usize::try_from(start).ok()?;
     let mut first = vec![0; count.min(most) * CAR_BYTES];
-    if !first.is_empty() && !read_memory(usize::try_from(start).ok()?, &mut first) {
+    if !first.is_empty() && !read_memory(start, &mut first) {
         return None;
     }
+    // the step counts without them, up to the first that cannot be read
+    let others = (most..count)
+        .take(Other::MOST)
+        .map_while(|car| Other::read(start.checked_add(car * CAR_BYTES)?))
+        .flatten()
+        .collect();
     Some(Step {
         end: time(controller, PHYSICS_STEP_END)?,
         time: time(controller, PHYSICS_TIME)?,
         cars: count,
         first,
+        others,
     })
 }
 
@@ -161,6 +208,47 @@ mod tests {
             assert_eq!(left.cars, firsts.len());
             assert_eq!(left.first, laid.cars[..kept * CAR_BYTES]);
         }
+    }
+
+    #[test]
+    fn the_cars_behind_the_first_ones_are_kept_in_short() {
+        let mut laid = Laid::new(&[1, 2, 3]);
+        for (car, bytes) in (0_u8..).zip(laid.cars.chunks_mut(CAR_BYTES)) {
+            // the axis with its spare number and the place, the speed, and
+            // the turning, each byte told apart from its neighbours'
+            for (part, (from, len)) in (0_u8..).zip([(0x34, 28), (0x2C8, 12), (0x2F8, 12)]) {
+                for (at, byte) in (0_u8..).zip(&mut bytes[from..from + len]) {
+                    *byte = 50 * (car + 1) + 28 * part + at;
+                }
+            }
+        }
+        let kept = |car: u8| -> Vec<u8> {
+            let base = 50 * (car + 1);
+            let parts = [(0, 28), (28, 12), (56, 12)];
+            parts
+                .into_iter()
+                .flat_map(|(from, len)| (0..len).map(move |at| base + from + at))
+                .collect()
+        };
+        for (most, others) in [
+            (0, [kept(0), kept(1), kept(2)].concat()),
+            (1, [kept(1), kept(2)].concat()),
+            (2, kept(2)),
+            (3, Vec::new()),
+            (4, Vec::new()),
+        ] {
+            let left = step(laid.at(PHYSICS_CARS), most).unwrap();
+            assert_eq!(left.others.len() % Other::BYTES, 0);
+            assert_eq!(left.others, others, "behind {most}");
+        }
+    }
+
+    #[test]
+    fn no_more_than_the_most_others_are_kept() {
+        let laid = Laid::new(&[0; Other::MOST + 2]);
+        let left = step(laid.at(PHYSICS_CARS), 1).unwrap();
+        assert_eq!(left.cars, Other::MOST + 2);
+        assert_eq!(left.others.len(), Other::MOST * Other::BYTES);
     }
 
     #[test]

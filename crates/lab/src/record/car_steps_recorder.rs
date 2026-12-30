@@ -15,7 +15,9 @@ use std::time::{Duration, Instant};
 use engine::clock;
 
 use crate::hook::physics_steps::{self, Frame, Listener, Step};
-use crate::record::car_steps::{CARS, CLOCKS, Clocks, Totals, fits, step_bytes};
+use crate::record::car_steps::{
+    CARS, CLOCKS, Clocks, OTHER_CARS, Totals, fits, other_bytes, step_bytes,
+};
 use crate::record::{LOG, load_looks_recorder, stalls_recorder, steps_recorder};
 
 /// How often the files are written out to disk.
@@ -24,8 +26,9 @@ const FLUSH_EVERY: Duration = Duration::from_secs(1);
 /// The most that waits for the thread, about two seconds of steps.
 const QUEUE: usize = 1_024;
 
-/// The cars of a step that are written down, the player's and one more.
-const KEPT: usize = 2;
+/// The cars of a step that are written down whole, the player's, where all
+/// others are written down in short.
+const KEPT: usize = 1;
 
 /// What the game's threads hand over, each with the performance counter.
 enum Heard {
@@ -135,6 +138,7 @@ pub fn write_summary() {
 struct Files {
     clocks: BufWriter<File>,
     cars: BufWriter<File>,
+    others: BufWriter<File>,
 }
 
 impl Files {
@@ -145,12 +149,14 @@ impl Files {
         Ok(Files {
             clocks,
             cars: BufWriter::new(File::create(folder.join(CARS))?),
+            others: BufWriter::new(File::create(folder.join(OTHER_CARS))?),
         })
     }
 
     fn flush(&mut self) -> io::Result<()> {
         self.clocks.flush()?;
-        self.cars.flush()
+        self.cars.flush()?;
+        self.others.flush()
     }
 }
 
@@ -179,11 +185,15 @@ fn follow(files: &mut Files, heard: &Receiver<Heard>) -> io::Result<()> {
             }
             Heard::Step(counter, step) => {
                 totals.steps = totals.steps.saturating_add(1);
+                totals.most_cars = totals.most_cars.max(step.cars);
                 let bytes = step_bytes(counter, &step);
-                if fits(written, bytes.len()) {
+                let others = other_bytes(counter, &step);
+                if fits(written, bytes.len().saturating_add(others.len())) {
                     files.cars.write_all(&bytes)?;
-                    written =
-                        written.saturating_add(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+                    files.others.write_all(&others)?;
+                    for len in [bytes.len(), others.len()] {
+                        written = written.saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
+                    }
                 } else {
                     totals.left_out = totals.left_out.saturating_add(1);
                 }
