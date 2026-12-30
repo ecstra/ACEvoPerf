@@ -16,8 +16,8 @@ use engine::sys::d3d12::{
     D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE,
     D3D12_TILE_COPY_FLAG_LINEAR_BUFFER_TO_SWIZZLED_TILED_RESOURCE, D3D12_TILE_MAPPING_FLAG_NONE,
     D3D12_TILE_RANGE_FLAG_NONE, D3d12ResourceDesc, D3d12TileRegionSize,
-    D3d12TiledResourceCoordinate, D3d12TransitionBarrier, DXGI_FORMAT_R32_UINT,
-    ID3d12CommandQueueVtbl, ID3d12GraphicsCommandListVtbl,
+    D3d12TiledResourceCoordinate, D3d12TransitionBarrier, DXGI_FORMAT_R16G16_UINT,
+    DXGI_FORMAT_R32_UINT, ID3d12CommandQueueVtbl, ID3d12GraphicsCommandListVtbl,
 };
 
 /// The bytes of a block, 128 by 128 texels of four bytes each, and what the
@@ -34,6 +34,10 @@ const TURNS: usize = 4;
 /// The size of a square's heights and the levels they have.
 const SIDE: u32 = 4352;
 const LEVELS: u16 = 8;
+
+/// The format of the heights, one number of 32 bits, or the one of as many
+/// bits they are made in where the graphics driver places that one quicker.
+const FORMATS: [u32; 2] = [DXGI_FORMAT_R32_UINT, DXGI_FORMAT_R16G16_UINT];
 
 const ONE_BLOCK: D3d12TileRegionSize = D3d12TileRegionSize {
     tiles: 1,
@@ -79,7 +83,7 @@ impl Heights {
 fn is_a_square_s(desc: &D3d12ResourceDesc) -> bool {
     desc.dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
         && desc.layout == D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE
-        && desc.format == DXGI_FORMAT_R32_UINT
+        && FORMATS.contains(&desc.format)
         && desc.width == u64::from(SIDE)
         && desc.height == SIDE
         && desc.mip_levels == LEVELS

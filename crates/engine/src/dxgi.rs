@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
+use crate::sys::d3d12::Luid;
 use crate::sys::dxgi::{
     CreateDxgiFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_ERROR_NOT_FOUND,
     DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, DxgiAdapterDesc1,
@@ -42,6 +43,8 @@ pub struct Adapter {
     this: NonNull<c_void>,
     name: String,
     software: bool,
+    vendor: u32,
+    luid: Luid,
 }
 
 impl Adapter {
@@ -141,6 +144,14 @@ pub fn gpus() -> Result<Vec<Gpu>, DxgiError> {
         .collect())
 }
 
+/// Who made the adapter with this id, by the number each maker has on the PCI
+/// bus, where DXGI lists it.
+pub fn vendor_of(luid: Luid) -> Option<u32> {
+    let all = adapters().ok()?;
+    let own = all.iter().find(|adapter| adapter.luid == luid)?;
+    Some(own.vendor)
+}
+
 /// Every adapter DXGI lists that offers `IDXGIAdapter3`.
 pub fn adapters() -> Result<Vec<Adapter>, DxgiError> {
     let create = create_factory_entry()?;
@@ -199,6 +210,8 @@ fn describe(this: NonNull<c_void>) -> Result<Adapter, DxgiError> {
         this,
         name: String::new(),
         software: false,
+        vendor: 0,
+        luid: Luid::default(),
     };
     let mut desc = DxgiAdapterDesc1::ZEROED;
     // SAFETY: the adapter is a live IDXGIAdapter3, and the struct lives on this stack for the call.
@@ -216,6 +229,11 @@ fn describe(this: NonNull<c_void>) -> Result<Adapter, DxgiError> {
         .unwrap_or(desc.description.len());
     adapter.name = String::from_utf16_lossy(desc.description.get(..length).unwrap_or_default());
     adapter.software = desc.flags & DXGI_ADAPTER_FLAG_SOFTWARE != 0;
+    adapter.vendor = desc.vendor_id;
+    adapter.luid = Luid {
+        low: desc.adapter_luid_low,
+        high: desc.adapter_luid_high,
+    };
     Ok(adapter)
 }
 

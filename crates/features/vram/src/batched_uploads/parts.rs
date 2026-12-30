@@ -21,9 +21,10 @@ const MOST: usize = 1_024;
 const SHORT: Duration = Duration::from_micros(250);
 const LONG: Duration = Duration::from_micros(500);
 
-/// Where so many single tiles in a row take longer than this each, the time
-/// is not in the tiles, and more parts only take more of it.
-const HOPELESS: Duration = Duration::from_millis(3);
+/// Where so many single tiles in a row take longer than this each, a part of
+/// two is tried. A call may take that long whatever it holds, or each tile in
+/// it does.
+const SLOW: Duration = Duration::from_millis(3);
 const IN_A_ROW: usize = 4;
 
 /// How many tiles the next part has.
@@ -31,10 +32,9 @@ pub fn next(parts: &[Part]) -> usize {
     let Some(last) = parts.last() else {
         return FIRST;
     };
-    if gives_up(parts) {
-        return usize::MAX;
-    }
-    let tiles = if last.took < SHORT {
+    let tiles = if let Some(tiles) = tried(parts) {
+        tiles
+    } else if last.took < SHORT {
         last.tiles.saturating_mul(2)
     } else if last.took > LONG {
         last.tiles / 2
@@ -44,12 +44,26 @@ pub fn next(parts: &[Part]) -> usize {
     tiles.clamp(FEWEST, MOST)
 }
 
-/// Whether the rest goes at once after these parts.
-fn gives_up(parts: &[Part]) -> bool {
-    let slow = |part: &Part| part.tiles <= FEWEST && part.took > HOPELESS;
-    parts
-        .last_chunk::<IN_A_ROW>()
-        .is_some_and(|last| last.iter().all(slow))
+/// How many tiles are tried next where all is slow. A part of twice as many
+/// tiles tells where the time goes. Where it takes hardly longer the calls
+/// themselves are slow, so fewer and larger ones are quicker and it goes on
+/// growing. Where it does take longer the tiles are, so it is one at a time
+/// again, since a frame waits for a whole part.
+fn tried(parts: &[Part]) -> Option<usize> {
+    if let [.., before, last] = parts
+        && last.took > SLOW
+        && last.tiles == before.tiles.saturating_mul(2)
+    {
+        let hardly_longer = last.took.saturating_mul(2) < before.took.saturating_mul(3);
+        return Some(if hardly_longer {
+            last.tiles.saturating_mul(2)
+        } else {
+            FEWEST
+        });
+    }
+    let slow = |part: &Part| part.tiles <= FEWEST && part.took > SLOW;
+    let last = parts.last_chunk::<IN_A_ROW>()?;
+    last.iter().all(slow).then_some(FIRST)
 }
 
 /// What a session's loading threads placed.
@@ -59,8 +73,6 @@ pub struct Totals {
     parts: AtomicU64,
     /// The longest part, in microseconds.
     longest: AtomicU64,
-    /// Textures whose rest went at once.
-    given_up: AtomicU64,
 }
 
 impl Totals {
@@ -69,7 +81,6 @@ impl Totals {
             textures: AtomicU64::new(0),
             parts: AtomicU64::new(0),
             longest: AtomicU64::new(0),
-            given_up: AtomicU64::new(0),
         }
     }
 
@@ -84,11 +95,6 @@ impl Totals {
             u64::try_from(longest).unwrap_or(u64::MAX),
             Ordering::Relaxed,
         );
-        if let [before @ .., _] = &placed.parts[..]
-            && gives_up(before)
-        {
-            self.given_up.fetch_add(1, Ordering::Relaxed);
-        }
     }
 
     /// The line for the end of the log.
@@ -99,10 +105,9 @@ impl Totals {
             return "no texture was placed while loading".to_owned();
         }
         format!(
-            "{textures} textures were placed in {} parts, the longest in {:.2} ms, and the rest of {} went at once since small parts were no quicker",
+            "{textures} textures were placed in {} parts, the longest in {:.2} ms",
             of(&self.parts),
-            Duration::from_micros(of(&self.longest)).as_secs_f64() * 1_000.0,
-            of(&self.given_up)
+            Duration::from_micros(of(&self.longest)).as_secs_f64() * 1_000.0
         )
     }
 }
@@ -140,9 +145,9 @@ mod tests {
     }
 
     #[test]
-    fn small_parts_that_do_not_help_are_given_up() {
-        for (before, over) in [
-            (&[part(1, 3_001); 4][..], true),
+    fn a_part_of_two_is_tried_after_four_slow_tiles() {
+        for (before, tiles) in [
+            (&[part(1, 3_001); 4][..], 2),
             (
                 &[
                     part(2, 9_000),
@@ -151,7 +156,7 @@ mod tests {
                     part(1, 9_000),
                     part(1, 9_000),
                 ],
-                true,
+                2,
             ),
             // a few may have waited for the frame's own call
             (
@@ -161,20 +166,41 @@ mod tests {
                     part(1, 9_000),
                     part(1, 9_000),
                 ],
-                false,
+                1,
             ),
             (
                 &[part(1, 9_000), part(1, 9_000), part(1, 9_000), part(1, 400)],
-                false,
+                1,
             ),
             (
                 &[part(1, 400), part(1, 9_000), part(1, 9_000), part(1, 9_000)],
-                false,
+                1,
             ),
-            (&[part(1, 3_000); 4], false),
-            (&[part(2, 9_000); 4], false),
+            (&[part(1, 3_000); 4], 1),
+            (&[part(2, 9_000); 4], 1),
         ] {
-            assert_eq!(next(before) == usize::MAX, over, "{before:?}");
+            assert_eq!(next(before), tiles, "{before:?}");
+        }
+    }
+
+    #[test]
+    fn a_larger_part_tells_whether_the_calls_are_slow_or_the_tiles() {
+        for (before, tiles) in [
+            // hardly longer, so it grows
+            (&[part(1, 4_000), part(2, 4_000)][..], 4),
+            (&[part(1, 4_000), part(2, 5_999)], 4),
+            (&[part(512, 30_000), part(1_024, 30_100)], 1_024),
+            // half as long again and more, so it is one at a time
+            (&[part(1, 4_000), part(2, 6_000)], 1),
+            (&[part(1, 4_000), part(2, 8_000)], 1),
+            (&[part(8, 4_000), part(16, 8_000)], 1),
+            // one that is not slow goes by its time alone
+            (&[part(1, 4_000), part(2, 3_000)], 1),
+            (&[part(2, 100), part(4, 3_000)], 2),
+            // and a smaller one tells nothing
+            (&[part(8, 9_000), part(4, 9_000)], 2),
+        ] {
+            assert_eq!(next(before), tiles, "{before:?}");
         }
     }
 
@@ -215,10 +241,20 @@ mod tests {
     }
 
     #[test]
-    fn a_call_that_is_slow_whatever_it_holds_is_made_five_times_more_at_most() {
+    fn a_call_that_is_slow_whatever_it_holds_is_made_a_few_times() {
         let placed = placed(1_024, 30_000, 2);
         let tiles: Vec<_> = placed.parts.iter().map(|part| part.tiles).collect();
-        assert_eq!(tiles, [2, 1, 1, 1, 1, 1_018]);
+        assert_eq!(tiles, [2, 1, 1, 1, 1, 2, 4, 8, 16, 32, 64, 128, 256, 508]);
+    }
+
+    #[test]
+    fn slow_tiles_never_go_many_at_once() {
+        // a windshield's 256 tiles took 2 to 5 ms each online, and the last 224 at once 213 ms
+        let slow = placed(256, 40, 3_500);
+        let longest = slow.parts.iter().map(|part| part.took).max().unwrap();
+        assert_eq!(longest, Duration::from_micros(7_040));
+        let at_once = slow.parts.iter().filter(|part| part.tiles > 1).count();
+        assert!(at_once <= slow.parts.len() / 5 + 1, "{at_once}");
     }
 
     #[test]
@@ -230,7 +266,7 @@ mod tests {
         totals.done(&placed(1_024, 30_000, 2));
         assert_eq!(
             totals.summary(),
-            "3 textures were placed in 17 parts, the longest in 32.04 ms, and the rest of 1 went at once since small parts were no quicker"
+            "3 textures were placed in 25 parts, the longest in 31.02 ms"
         );
     }
 }

@@ -16,6 +16,7 @@ pub mod memory;
 pub mod pipelines;
 
 pub const IID_ID3D12_DEVICE: GUID = GUID::from_u128(0x1898_19f1_1db6_4b57_be54_1821_339b_85f7);
+pub const IID_ID3D12_DEVICE10: GUID = GUID::from_u128(0x517f_8718_aa66_49f9_b02b_a7ab_89c0_6031);
 pub const IID_ID3D12_COMMAND_QUEUE: GUID =
     GUID::from_u128(0x0ec8_70a6_5d7e_4c22_8cfc_5baa_e076_16ed);
 pub const IID_ID3D12_COMMAND_ALLOCATOR: GUID =
@@ -61,6 +62,13 @@ pub const D3D12_TILE_COPY_FLAG_LINEAR_BUFFER_TO_SWIZZLED_TILED_RESOURCE: i32 = 2
 pub const D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE: i32 = 2;
 pub const D3D12_RESOURCE_STATE_GENERIC_READ: i32 = 0xAC3;
 pub const DXGI_FORMAT_R32_UINT: u32 = 42;
+pub const DXGI_FORMAT_R16G16_UINT: u32 = 36;
+pub const DXGI_FORMAT_R32G32_UINT: u32 = 17;
+pub const DXGI_FORMAT_R16G16B16A16_FLOAT: u32 = 10;
+pub const DXGI_FORMAT_R16G16B16A16_UNORM: u32 = 11;
+pub const DXGI_FORMAT_R11G11B10_FLOAT: u32 = 26;
+pub const D3D12_FEATURE_D3D12_OPTIONS12: i32 = 41;
+pub const D3D12_BARRIER_LAYOUT_COMMON: i32 = 0;
 pub const D3D12_RESOURCE_DIMENSION_BUFFER: i32 = 1;
 pub const D3D12_TEXTURE_LAYOUT_ROW_MAJOR: i32 = 1;
 pub const D3D12_RESOURCE_STATE_COPY_DEST: i32 = 0x400;
@@ -102,6 +110,7 @@ pub const D3D12_RESOURCE_STATE_INDEX_BUFFER: i32 = 0x2;
 pub const D3D12_RESOURCE_STATE_UNORDERED_ACCESS: i32 = 0x8;
 pub const D3D12_RESOURCE_STATE_DEPTH_WRITE: i32 = 0x10;
 pub const D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE: i32 = 0x40;
+pub const D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE: i32 = 0x80;
 pub const D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL: u32 = 2;
 pub const DXGI_FORMAT_D32_FLOAT: u32 = 40;
 pub const D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT: i32 = 0x200;
@@ -515,7 +524,12 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         list: *mut *mut c_void,
     ) -> HRESULT,
-    pub check_feature_support: Unused,
+    pub check_feature_support: unsafe extern "system" fn(
+        this: *mut c_void,
+        feature: i32,
+        data: *mut c_void,
+        size: u32,
+    ) -> HRESULT,
     pub create_descriptor_heap: unsafe extern "system" fn(
         this: *mut c_void,
         desc: *const D3d12DescriptorHeapDesc,
@@ -610,6 +624,46 @@ pub struct ID3d12DeviceVtbl {
         riid: *const GUID,
         signature: *mut *mut c_void,
     ) -> HRESULT,
+    pub get_resource_tiling: Unused,
+    /// The adapter's id goes where `luid` points, which is answered too.
+    pub get_adapter_luid:
+        unsafe extern "system" fn(this: *mut c_void, luid: *mut Luid) -> *mut Luid,
+}
+
+/// `LUID`, by which Windows tells one adapter from another.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Luid {
+    pub low: u32,
+    pub high: i32,
+}
+
+/// `ID3D12Device10`, with what lies between it and `ID3D12Device`.
+#[repr(C)]
+pub struct ID3d12Device10Vtbl {
+    pub device: ID3d12DeviceVtbl,
+    pub between: [Unused; 34],
+    pub create_reserved_resource2: unsafe extern "system" fn(
+        this: *mut c_void,
+        desc: *const D3d12ResourceDesc,
+        initial_layout: i32,
+        clear_value: *const c_void,
+        protected_session: *mut c_void,
+        castable_count: u32,
+        castable_formats: *const u32,
+        riid: *const GUID,
+        resource: *mut *mut c_void,
+    ) -> HRESULT,
+}
+
+/// `D3D12_FEATURE_DATA_D3D12_OPTIONS12`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct D3d12Options12 {
+    pub statistics_include_culled: i32,
+    pub enhanced_barriers: i32,
+    /// Whether a texture may be read in another format of as many bits.
+    pub relaxed_format_casting: i32,
 }
 
 /// `ID3D12CommandAllocator`.
@@ -896,6 +950,10 @@ const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, reset) == 10 * S
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, end_query) == 53 * SLOT);
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, resolve_query_data) == 54 * SLOT);
 const _: () = assert!(offset_of!(ID3d12DeviceVtbl, create_command_signature) == 41 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, check_feature_support) == 13 * SLOT);
+const _: () = assert!(offset_of!(ID3d12DeviceVtbl, get_adapter_luid) == 43 * SLOT);
+const _: () = assert!(offset_of!(ID3d12Device10Vtbl, create_reserved_resource2) == 78 * SLOT);
+const _: () = assert!(size_of::<D3d12Options12>() == 12);
 const _: () = assert!(offset_of!(ID3d12GraphicsCommandListVtbl, copy_buffer_region) == 15 * SLOT);
 const _: () = assert!(
     offset_of!(

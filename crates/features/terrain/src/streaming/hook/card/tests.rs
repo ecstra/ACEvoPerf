@@ -78,6 +78,17 @@ impl Bench {
         Heights::hold(NonNull::new(texture.as_ptr()).unwrap()).unwrap()
     }
 
+    /// The same made in the other format of as many bits and read in their
+    /// own, where Direct3D can.
+    fn heights_of_the_other_kind(&self) -> Option<Heights> {
+        let own = com::description(self.heights().as_ptr());
+        let format = DXGI_FORMAT_R16G16_UINT;
+        let desc = D3d12ResourceDesc { format, ..own };
+        let formats = [format, own.format];
+        let texture = com::create_texture_for_formats(self.device.as_ptr(), &desc, &formats)?;
+        Heights::hold(NonNull::new(texture.as_ptr()).unwrap())
+    }
+
     /// The texels of one block as a shader would read them, copied by their
     /// places in the level and not by the block they lie in.
     fn read(&self, heights: &Heights, level: u8, x: u32, z: u32) -> Vec<u8> {
@@ -115,7 +126,7 @@ impl Bench {
             place: D3d12CopyPlace {
                 footprint: D3d12PlacedFootprint {
                     offset: 0,
-                    format: DXGI_FORMAT_R32_UINT,
+                    format: com::description(heights.as_ptr()).format,
                     width: 128,
                     height: 128,
                     depth: 1,
@@ -228,7 +239,10 @@ fn blocks_land_on_every_real_card() {
 
 fn blocks_land(bench: &Bench) {
     let queue = bench.queue();
-    let (first, second) = (bench.heights(), bench.heights());
+    let first = bench.heights();
+    let second = bench
+        .heights_of_the_other_kind()
+        .unwrap_or_else(|| bench.heights());
     let mut card = Card::new(&queue, 10).unwrap();
     // texture, block, its place in the mod's memory
     let blocks = [
@@ -353,6 +367,8 @@ fn only_a_texture_laid_out_as_a_square_s_heights_is_held() {
     let held = hold(&texture).unwrap();
     assert_eq!(held, held.clone());
     assert_ne!(held, bench.heights());
+    // Windows' own card makes them in the other format of 32 bits too
+    assert!(bench.heights_of_the_other_kind().is_some());
     for other in [
         bench.texture(|desc| desc.width = 4096),
         bench.texture(|desc| desc.height = 4096),

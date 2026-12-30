@@ -16,23 +16,24 @@ use crate::sys::d3d12::drawing::{
     D3D12_SRV_DIMENSION_TEXTURE2D, D3D12_SRV_DIMENSION_TEXTURE2DMS, D3d12TextureViewDesc,
 };
 use crate::sys::d3d12::{
-    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES,
+    D3D12_BARRIER_LAYOUT_COMMON, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+    D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+    D3D12_FEATURE_D3D12_OPTIONS12, D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES,
     D3D12_HEAP_TYPE_DEFAULT, D3D12_HEAP_TYPE_READBACK, D3D12_HEAP_TYPE_UPLOAD,
     D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DIMENSION_BUFFER,
     D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON,
     D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_GENERIC_READ,
     D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3d12CommandQueueDesc, D3d12CommandSignatureDesc,
     D3d12ComputePipelineStateDesc, D3d12DescriptorHeapDesc, D3d12HeapDesc, D3d12HeapProperties,
-    D3d12IndirectArgumentDesc, D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc,
+    D3d12IndirectArgumentDesc, D3d12Options12, D3d12QueryHeapDesc, D3d12Range, D3d12ResourceDesc,
     D3d12ShaderBytecode, DXGI_FORMAT_R32_FLOAT, DxgiSampleDesc, ID3d12CommandAllocatorVtbl,
-    ID3d12CommandQueueVtbl, ID3d12DescriptorHeapVtbl, ID3d12DeviceChildVtbl, ID3d12DeviceVtbl,
-    ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl, ID3d12ResourceVtbl,
-    IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE, IID_ID3D12_COMMAND_SIGNATURE,
-    IID_ID3D12_DESCRIPTOR_HEAP, IID_ID3D12_DEVICE, IID_ID3D12_FENCE,
-    IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP, IID_ID3D12_PIPELINE_STATE,
-    IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE, IID_ID3D12_ROOT_SIGNATURE,
-    WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
+    ID3d12CommandQueueVtbl, ID3d12DescriptorHeapVtbl, ID3d12Device10Vtbl, ID3d12DeviceChildVtbl,
+    ID3d12DeviceVtbl, ID3d12FenceVtbl, ID3d12GraphicsCommandListVtbl, ID3d12ObjectVtbl,
+    ID3d12ResourceVtbl, IID_ID3D12_COMMAND_ALLOCATOR, IID_ID3D12_COMMAND_QUEUE,
+    IID_ID3D12_COMMAND_SIGNATURE, IID_ID3D12_DESCRIPTOR_HEAP, IID_ID3D12_DEVICE,
+    IID_ID3D12_DEVICE10, IID_ID3D12_FENCE, IID_ID3D12_GRAPHICS_COMMAND_LIST, IID_ID3D12_HEAP,
+    IID_ID3D12_PIPELINE_STATE, IID_ID3D12_QUERY_HEAP, IID_ID3D12_RESOURCE,
+    IID_ID3D12_ROOT_SIGNATURE, Luid, WKPDID_D3D_DEBUG_OBJECT_NAME, WKPDID_D3D_DEBUG_OBJECT_NAME_W,
 };
 use crate::sys::dxgi::IUnknownVtbl;
 use crate::sys::win32::GUID;
@@ -438,6 +439,68 @@ pub fn create_texture_memory(device: *mut c_void, bytes: u64) -> Option<Owned> {
     // SAFETY: the description, the id and the out pointer outlive the call.
     let result =
         unsafe { (vtbl.create_heap)(device, &raw const desc, &IID_ID3D12_HEAP, &raw mut out) };
+    if result < 0 {
+        None
+    } else {
+        Owned::from_out(out)
+    }
+}
+
+/// The id Windows gives the adapter `device` is on.
+pub fn adapter_luid(device: *mut c_void) -> Luid {
+    let mut luid = Luid::default();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the struct outlives the call, which fills it through the hidden return pointer.
+    unsafe { (vtbl.get_adapter_luid)(device, &raw mut luid) };
+    luid
+}
+
+/// Whether `device` lets a texture be read in another format than its own,
+/// one of as many bits.
+pub fn reads_in_other_formats(device: *mut c_void) -> bool {
+    let mut options = D3d12Options12::default();
+    let size = u32::try_from(size_of::<D3d12Options12>()).unwrap_or_default();
+    // SAFETY: the device is a live ID3D12Device.
+    let vtbl = unsafe { vtbl::<ID3d12DeviceVtbl>(device) };
+    // SAFETY: the struct is the one this feature is asked with, its size is right and it outlives the call.
+    let result = unsafe {
+        (vtbl.check_feature_support)(
+            device,
+            D3D12_FEATURE_D3D12_OPTIONS12,
+            (&raw mut options).cast(),
+            size,
+        )
+    };
+    result >= 0 && options.relaxed_format_casting != 0
+}
+
+/// A texture as `desc` has it with no memory behind it yet, which may be read
+/// in each of `formats`. None where Direct3D is too old for it or refuses.
+pub fn create_texture_for_formats(
+    device: *mut c_void,
+    desc: &D3d12ResourceDesc,
+    formats: &[u32],
+) -> Option<Owned> {
+    let newer = query(device, &IID_ID3D12_DEVICE10)?;
+    let count = u32::try_from(formats.len()).ok()?;
+    let mut out = ptr::null_mut();
+    // SAFETY: the object answered to ID3D12Device10.
+    let vtbl = unsafe { vtbl::<ID3d12Device10Vtbl>(newer.as_ptr()) };
+    // SAFETY: the description, the formats with their count, the id and the out pointer outlive the call, and there is no clear value and no protected session.
+    let result = unsafe {
+        (vtbl.create_reserved_resource2)(
+            newer.as_ptr(),
+            desc,
+            D3D12_BARRIER_LAYOUT_COMMON,
+            ptr::null(),
+            ptr::null_mut(),
+            count,
+            formats.as_ptr(),
+            &IID_ID3D12_RESOURCE,
+            &raw mut out,
+        )
+    };
     if result < 0 {
         None
     } else {

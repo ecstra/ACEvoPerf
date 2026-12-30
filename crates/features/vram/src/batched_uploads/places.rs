@@ -3,7 +3,7 @@
 //! of one call at once.
 
 use base::game_build::Version;
-use engine::patch::CallSpot;
+use engine::patch::{CallSpot, CodeSpot};
 
 pub struct Places {
     /// A loading thread's call, with the queue into `rcx`, the texture into
@@ -34,6 +34,11 @@ pub struct Places {
     pub region_bytes: [u8; 4],
     pub next_region: usize,
     pub next_region_bytes: [u8; 4],
+    /// Where the game has Direct3D make a texture without memory behind it,
+    /// `mov rcx,rbx`, `call r10`, with the device in `rbx`, the description
+    /// in `rdx`, its first state in `r8d`, a clear value in `r9`, and the id
+    /// and the place for the answer on the stack.
+    pub make: CodeSpot,
 }
 
 /// The bytes of a stretch of the texture pool as tiles are placed, and where
@@ -94,13 +99,46 @@ static V0_10_2: Places = Places {
     region_bytes: [0x48, 0x8D, 0x48, 0x10],
     next_region: 0x208_3AC8,
     next_region_bytes: [0x48, 0x83, 0xC0, 0x20],
+    make: CodeSpot {
+        run: 0x207_AE55,
+        bytes: &[
+            0x48, 0x8B, 0x0B, // mov rcx,[rbx], the device's table
+            0x4C, 0x8B, 0x91, 0xF0, 0x00, 0x00, 0x00, // mov r10,[rcx+0F0h]
+            0x48, 0x89, 0x44, 0x24, 0x28, // mov [rsp+28h],rax, the place for it
+            0x48, 0x8D, 0x15, 0x85, 0x03, 0x49, 0x01, // lea rdx,[..], the id
+            0x48, 0x89, 0x54, 0x24, 0x20, // mov [rsp+20h],rdx
+            0x45, 0x8B, 0xC4, // mov r8d,r12d, the state
+            0x48, 0x8D, 0x54, 0x24, 0x58, // lea rdx,[rsp+58h], the description
+            0x48, 0x8B, 0xCB, // mov rcx,rbx
+            0x41, 0xFF, 0xD2, // call r10
+            0x85, 0xC0, // test eax,eax
+            0x0F, 0x88, 0xD4, 0x01, 0x00, 0x00, // js
+        ],
+        at: 35,
+        len: 6,
+    },
 };
 
 #[cfg(test)]
 mod tests {
-    use engine::patch::code::jump_target;
+    use std::mem::offset_of;
+
+    use engine::patch::code::{displacement, jump_target};
+    use engine::sys::d3d12::ID3d12DeviceVtbl;
 
     use super::*;
+
+    #[test]
+    fn a_texture_is_made_by_the_device_s_own_function() {
+        for placing in Version::ALL.into_iter().filter_map(Places::of) {
+            let make = &placing.make;
+            let slot = displacement(make.bytes, 6).unwrap();
+            assert_eq!(slot, offset_of!(ID3d12DeviceVtbl, create_reserved_resource));
+            // the device into its register and the call
+            let own = make.own().unwrap();
+            assert_eq!(own, [0x48, 0x8B, 0xCB, 0x41, 0xFF, 0xD2]);
+        }
+    }
 
     #[test]
     fn the_bytes_of_the_tiles_placing_name_the_lists_the_mod_cuts() {
