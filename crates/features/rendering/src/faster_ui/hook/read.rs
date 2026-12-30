@@ -5,11 +5,11 @@ use std::ptr;
 use crate::faster_ui::places::{
     CONDITION_KIND, CONDITION_KIND_NAME, CONDITION_LEN, CONDITION_VALUE, ELEMENT_CLASS_COUNT,
     ELEMENT_CLASSES, ELEMENT_FLAGS, ELEMENT_KIND_NAME, ELEMENT_NAME, ELEMENT_PARENT, ELEMENT_TAG,
-    KIND_ANYTHING, KIND_CLASS, KIND_NAME, KIND_TAG, LAST_ABOVE, LAST_ABOVE_COUNT, LAST_REACHES,
-    NAMED_BY_TEXT, OWN_KINDS, PART_FIRST, PART_LEN, PART_OTHER_COUNT, PART_OTHERS, REACH_ABOVE,
-    REACH_RIGHT_ABOVE, TABLE_KIND_NAME, TEXT_ELSEWHERE, TEXT_WITHIN,
+    KIND_CLASS, KIND_NAME, KIND_TAG, LAST_ABOVE, LAST_ABOVE_COUNT, LAST_REACHES, NAMED_BY_TEXT,
+    OWN_KINDS, PART_FIRST, PART_LEN, PART_OTHER_COUNT, PART_OTHERS, REACH_ABOVE, REACH_RIGHT_ABOVE,
+    TABLE_KIND_NAME, TEXT_ELSEWHERE, TEXT_WITHIN,
 };
-use crate::faster_ui::rules::{Above, Condition, Element, kind_name};
+use crate::faster_ui::rules::{Condition, Element, Traits, kind_name};
 
 /// How deep a page may go before the mod says that anything may be above. The
 /// game's go some twenty deep.
@@ -115,8 +115,8 @@ unsafe fn read_kind_name(kinds: Kinds, element: usize) -> Result<Option<u64>, Un
 ///
 /// # Safety
 /// As for `read_element`, for all it lies in too.
-pub(super) unsafe fn above(kinds: Kinds, element: usize) -> Above {
-    let mut all = Above::none();
+pub(super) unsafe fn above(kinds: Kinds, element: usize) -> Traits {
+    let mut all = Traits::none();
     let mut at = element;
     for _ in 0..DEEPEST {
         // SAFETY: the caller vouches for the element.
@@ -128,14 +128,15 @@ pub(super) unsafe fn above(kinds: Kinds, element: usize) -> Above {
         // SAFETY: the flags say that it is an element.
         match unsafe { read_element(kinds, at) } {
             Some(element) => all.add(&element),
-            None => return Above::anything(),
+            None => return Traits::anything(),
         }
     }
-    Above::anything()
+    Traits::anything()
 }
 
 /// The conditions for what an element lies in, the nearest first, by the last
-/// part of a rule. They end where the rule goes on to one beside another.
+/// part of a rule. Those for one beside another are left out, and what that
+/// one lies in the element lies in too.
 ///
 /// # Safety
 /// `last` is the last part of a rule of the engine's, and it lives while they
@@ -148,7 +149,7 @@ pub(super) unsafe fn above_conditions(last: usize) -> impl Iterator<Item = Condi
     // SAFETY: as above.
     let reaches = unsafe { place::<usize>(last, LAST_REACHES).read() };
     (0..usize::try_from(count).unwrap_or(0))
-        .take_while(move |&index| {
+        .filter(move |&index| {
             // SAFETY: one byte lies there for each part above.
             let reach = unsafe { place::<u8>(reaches, index).read() };
             matches!(reach, REACH_ABOVE | REACH_RIGHT_ABOVE)
@@ -184,7 +185,6 @@ unsafe fn read_condition(condition: usize) -> Condition {
     // SAFETY: as above, and every condition has room for a pointer there.
     let value = || unsafe { place::<usize>(condition, CONDITION_VALUE).read() };
     match kind {
-        KIND_ANYTHING => Condition::Anything,
         KIND_TAG => {
             // SAFETY: as above, one byte of it.
             let tag = unsafe { place::<u8>(condition, CONDITION_VALUE).read() };
@@ -194,12 +194,11 @@ unsafe fn read_condition(condition: usize) -> Condition {
             // SAFETY: it asks for a page's own kind, so a pointer to its name stands there.
             let name = unsafe { place::<usize>(condition, CONDITION_KIND_NAME).read() };
             // SAFETY: the engine reads the name up to its end.
-            unsafe { read_letters(name) }
-                .map_or(Condition::Other, |own| Condition::OwnKind(tag, own))
+            unsafe { read_letters(name) }.map_or(Condition::Open, Condition::OwnKind)
         }
         KIND_NAME => Condition::Name(value()),
         KIND_CLASS => Condition::Class(value()),
-        _ => Condition::Other,
+        _ => Condition::Open,
     }
 }
 

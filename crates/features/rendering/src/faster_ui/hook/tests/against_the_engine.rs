@@ -32,8 +32,10 @@ const SHEET_DOCUMENT: usize = 0x408;
 /// rules.
 const NOWHERE: usize = usize::MAX;
 
-/// A condition the engine answers with a no, and the mod knows nothing of.
-const UNKNOWN: Wanted<'static> = (4, 0, "");
+/// A condition the engine answers by a bit of an element's flags, `:root`, and
+/// the mod knows nothing of.
+const UNKNOWN: Wanted<'static> = (5, 9, "");
+const FLAG_OF_UNKNOWN: usize = 1 << 58;
 
 /// How many slots a sheet's table has, and the most rules a list has room for.
 const SLOTS: usize = 4_096;
@@ -113,6 +115,9 @@ fn page(numbers: &mut Numbers, names: &Names, table: usize, document: usize) -> 
         };
         let mut element = LaidElement::new(&asked, parent, table);
         element.memory.put(0x38, document);
+        if numbers.below(2) == 0 {
+            element.memory.put(ELEMENT_FLAGS, FLAG_OF_UNKNOWN | 1);
+        }
         page.push(element);
     }
     page
@@ -138,9 +143,9 @@ fn wanted_first<'a>(numbers: &mut Numbers, names: &'a Names) -> Wanted<'a> {
 fn wanted<'a>(numbers: &mut Numbers, names: &'a Names) -> Wanted<'a> {
     match numbers.below(100) {
         0 => (KIND_ANYTHING, 0, ""),
-        1..3 => UNKNOWN,
-        3..7 => tag(usual_tag(numbers)),
-        7..30 => own_kind(OWN, numbers.one_of(&names.kinds)),
+        1..12 => UNKNOWN,
+        12..16 => tag(usual_tag(numbers)),
+        16..30 => own_kind(OWN, numbers.one_of(&names.kinds)),
         30..40 => name(numbers.one_of(&names.ids)),
         _ => class(numbers.one_of(&names.classes)),
     }

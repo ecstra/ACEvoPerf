@@ -1,28 +1,38 @@
 //! A list of the page engine's style rules, sorted by what an element needs to
 //! have one, as browsers sort theirs. An element is then held only against
 //! the rules of its own tag and name, and of those only against the ones whose
-//! classes and names above it are there. What is left out is a sure no, and
-//! what is left is for the engine to say.
+//! classes it has and for which everything they ask for above it is there.
+//! What is left out is a sure no, and what is left is for the engine to say.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
-/// One condition of a part of a rule, or none that is known.
+/// One condition of a part of a rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condition {
-    Anything,
     Tag(u8),
-    /// An element of a page's own kind, with its tag, which many share, and
-    /// what `kind_name` makes of its name.
-    OwnKind(u8, u64),
+    /// An element of a page's own kind, by what `kind_name` makes of its name.
+    OwnKind(u64),
     /// The address of the name, of which the engine keeps each only once.
     Name(usize),
     /// The address of the class, kept the same way.
     Class(usize),
-    /// Its state, its place among others, an attribute or a part of it that
-    /// no page holds. The engine notes what an element depends on as it looks
-    /// at one of those, so nothing behind it may be ruled out beforehand.
-    Other,
+    /// Any element, or something only the engine knows, such as its state, its
+    /// place among others or an attribute. It says neither yes nor no here,
+    /// and the engine notes nothing as it looks at one.
+    Open,
+}
+
+impl Condition {
+    /// Its bit in the traits of an element that meets it. None where that has
+    /// no trait for it, or where nearly each page has one above everything.
+    fn bit(self) -> Option<u16> {
+        match self {
+            Condition::OwnKind(kind) => Some(kind_bit(kind)),
+            Condition::Name(text) | Condition::Class(text) => Some(text_bit(text)),
+            Condition::Tag(_) | Condition::Open => None,
+        }
+    }
 }
 
 /// What is asked of an element.
@@ -51,45 +61,23 @@ pub fn kind_name(name: &[u8]) -> Option<u64> {
     })
 }
 
-/// Whether `element` may meet all of `conditions`. The engine goes through
-/// them in this order and stops at the first that is not met.
-pub fn may_fit(conditions: impl IntoIterator<Item = Condition>, element: &Element<'_>) -> bool {
-    for condition in conditions {
-        let met = match condition {
-            Condition::Anything => true,
-            Condition::Tag(tag) => tag == element.tag,
-            Condition::OwnKind(tag, kind) => tag == element.tag && element.kind == Some(kind),
-            Condition::Name(name) => element.name == Some(name),
-            Condition::Class(class) => element.classes.contains(&class),
-            Condition::Other => return true,
-        };
-        if !met {
-            return false;
-        }
-    }
-    true
-}
-
-/// How many bits `Above` has, a power of two.
+/// How many bits `Traits` has, a power of two.
 const BITS: usize = 1_024;
 
-/// How many of the things a rule asks for above an element are looked at.
-const NEEDS: usize = 4;
-
-/// The kinds, names and classes above an element, each as one bit of many. A
-/// bit that is not set says that none of them is there.
+/// The kinds, names and classes of an element or of all above one, each as
+/// one bit of many. A bit that is not set says that none of them is there.
 #[derive(Clone, Debug)]
-pub struct Above([u64; BITS / 64]);
+pub struct Traits([u64; BITS / 64]);
 
-impl Above {
+impl Traits {
     /// None at all.
-    pub fn none() -> Above {
-        Above([0; BITS / 64])
+    pub fn none() -> Traits {
+        Traits([0; BITS / 64])
     }
 
-    /// Where it is not known what is above, so all may be there.
-    pub fn anything() -> Above {
-        Above([u64::MAX; BITS / 64])
+    /// Where it is not known what is there, so all may be.
+    pub fn anything() -> Traits {
+        Traits([u64::MAX; BITS / 64])
     }
 
     pub fn add(&mut self, element: &Element<'_>) {
@@ -103,6 +91,7 @@ impl Above {
         }
     }
 
+    /// Whether what `bit` stands for may be there, and yes for `NOTHING`.
     fn has(&self, bit: u16) -> bool {
         let word = self.0.get(usize::from(bit) / 64);
         word.is_none_or(|word| word >> (bit % 64) & 1 == 1)
@@ -113,12 +102,25 @@ impl Above {
 fn kind_bit(kind: u64) -> u16 {
     // the upper bits of the product hang on all of the number
     let top = kind.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - BITS.ilog2());
-    u16::try_from(top).unwrap_or(0)
+    u16::try_from(top).unwrap_or(NOTHING)
 }
 
 /// The bit of a name or a class, by the address of its text.
 fn text_bit(text: usize) -> u16 {
     kind_bit(u64::try_from(text).unwrap_or(0))
+}
+
+/// Stands for no need, behind the last bit.
+const NOTHING: u16 = u16::MAX;
+
+/// The first of the bits `conditions` ask for, as many as there is room for.
+fn needs<const ROOM: usize>(conditions: impl IntoIterator<Item = Condition>) -> [u16; ROOM] {
+    let mut needs = [NOTHING; ROOM];
+    let bits = conditions.into_iter().filter_map(Condition::bit);
+    for (need, bit) in needs.iter_mut().zip(bits) {
+        *need = bit;
+    }
+    needs
 }
 
 /// What an element has to be for the rules filed under it.
@@ -129,11 +131,13 @@ enum Key {
     Name(usize),
 }
 
-/// A rule by its place in the list, with what it asks for above an element.
+/// A rule by its place in the list, with what it asks for of the element
+/// itself behind its first condition, and above it.
 #[derive(Clone, Copy, Debug)]
 struct Filed {
     place: u32,
-    needs: [Option<u16>; NEEDS],
+    own: [u16; 2],
+    above: [u16; 4],
 }
 
 /// A list of rules, sorted.
@@ -147,42 +151,30 @@ pub struct Sorted {
 impl Sorted {
     /// Files the next rule of the list, the one at `place`. `last` are the
     /// conditions for the element itself, and `above` those for the ones it
-    /// lies in, the nearest first, each in the engine's order. `above` ends
-    /// where a rule goes on to an element beside another.
+    /// lies in, without those for elements beside another.
     pub fn file(
         &mut self,
         place: u32,
         last: impl IntoIterator<Item = Condition>,
         above: impl IntoIterator<Item = Condition>,
     ) {
-        let mut last = last.into_iter().peekable();
-        let key = match last.peek() {
-            Some(&Condition::Tag(tag)) => Some(Key::Tag(tag)),
-            Some(&Condition::OwnKind(_, kind)) => Some(Key::OwnKind(kind)),
-            Some(&Condition::Name(name)) => Some(Key::Name(name)),
-            Some(Condition::Anything | Condition::Class(_) | Condition::Other) | None => None,
+        let mut last = last.into_iter();
+        let key = match last.next() {
+            Some(Condition::Tag(tag)) => Some(Key::Tag(tag)),
+            Some(Condition::OwnKind(kind)) => Some(Key::OwnKind(kind)),
+            Some(Condition::Name(name)) => Some(Key::Name(name)),
+            // in a list for a class each rule starts with it
+            Some(Condition::Class(_) | Condition::Open) | None => None,
         };
-        let mut needs = [None; NEEDS];
-        // the engine looks at the element itself first, so all of that has to be known
-        if last.all(|condition| condition != Condition::Other) {
-            let known = above
-                .into_iter()
-                .take_while(|condition| *condition != Condition::Other)
-                .filter_map(|condition| match condition {
-                    Condition::OwnKind(_, kind) => Some(kind_bit(kind)),
-                    Condition::Name(text) | Condition::Class(text) => Some(text_bit(text)),
-                    // a tag such as `div` is above everything
-                    Condition::Anything | Condition::Tag(_) | Condition::Other => None,
-                });
-            for (need, bit) in needs.iter_mut().zip(known) {
-                *need = Some(bit);
-            }
-        }
         let rules = match key {
             Some(key) => self.keyed.entry(key).or_default(),
             None => &mut self.others,
         };
-        rules.push(Filed { place, needs });
+        rules.push(Filed {
+            place,
+            own: needs(last),
+            above: needs(above),
+        });
     }
 
     /// Puts the places of the rules `element` may have into `picked`, in the
@@ -191,8 +183,8 @@ impl Sorted {
     pub fn pick(
         &self,
         element: &Element<'_>,
-        above: &OnceCell<Above>,
-        look: impl Fn() -> Above,
+        above: &OnceCell<Traits>,
+        look: impl Fn() -> Traits,
         picked: &mut Vec<u32>,
     ) {
         picked.clear();
@@ -207,10 +199,13 @@ impl Sorted {
             .filter_map(|key| self.keyed.get(&key))
             .flatten()
             .chain(&self.others);
-        let has = |&bit: &u16| above.get_or_init(&look).has(bit);
+        let mut own = Traits::none();
+        own.add(element);
+        let is_above = |bit| bit == NOTHING || above.get_or_init(&look).has(bit);
         picked.extend(
             filed
-                .filter(|rule| rule.needs.iter().flatten().all(has))
+                .filter(|rule| rule.own.into_iter().all(|bit| own.has(bit)))
+                .filter(|rule| rule.above.into_iter().all(is_above))
                 .map(|rule| rule.place),
         );
         picked.sort_unstable();
@@ -219,7 +214,7 @@ impl Sorted {
 
 #[cfg(test)]
 mod tests {
-    use super::Condition::{Anything, Class, Name, Other, OwnKind, Tag};
+    use super::Condition::{Class, Name, Open, OwnKind, Tag};
     use super::*;
 
     const DIV: u8 = 0x1C;
@@ -230,42 +225,6 @@ mod tests {
         name: Some(0x500),
         classes: &[0x100, 0x200],
     };
-
-    #[test]
-    fn an_element_may_fit_where_nothing_says_no() {
-        let marker = Element {
-            tag: OWN,
-            kind: Some(7),
-            ..ELEMENT
-        };
-        for (conditions, element, fits) in [
-            (&[][..], ELEMENT, true),
-            (&[Anything], ELEMENT, true),
-            (&[Tag(DIV)], ELEMENT, true),
-            (&[Tag(DIV + 1)], ELEMENT, false),
-            (&[Name(0x500)], ELEMENT, true),
-            (&[Name(0x100)], ELEMENT, false),
-            (&[Class(0x100)], ELEMENT, true),
-            (&[Class(0x200)], ELEMENT, true),
-            (&[Class(0x500)], ELEMENT, false),
-            (
-                &[Anything, Tag(DIV), Name(0x500), Class(0x200)],
-                ELEMENT,
-                true,
-            ),
-            (&[Tag(DIV), Class(0x100), Class(0x300)], ELEMENT, false),
-            (&[OwnKind(OWN, 7)], marker, true),
-            (&[OwnKind(OWN, 8)], marker, false),
-            (&[OwnKind(OWN - 2, 7)], marker, false),
-            (&[OwnKind(DIV, 7)], ELEMENT, false),
-            // what the engine looks at itself, whatever comes behind it
-            (&[Other, Class(0x300)], ELEMENT, true),
-            (&[Class(0x300), Other], ELEMENT, false),
-        ] {
-            let own = may_fit(conditions.iter().copied(), &element);
-            assert_eq!(own, fits, "{conditions:?}");
-        }
-    }
 
     #[test]
     fn a_kind_s_name_is_the_same_in_big_letters() {
@@ -292,7 +251,7 @@ mod tests {
         }
         let mut picked = vec![99];
         let look = || {
-            let mut all = Above::none();
+            let mut all = Traits::none();
             for element in above {
                 all.add(element);
             }
@@ -307,10 +266,10 @@ mod tests {
         let rules: [(&[Condition], &[Condition]); 8] = [
             (&[Name(0x500)], &[]),
             (&[Tag(DIV + 1)], &[]),
-            (&[Anything, Class(0x900)], &[]),
-            (&[Tag(DIV), Class(0x900)], &[]),
-            (&[OwnKind(OWN, 7)], &[]),
-            (&[Other], &[]),
+            (&[Open, Class(0x100)], &[]),
+            (&[Tag(DIV), Class(0x100)], &[]),
+            (&[OwnKind(7)], &[]),
+            (&[Open], &[]),
             (&[Name(0x501)], &[]),
             (&[Tag(DIV)], &[]),
         ];
@@ -321,8 +280,32 @@ mod tests {
             name: None,
             classes: &[],
         };
-        assert_eq!(picked(&rules, &marker, &[]), [2, 4, 5]);
+        assert_eq!(picked(&rules, &marker, &[]), [4, 5]);
         assert_eq!(picked(&[], &ELEMENT, &[]), []);
+    }
+
+    #[test]
+    fn a_rule_asks_for_all_of_an_element_s_own_classes() {
+        for (last, fits) in [
+            (&[Tag(DIV), Class(0x100)][..], true),
+            (&[Tag(DIV), Class(0x300)], false),
+            (&[Tag(DIV), Class(0x100), Class(0x300)], false),
+            (&[Tag(DIV), Class(0x200), Name(0x500)], true),
+            (&[Tag(DIV), Name(0x501)], false),
+            (&[Name(0x500), Class(0x300)], false),
+            (&[Class(0x100), Class(0x200)], true),
+            (&[Class(0x100), Class(0x300)], false),
+            // a state or the like never says no, and what stands behind it does
+            (&[Tag(DIV), Open], true),
+            (&[Tag(DIV), Open, Class(0x300)], false),
+            (&[Open, Class(0x300)], false),
+            (&[Open, Open, Class(0x200)], true),
+            // past the second the engine has to say it
+            (&[Tag(DIV), Class(0x100), Class(0x200), Class(0x300)], true),
+        ] {
+            let own = picked(&[(last, &[])], &ELEMENT, &[]);
+            assert_eq!(own.len() == 1, fits, "{last:?}");
+        }
     }
 
     #[test]
@@ -337,23 +320,35 @@ mod tests {
             (&[Tag(DIV)][..], &[Class(0x700)][..], true),
             (
                 &[Tag(DIV)],
-                &[Class(0x800), Name(0x600), OwnKind(OWN, 7)],
+                &[Class(0x800), Name(0x600), OwnKind(7), Class(0x700)],
                 true,
             ),
             (&[Tag(DIV)], &[Class(0x701)], false),
             (&[Tag(DIV)], &[Name(0x601)], false),
-            (&[Tag(DIV)], &[OwnKind(OWN, 8)], false),
+            (&[Tag(DIV)], &[OwnKind(8)], false),
             (&[Tag(DIV)], &[Class(0x700), Class(0x701)], false),
             // the element's own class is not above it
             (&[Tag(DIV)], &[Class(0x100)], false),
             // a tag or anything at all is not looked for
-            (&[Tag(DIV)], &[Tag(3), Anything], true),
+            (&[Tag(DIV)], &[Tag(3), Open], true),
             (&[Tag(DIV)], &[Tag(3), Class(0x701)], false),
-            // the engine gets to look at a state before it says no
-            (&[Tag(DIV)], &[Other, Class(0x701)], true),
-            (&[Tag(DIV)], &[Class(0x701), Other], false),
-            (&[Tag(DIV), Other], &[Class(0x701)], true),
+            // a state on either side changes nothing of the rest
+            (&[Tag(DIV)], &[Open, Class(0x701)], false),
+            (&[Tag(DIV), Open], &[Class(0x701)], false),
+            (&[Tag(DIV), Open], &[Open, Class(0x700)], true),
             (&[Class(0x100)], &[Class(0x701)], false),
+            // past the fourth the engine has to say it
+            (
+                &[Tag(DIV)],
+                &[
+                    Class(0x700),
+                    Class(0x700),
+                    Class(0x700),
+                    Class(0x700),
+                    Class(0x701),
+                ],
+                true,
+            ),
         ] {
             let own = picked(&[(last, above)], &ELEMENT, &[page]);
             assert_eq!(own.len() == 1, fits, "{last:?} in {above:?}");
@@ -365,17 +360,18 @@ mod tests {
         let mut sorted = Sorted::default();
         sorted.file(0, [Tag(DIV)], []);
         sorted.file(1, [Tag(DIV + 1)], [Class(0x700)]);
+        sorted.file(2, [Tag(DIV), Class(0x300)], [Class(0x700)]);
         let mut picked = Vec::new();
         let above = OnceCell::new();
         sorted.pick(&ELEMENT, &above, || panic!("nobody asked"), &mut picked);
         assert_eq!(picked, [0]);
 
         // and then only once for all of the element's lists
-        sorted.file(2, [Tag(DIV)], [Class(0x700)]);
-        sorted.pick(&ELEMENT, &above, Above::anything, &mut picked);
-        assert_eq!(picked, [0, 2]);
+        sorted.file(3, [Tag(DIV)], [Class(0x700)]);
+        sorted.pick(&ELEMENT, &above, Traits::anything, &mut picked);
+        assert_eq!(picked, [0, 3]);
         sorted.pick(&ELEMENT, &above, || panic!("asked again"), &mut picked);
-        assert_eq!(picked, [0, 2]);
+        assert_eq!(picked, [0, 3]);
     }
 
     #[test]
@@ -383,9 +379,9 @@ mod tests {
         let mut sorted = Sorted::default();
         sorted.file(0, [Tag(DIV)], [Class(0x700), Name(0x123)]);
         let mut picked = Vec::new();
-        sorted.pick(&ELEMENT, &OnceCell::new(), Above::anything, &mut picked);
+        sorted.pick(&ELEMENT, &OnceCell::new(), Traits::anything, &mut picked);
         assert_eq!(picked, [0]);
-        sorted.pick(&ELEMENT, &OnceCell::new(), Above::none, &mut picked);
+        sorted.pick(&ELEMENT, &OnceCell::new(), Traits::none, &mut picked);
         assert_eq!(picked, []);
     }
 
@@ -399,5 +395,6 @@ mod tests {
         bits.dedup();
         assert!(bits.len() > 200, "{} of 256", bits.len());
         assert!(bits.iter().any(|&bit| bit >= 900));
+        assert!(bits.iter().all(|&bit| usize::from(bit) < BITS));
     }
 }

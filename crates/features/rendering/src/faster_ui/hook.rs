@@ -24,7 +24,7 @@ use engine::process;
 use game::{Unknown, running};
 
 use super::places::{Change, LIBRARY, Places, RULE_LAST, START_LEN};
-use super::rules::{Above, Sorted, may_fit};
+use super::rules::{Sorted, Traits};
 use read::{Kinds, above, above_conditions, place, read_conditions, read_element};
 
 /// The engine's search for the rules of an element in a sheet, with one thing
@@ -92,7 +92,7 @@ struct Kept {
     picked: Vec<u32>,
     /// What is above the element whose rules are searched now, from its first
     /// list that needs it to its last.
-    above: OnceCell<Above>,
+    above: OnceCell<Traits>,
 }
 
 /// Which rules of a list go on to the engine.
@@ -333,13 +333,6 @@ unsafe fn pick(kinds: Kinds, first: usize, end: usize, known: usize) -> Picked {
         // SAFETY: the caller vouches for the element, and so for all it lies in.
         let look = || unsafe { above(kinds, address) };
         sorted.pick(&element, &kept.above, look, &mut picked);
-        picked.retain(|&at| {
-            // SAFETY: the list has a pointer to a rule at each of its places.
-            let rule = unsafe { rule_at(first, usize::try_from(at).unwrap_or(0)) };
-            // SAFETY: the caller vouches for the rule, whose last part lies in it.
-            let conditions = unsafe { read_conditions(rule.wrapping_add(RULE_LAST)) };
-            may_fit(conditions, &element)
-        });
         Picked::Only(picked)
     })
 }

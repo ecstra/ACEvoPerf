@@ -267,7 +267,8 @@ fn rules_for_the_open_title() -> Vec<(LaidRule, bool)> {
         (LaidRule::new(&[class("big"), class("blue")], &[]), false),
         (LaidRule::new(&[class("big"), class("red")], &[open]), true),
         (LaidRule::new(&[tag(DIV)], &[shut]), false),
-        (LaidRule::new(&[(STATE, 1, "")], &[shut]), true),
+        (LaidRule::new(&[(STATE, 1, "")], &[open]), true),
+        (LaidRule::new(&[(STATE, 1, "")], &[shut]), false),
         (LaidRule::new(&[own_kind(OWN, "ks-page")], &[]), false),
         (LaidRule::new(&[tag(DIV)], &[page]), true),
     ]
@@ -326,8 +327,8 @@ fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
     assert_eq!(run(&list), may);
     let mut wanted = Totals {
         searches: 3,
-        rules: 33,
-        asked: 21,
+        rules: 36,
+        asked: 22,
         first: 1,
         unread: 0,
     };
@@ -344,8 +345,8 @@ fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
     assert_eq!(run_for(unread.at(), &list).len(), list.len());
     wanted = Totals {
         searches: 4,
-        rules: 44,
-        asked: 32,
+        rules: 48,
+        asked: 34,
         unread: 1,
         ..wanted
     };
@@ -353,7 +354,7 @@ fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
 
     // the element is moved into another, so what was above it no longer counts
     element.memory.put(ELEMENT_PARENT, shut_part.at());
-    let moved: Vec<_> = [0, 2, 7, 8, 10].map(|place| (at, list[place])).into();
+    let moved: Vec<_> = [0, 2, 7, 9, 11].map(|place| (at, list[place])).into();
     assert_eq!(run(&list), moved);
     element.memory.put(ELEMENT_PARENT, open_part.at());
     assert_eq!(run(&list), may);
@@ -462,7 +463,7 @@ fn all_an_element_lies_in_is_found_up_to_the_page() {
     // whether something above `element` may meet `wanted`
     let has = |element: &LaidElement, wanted: Condition| {
         let mut sorted = Sorted::default();
-        sorted.file(0, [Condition::Anything], [wanted]);
+        sorted.file(0, [Condition::Open], [wanted]);
         // SAFETY: an element laid out as the engine's.
         let read = unsafe { read_element(KINDS, element.at()) }.unwrap();
         let mut picked = Vec::new();
@@ -479,7 +480,7 @@ fn all_an_element_lies_in_is_found_up_to_the_page() {
         let outer = laid(OWN, "ks-map", "", "outer", top.at(), own.at());
         let inner = laid(DIV, "", "inner", "list", outer.at(), 0);
         let element = laid(DIV, "", "self", "self", inner.at(), 0);
-        let map = Condition::OwnKind(OWN, kind_name(b"ks-map").unwrap());
+        let map = Condition::OwnKind(kind_name(b"ks-map").unwrap());
         assert!(has(&element, map));
         assert!(has(&element, Condition::Name(text("inner"))));
         for name in ["outer", "list"] {
@@ -528,14 +529,14 @@ fn a_rule_is_read_with_all_its_parts() {
     assert_eq!(
         last,
         [
-            Condition::Anything,
+            Condition::Open,
             Condition::Tag(DIV),
-            Condition::OwnKind(OWN, kind_name(b"ks-a").unwrap()),
+            Condition::OwnKind(kind_name(b"ks-a").unwrap()),
             Condition::Name(text("map")),
             Condition::Class(text("big")),
-            Condition::Other,
-            Condition::Other,
-            Condition::Other,
+            Condition::Open,
+            Condition::Open,
+            Condition::Open,
         ]
     );
     // SAFETY: as above.
@@ -546,6 +547,7 @@ fn a_rule_is_read_with_all_its_parts() {
             Condition::Class(text("a")),
             Condition::Name(text("b")),
             Condition::Tag(3),
+            Condition::Class(text("d")),
         ]
     );
     let alone = LaidRule::new(&[tag(DIV)], &[]);
