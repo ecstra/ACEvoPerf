@@ -3,9 +3,11 @@
 //! of one number of 32 bits or of eight bits a channel and one for all others,
 //! and a tile of the game's one pool that goes from one kind to the other
 //! costs it up to a millisecond and a half. The ground's heights and the
-//! windshield of every car are of the first kind, all else is of the second.
-//! A format of as many bits that is of the second kind holds the same bytes,
-//! and the shaders read them in the texture's own format as before.
+//! windshield of every car are of the first kind, nearly all else is of the
+//! second. A format of as many bits that is of the second kind holds the same
+//! bytes, and the shaders read them in the texture's own format as before. A
+//! copy into a texture of the own format is what Direct3D does not allow, so
+//! only a texture that is never copied may be made like this.
 
 use engine::sys::d3d12::{
     D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,

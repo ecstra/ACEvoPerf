@@ -1,10 +1,13 @@
 //! Where the game has Direct3D make a texture it loads tile by tile. One of a
 //! format the driver places slowly is made in a quick one here, with its own
-//! as the one it is read in.
+//! as the one it is read in. That is done only for a texture the game never
+//! copies, which its name says, and the name is known a few calls before.
 
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::{ptr, slice};
 
 use base::header::System;
 use engine::com::{self, Owned, vtbl};
@@ -18,10 +21,14 @@ use game::running;
 
 use super::InstallError;
 use super::formats::quicker;
-use crate::batched_uploads::places::Places;
+use crate::batched_uploads::names::is_never_copied;
+use crate::batched_uploads::places::{NAME_IN_PLACE, NAME_LENGTH, NAME_ROOM, Places};
 
 /// The number of NVIDIA on the PCI bus.
 const NVIDIA: u32 = 0x10DE;
+
+/// The most letters a name is read for.
+const LONGEST: usize = 1_024;
 
 /// The one direct instruction the call takes along, `mov rcx,rbx`, which
 /// passes the device.
@@ -36,6 +43,35 @@ type Make = unsafe extern "system-unwind" fn(
     riid: *const GUID,
     out: *mut *mut c_void,
 ) -> HRESULT;
+
+/// Makes a texture of a file's in the room at `texture`. The mod reads the
+/// name alone and hands everything on as it came. It may throw, and an
+/// exception of its own passes through the mod's frame to the game's handler.
+type Named = unsafe extern "system-unwind" fn(
+    texture: usize,
+    name: usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+) -> usize;
+
+/// The game's own, set before any call reaches the mod.
+static NAMED: OnceLock<Named> = OnceLock::new();
+
+thread_local! {
+    /// Whether this thread is making a texture that nothing copies.
+    static IS_NEVER_COPIED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Whether textures are made in another format on the machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,7 +97,16 @@ static REFUSED: AtomicU32 = AtomicU32::new(0);
 pub fn install() -> Result<(), InstallError> {
     let (image, version) = running()?;
     let places = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
-    image.check(&[places.make.place()])?;
+    let [thunk, function] = places.named.places();
+    image.check(&[places.make.place(), thunk, function, places.name])?;
+    let named = image.at(places.named.function)?;
+    // SAFETY: the start of the game's function, whose bytes checked above and those of its callers show these fifteen values.
+    let named = unsafe { std::mem::transmute::<usize, Named>(named) };
+    if NAMED.set(named).is_err() {
+        return Err(InstallError::AlreadyInstalled);
+    }
+    let ours: Named = on_named;
+    places.named.go_to_ours(image, ours as usize)?;
     let ours: Make = on_make;
     let cave = Cave::with(image, &[&PASSES_DEVICE[..], &jump(ours as usize)].concat())?;
     places.make.call_instead(image, cave.address())?;
@@ -78,6 +123,73 @@ pub fn made() -> (Option<Kinds>, u32, u32) {
     )
 }
 
+/// A thread of the game's makes a texture of a file's.
+unsafe extern "system-unwind" fn on_named(
+    texture: usize,
+    name: usize,
+    a3: usize,
+    a4: usize,
+    a5: usize,
+    a6: usize,
+    a7: usize,
+    a8: usize,
+    a9: usize,
+    a10: usize,
+    a11: usize,
+    a12: usize,
+    a13: usize,
+    a14: usize,
+    a15: usize,
+) -> usize {
+    let Some(named) = NAMED.get() else {
+        return texture;
+    };
+    let is_so = guard(false, || {
+        // SAFETY: the name the game passes, which its function is about to read at the same places.
+        unsafe { letters(name) }.is_some_and(is_never_copied)
+    });
+    IS_NEVER_COPIED.set(is_so);
+    // SAFETY: the game's own function with all the game passed.
+    let answer = unsafe {
+        named(
+            texture, name, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
+        )
+    };
+    IS_NEVER_COPIED.set(false);
+    answer
+}
+
+/// The letters of a name of the game's, or nothing where it has none or too
+/// many to be a path.
+///
+/// # Safety
+/// `name` is a string of the game's, which stays as it is for as long as the
+/// letters are used.
+unsafe fn letters<'a>(name: usize) -> Option<&'a [u8]> {
+    let word = |at: usize| {
+        let word = ptr::with_exposed_provenance::<usize>(name.checked_add(at)?);
+        // SAFETY: a string of the game's has these words, as the caller says.
+        Some(unsafe { word.read() })
+    };
+    if name == 0 {
+        return None;
+    }
+    let length = word(NAME_LENGTH)?;
+    if length == 0 || length > LONGEST {
+        return None;
+    }
+    let letters = if word(NAME_ROOM)? > NAME_IN_PLACE {
+        word(0)?
+    } else {
+        name
+    };
+    if letters == 0 {
+        return None;
+    }
+    // SAFETY: the string's own letters, as many as it says it has.
+    Some(unsafe { slice::from_raw_parts(ptr::with_exposed_provenance(letters), length) })
+}
+
 /// The game has a texture made, on whichever thread loads it.
 unsafe extern "system-unwind" fn on_make(
     device: *mut c_void,
@@ -88,6 +200,9 @@ unsafe extern "system-unwind" fn on_make(
     out: *mut *mut c_void,
 ) -> HRESULT {
     let quick = guard(None, || {
+        if !IS_NEVER_COPIED.get() {
+            return None;
+        }
         // SAFETY: the description the game passes to Direct3D, which lives as long as the call.
         let desc = unsafe { desc.as_ref()? };
         // SAFETY: the id the game passes, which lives as long too.
@@ -183,7 +298,12 @@ mod tests {
     #[test]
     fn a_card_whose_driver_has_one_kind_gets_what_the_game_asks_for() {
         let device = software_gpu::device().unwrap();
-        for (format, state) in [(28, 0xC0), (99, 0xC0)] {
+        for (format, state, is_never_copied) in
+            [(28, 0xC0, false), (28, 0xC0, true), (99, 0xC0, true)]
+        {
+            // nothing is looked up for a texture the game may copy
+            assert!(is_never_copied || KINDS.get().is_none());
+            IS_NEVER_COPIED.set(is_never_copied);
             let mut out = ptr::null_mut();
             let desc = asked(format);
             // SAFETY: a live device, and all it is handed outlives the call.
@@ -203,6 +323,111 @@ mod tests {
         }
         // Windows' own card is Microsoft's
         assert_eq!(made(), (Some(Kinds::One), 0, 0));
+    }
+
+    /// A string as the game keeps one, with its letters in place or elsewhere.
+    fn string(text: &str, length: usize) -> [usize; 4] {
+        let mut words = [0, 0, length, text.len().max(NAME_IN_PLACE)];
+        if text.len() > NAME_IN_PLACE {
+            words[0] = text.as_ptr().expose_provenance();
+        } else {
+            let mut place = [0; 16];
+            place[..text.len()].copy_from_slice(text.as_bytes());
+            let (low, high) = place.split_at(8);
+            words[0] = usize::from_le_bytes(low.try_into().unwrap());
+            words[1] = usize::from_le_bytes(high.try_into().unwrap());
+        }
+        words
+    }
+
+    fn address(string: &[usize; 4]) -> usize {
+        ptr::from_ref(string).expose_provenance()
+    }
+
+    #[test]
+    fn a_name_is_read_where_its_letters_lie() {
+        let long = r"content\tracks\eifel\generated\terrain\splatmap_0_0.texture";
+        let fifteen = "fifteen_letters";
+        for text in [long, fifteen, "sixteen__letters", "a"] {
+            let name = string(text, text.len());
+            // SAFETY: a string laid out like the game's, which outlives the letters.
+            let read = unsafe { letters(address(&name)) };
+            assert_eq!(read, Some(text.as_bytes()));
+        }
+        let longest = "a".repeat(LONGEST);
+        for (length, is_read) in [(0, false), (LONGEST, true), (LONGEST + 1, false)] {
+            let name = string(&longest, length);
+            // SAFETY: as above, and what is too long is not read.
+            let read = unsafe { letters(address(&name)) };
+            assert_eq!(read.map(<[u8]>::len), is_read.then_some(length));
+        }
+        let nowhere = [0, 0, 20, 31];
+        for name in [address(&nowhere), 0] {
+            // SAFETY: neither has letters to be read.
+            assert_eq!(unsafe { letters(name) }, None);
+        }
+    }
+
+    /// Stands in for the game's function, and answers all it was handed and
+    /// whether the texture was one that is never copied.
+    unsafe extern "system-unwind" fn game_s_own(
+        texture: usize,
+        _name: usize,
+        a3: usize,
+        a4: usize,
+        a5: usize,
+        a6: usize,
+        a7: usize,
+        a8: usize,
+        a9: usize,
+        a10: usize,
+        a11: usize,
+        a12: usize,
+        a13: usize,
+        a14: usize,
+        a15: usize,
+    ) -> usize {
+        let digits = [
+            texture, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
+        ];
+        let all = digits.iter().fold(0, |all, digit| all * 16 + digit);
+        all * 2 + usize::from(IS_NEVER_COPIED.get())
+    }
+
+    #[test]
+    fn only_while_such_a_texture_is_made_may_its_format_change() {
+        NAMED.set(game_s_own).unwrap();
+        for (path, is_so) in [
+            (
+                r"content\cars\a\generated\windshield\bakedNormals.texture",
+                1,
+            ),
+            (r"content\cars\a\displays\images\overlay.texture", 0),
+        ] {
+            let name = string(path, path.len());
+            // SAFETY: a string laid out like the game's, and a function that takes any numbers.
+            let answer = unsafe {
+                on_named(
+                    1,
+                    address(&name),
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                )
+            };
+            assert_eq!(answer, 0x0013_4567_89AB_CDEF * 2 + is_so, "{path}");
+            assert!(!IS_NEVER_COPIED.get());
+        }
     }
 
     #[test]

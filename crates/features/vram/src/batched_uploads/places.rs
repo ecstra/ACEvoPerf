@@ -3,7 +3,7 @@
 //! of one call at once.
 
 use base::game_build::Version;
-use engine::patch::{CallSpot, CodeSpot};
+use engine::patch::{CallSpot, CodeSpot, Thunk};
 
 pub struct Places {
     /// A loading thread's call, with the queue into `rcx`, the texture into
@@ -39,7 +39,20 @@ pub struct Places {
     /// in `rdx`, its first state in `r8d`, a clear value in `r9`, and the id
     /// and the place for the answer on the stack.
     pub make: CodeSpot,
+    /// The function every texture of a file is made through, which comes to
+    /// the call above. It gets room for the texture into `rcx`, its name into
+    /// `rdx`, its format and faces, and eleven values more on the stack.
+    pub named: Thunk,
+    /// The reading of such a name, `mov rsi,[rdx+..]`, `cmp [rdx+..],..`.
+    pub name: (usize, &'static [u8]),
 }
+
+/// In a name, how many letters it has, and how many it has room for. They lie
+/// at its start where the room is no more than `NAME_IN_PLACE`, and else a
+/// pointer to them does.
+pub const NAME_LENGTH: usize = 0x10;
+pub const NAME_ROOM: usize = 0x18;
+pub const NAME_IN_PLACE: usize = 0x0F;
 
 /// The bytes of a stretch of the texture pool as tiles are placed, and where
 /// in it how many tiles it has, a `u32`.
@@ -117,6 +130,34 @@ static V0_10_2: Places = Places {
         at: 35,
         len: 6,
     },
+    named: Thunk {
+        at: 0x1C_4324,
+        jump: [0xE9, 0x67, 0x26, 0xCE, 0x01],
+        function: 0x1EA_6990,
+        bytes: &[
+            0x48, 0x89, 0x5C, 0x24, 0x18, // mov [rsp+18h],rbx
+            0x55, // push rbp
+            0x56, // push rsi
+            0x57, // push rdi
+            0x41, 0x54, // push r12
+            0x41, 0x55, // push r13
+            0x41, 0x56, // push r14
+            0x41, 0x57, // push r15
+            0x48, 0x81, 0xEC, 0x00, 0x01, 0x00, 0x00, // sub rsp,100h
+        ],
+    },
+    name: (
+        0x2AB_DEDA,
+        &[
+            0x48, 0x8B, 0x72, 0x10, // mov rsi,[rdx+10h]
+            0x45, 0x33, 0xF6, // xor r14d,r14d
+            0x48, 0x83, 0x7A, 0x18, 0x0F, // cmp qword ptr [rdx+18h],0Fh
+            0x48, 0x8B, 0xDA, // mov rbx,rdx
+            0x48, 0x8B, 0xF9, // mov rdi,rcx
+            0x76, 0x08, // jbe
+            0x48, 0x03, 0x32, // add rsi,[rdx]
+        ],
+    ),
 };
 
 #[cfg(test)]
@@ -137,6 +178,17 @@ mod tests {
             // the device into its register and the call
             let own = make.own().unwrap();
             assert_eq!(own, [0x48, 0x8B, 0xCB, 0x41, 0xFF, 0xD2]);
+        }
+    }
+
+    #[test]
+    fn a_texture_s_name_is_read_as_the_game_reads_it() {
+        for placing in Version::ALL.into_iter().filter_map(Places::of) {
+            assert_eq!(placing.named.goes_to(), Some(placing.named.function));
+            let (_, bytes) = placing.name;
+            for (at, own) in [(3, NAME_LENGTH), (10, NAME_ROOM), (11, NAME_IN_PLACE)] {
+                assert_eq!(usize::from(bytes[at]), own);
+            }
         }
     }
 

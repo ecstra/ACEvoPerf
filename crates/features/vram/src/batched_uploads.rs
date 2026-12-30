@@ -2,11 +2,13 @@
 //! game's hands the graphics driver all tiles of a texture in one call, for
 //! which the driver keeps a lock, and a frame that needed the driver meanwhile
 //! stood still for up to a quarter of a second. Here they go in parts of some
-//! half a millisecond each. And what made some of them slow is gone on NVIDIA's
-//! cards, where the textures of two kinds of memory took each other's tiles.
-//! All are made of the one kind now.
+//! half a millisecond each. And what made the slowest of them slow is gone on
+//! NVIDIA's cards, where the textures of two kinds of memory took each other's
+//! tiles. The ground's heights and the windshields of cars are made of the
+//! same kind as nearly all others now.
 
 pub mod hook;
+pub mod names;
 pub mod parts;
 pub mod places;
 
@@ -36,7 +38,9 @@ pub fn install() {
         )),
     }
     match making::install() {
-        Ok(()) => LOG.info("textures the graphics driver is slow with are made of its quick kind"),
+        Ok(()) => LOG.info(
+            "the ground and the windshields of cars are made of the graphics driver's quick kind",
+        ),
         Err(error) => LOG.warning(&format!(
             "{error}, so the ground and the windshields of cars take the graphics driver long"
         )),
