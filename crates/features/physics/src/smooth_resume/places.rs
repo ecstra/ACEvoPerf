@@ -7,8 +7,12 @@
 //! at the same time, and a frame waits for the menu's engine while it builds
 //! that.
 
+pub mod pages;
+
 use base::game_build::Version;
 use engine::patch::{CallSpot, Thunk};
+
+use self::pages::Pages;
 
 pub struct Places {
     /// The player goes on, with the platform object into `rcx` and a nought
@@ -20,6 +24,8 @@ pub struct Places {
     /// The end of a frame's waiting for the menu's engine, with what runs
     /// the game's jobs into `rcx` and the count of open ones into `rdx`.
     pub menu: CallSpot,
+    /// Where that engine is run and what else the game asks of it.
+    pub pages: Pages,
 }
 
 /// In the platform object, the physics' controller and the mode that is
@@ -83,6 +89,7 @@ static V0_10_2: Places = Places {
         call_at: 18,
         thunk: 0x7_9866,
     },
+    pages: pages::V0_10_2,
 };
 
 #[cfg(test)]

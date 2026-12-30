@@ -3,12 +3,15 @@
 //! screen meanwhile, which holds up frames under a car that drives. Here a
 //! feature may have the world stand a while longer and says once a frame
 //! whether it goes on now. The game's own function then lets it go on, on the
-//! game's own thread, as it would have before.
+//! game's own thread, as it would have before. A server's world cannot stand,
+//! so there the frames go on while the driving screen is built.
 
 #![expect(
     unsafe_code,
     reason = "the hook this fix has in the game, and the functions of the game behind it"
 )]
+
+mod pages;
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -20,6 +23,8 @@ use engine::process::{read_memory, read_pointer};
 use game::frame_end::{self, FrameEnd};
 use game::{Unknown, menu_pages, running};
 
+use self::pages::Waited;
+use super::beside::Beside;
 use super::places::{PLATFORM_MODE, PLATFORM_PHYSICS, Places};
 use crate::shared::{PHYSICS_MAY_PAUSE, PHYSICS_PAUSED};
 
@@ -44,6 +49,8 @@ pub struct Policy {
     /// The game paused again or began another world, so this wait is over and
     /// the world stays as the game has it.
     pub forgotten: fn(),
+    /// A page was built beside the frames of a world that cannot stand.
+    pub built_beside: fn(Beside),
 }
 
 /// A frame drawn while the world stands for longer.
@@ -64,6 +71,10 @@ pub enum InstallError {
     NotOnThisBuild(&'static str),
     #[error("the pause of the world is already looked after")]
     AlreadyInstalled,
+    #[error("the game has no {0} the mod can use")]
+    NoLibrary(String),
+    #[error("{0} is not the one the game came with")]
+    OtherLibrary(String),
     #[error(transparent)]
     FrameEnd(#[from] frame_end::InstallError),
     #[error(transparent)]
@@ -85,6 +96,9 @@ static INSTALLED: OnceLock<Installed> = OnceLock::new();
 /// or nought. The game's own thread alone uses both.
 static HELD: AtomicUsize = AtomicUsize::new(0);
 static MODE: AtomicUsize = AtomicUsize::new(0);
+
+/// The platform object of the last world that began, stood or went on.
+static PLATFORM: AtomicUsize = AtomicUsize::new(0);
 
 /// How long the frame under way stood for the menu's engine, in microseconds.
 static MENU: AtomicU64 = AtomicU64::new(0);
@@ -125,11 +139,27 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     Ok(())
 }
 
+/// Has the frames of a world that cannot stand go on while a page is built,
+/// once `install` has gone well.
+pub fn install_beside() -> Result<(), InstallError> {
+    let (image, version) = running()?;
+    let places = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
+    let own = INSTALLED.get();
+    let own = own.ok_or(InstallError::NotOnThisBuild(version.name()))?;
+    pages::install(image, &places.pages, own.menu)
+}
+
+/// How often a page's script went on by itself, since no frame let it.
+pub fn went_on_alone() -> u32 {
+    pages::left()
+}
+
 /// The player goes on.
 unsafe extern "system-unwind" fn on_go_on(platform: usize, stand: u8) {
     let Some(own) = INSTALLED.get() else {
         return;
     };
+    PLATFORM.store(platform, Ordering::Relaxed);
     // it goes on already, only later
     if platform != 0 && HELD.load(Ordering::Relaxed) == platform {
         return;
@@ -153,6 +183,7 @@ unsafe extern "system-unwind" fn on_set(platform: usize, stand: u8) {
     let Some(own) = INSTALLED.get() else {
         return;
     };
+    PLATFORM.store(platform, Ordering::Relaxed);
     if HELD.swap(0, Ordering::Relaxed) != 0 {
         guard((), || (own.policy.forgotten)());
     }
@@ -166,6 +197,18 @@ unsafe extern "system-unwind" fn on_menu(jobs: usize, open: usize) -> usize {
         return 0;
     };
     let start = (HELD.load(Ordering::Relaxed) != 0).then(Instant::now);
+    // a world that stands waits for the driving screen, so its frames do too
+    if start.is_none() {
+        // SAFETY: the arguments the game passed, at the end of the pages' turn.
+        match unsafe { pages::wait(jobs, open, goes_on_behind_pages) } {
+            Waited::NotHere => {}
+            Waited::Over => return 0,
+            Waited::Built(page) => {
+                guard((), || (own.policy.built_beside)(page));
+                return 0;
+            }
+        }
+    }
     // SAFETY: the game's own function with the arguments the game passed.
     let answer = unsafe { (own.menu)(jobs, open) };
     if let Some(start) = start {
@@ -211,17 +254,24 @@ fn frame_ends() {
 /// Whether the physics may be paused and is. A server's never may, so its
 /// world goes on behind the menus.
 fn stands(platform: usize) -> bool {
-    let physics = platform
-        .checked_add(PLATFORM_PHYSICS)
-        .and_then(read_pointer);
-    let marked = |at: usize| {
-        let mut mark = [0];
-        physics
-            .and_then(|physics| physics.checked_add(at))
-            .is_some_and(|at| read_memory(at, &mut mark))
-            && mark != [0]
-    };
+    let marked = |at: usize| physics_mark(platform, at).is_some_and(|mark| mark != 0);
     marked(PHYSICS_MAY_PAUSE) && marked(PHYSICS_PAUSED)
+}
+
+/// Whether a world is played whose physics may not be paused.
+fn goes_on_behind_pages() -> bool {
+    let platform = PLATFORM.load(Ordering::Relaxed);
+    platform != 0
+        && mode(platform).is_some_and(|mode| mode != 0)
+        && physics_mark(platform, PHYSICS_MAY_PAUSE) == Some(0)
+}
+
+/// A mark of the physics' controller, where the platform has one.
+fn physics_mark(platform: usize, at: usize) -> Option<u8> {
+    let physics = read_pointer(platform.checked_add(PLATFORM_PHYSICS)?)?;
+    let mut mark = [0];
+    let is_read = physics != 0 && read_memory(physics.checked_add(at)?, &mut mark);
+    is_read.then_some(mark[0])
 }
 
 /// The mode that is played, which another world changes.
@@ -299,6 +349,7 @@ mod tests {
             answer(&GOES_ON)
         },
         forgotten: || tell(Told::Forgotten),
+        built_beside: |_| {},
     };
 
     /// A platform object with a mode and a physics, laid out as the game's.

@@ -282,7 +282,7 @@ pub(crate) const GROUPS: [Group; 6] = [
             ),
             fix(
                 "smooth-resume",
-                "Waits for the HUD after a pause (the car no longer jumps)",
+                "Loads the HUD smoothly after a pause (no jumping car, no freeze online)",
                 Start::Alone(physics::smooth_resume::install),
                 Some(physics::smooth_resume::write_summary),
             ),
