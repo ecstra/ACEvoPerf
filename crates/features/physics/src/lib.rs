@@ -2,6 +2,7 @@
 //! the physics has it.
 
 pub mod async_cleanup;
+pub mod grass_jump_fix;
 pub mod idle_sleep;
 pub mod interpolation;
 pub mod shared;

@@ -269,6 +269,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Some(physics::traffic_jump_fix::write_summary),
             ),
             fix(
+                "grass-jump-fix",
+                "Cars no longer get thrown into the air on grass",
+                Start::Alone(physics::grass_jump_fix::install),
+                Some(physics::grass_jump_fix::write_summary),
+            ),
+            fix(
                 "idle-sleep",
                 "Lets the CPU rest between physics steps (cooler CPU)",
                 Start::Alone(physics::idle_sleep::install),

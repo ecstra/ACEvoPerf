@@ -64,6 +64,7 @@ faster-ui = true            # Faster HUD, map and menus (more FPS on the map, fe
 enabled = true
 interpolation = true        # Smooth motion between physics steps (road and traffic stop shaking)
 traffic-jump-fix = true     # Traffic no longer jumps when it gets close
+grass-jump-fix = true       # Cars no longer get thrown into the air on grass
 idle-sleep = true           # Lets the CPU rest between physics steps (cooler CPU)
 async-cleanup = true        # Cleans up old collision shapes in the background (fewer stutters)
 smooth-resume = true        # Loads the HUD smoothly after a pause (no jumping car, no freeze online)
