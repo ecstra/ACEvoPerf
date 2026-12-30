@@ -287,6 +287,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Some(physics::grass_jump_fix::write_summary),
             ),
             fix(
+                "path-cache",
+                "Remembers the paths people walk on (more FPS when the CPU is the limit)",
+                Start::Alone(physics::path_cache::install),
+                Some(physics::path_cache::write_summary),
+            ),
+            fix(
                 "idle-sleep",
                 "Lets the CPU rest between physics steps (cooler CPU)",
                 Start::Alone(physics::idle_sleep::install),

@@ -49,6 +49,13 @@ pub fn has_a_part(name: &str) -> bool {
         && (name == "GameThread" || name.starts_with("Physics") || name.contains("Worker"))
 }
 
+/// Whether the thread at `index` of `count` is looked at in this round, where
+/// that goes on all the time. The one of the frames always is, and one of the
+/// others by turns.
+pub fn has_a_turn(name: &str, index: usize, round: usize, count: usize) -> bool {
+    name == "GameThread" || round.checked_rem(count) == Some(index)
+}
+
 /// The numbers of the stacks seen so far.
 #[derive(Debug, Default)]
 pub struct Stacks {
@@ -134,6 +141,20 @@ mod tests {
             };
             assert_eq!(loading.is_on(50_310.0, 50_000.0 + gone), on, "{gone}");
         }
+    }
+
+    #[test]
+    fn the_thread_of_the_frames_has_every_turn_and_the_others_one_each() {
+        let names = ["Physics Worker 0", "GameThread", "Render Worker 3"];
+        let turns = |round| {
+            let has = |(index, name): (usize, &&str)| has_a_turn(name, index, round, names.len());
+            names.iter().enumerate().map(has).collect::<Vec<_>>()
+        };
+        assert_eq!(turns(0), [true, true, false]);
+        assert_eq!(turns(1), [false, true, false]);
+        assert_eq!(turns(2), [false, true, true]);
+        assert_eq!(turns(3), turns(0));
+        assert!(!has_a_turn("Physics Worker 0", 0, 5, 0));
     }
 
     #[test]

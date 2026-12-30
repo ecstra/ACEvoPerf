@@ -15,9 +15,14 @@ use crate::record::{LOG, load_looks_recorder};
 const FILE: &str = "acevo_test.txt";
 
 /// The recorders that look at every draw of a pass, at every thing in it and
-/// at every thread of a load, so a launch has them only where it asks for
-/// them.
-const RECORDERS: [&str; 3] = ["passes", "places", load_looks_recorder::NAME];
+/// at every thread of a load or all the time, so a launch has them only where
+/// it asks for them.
+const RECORDERS: [&str; 4] = [
+    "passes",
+    "places",
+    load_looks_recorder::NAME,
+    load_looks_recorder::ALL_THE_TIME,
+];
 
 /// The ways to draw more views than one, by the names the game has for them.
 const VIEWS: [&str; 3] = ["stereo", "triple", "quad"];
@@ -147,6 +152,7 @@ mod tests {
         let one = Asked::parse("  places \r\n");
         assert!(one.records("places") && !one.records("passes"));
         assert!(!one.records("load") && Asked::parse("load").records("load"));
+        assert!(!one.records("threads") && Asked::parse("threads").records("threads"));
         assert_eq!(
             Asked::parse("passes\nplaces").describe().unwrap(),
             "this launch also writes down passes and places, which slows it"

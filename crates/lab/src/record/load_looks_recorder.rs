@@ -1,8 +1,10 @@
 //! Looks at the game's threads 50 times a second while a world loads and
-//! writes down what each is in the middle of, for `load_looks` to say how.
-//! It slows a load a little, so a launch has it only where it asks for it. It
-//! only runs inside the game, so a launch proves it, beside the tests of
-//! `load_looks` and of the walk.
+//! writes down what each is in the middle of, for `load_looks` to say how. A
+//! launch may ask for looks all the time instead, 250 times a second at the
+//! thread of the frames and at one of the others by turns, to see what a
+//! drive is busy with. Either slows the game a little, so a launch has it only
+//! where it asks for it. It only runs inside the game, so a launch proves it,
+//! beside the tests of `load_looks` and of the walk.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -21,14 +23,19 @@ use crate::record::LOG;
 use crate::record::load_looks::{self, LOOKS, Loading, STACKS, Stacks};
 use crate::record::stalls::{called, named};
 
-/// The recorder's name in the file that asks for it.
+/// The recorder's names in the file that asks for it, for the loads alone and
+/// for all the time.
 pub const NAME: &str = "load";
+pub const ALL_THE_TIME: &str = "threads";
 
 const EVERY: Duration = Duration::from_millis(20);
+const EVERY_ALL_THE_TIME: Duration = Duration::from_millis(4);
 
 /// How often the game's threads are gone through while a world loads. The
-/// game makes more of them in the middle of it.
+/// game makes more of them in the middle of it. It takes up to a tenth of a
+/// second, so all the time it is done less often.
 const THREADS_EVERY: Duration = Duration::from_secs(2);
+const THREADS_ALL_THE_TIME: Duration = Duration::from_secs(20);
 
 /// The performance counter at the last frame of a world, or nought.
 static LAST: AtomicI64 = AtomicI64::new(0);
@@ -41,8 +48,9 @@ pub fn frame_started(counter: i64) {
     LAST.store(counter, Ordering::Relaxed);
 }
 
-/// Starts looking, writing into the session folder `folder`.
-pub fn install(folder: &Path) {
+/// Starts looking, in loads or `always`, writing into the session folder
+/// `folder`.
+pub fn install(folder: &Path, always: bool) {
     let files = open(folder, LOOKS).and_then(|looks| Ok((looks, open(folder, STACKS)?)));
     let (looks, stacks) = match files {
         Ok(files) => files,
@@ -56,18 +64,19 @@ pub fn install(folder: &Path) {
     let spawned = thread::Builder::new()
         .name("acevo-diag load".to_owned())
         .spawn(move || {
-            if let Err(error) = follow(looks, stacks) {
+            if let Err(error) = follow(looks, stacks, always) {
                 LOG.warning(&format!(
                     "the files for what a load is busy with stopped taking rows, {error}, so the rest goes unwritten"
                 ));
             }
         });
     match spawned.map(|thread| RUNNING.set(thread)) {
-        Ok(Ok(())) => {
-            LOG.info(
-                "what the game's threads are busy with while a world loads is written down, 50 times a second",
-            );
-        }
+        Ok(Ok(())) if always => LOG.info(
+            "what the game's threads are busy with is written down all the time, 250 times a second",
+        ),
+        Ok(Ok(())) => LOG.info(
+            "what the game's threads are busy with while a world loads is written down, 50 times a second",
+        ),
         Ok(Err(_)) => LOG.warning("the loads were already looked at"),
         Err(error) => LOG.warning(&format!("could not start looking at the loads, {error}")),
     }
@@ -101,7 +110,13 @@ fn threads() -> Vec<Followed> {
         .collect()
 }
 
-fn follow(mut looks: BufWriter<File>, mut stacks: BufWriter<File>) -> io::Result<()> {
+fn follow(mut looks: BufWriter<File>, mut stacks: BufWriter<File>, always: bool) -> io::Result<()> {
+    let (every, threads_every) = if always {
+        (EVERY_ALL_THE_TIME, THREADS_ALL_THE_TIME)
+    } else {
+        (EVERY, THREADS_EVERY)
+    };
+    let mut round = 0_usize;
     let Some(ticks) = clock::performance_frequency() else {
         return Ok(());
     };
@@ -120,11 +135,12 @@ fn follow(mut looks: BufWriter<File>, mut stacks: BufWriter<File>) -> io::Result
             clippy::disallowed_methods,
             reason = "this thread is the mod's own and looks at the clock's pace"
         )]
-        thread::sleep(EVERY);
+        thread::sleep(every);
         let Some(now) = clock::performance_counter() else {
             continue;
         };
-        if !loading.is_on(ms(now), ms(LAST.load(Ordering::Relaxed))) {
+        round = round.wrapping_add(1);
+        if !always && !loading.is_on(ms(now), ms(LAST.load(Ordering::Relaxed))) {
             if gone_through.take().is_some() {
                 known.clear();
                 looks.flush()?;
@@ -132,14 +148,18 @@ fn follow(mut looks: BufWriter<File>, mut stacks: BufWriter<File>) -> io::Result
             }
             continue;
         }
-        if gone_through.is_none_or(|last| last.elapsed() >= THREADS_EVERY) {
+        if gone_through.is_none_or(|last| last.elapsed() >= threads_every) {
             known = threads();
             gone_through = Some(Instant::now());
             // a game that ends in the middle of a load leaves what there is
             looks.flush()?;
             stacks.flush()?;
         }
-        for followed in &known {
+        let count = known.len();
+        for (index, followed) in known.iter().enumerate() {
+            if always && !load_looks::has_a_turn(&followed.name, index, round, count) {
+                continue;
+            }
             let Some(counter) = clock::performance_counter() else {
                 continue;
             };

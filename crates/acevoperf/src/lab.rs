@@ -44,8 +44,9 @@ impl Lab {
             if self.asked.records("places") {
                 places_recorder::install(session);
             }
-            if self.asked.records(load_looks_recorder::NAME) {
-                load_looks_recorder::install(session);
+            let always = self.asked.records(load_looks_recorder::ALL_THE_TIME);
+            if always || self.asked.records(load_looks_recorder::NAME) {
+                load_looks_recorder::install(session, always);
             }
             car_steps_recorder::install(session);
             stalls_recorder::install(self.folders.home.as_deref(), session);
