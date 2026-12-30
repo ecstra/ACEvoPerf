@@ -10,6 +10,8 @@
     reason = "the hook this fix has in the game, and the functions of the game behind it"
 )]
 
+pub mod give_back;
+
 use std::collections::BTreeMap;
 use std::ffi::{CStr, c_void};
 use std::mem::transmute;
