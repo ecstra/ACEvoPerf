@@ -331,6 +331,7 @@ fn only_the_rules_an_element_may_have_go_on_to_the_engine() {
         asked: 22,
         first: 1,
         unread: 0,
+        empty: 0,
     };
     assert_eq!(totals(), wanted);
 

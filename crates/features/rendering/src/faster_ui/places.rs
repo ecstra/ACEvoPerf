@@ -66,7 +66,24 @@ pub struct Places {
     /// Putting a rule into a sheet's lists and taking one out, the only two
     /// that change them.
     pub changes: [Change; 2],
+    /// Where a text is bound to a value of the game's that cannot be worked
+    /// out just now, such as a name a player does not have, and so is set to
+    /// an empty one, `test r12b,r12b`, `jne` past it, and with what binds it
+    /// in `r15` the element, `mov rcx,[r15+10h]`, and its own function for
+    /// that. It does so in every frame, though the text is empty already.
+    pub empty_text: usize,
+    pub empty_text_bytes: [u8; 32],
+    /// Where it goes on past that, and needs none of the registers.
+    pub empty_text_past: usize,
+    pub empty_text_past_bytes: [u8; 12],
+    /// In what that function comes to, whether the element has anything in
+    /// it to be taken out.
+    pub children: usize,
+    pub children_bytes: [u8; 33],
 }
+
+/// How much of `Places::empty_text` gives way, up to the element in `rcx`.
+pub const EMPTY_TEXT_LEN: usize = 13;
 
 /// A function whose first instructions give way to a jump.
 pub struct Change {
@@ -131,12 +148,13 @@ pub const OWN_KINDS: [u8; 2] = [0x97, 0x99];
 pub const NAMED_BY_TEXT: u8 = 1 << 6;
 
 /// In an element, its flags, whose first bit says that it is one and no text
-/// or the like, its tag, a byte, what it lies in, the pointer to its name, whose
-/// text is empty where it has none, the pointer to its classes and how many
-/// of those there are, a `u32`.
+/// or the like, its tag, a byte, what it lies in, how much lies in it, a
+/// `u32`, the pointer to its name, whose text is empty where it has none, the
+/// pointer to its classes and how many of those there are, a `u32`.
 pub const ELEMENT_FLAGS: usize = 0x20;
 pub const ELEMENT_TAG: usize = 0x28;
 pub const ELEMENT_PARENT: usize = 0x30;
+pub const ELEMENT_CHILD_COUNT: usize = 0xC0;
 pub const ELEMENT_NAME: usize = 0x1E8;
 pub const ELEMENT_CLASSES: usize = 0x1F0;
 pub const ELEMENT_CLASS_COUNT: usize = 0x1F8;
@@ -163,7 +181,7 @@ impl Places {
     }
 
     /// Every run of bytes, as `Image::check` takes them.
-    pub fn runs(&self) -> [(usize, &[u8]); 16] {
+    pub fn runs(&self) -> [(usize, &[u8]); 19] {
         let [first_call, second_call] = self.search_calls;
         let [first_call_bytes, second_call_bytes] = &self.search_call_bytes;
         let [classes, rest] = self.loops;
@@ -186,6 +204,9 @@ impl Places {
             (self.fixed_name, &self.fixed_name_bytes),
             (add.function, &add.bytes),
             (remove.function, &remove.bytes),
+            (self.empty_text, &self.empty_text_bytes),
+            (self.empty_text_past, &self.empty_text_past_bytes),
+            (self.children, &self.children_bytes),
         ]
     }
 }
@@ -352,6 +373,26 @@ static V0_10_2: Places = Places {
             ],
         },
     ],
+    empty_text: 0x12_E540,
+    empty_text_bytes: [
+        0x45, 0x84, 0xE4, // test r12b,r12b
+        0x0F, 0x85, 0x0B, 0x01, 0x00, 0x00, // jne past it
+        0x49, 0x8B, 0x4F, 0x10, // mov rcx,[r15+10h]
+        0x48, 0x8D, 0x55, 0xE7, 0x48, 0x8B, 0x01, //
+        0x66, 0xC7, 0x45, 0xE7, 0x01, 0x00, // an empty text
+        0xFF, 0x90, 0xF8, 0x00, 0x00, 0x00, // call [rax+0F8h]
+    ],
+    empty_text_past: 0x12_E654,
+    empty_text_past_bytes: [
+        0xF6, 0x45, 0xFF, 0x01, 0x4C, 0x8B, 0xBC, 0x24, 0x80, 0x00, 0x00, 0x00,
+    ],
+    children: 0x39_012F,
+    children_bytes: [
+        0x8B, 0x8E, 0xC0, 0x00, 0x00, 0x00, // mov ecx,[rsi+0C0h]
+        0x85, 0xC9, 0x0F, 0x84, 0x6B, 0x01, 0x00, 0x00, // nothing in it
+        0x8B, 0x46, 0x24, 0xC1, 0xE8, 0x1A, 0xA8, 0x01, 0x74, 0x09, 0x83, 0xF9, 0x01, 0x0F, 0x84,
+        0x58, 0x01, 0x00, 0x00,
+    ],
 };
 
 #[cfg(test)]
@@ -448,6 +489,18 @@ mod tests {
             assert_eq!(word(&pages.own_name_bytes, 12), ELEMENT_KIND_NAME);
             assert_eq!(usize::from(pages.text_bytes[15]), TEXT_WITHIN);
             assert_eq!(usize::from(pages.text_bytes[33]), TEXT_ELSEWHERE);
+        }
+    }
+
+    #[test]
+    fn the_bytes_name_the_way_past_an_empty_text() {
+        for pages in known() {
+            let bytes = &pages.empty_text_bytes;
+            assert_eq!(pages.empty_text + 9 + word(bytes, 5), pages.empty_text_past);
+            // the element is in rcx right where the engine goes on
+            assert_eq!(bytes[9..EMPTY_TEXT_LEN], [0x49, 0x8B, 0x4F, 0x10]);
+            assert_eq!(bytes[EMPTY_TEXT_LEN..][..2], [0x48, 0x8D]);
+            assert_eq!(word(&pages.children_bytes, 2), ELEMENT_CHILD_COUNT);
         }
     }
 

@@ -1,11 +1,16 @@
-//! Finds the styles of the game's pages faster, the driving screen, the map
-//! and the menus. Whenever anything on a page moves or a page is built, the
-//! engine behind them holds each element against some 2,100 rules one by one,
-//! though what the element is and what it lies in rule nearly all of them out.
-//! It took most of the time of a page, on the map of a full server so much
-//! that it ran at 33 frames a second. Here the rules are sorted once, so only
-//! the few an element can have are left, and the engine looks at those
-//! itself. So every page looks as it did.
+//! Takes work off the game's pages, the driving screen, the map and the menus,
+//! that changes nothing on them. A frame waits for its page, and on the map of
+//! a full server that was 25 ms.
+//!
+//! - Whenever a part of a page changes or is built, the engine behind them
+//!   holds it against some 2,100 rules one by one, though what it is and what
+//!   it lies in rule nearly all of them out. Here the rules are sorted once,
+//!   so only the few it can have are left, and the engine looks at those
+//!   itself.
+//! - A text bound to a value that cannot be worked out is set to an empty one
+//!   in every frame, and styled and laid out anew for it. The map has one for
+//!   each player of the server, in a list nobody has open. Here a text that
+//!   is empty stays as it is.
 
 pub mod hook;
 pub mod places;
@@ -23,7 +28,7 @@ const LOG: Feature = Feature::new("rendering/faster-ui");
 pub fn install() {
     match hook::install() {
         Ok(()) => {
-            LOG.info("the pages' styles are searched only among the rules an element can have");
+            LOG.info("the pages' styles are searched only among the rules an element can have, and texts that stay empty are left alone");
         }
         Err(error) => LOG.warning(&format!(
             "{error}, so the menus, the map and the driving screen take as long as without the mod"
@@ -39,10 +44,11 @@ pub fn write_summary() {
         asked,
         first,
         unread,
+        empty,
     } = hook::totals();
     if searches > 0 {
         LOG.info(&format!(
-            "{searches} times the styles of a part of a page were searched, and {asked} of {rules} rules were left to the pages' engine, with {first} lists of them that were new and {unread} for a part the mod cannot read"
+            "{searches} times the styles of a part of a page were searched, and {asked} of {rules} rules were left to the pages' engine, with {first} lists of them that were new and {unread} for a part the mod cannot read, and {empty} times an empty text was left as it was"
         ));
     }
 }

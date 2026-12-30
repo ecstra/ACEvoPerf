@@ -9,6 +9,7 @@ use base::game_build::Version;
 use engine::sys::win32::LoadLibraryExW;
 
 use super::*;
+use crate::faster_ui::places::ELEMENT_CHILD_COUNT;
 
 /// The engine's search, with a sheet, an element, one thing more and where
 /// the rules found go.
@@ -311,12 +312,75 @@ fn made(classes: usize, each: usize, table: usize, document: usize) -> Made {
     }
 }
 
+/// What brings a text of a page in step with the value it is bound to.
+type InStep = unsafe extern "system-unwind" fn(usize);
+const IN_STEP: usize = 0x12_E380;
+
+/// The first two bytes of each text an element was given, its length and its
+/// first letter.
+static GIVEN: Mutex<Vec<[u8; 2]>> = Mutex::new(Vec::new());
+
+/// A value with a text, one letter that lies in the text itself.
+unsafe extern "system-unwind" fn has_a_text(_: usize, text: *mut [u8; 3]) -> bool {
+    // SAFETY: the engine's own empty text, which has room for 22 letters.
+    unsafe { text.write([3, b'x', 0]) };
+    true
+}
+
+unsafe extern "system-unwind" fn has_none(_: usize, _: *mut [u8; 3]) -> bool {
+    false
+}
+
+unsafe extern "system-unwind" fn text_now(_: usize, text: *mut [u8; 2]) -> *mut [u8; 2] {
+    // SAFETY: the engine's own room for a text, an empty one.
+    unsafe { text.write([1, 0]) };
+    text
+}
+
+unsafe extern "system-unwind" fn give_text(_: usize, text: *const [u8; 2]) {
+    // SAFETY: the engine's own text.
+    GIVEN.lock().unwrap().push(unsafe { text.read() });
+}
+
+/// What an element with so much in it is given, bound to a value that has a
+/// text or none.
+fn given(in_step: InStep, has_text: bool, children: usize) -> Vec<[u8; 2]> {
+    type Value = unsafe extern "system-unwind" fn(usize, *mut [u8; 3]) -> bool;
+    let value: Value = if has_text { has_a_text } else { has_none };
+    let (now, give): (
+        unsafe extern "system-unwind" fn(usize, *mut [u8; 2]) -> *mut [u8; 2],
+        unsafe extern "system-unwind" fn(usize, *const [u8; 2]),
+    ) = (text_now, give_text);
+    let [mut value_table, mut element_table] = [0x30, 0x100].map(Memory::new);
+    value_table.put(0x28, value as usize);
+    element_table.put(0xE8, now as usize);
+    element_table.put(0xF8, give as usize);
+    let [mut values, mut node, mut element] = [8, 0x48, 0x2B0].map(Memory::new);
+    values.put(0, value_table.at());
+    node.put(0x40, values.at());
+    element.put(0, element_table.at());
+    element.put(ELEMENT_CHILD_COUNT, 0x5_0000_0000 | children);
+    let mut bound = Memory::new(0x18);
+    bound.put(8, node.at());
+    bound.put(0x10, element.at());
+    // SAFETY: a text's binding with its value and its element, as far as the engine looks at them.
+    unsafe { in_step(bound.at()) };
+    std::mem::take(&mut *GIVEN.lock().unwrap())
+}
+
 #[test]
 #[ignore = "needs the game's own libraries through ACEVO_GAME_DIR, run by hand with --ignored"]
 #[expect(clippy::print_stdout, reason = "what a run by hand is for")]
 fn the_mod_finds_the_rules_the_engine_finds() {
     let image = load();
     let places = Places::of(Version::V0_10_2).unwrap();
+    // SAFETY: the function of the known build that has the text the mod keeps empty.
+    let in_step = unsafe { std::mem::transmute::<usize, InStep>(image.at(IN_STEP).unwrap()) };
+    let (empty, letter) = ([1, 0], [3, b'x']);
+    assert_eq!(given(in_step, true, 0), [letter]);
+    assert_eq!(given(in_step, false, 2), [empty]);
+    // the engine's own way, for an element that is empty already
+    assert_eq!(given(in_step, false, 0), [empty]);
     // SAFETY: the search of the known build, whose bytes the install below checks.
     let search = unsafe { std::mem::transmute::<usize, Search>(image.at(SEARCH).unwrap()) };
     // the page itself is what every element lies in at last, and one too by its flags
@@ -343,6 +407,12 @@ fn the_mod_finds_the_rules_the_engine_finds() {
     });
 
     install_in(image, places).unwrap();
+    assert_eq!(given(in_step, true, 0), [letter]);
+    assert_eq!(given(in_step, false, 2), [empty]);
+    assert_eq!(totals().empty, 0);
+    assert_eq!(given(in_step, false, 0), [[0; 2]; 0]);
+    assert_eq!(totals().empty, 1);
+
     // where the engine's two calls of its search go now
     let search: Search = on_search;
     for (made, (engine, engine_took), engine_cold) in &cases {

@@ -2,7 +2,8 @@
 //! build's own spots. Its loops over a list of rules go to a function here,
 //! which picks the rules an element may have and hands those to the engine.
 //! The lists it sorts for that are sorted anew after the engine has put a
-//! rule into any or taken one out.
+//! rule into any or taken one out. And a text that is empty is not set to an
+//! empty one again.
 
 #![expect(
     unsafe_code,
@@ -23,7 +24,7 @@ use engine::patch::{Cave, Image, PatchError, jump_instead, overwrite, redirect_c
 use engine::process;
 use game::{Unknown, running};
 
-use super::places::{Change, LIBRARY, Places, RULE_LAST, START_LEN};
+use super::places::{Change, EMPTY_TEXT_LEN, LIBRARY, Places, RULE_LAST, START_LEN};
 use super::rules::{Sorted, Traits};
 use read::{Kinds, above, above_conditions, place, read_conditions, read_element};
 
@@ -73,10 +74,15 @@ pub struct Totals {
     /// time and those for an element the mod cannot read.
     pub first: u64,
     pub unread: u64,
+    /// How often an empty text was left as it was.
+    pub empty: u64,
 }
 
-/// `Totals`, in its order.
+/// `Totals`, in its order, up to its last.
 static COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+
+/// The last of `Totals`, which the code in the engine counts itself.
+static EMPTY_TEXTS: AtomicU64 = AtomicU64::new(0);
 
 /// The lists one thread has sorted. The engine looks for rules on several, and
 /// one that has its own never waits for another.
@@ -186,6 +192,24 @@ fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
     for (site, own, code) in sites {
         overwrite(image, site, own, &code)?;
     }
+    keep_empty_texts(image, places)
+}
+
+/// Has a text that is empty stay as it is, where the engine sets it to an
+/// empty one again in every frame. That had the element styled and laid out
+/// anew each time, on the map one for each player of the server.
+fn keep_empty_texts(image: Image, places: &Places) -> Result<(), InstallError> {
+    let own = places.empty_text_bytes.get(..EMPTY_TEXT_LEN);
+    let on = places.empty_text.checked_add(EMPTY_TEXT_LEN);
+    let (Some(own), Some(on)) = (own, on) else {
+        return Err(PatchError::OutOfReach.into());
+    };
+    let cave = Cave::reserve(image, stub::KEEP_EMPTY_LEN)?;
+    let kept = (&raw const EMPTY_TEXTS).expose_provenance();
+    let past = image.at(places.empty_text_past)?;
+    let code = stub::keep_empty(cave.address(), image.at(on)?, past, kept);
+    cave.fill(&code.ok_or(PatchError::OutOfReach)?)?;
+    jump_instead(image, places.empty_text, own, cave.address())?;
     Ok(())
 }
 
@@ -214,6 +238,7 @@ pub fn totals() -> Totals {
         asked,
         first,
         unread,
+        empty: EMPTY_TEXTS.load(Ordering::Relaxed),
     }
 }
 
