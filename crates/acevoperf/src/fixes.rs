@@ -122,6 +122,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::Alone(terrain::async_unload::install),
                 Some(terrain::async_unload::write_summary),
             ),
+            fix(
+                "road-cache",
+                "Keeps nearby roads loaded (no missing road when you get back in your car)",
+                Start::Alone(terrain::road_cache::install),
+                Some(terrain::road_cache::write_summary),
+            ),
         ],
     },
     Group {

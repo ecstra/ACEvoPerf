@@ -31,6 +31,7 @@ streaming = true            # Loads full detail only around the car (much less V
 vram-guard = true           # Waits for free VRAM before loading more (no sudden blur)
 preload = true              # Loads everything before the drive starts (no pop-in at the start)
 async-unload = true         # Unloads old terrain in the background (fewer stutters)
+road-cache = true           # Keeps nearby roads loaded (no missing road when you get back in your car)
 
 [textures]
 enabled = true
