@@ -2,7 +2,8 @@
 //! its clock at the top of a frame, waits for the card, and takes the
 //! physics' cars after that as the last whole step left them. Here a feature
 //! hears the clock after the wait, may say anew how long the frame took, and
-//! may move the frame's own copy of each car.
+//! may move the frame's own copy of each car. A server's traffic is copied
+//! right behind the cars, from the same step, and goes along with them.
 
 #![expect(
     unsafe_code,
@@ -10,7 +11,9 @@
 )]
 
 mod car;
+mod traffic;
 
+use std::cell::Cell;
 use std::ptr;
 use std::sync::OnceLock;
 
@@ -46,6 +49,9 @@ type Copy = unsafe extern "system-unwind" fn(
     usize,
     usize,
 ) -> usize;
+
+/// Copies so many cars of a server's traffic into a list.
+type CopyTraffic = unsafe extern "system-unwind" fn(list: usize, first: usize, count: usize);
 
 /// A frame as its wait is over.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,11 +96,18 @@ pub struct Policy {
 struct Installed {
     clock: Clock,
     copy: Copy,
+    traffic: CopyTraffic,
     policy: Policy,
 }
 
 /// Set before any call reaches the mod.
 static INSTALLED: OnceLock<Installed> = OnceLock::new();
+
+thread_local! {
+    /// How far the cars of the frame under way were moved, in seconds, kept
+    /// for the traffic by the one thread that draws.
+    static MOVED: Cell<f64> = const { Cell::new(0.0) };
+}
 
 /// Why a frame shows what the game has it show.
 #[derive(Debug, thiserror::Error)]
@@ -120,11 +133,14 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     let moment = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
     check(image, moment)?;
     let (clock, copy) = (image.at(moment.waited.thunk)?, image.at(moment.copy.thunk)?);
+    let traffic = image.at(moment.traffic.thunk)?;
     let installed = Installed {
         // SAFETY: the thunk goes to the game's clock, whose bytes checked above take nothing, and its call takes the answer out of `xmm0`.
         clock: unsafe { std::mem::transmute::<usize, Clock>(clock) },
         // SAFETY: the call checked above hands the thunk these places alone, four in registers and eleven on the stack.
         copy: unsafe { std::mem::transmute::<usize, Copy>(copy) },
+        // SAFETY: the call checked above hands the thunk a list, the first car and how many there are, and reads nothing it answers.
+        traffic: unsafe { std::mem::transmute::<usize, CopyTraffic>(traffic) },
         policy,
     };
     if INSTALLED.set(installed).is_err() {
@@ -132,6 +148,8 @@ pub fn install(policy: Policy) -> Result<(), InstallError> {
     }
     let waited: Waited = on_waited;
     let copy: Copy = on_copy;
+    let traffic: CopyTraffic = on_traffic;
+    moment.traffic.go_to_ours(image, traffic as usize)?;
     moment.copy.go_to_ours(image, copy as usize)?;
     let cave = Cave::with(image, &with_the_loop(waited as usize))?;
     moment.waited.go_to(image, cave.address())?;
@@ -149,6 +167,8 @@ fn check(image: Image, moment: &Places) -> Result<(), PatchError> {
         (moment.same, &moment.same_bytes),
         (moment.evened, &moment.evened_bytes),
         moment.copy.place(),
+        moment.traffic.place(),
+        (moment.traffic.thunk, &moment.traffic_thunk_bytes),
         (moment.rate, &moment.rate_bytes),
         (moment.passes, &moment.passes_bytes),
         (moment.length, &moment.length_bytes),
@@ -249,10 +269,30 @@ unsafe extern "system-unwind" fn on_copy(
             controller, cars, time, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
         )
     };
+    // where the cars stay, the traffic does too
+    MOVED.set(0.0);
     guard((), || {
         move_cars(installed.policy, controller, cars);
     });
     answer
+}
+
+/// The same frame gets a server's traffic, under the same lock.
+unsafe extern "system-unwind" fn on_traffic(list: usize, first: usize, count: usize) {
+    let Some(installed) = INSTALLED.get() else {
+        return;
+    };
+    // SAFETY: the game's own function with the arguments the game passed.
+    unsafe { (installed.traffic)(list, first, count) };
+    guard((), || {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a few hundredths of a second, which need no more than an f32 holds"
+        )]
+        let seconds = MOVED.get() as f32;
+        // SAFETY: the game has just copied the cars into this list, which is the frame's own until this returns.
+        unsafe { traffic::move_all(list, seconds) };
+    });
 }
 
 /// Moves each car of the list at `list`, which the controller's step left.
@@ -282,6 +322,7 @@ fn move_cars(policy: Policy, controller: usize, list: usize) -> Option<()> {
     };
     let cars = car::cars(list)?;
     let seconds = (policy.step)(step)?;
+    MOVED.set(seconds);
     for at in cars {
         // SAFETY: the game has just copied its cars to this list, whose start and end were read right above, and nobody else has the frame's own copy before this returns.
         let Some(laid) = (unsafe { car::laid(at) }) else {
@@ -566,9 +607,13 @@ mod tests {
             ];
             77
         }
+        unsafe extern "system-unwind" fn copy_traffic(list: usize, first: usize, count: usize) {
+            GIVEN.lock().unwrap().extend([list, first, count]);
+        }
         let installed = Installed {
             clock,
             copy,
+            traffic: copy_traffic,
             policy: HALF,
         };
         assert!(INSTALLED.set(installed).is_ok());
@@ -597,5 +642,26 @@ mod tests {
         assert_eq!(GIVEN.lock().unwrap()[..2], [controller, list]);
         assert_eq!(GIVEN.lock().unwrap()[2..], Vec::from_iter(3..=15));
         assert_ne!(cars, two_cars());
+
+        // the traffic behind them goes on for as long, 43 s by this policy, and stays where the cars do
+        let still = self::controller(0.0);
+        for (controller, place) in [(controller, 1.0 + 43.0 * 2.0), (still.as_ptr().addr(), 1.0)] {
+            let numbers = [
+                1.0_f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            ];
+            let mut traffic = numbers.map(f32::to_le_bytes);
+            let traffic_list = self::list(traffic.as_flattened_mut());
+            let at = traffic_list.as_ptr().addr();
+            // SAFETY: as above, and the traffic is the test's own.
+            unsafe {
+                on_copy(
+                    controller, list, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                )
+            };
+            // SAFETY: as above.
+            unsafe { on_traffic(at, 5, 1) };
+            assert_eq!(GIVEN.lock().unwrap()[15..], [at, 5, 1]);
+            assert_eq!(f32::from_le_bytes(traffic[0]), place);
+        }
     }
 }

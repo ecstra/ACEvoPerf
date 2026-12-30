@@ -31,6 +31,11 @@ pub struct Places {
     /// they go to into `rdx`, the place for their time into `r8` and twelve
     /// more places behind.
     pub copy: CallSpot,
+    /// Under the same lock a little later, the copying of a server's traffic,
+    /// with the frame's list into `rcx`, the first car into `rdx` and how many
+    /// there are into `r8`, and the jump that stands at that call's thunk.
+    pub traffic: CallSpot,
+    pub traffic_thunk_bytes: [u8; 5],
     /// In the physics' loop, how much of its time goes by in as much of the
     /// clock's, `vmovsd xmm1,[rsi+..]`, and how long a step is,
     /// `lea rbx,[rsi+..]`, `vmovss xmm6,[rbx]`.
@@ -177,6 +182,18 @@ static V0_10_2: Places = Places {
         call_at: 12,
         thunk: 0x1C_72A9,
     },
+    traffic: CallSpot {
+        run: 0x157_F367,
+        bytes: &[
+            0x4C, 0x03, 0xC2, // add r8,rdx
+            0x49, 0x8B, 0xD2, // mov rdx,r10
+            0xC5, 0xF8, 0x77, // vzeroupper
+            0xE8, 0x1D, 0x3E, 0xAE, 0xFE, // call
+        ],
+        call_at: 9,
+        thunk: 0x6_3192,
+    },
+    traffic_thunk_bytes: [0xE9, 0x19, 0xB1, 0x8B, 0x00],
     rate: 0x158_F77E,
     rate_bytes: [0xC5, 0xFB, 0x10, 0x8E, 0x98, 0x01, 0x00, 0x00],
     passes: 0x158_F76A,
@@ -239,6 +256,7 @@ mod tests {
             for spot in [&moment.waited, &moment.copy] {
                 assert_eq!(spot.goes_to(), Some(spot.thunk), "at {:#X}", spot.run);
             }
+            assert_eq!(moment.traffic.goes_to(), Some(moment.traffic.thunk));
             let clock = jump_target(moment.waited.thunk, &moment.clock_thunk_bytes);
             assert_eq!(clock, Some(moment.clock));
             assert_eq!(
