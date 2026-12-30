@@ -66,6 +66,10 @@ static INSTALLED: OnceLock<Installed> = OnceLock::new();
 /// Whether the mod keeps out of it for the rest of the session.
 static STANDS_DOWN: AtomicBool = AtomicBool::new(false);
 
+/// Whether the game walks its paths itself for a while, which a test holds
+/// against the mod's way.
+static RESTS: AtomicBool = AtomicBool::new(false);
+
 /// Why the game walks its paths step by step.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
@@ -120,13 +124,18 @@ pub fn stand_down() {
     STANDS_DOWN.store(true, Ordering::Relaxed);
 }
 
+/// Has the game walk its paths itself for as long as `rests` is so.
+pub fn rest(rests: bool) {
+    RESTS.store(rests, Ordering::Relaxed);
+}
+
 /// Somebody on a path is looked for.
 unsafe extern "system-unwind" fn on_walk(path: usize, room: usize, part: f32) -> usize {
     let Some(installed) = INSTALLED.get() else {
         return room;
     };
     let known = guard(None, || {
-        if STANDS_DOWN.load(Ordering::Relaxed) {
+        if STANDS_DOWN.load(Ordering::Relaxed) || RESTS.load(Ordering::Relaxed) {
             return None;
         }
         // SAFETY: the game asks for a place on this path right now, on this thread, so it is a whole one.
@@ -444,6 +453,11 @@ mod tests {
         assert_eq!(ask(0.9), u32::from(STEPS) + 2);
         assert_eq!(ask(0.99), 1);
         assert_eq!(*SAME.lock().unwrap(), [true, true]);
+        // while the mod rests the game walks by itself, and what is kept stays
+        rest(true);
+        assert_eq!(ask(0.4), 0);
+        rest(false);
+        assert_eq!(ask(0.4), 1);
 
         // where the game comes to another place it hears so, and gets its own
         WRONG.store(true, Ordering::Relaxed);

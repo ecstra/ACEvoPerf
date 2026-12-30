@@ -257,6 +257,12 @@ pub(crate) const GROUPS: [Group; 6] = [
                 Start::Alone(rendering::faster_ui::install),
                 Some(rendering::faster_ui::write_summary),
             ),
+            fix(
+                "fast-math",
+                "Faster math for everything that moves (more FPS when the CPU is the limit)",
+                Start::Alone(rendering::fast_math::install),
+                None,
+            ),
         ],
     },
     Group {

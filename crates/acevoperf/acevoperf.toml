@@ -60,6 +60,7 @@ cloud-reuse = true          # Keeps the clouds when the camera changes (no FPS d
 multithreading = true       # Uses more CPU threads (more FPS when the CPU is the limit)
 better-ao = true            # Better ambient occlusion (no dark ghosting around moving objects)
 faster-ui = true            # Faster HUD, map and menus (more FPS on the map, fewer stutters when you pause)
+fast-math = true            # Faster math for everything that moves (more FPS when the CPU is the limit)
 
 [physics]
 enabled = true
