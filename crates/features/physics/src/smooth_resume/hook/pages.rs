@@ -33,7 +33,7 @@ use crate::smooth_resume::places::pages::{
 };
 
 /// How long a frame waits for the pages before their script is to stop.
-const BUDGET: Duration = Duration::from_millis(3);
+pub(super) const BUDGET: Duration = Duration::from_millis(3);
 
 /// How long a script stands before it goes on by itself. No frame of a drive
 /// takes as long, so by then the frame's thread waits for something the script
@@ -228,14 +228,20 @@ pub(super) enum Waited {
     Built(Beside),
 }
 
-/// A frame waits for its pages. `may_stand` says whether the world goes on
-/// behind the pages and is asked once at most, where the job takes long.
+/// A frame waits for its pages, for `budget` before their script is to stop.
+/// `may_stand` says whether the world goes on behind the pages and is asked
+/// once at most, where the job takes long.
 ///
 /// # Safety
 ///
-/// Both are what the game passes to its own waiting at the end of the pages'
-/// turn, on the frame's own thread.
-pub(super) unsafe fn wait(jobs: usize, open: usize, may_stand: impl FnOnce() -> bool) -> Waited {
+/// The first two are what the game passes to its own waiting at the end of the
+/// pages' turn, on the frame's own thread.
+pub(super) unsafe fn wait(
+    jobs: usize,
+    open: usize,
+    budget: Duration,
+    may_stand: impl FnOnce() -> bool,
+) -> Waited {
     let menus = open.checked_sub(MENUS_OPEN);
     let turn = menus.and_then(|menus| menus.checked_add(MENUS_TURN));
     let (Some(own), Some(menus), Some(turn)) = (OWN.get(), menus, turn) else {
@@ -252,7 +258,7 @@ pub(super) unsafe fn wait(jobs: usize, open: usize, may_stand: impl FnOnce() -> 
     let mut stands = false;
     let start = Instant::now();
     let end = HALT.wait(
-        BUDGET,
+        budget,
         || left.load(Ordering::Acquire) <= 0,
         || {
             let is_reached = is_reached();

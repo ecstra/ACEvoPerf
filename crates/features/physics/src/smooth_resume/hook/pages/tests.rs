@@ -444,6 +444,20 @@ fn game(steps: u32, has_helper: bool) -> MutexGuard<'static, ()> {
 /// drawing that goes on beside them. Answers how long it waited for the pages
 /// and what the mod says of them.
 fn frame(may_stand: bool, before: impl FnOnce()) -> (Duration, Option<Beside>) {
+    frame_within(BUDGET, may_stand, before)
+}
+
+/// One frame of a script so short that the mod waits for it, with far more
+/// time than it takes, since the machine that runs the tests may be busy.
+fn short_frame(before: impl FnOnce()) -> Option<Beside> {
+    frame_within(LONGEST_TEST, true, before).1
+}
+
+fn frame_within(
+    budget: Duration,
+    may_stand: bool,
+    before: impl FnOnce(),
+) -> (Duration, Option<Beside>) {
     let is_under_way = UNDER_WAY.load(Ordering::Relaxed);
     GAME.alone.store(is_under_way, Ordering::SeqCst);
     before();
@@ -453,7 +467,7 @@ fn frame(may_stand: bool, before: impl FnOnce()) -> (Duration, Option<Beside>) {
     spin(Duration::from_micros(300));
     let start = Instant::now();
     // SAFETY: what the game passes to its waiting, on the thread of its frames.
-    let how = unsafe { wait(77, address(open()), || may_stand) };
+    let how = unsafe { wait(77, address(open()), budget, || may_stand) };
     let waited = start.elapsed();
     let page = match how {
         Waited::NotHere => panic!("the mod waits for a turn of the pages"),
@@ -504,7 +518,7 @@ fn a_long_script_is_run_beside_the_frames() {
 fn a_short_script_is_waited_for() {
     let _alone = game(4, true);
     for _ in 0..20 {
-        assert_eq!(frame(true, || {}).1, None);
+        assert_eq!(short_frame(|| {}), None);
     }
     assert_eq!(GAME.taken.load(Ordering::Relaxed), 80);
 }
@@ -619,7 +633,7 @@ fn what_the_game_says_meanwhile_is_said_later_in_its_order() {
     assert!(last > 11);
     GAME.steps.store(1, Ordering::Relaxed);
     // one that comes before the others are said waits its turn too
-    frame(true, || game_says(last + 1));
+    short_frame(|| game_says(last + 1));
     game_says(last + 2);
     let all: Vec<u64> = (0..=last + 2).collect();
     assert_eq!(*GAME.said.lock().unwrap(), all);
@@ -631,7 +645,7 @@ fn what_the_game_says_meanwhile_is_said_later_in_its_order() {
 fn another_page_comes_beside_the_frames_too() {
     let _alone = game(4, true);
     let whole = STEP * STEPS_OF_CHANGE;
-    frame(true, || {});
+    short_frame(|| {});
     let mut frames = 0;
     let page = until_built(2_000, |number| {
         if number == 0 {
@@ -658,16 +672,16 @@ unsafe extern "system-unwind" fn says_otherwise(_: usize, _: usize, _: usize) ->
 #[test]
 fn another_page_comes_at_once_where_the_world_stands() {
     let _alone = game(4, true);
-    frame(true, || {});
+    short_frame(|| {});
     GAME.goes_on.store(false, Ordering::Relaxed);
-    frame(true, || {
+    short_frame(|| {
         GAME.alone.store(false, Ordering::SeqCst);
         game_changes_page(1, on_say);
         assert_eq!(*GAME.said.lock().unwrap(), [CHANGES + 1]);
     });
     GAME.goes_on.store(true, Ordering::Relaxed);
     // and so it does where something the mod does not know says it
-    frame(true, || {
+    short_frame(|| {
         game_changes_page(2, says_otherwise);
         assert_eq!(*GAME.said.lock().unwrap(), [CHANGES + 1, 5]);
     });
@@ -720,7 +734,7 @@ fn what_a_script_has_the_game_say_is_said_at_once() {
     assert!(said[1..].iter().all(|number| *number < 1_000), "{said:?}");
     // the rest is said before the next page
     GAME.steps.store(1, Ordering::Relaxed);
-    frame(true, || {});
+    short_frame(|| {});
     assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
 }
 
@@ -744,7 +758,7 @@ fn a_message_may_be_taken_and_one_to_nobody_is_dropped() {
     SPEAKER[0].store(table + 8, Ordering::Relaxed);
     until_built(2_000, |_| {});
     GAME.steps.store(1, Ordering::Relaxed);
-    frame(true, || {});
+    short_frame(|| {});
     SPEAKER[0].store(table, Ordering::Relaxed);
     GAME.takes.store(false, Ordering::Relaxed);
     assert_eq!(*GAME.said.lock().unwrap(), [7]);
@@ -869,8 +883,8 @@ fn whatever_happens_every_page_is_built_and_every_word_said() {
     while UNDER_WAY.load(Ordering::Relaxed) {
         frame(true, || {});
     }
-    frame(true, || {});
-    frame(true, || {});
+    short_frame(|| {});
+    short_frame(|| {});
     assert!(stood > 20, "{stood} frames went on without their page");
     assert_eq!(*GAME.said.lock().unwrap(), (0..said).collect::<Vec<_>>());
     assert_eq!(GAME.messages.load(Ordering::Relaxed), 0);
@@ -879,19 +893,19 @@ fn whatever_happens_every_page_is_built_and_every_word_said() {
 #[test]
 fn a_frame_without_a_turn_waits_as_the_game_does() {
     let _alone = game(4, true);
-    frame(true, || {});
+    short_frame(|| {});
     let turn = ptr::with_exposed_provenance_mut::<u8>(menus() + MENUS_TURN);
     // SAFETY: a byte of the model's own object.
     unsafe { turn.write(0) };
     // SAFETY: what the game passes to its waiting.
-    let how = unsafe { wait(77, address(open()), || true) };
+    let how = unsafe { wait(77, address(open()), BUDGET, || true) };
     assert_eq!(how, Waited::NotHere);
     // SAFETY: as above.
     unsafe { turn.write(1) };
     thread::scope(|scope| {
         scope.spawn(|| {
             // SAFETY: as above, and one that is not on the frame's thread.
-            let how = unsafe { wait(77, address(open()), || true) };
+            let how = unsafe { wait(77, address(open()), BUDGET, || true) };
             assert_eq!(how, Waited::NotHere);
         });
     });

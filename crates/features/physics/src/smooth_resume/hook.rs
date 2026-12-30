@@ -23,7 +23,7 @@ use engine::process::{read_memory, read_pointer};
 use game::frame_end::{self, FrameEnd};
 use game::{Unknown, menu_pages, running};
 
-use self::pages::Waited;
+use self::pages::{BUDGET, Waited};
 use super::beside::Beside;
 use super::places::{PLATFORM_MODE, PLATFORM_PHYSICS, Places};
 use crate::shared::{PHYSICS_MAY_PAUSE, PHYSICS_PAUSED};
@@ -200,7 +200,7 @@ unsafe extern "system-unwind" fn on_menu(jobs: usize, open: usize) -> usize {
     // a world that stands waits for the driving screen, so its frames do too
     let may_stand = || start.is_none() && goes_on_behind_pages();
     // SAFETY: the arguments the game passed, at the end of the pages' turn.
-    let answer = match unsafe { pages::wait(jobs, open, may_stand) } {
+    let answer = match unsafe { pages::wait(jobs, open, BUDGET, may_stand) } {
         // SAFETY: the game's own function with the arguments the game passed.
         Waited::NotHere => unsafe { (own.menu)(jobs, open) },
         Waited::Over => 0,
