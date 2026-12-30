@@ -15,6 +15,9 @@
 //!   which on a server is another each time, by things they do not show, and
 //!   then work out that whole list and every point of the map again. Here
 //!   they read it ten times a second and leave those things out.
+//! - The frame's own thread takes the whole work on the pages out of the
+//!   queue some 12 times a minute, while it waits for something short, and
+//!   the frame is 6 to 10 ms longer. Here that is left to a helper.
 
 pub mod hook;
 pub mod places;
@@ -22,7 +25,7 @@ pub mod rules;
 
 use base::log::Feature;
 
-use self::hook::Totals;
+use self::hook::{Totals, page_job};
 
 /// The name this fix's lines carry in the mod's log.
 const LOG: Feature = Feature::new("rendering/faster-ui");
@@ -50,6 +53,12 @@ pub fn write_summary() {
         unread,
         empty,
     } = hook::totals();
+    let (left, taken) = page_job::left_and_taken();
+    if left > 0 {
+        LOG.info(&format!(
+            "the work on the pages was left to a helper {left} times by a thread that waited for something else, and none came for it {taken} times"
+        ));
+    }
     if searches > 0 {
         LOG.info(&format!(
             "{searches} times the styles of a part of a page were searched, and {asked} of {rules} rules were left to the pages' engine, with {first} lists of them that were new and {unread} for a part the mod cannot read, and {empty} times an empty text was left as it was"

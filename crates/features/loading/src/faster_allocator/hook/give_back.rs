@@ -77,6 +77,7 @@ pub fn now() {
     GIVES.set(false);
 }
 
+// #[gamma::skip(reason = "whether it goes at once or in bites shows only in how long others wait, and the tests below have the rules for both")]
 unsafe extern "system" fn on_free(at: *mut c_void, bytes: usize, kind: u32) -> c_int {
     let Some(&free) = FREE.get() else { return 0 };
     if !goes_in_bites(kind, GIVES.get()) {

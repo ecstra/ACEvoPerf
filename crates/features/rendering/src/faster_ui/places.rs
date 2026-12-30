@@ -10,6 +10,7 @@
 //! through that one, and holds the element against every rule in them.
 
 use base::game_build::Version;
+use engine::patch::CallSpot;
 
 /// The library the game shows its pages with.
 pub const LIBRARY: &str = "cohtml.WindowsDesktop.dll";
@@ -91,7 +92,35 @@ pub struct Places {
     /// for a limit of its caches, and last what keeps the view.
     pub new_view: usize,
     pub new_view_bytes: [u8; 62],
+    /// The rest is in the exe too. Putting the pages' job into its group's
+    /// queue, `lea rdx,[r14+0C8h]`, `lea r8,[rbp-80h]`, `mov rcx,rbx` and the
+    /// call, with what counts the job in `rdx`.
+    pub post: CallSpot,
+    /// Where the thunk goes, with the part of it that says where a job keeps
+    /// what counts it, `mov [rdi+48h],r14`.
+    pub posts: usize,
+    pub posts_keep: usize,
+    pub posts_keep_bytes: [u8; 28],
+    /// Waiting until a number of jobs is done, which runs others meanwhile,
+    /// with the group in `rcx` and the number in `rdx`. The whole function,
+    /// which gives way.
+    pub wait: usize,
+    pub wait_bytes: [u8; 64],
+    /// Running the next job of a group, up to where it has taken that out of
+    /// the queue.
+    pub run_one: usize,
+    pub run_one_bytes: [u8; 115],
 }
+
+/// In a group of the game's jobs, how many stand in its queue and which slot
+/// the next one is in, both an `i32`, and where the slots start and end.
+pub const GROUP_COUNT: usize = 0x140;
+pub const GROUP_HEAD: usize = 0x138;
+pub const GROUP_RING: usize = 0x120;
+pub const GROUP_RING_END: usize = 0x128;
+
+/// In a job, the pointer to what counts it.
+pub const JOB_COUNTED_BY: usize = 0x48;
 
 /// Where the call of the view's function stands in `Places::new_view`, whole
 /// with its place in the view's table.
@@ -200,8 +229,14 @@ impl Places {
     }
 
     /// The bytes of the exe, as `Image::check` takes them.
-    pub fn game_runs(&self) -> [(usize, &[u8]); 1] {
-        [(self.new_view, &self.new_view_bytes)]
+    pub fn game_runs(&self) -> [(usize, &[u8]); 5] {
+        [
+            (self.new_view, &self.new_view_bytes),
+            self.post.place(),
+            (self.posts_keep, &self.posts_keep_bytes),
+            (self.wait, &self.wait_bytes),
+            (self.run_one, &self.run_one_bytes),
+        ]
     }
 
     /// Every run of bytes of the library.
@@ -436,6 +471,45 @@ static V0_10_2: Places = Places {
         0x89, 0x81, 0xF8, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x8F, 0xB8, 0x01, 0x00, 0x00, 0x48, 0x8B,
         0x87, 0xF8, 0x00, 0x00, 0x00,
     ],
+    post: CallSpot {
+        run: 0xE7_1597,
+        bytes: &[
+            0x49, 0x8D, 0x96, 0xC8, 0x00, 0x00, 0x00, // lea rdx,[r14+0C8h]
+            0x4C, 0x8D, 0x45, 0x80, 0x48, 0x8B, 0xCB, //
+            0xE8, 0xC5, 0xB6, 0x29, 0xFF, // call
+        ],
+        call_at: 14,
+        thunk: 0x10_CC6F,
+    },
+    posts: 0x2A9_5BB0,
+    posts_keep: 0x2A9_5C58,
+    posts_keep_bytes: [
+        0x4C, 0x89, 0x77, 0x48, // mov [rdi+48h],r14
+        0x48, 0xC7, 0x47, 0x50, 0x00, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x34, 0xC8, 0x48, 0xC7, 0x47,
+        0x58, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3C, 0x2E, 0x00,
+    ],
+    wait: 0x2A9_6200,
+    wait_bytes: [
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, //
+        0x48, 0x8B, 0xF9, 0x48, 0x8B, 0xCA, 0xE8, 0xA6, 0xE5, 0x6D, 0xFD, //
+        0x48, 0x8B, 0xD8, 0x8B, 0x10, 0x90, 0x85, 0xD2, 0x7E, 0x16, 0x90, // none left
+        0x48, 0x8B, 0xCF, 0xE8, 0xB2, 0x53, 0x59, 0xFD, // the next job
+        0x84, 0xC0, 0x75, 0x02, 0xF3, 0x90, 0x8B, 0x03, 0x90, 0x85, 0xC0, 0x7F, 0xEB, //
+        0x48, 0x8B, 0x5C, 0x24, 0x30, 0x48, 0x83, 0xC4, 0x20, 0x5F, 0xC3,
+    ],
+    run_one: 0x2A9_3D50,
+    run_one_bytes: [
+        0x40, 0x53, 0x56, 0x57, 0x41, 0x54, 0x48, 0x81, 0xEC, 0xC8, 0x00, 0x00, 0x00, 0x48, 0x8B,
+        0x05, 0x5C, 0xE5, 0xCE, 0x03, 0x48, 0x33, 0xC4, 0x48, 0x89, 0x84, 0x24, 0xB8, 0x00, 0x00,
+        0x00, 0x45, 0x33, 0xE4, 0x48, 0x8B, 0xD9, 0x41, 0x8B, 0xFC, 0xE8, 0x49, 0x71, 0x60, 0xFD,
+        0x8B, 0xB3, 0x40, 0x01, 0x00, 0x00, // mov esi,[rbx+140h]
+        0x85, 0xF6, 0x0F, 0x84, 0xE6, 0x00, 0x00, 0x00, 0x44, 0x8B, 0xCE, 0x66, 0x90, //
+        0x48, 0x8B, 0x8B, 0x20, 0x01, 0x00, 0x00, 0x33, 0xD2, // mov rcx,[rbx+120h]
+        0x48, 0x63, 0x83, 0x38, 0x01, 0x00, 0x00, 0xFF, 0xCE, // movsxd rax,[rbx+138h]
+        0x4C, 0x8B, 0x83, 0x28, 0x01, 0x00, 0x00, 0x4C, 0x2B, 0xC1, // mov r8,[rbx+128h]
+        0x49, 0xC1, 0xF8, 0x03, 0x48, 0x8B, 0x3C, 0xC1, 0x8B, 0x83, 0x38, 0x01, 0x00, 0x00, 0xFF,
+        0xC0, 0x48, 0x98, 0x49, 0xF7, 0xF0, 0x41, 0x8D,
+    ],
 };
 
 #[cfg(test)]
@@ -558,6 +632,28 @@ mod tests {
             assert_eq!(bytes[..3], [0x48, 0x8B, 0x8F]);
             assert_eq!(bytes[34..37], [0x48, 0x8B, 0x87]);
             assert_eq!(word(bytes, 3), word(bytes, 37));
+        }
+    }
+
+    #[test]
+    fn the_bytes_name_the_places_in_a_queue() {
+        for pages in known() {
+            assert_eq!(pages.post.goes_to(), Some(pages.post.thunk));
+            assert_eq!(pages.post.call_at + 5, pages.post.bytes.len());
+            assert!((pages.posts..pages.posts + 0x160).contains(&pages.posts_keep));
+            assert_eq!(
+                pages.posts_keep_bytes[..3],
+                [0x4C, 0x89, 0x77],
+                "the job is in rdi"
+            );
+            assert_eq!(usize::from(pages.posts_keep_bytes[3]), JOB_COUNTED_BY);
+            let run = &pages.run_one_bytes;
+            assert_eq!(word(run, 47), GROUP_COUNT);
+            assert_eq!(word(run, 67), GROUP_RING);
+            assert_eq!(word(run, 76), GROUP_HEAD);
+            assert_eq!(word(run, 85), GROUP_RING_END);
+            // the next job goes to the function above, by way of a thunk
+            assert_eq!(pages.wait_bytes[32..36], [0x48, 0x8B, 0xCF, 0xE8]);
         }
     }
 

@@ -3,13 +3,15 @@
 //! which picks the rules an element may have and hands those to the engine.
 //! The lists it sorts for that are sorted anew after the engine has put a
 //! rule into any or taken one out. And a text that is empty is not set to an
-//! empty one again, and each page runs a script of the mod's before its own.
+//! empty one again, each page runs a script of the mod's before its own, and
+//! a thread that waits for something else leaves the pages' job alone.
 
 #![expect(
     unsafe_code,
     reason = "the hooks this fix has in the engine behind the game's pages, and its elements and rules"
 )]
 
+pub mod page_job;
 mod read;
 mod script;
 mod stub;
@@ -149,7 +151,8 @@ pub fn install() -> Result<(), InstallError> {
     let library = Image::of(&library);
     game.check(&places.game_runs())?;
     install_in(library, places)?;
-    script::install(game, library, places)
+    script::install(game, library, places)?;
+    page_job::install(game, places)
 }
 
 fn install_in(image: Image, places: &Places) -> Result<(), InstallError> {
