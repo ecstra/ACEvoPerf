@@ -83,15 +83,15 @@ export function setUpMark() {
 
   function frame(now: number) {
     request = 0;
-    const time = moving ? now / 1000 : 4;
+    const time = now / 1000;
     const scale = canvas!.width / width;
     context!.setTransform(scale, 0, 0, scale, 0, 0);
     context!.clearRect(0, 0, width, height);
     for (const { x, y, colour, rest, size } of strokes) {
       const phase = x / 500 + 0.15 * Math.sin(y / 170 + time * 0.42) + 0.09 * Math.sin(x / 240 - time * 0.28 + y / 300) - time * 0.17;
       const place = phase - Math.floor(phase);
-      // A wave rises slowly at its tail and falls off quickly at its front
-      const swell = place < 0.86 ? ease(place / 0.86) : 1 - ease((place - 0.86) / 0.14);
+      // A wave rises slowly at its tail and falls off quickly at its front. Where nothing moves, the whole logo is lit
+      const swell = !moving ? 1 : place < 0.86 ? ease(place / 0.86) : 1 - ease((place - 0.86) / 0.14);
       const light = rest + (1 - rest) * swell;
       context!.fillStyle = `rgb(${colour.map((value, i) => Math.round(ground[i]! + (value - ground[i]!) * light)).join(' ')})`;
       draw(context!, x, y, 20 * (0.22 + 0.78 * swell) * size, 35 * size);

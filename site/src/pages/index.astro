@@ -10,7 +10,7 @@ import { lede, tagline } from '../content';
 import Page from '../layouts/Page.astro';
 ---
 
-<Page title={`ACEvoPerf, ${tagline.join(' ').replace(/^A/, 'a')}`} description={lede}>
+<Page description={`${tagline.join(' ')}. ${lede}`}>
   <Hero />
   <Drive />
   <Fps />
