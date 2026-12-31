@@ -11,22 +11,21 @@ import { lede, links, page, tagline } from '../content';
       <a class="button" href={page('fixes/')}>All fixes</a>
     </div>
   </div>
-  <canvas data-field aria-hidden="true"></canvas>
+  <canvas data-mark aria-hidden="true"></canvas>
 </section>
 
 <style>
-  /* The phone first, the words together at the top and the field in what is left of the screen */
+  /* The phone first, the words together at the top and the logo in the middle of what is left of the screen */
   .hero {
-    position: relative;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    width: var(--frame);
     min-height: calc(100svh - var(--header));
+    margin: 0 auto;
     scroll-margin-top: 200px;
   }
 
   .words {
-    width: var(--frame);
-    margin: 0 auto;
     padding-top: 34px;
   }
 
@@ -53,12 +52,12 @@ import { lede, links, page, tagline } from '../content';
     margin-top: 26px;
   }
 
+  /* As wide to high as the logo is, 591 to 360 */
   canvas {
-    flex: 1 1 300px;
-    width: 100%;
-    min-height: 280px;
-    max-height: 560px;
-    margin-top: 34px;
+    align-self: center;
+    width: min(100%, 591px);
+    aspect-ratio: 591.1 / 360;
+    margin: 40px 0;
   }
 
   @media (max-width: 640px) {
@@ -67,25 +66,22 @@ import { lede, links, page, tagline } from '../content';
     }
   }
 
+  /* Both within the page's frame, so the logo ends where the header ends */
   @media (min-width: 1161px) {
     .hero {
-      display: grid;
+      grid-template-rows: auto;
+      grid-template-columns: auto minmax(0, 591px);
       align-items: center;
+      justify-content: space-between;
+      gap: 48px;
       height: calc(100svh - var(--header));
-      min-height: 700px;
-      max-height: 940px;
-      padding-bottom: 36px;
-      overflow: hidden;
+      min-height: 560px;
+      max-height: 860px;
+      padding-bottom: 48px;
     }
 
     .words {
-      position: relative;
       padding: 0;
-      pointer-events: none;
-    }
-
-    .words a {
-      pointer-events: auto;
     }
 
     h1 {
@@ -105,10 +101,6 @@ import { lede, links, page, tagline } from '../content';
     }
 
     canvas {
-      position: absolute;
-      inset: 0;
-      height: 100%;
-      max-height: none;
       margin: 0;
     }
   }

@@ -22,10 +22,10 @@ import Page from '../layouts/Page.astro';
 
 <script>
   import { setUpDrive } from '../scripts/drive';
-  import { setUpField } from '../scripts/field';
+  import { setUpMark } from '../scripts/mark';
   import { setUpTabs } from '../scripts/switcher';
 
-  setUpField();
+  setUpMark();
   setUpDrive();
   setUpTabs('drives', '[data-drive]');
   setUpTabs('groups', '[data-group]');
