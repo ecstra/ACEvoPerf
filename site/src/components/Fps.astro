@@ -1,0 +1,258 @@
+---
+import Switcher from './Switcher.astro';
+import { drives } from '../content';
+
+const rows = (drive: (typeof drives)[number]) => [
+  { what: 'FPS', numbers: drive.fps },
+  { what: '1% low', numbers: drive.low },
+];
+---
+
+<section class="section" id="fps">
+  <div class="head" data-reveal>
+    <h2>Performance</h2>
+    <p class="key"><i></i> Normal <i class="added"></i> With ACEvoPerf</p>
+  </div>
+  <div class="switch" data-reveal>
+    <Switcher id="drives" label="Drive" items={drives.map(({ name }) => ({ name }))} square />
+  </div>
+  <div class="drives" data-reveal>
+    {
+      drives.map((drive, i) => (
+        <div class:list={['drive', { on: i === 0 }]} data-drive>
+          <h3>{drive.name}</h3>
+          {rows(drive).map(({ what, numbers: [normal, mod, gain] }) => (
+            <div class="row">
+              <p class="what">{what}</p>
+              <p class="number"><span>{normal}</span> <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="to"><path d="M4 12h16M14 6l6 6-6 6"></path></svg> <b>{mod}</b></p>
+              <div class="strokes" aria-hidden="true">
+                {Array.from({ length: mod }, (_, n) => <i class:list={{ added: n >= normal }} style={`--n: ${n}`} />)}
+              </div>
+              <p class="gain"><b>+{gain}%</b> <span>+{mod - normal} FPS</span></p>
+            </div>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  <p class="fine" data-reveal>RTX 3060 laptop with 6 GB of VRAM, at 1080p with DLSS</p>
+</section>
+
+<style>
+  .head {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .key {
+    display: flex;
+    align-items: center;
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 17.6px;
+  }
+
+  .key i {
+    width: 7px;
+    height: 20px;
+    margin: 0 10px 0 6px;
+    border-radius: 4px;
+    background: #6b707d;
+    transform: skewX(-13deg);
+  }
+
+  .key .added {
+    margin-left: 28px;
+    background: var(--red);
+  }
+
+  .switch {
+    display: grid;
+    justify-items: center;
+    margin-top: 36px;
+  }
+
+  .drives {
+    display: grid;
+    gap: 72px;
+    margin-top: 64px;
+  }
+
+  h3 {
+    margin-bottom: 20px;
+    font-weight: 500;
+    font-size: 26px;
+  }
+
+  /* With the buttons one drive is shown at a time, and its name is on the button */
+  :global(.js) .drive:not(.on),
+  :global(.js) .drive h3 {
+    display: none;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 236px 1fr 128px;
+    grid-template-areas:
+      'what strokes gain'
+      'number strokes gain';
+    align-items: center;
+    column-gap: 40px;
+  }
+
+  .row + .row {
+    margin-top: 56px;
+  }
+
+  .what {
+    grid-area: what;
+    color: var(--muted);
+    font-size: 19px;
+  }
+
+  .number {
+    grid-area: number;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .number span {
+    color: #8d929e;
+    font-weight: 500;
+    font-size: 46px;
+    letter-spacing: -0.03em;
+  }
+
+  .number svg {
+    color: var(--dim);
+  }
+
+  .number b {
+    font-weight: 550;
+    font-size: 92px;
+    letter-spacing: -0.045em;
+  }
+
+  .gain {
+    grid-area: gain;
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .gain b {
+    color: var(--gain);
+    font-weight: 550;
+    font-size: 42px;
+    letter-spacing: -0.025em;
+  }
+
+  .gain span {
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  /* 90 strokes fill the row, so the length of a row is its FPS */
+  .strokes {
+    grid-area: strokes;
+    display: flex;
+    height: 116px;
+    padding-inline: 14px;
+  }
+
+  .strokes i {
+    flex: 0 0 calc(100% / 90);
+  }
+
+  .strokes i::before {
+    content: '';
+    display: block;
+    width: 58%;
+    height: 100%;
+    border-radius: 99px;
+    background: #6b707d;
+    transform: skewX(-13deg);
+  }
+
+  .strokes .added::before {
+    background: var(--red);
+  }
+
+  :global(.motion) .strokes i {
+    opacity: 0;
+    translate: 0 14px;
+  }
+
+  :global(.motion) .drives:global(.seen) .on .strokes i {
+    opacity: 1;
+    translate: 0;
+    transition: opacity 160ms linear, translate 420ms cubic-bezier(0.38, 1.21, 0.22, 1);
+    transition-delay: calc(var(--n) * 6ms);
+  }
+
+  .fine {
+    margin-top: 56px;
+    text-align: center;
+  }
+
+  @media (max-width: 1000px) {
+    .drives {
+      margin-top: 44px;
+    }
+
+    .row {
+      grid-template-columns: 1fr auto;
+      grid-template-areas:
+        'what what'
+        'number gain'
+        'strokes strokes';
+      gap: 2px 20px;
+    }
+
+    .row + .row {
+      margin-top: 44px;
+    }
+
+    .what {
+      font-size: 17.6px;
+    }
+
+    .number b {
+      font-size: 72px;
+    }
+
+    .number span {
+      font-size: 38px;
+    }
+
+    .gain b {
+      font-size: 34px;
+    }
+
+    .gain span {
+      font-size: 16px;
+    }
+
+    .strokes {
+      height: 70px;
+      margin-top: 14px;
+      padding-inline: 9px;
+    }
+
+    .fine {
+      margin-top: 40px;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .number b {
+      font-size: 60px;
+    }
+  }
+</style>

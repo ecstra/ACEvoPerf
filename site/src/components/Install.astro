@@ -1,30 +1,27 @@
 ---
 import install from '../../../assets/install-dark.svg';
 import uninstall from '../../../assets/uninstall-dark.svg';
+import Switcher from './Switcher.astro';
 import { links } from '../content';
 ---
 
 <section class="section" id="install">
   <div class="head" data-reveal>
-    <h2>Install and uninstall</h2>
-    <p class="intro">It's one folder and one file. There is no installer, and nothing outside the game's folder is touched.</p>
-  </div>
-  <div class="tabs" role="group" aria-label="What to do" data-ways hidden data-reveal>
-    <button type="button" aria-pressed="true">Install</button>
-    <button type="button" aria-pressed="false">Uninstall</button>
+    <h2>Installation</h2>
+    <Switcher id="ways" label="Installation" items={[{ name: 'Install' }, { name: 'Uninstall' }]} />
   </div>
   <div class="ways" data-reveal>
     <div class="on" data-way>
-      <div class="film in"><img src={install.src} width="880" height="340" loading="lazy" alt="The folder acevoperf and the file dstorage.dll are dragged from the zip into the game's folder" /></div>
+      <div class="film in"><img src={install.src} width="880" height="340" loading="lazy" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" /></div>
       <ol>
         <li>Close the game and <a href={links.download}>download the zip</a>.</li>
-        <li>In Steam, right-click the game, choose <b>Manage</b> and then <b>Browse local files</b>. That opens the game's folder.</li>
-        <li>Drag both items from the zip into it, and let Windows replace the old file.</li>
+        <li>In Steam, right-click the game and choose <b>Manage</b>, then <b>Browse local files</b>.</li>
+        <li>Drag both items from the zip into that folder and replace the old file.</li>
       </ol>
     </div>
     <div data-way>
-      <div class="film out"><img src={uninstall.src} width="880" height="246" loading="lazy" alt="The folder acevoperf is dragged from the game's folder into the recycle bin" /></div>
-      <p class="one">Delete the folder <code>acevoperf</code>. The small file next to it does nothing without the folder, so you can leave it there.</p>
+      <div class="film out"><img src={uninstall.src} width="880" height="246" loading="lazy" alt="Dragging the acevoperf folder from the game's folder into the recycle bin" /></div>
+      <p class="one">Delete the <code>acevoperf</code> folder.</p>
     </div>
   </div>
 </section>
@@ -33,38 +30,8 @@ import { links } from '../content';
   .head {
     display: grid;
     justify-items: center;
+    gap: 32px;
     text-align: center;
-  }
-
-  .tabs {
-    display: flex;
-    width: max-content;
-    margin: 40px auto 0;
-    padding: 5px;
-    border-radius: 28px;
-    background: var(--card);
-  }
-
-  .tabs button {
-    height: 46px;
-    padding: 0 26px;
-    border: 0;
-    border-radius: 23px;
-    background: none;
-    color: var(--muted);
-    font-weight: 500;
-    font-size: 15.8px;
-    cursor: pointer;
-    transition: background var(--effects), color var(--effects);
-  }
-
-  .tabs button:hover {
-    color: var(--fg);
-  }
-
-  .tabs button[aria-pressed='true'] {
-    background: var(--fg);
-    color: #0b0b0c;
   }
 
   .ways {
@@ -75,12 +42,12 @@ import { links } from '../content';
   }
 
   /* Both lie in one place, so the page keeps its height when one changes over */
-  .ways:global([data-tabbed]) > * {
+  :global(.js) .ways > * {
     grid-area: 1 / 1;
     transition: opacity var(--effects-slow), visibility var(--effects-slow);
   }
 
-  .ways:global([data-tabbed]) > :not(.on) {
+  :global(.js) .ways > :not(.on) {
     opacity: 0;
     visibility: hidden;
   }

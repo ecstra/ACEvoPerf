@@ -1,20 +1,22 @@
 ---
+import Switcher from '../components/Switcher.astro';
 import { count, effects, groups } from '../fixes';
+import { page } from '../content';
 import type { Effect } from '../fixes';
 import Page from '../layouts/Page.astro';
 
-const kinds = Object.entries(effects) as [Effect, string][];
-const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.filter((fix) => fix.effects.includes(effect)).length, 0);
+const all = groups.flatMap(({ fixes }) => fixes);
+const kinds = [
+  { name: 'All', count, value: '' },
+  ...(Object.entries(effects) as [Effect, string][]).map(([value, name]) => ({ name, value, count: all.filter((fix) => fix.effects.includes(value)).length })),
+];
 ---
 
-<Page title={`All ${count} fixes of ACEvoPerf`} description={`What each of the ${count} fixes of ACEvoPerf does in Assetto Corsa EVO, and what it gave in a test.`}>
+<Page title={`ACEvoPerf, all ${count} fixes`} description={`All ${count} fixes in ACEvoPerf, a performance mod for Assetto Corsa EVO.`}>
   <div class="top">
     <h1>All {count} fixes</h1>
-    <p class="intro">What was wrong in the game, what the mod does about it, and what it gave where it could be measured on its own.</p>
-    <div class="kinds" role="group" aria-label="Show" data-kinds hidden>
-      <button type="button" aria-pressed="true" data-kind="">All</button>
-      {kinds.map(([id, name]) => <button type="button" aria-pressed="false" data-kind={id}>{name} <span>{with_(id)}</span></button>)}
-    </div>
+    <p class="intro">Each one can be turned off in <code>acevoperf.toml</code>.</p>
+    <div class="kinds"><Switcher id="kinds" label="Show" items={kinds} /></div>
   </div>
 
   <div class="body">
@@ -26,14 +28,12 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
         groups.map((group) => (
           <section id={group.id} data-group>
             <h2>{group.name}</h2>
-            <p class="about">{group.about}</p>
             <ul>
               {group.fixes.map((fix) => (
                 <li id={`${group.id}-${fix.key}`} data-effects={fix.effects.join(' ')}>
                   <h3>{fix.name}</h3>
                   <p>{fix.text}</p>
                   {fix.measured && <p class="measured">{fix.measured}</p>}
-                  {fix.note && <p class="note">{fix.note}</p>}
                   <p class="key"><code>{fix.key}</code> {fix.effects.map((effect) => <span>{effects[effect]}</span>)}</p>
                 </li>
               ))}
@@ -41,7 +41,7 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
           </section>
         ))
       }
-      <p class="fine">The numbers come from single tests on a laptop with an RTX 3060 and 6 GB of VRAM, before and after each fix. They don't add up, since the fixes overlap. For all of them together, see <a href="../#second">one second of driving</a>.</p>
+      <p class="fine">Tested on an RTX 3060 laptop with 6 GB of VRAM. The gains overlap, so they can't be added up. The total is in the <a href={page('#fps')}>FPS comparison</a>.</p>
     </div>
   </div>
 </Page>
@@ -65,43 +65,7 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
   }
 
   .kinds {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
     margin-top: 34px;
-  }
-
-  .kinds button {
-    height: 44px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 22px;
-    background: var(--card);
-    color: var(--fg);
-    font-weight: 500;
-    font-size: 15.4px;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background var(--effects), color var(--effects);
-  }
-
-  .kinds button:hover {
-    background: var(--raised);
-  }
-
-  .kinds span {
-    margin-left: 4px;
-    color: var(--dim);
-    font-weight: 400;
-  }
-
-  .kinds button[aria-pressed='true'] {
-    background: var(--fg);
-    color: #0b0b0c;
-  }
-
-  .kinds [aria-pressed='true'] span {
-    color: #565b67;
   }
 
   .body {
@@ -130,7 +94,6 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
     font-weight: 500;
     font-size: 15.8px;
     text-decoration: none;
-    transition: background var(--effects), color var(--effects);
   }
 
   nav a:hover {
@@ -157,12 +120,6 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
 
   h2 {
     font-size: 38px;
-  }
-
-  .about {
-    margin-top: 6px;
-    color: var(--muted);
-    font-size: 18px;
   }
 
   ul {
@@ -195,11 +152,6 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
 
   li > .measured {
     color: var(--gain);
-  }
-
-  li > .note {
-    color: var(--dim);
-    font-size: 16.5px;
   }
 
   li > .key {
@@ -253,14 +205,6 @@ const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.
 
     li > p {
       font-size: 17.6px;
-    }
-
-    .kinds {
-      flex-wrap: nowrap;
-      margin-inline: calc(-1 * var(--gutter));
-      padding-inline: var(--gutter);
-      overflow-x: auto;
-      scrollbar-width: none;
     }
   }
 </style>

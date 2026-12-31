@@ -5,8 +5,8 @@ import { places } from '../content';
 
 <section class="section" id="drive">
   <div class="head" data-reveal>
-    <h2>One drive through Nürburg</h2>
-    <p class="intro">At the highest settings the normal game leaves out parts of the world. These are five places from one drive, without and with ACEvoPerf.</p>
+    <h2>Missing roads and buildings</h2>
+    <p class="intro">On the highest settings, parts of free roam don't load. Here is the same drive through Nürburg with and without the mod.</p>
   </div>
   <div class="story" data-story>
     <ol>
@@ -26,7 +26,7 @@ import { places } from '../content';
       {places.map((place, i) => <div class:list={{ on: i === 0 }}><Cut place={place} sizes="(min-width: 1330px) 800px, 62vw" /></div>)}
     </div>
   </div>
-  <p class="fine" data-reveal>Measured on a laptop with an RTX 3060 and 6 GB of VRAM. Drag a picture to move the cut.</p>
+  <p class="fine" data-reveal>RTX 3060 laptop with 6 GB of VRAM, at 1080p with DLSS</p>
   {/* The picture beside the words changes by script, so without it each place has its own */}
   <noscript>
     <style is:inline>
@@ -35,6 +35,7 @@ import { places } from '../content';
       #drive .words { opacity: 1; }
       #drive li { min-height: 0; margin-bottom: 56px; }
       #drive .own { display: block; margin-top: 20px; border-radius: 28px; aspect-ratio: 16 / 9; }
+      #drive .fine { width: auto; }
     </style>
   </noscript>
 </section>
@@ -49,8 +50,12 @@ import { places } from '../content';
   .story {
     display: grid;
     grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
-    gap: clamp(32px, 4vw, 64px);
+    gap: var(--between);
     margin-top: 48px;
+  }
+
+  .section {
+    --between: clamp(32px, 4vw, 64px);
   }
 
   ol {
@@ -119,8 +124,10 @@ import { places } from '../content';
     visibility: visible;
   }
 
+  /* Stands under the picture and is as wide as it */
   .fine {
-    margin-top: 12px;
+    width: calc((100% - var(--between)) * 9 / 13);
+    margin: 12px 0 0 auto;
     text-align: center;
   }
 
@@ -162,6 +169,7 @@ import { places } from '../content';
     }
 
     .fine {
+      width: auto;
       margin-top: 28px;
     }
   }

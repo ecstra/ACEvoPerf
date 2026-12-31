@@ -30,8 +30,12 @@ const address = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={address} />
     <script is:inline>
-      // Before anything is drawn, so nothing that comes in later is seen for a moment
+      // Before anything is drawn, so nothing that comes in later is seen for a moment. `js` shows the rows of buttons in
+      // their place from the start. The browser's scrollbar goes here too, since the page gets wider without it and
+      // everything on it would jump
+      document.documentElement.classList.add('js');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
+      if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.documentElement.classList.add('own-scrollbar');
     </script>
   </head>
   <body>

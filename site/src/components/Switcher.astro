@@ -1,0 +1,157 @@
+---
+// A row of buttons where one is chosen. The chosen look is a second copy of the row, cut to the shape of the pill, and
+// only that cut moves. So a word changes its colour exactly where the pill's edge passes it, and nothing fades
+interface Props {
+  /** The name a script finds the row by, `data-switcher`. */
+  id: string;
+  label: string;
+  items: { name: string; count?: number; value?: string }[];
+  first?: number;
+  mono?: boolean;
+  /** Two by two on a phone, for rows that are too wide there and have few buttons. */
+  square?: boolean;
+}
+
+const { id, label, items, first = 0, mono = false, square = false } = Astro.props;
+---
+
+<div class:list={['switcher', { mono, square }]} role="group" aria-label={label} data-switcher={id}>
+  <div class="row">
+    <div class="set">
+      {items.map(({ name, count, value }, i) => <button type="button" aria-pressed={i === first ? 'true' : 'false'} data-value={value}>{name}{count !== undefined && <span>{count}</span>}</button>)}
+    </div>
+    <div class="set lit" aria-hidden="true">
+      {items.map(({ name, count }) => <div>{name}{count !== undefined && <span>{count}</span>}</div>)}
+    </div>
+  </div>
+</div>
+
+<style>
+  .switcher {
+    width: max-content;
+    max-width: 100%;
+    padding: 5px;
+    overflow-x: auto;
+    border-radius: 28px;
+    background: var(--card);
+    scrollbar-width: none;
+  }
+
+  /* The buttons need the script, and without it everything they switch is shown */
+  :global(html:not(.js)) .switcher {
+    display: none;
+  }
+
+  .row {
+    position: relative;
+    width: max-content;
+  }
+
+  .set {
+    display: flex;
+  }
+
+  .set > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 23px;
+    background: none;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 15.8px;
+    white-space: nowrap;
+  }
+
+  .set > button {
+    cursor: pointer;
+  }
+
+  .set > button:hover {
+    color: var(--fg);
+  }
+
+  .set > button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  span {
+    margin-left: 7px;
+    color: var(--dim);
+    font-weight: 400;
+  }
+
+  .lit {
+    position: absolute;
+    inset: 0;
+    background: var(--fg);
+    clip-path: inset(var(--cut, 0 100% 0 0) round 23px);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .lit > * {
+    color: #0b0b0c;
+  }
+
+  .lit span {
+    color: #565b67;
+  }
+
+  /* Until the script has placed the cut, the chosen button has the look itself */
+  .switcher:not(:global([data-ready])) button[aria-pressed='true'] {
+    background: var(--fg);
+    color: #0b0b0c;
+  }
+
+  .mono.switcher:not(:global([data-ready])) button[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--fg);
+  }
+
+  /* Only once it stands in its place, so it doesn't slide in from nowhere as the page opens */
+  .switcher:global([data-ready]) .lit {
+    transition: clip-path 380ms cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+
+  .mono .set > * {
+    height: 38px;
+    padding: 0 15px;
+    font: inherit;
+    font-weight: 400;
+  }
+
+  .mono .lit {
+    background: var(--raised);
+    clip-path: inset(var(--cut, 0 100% 0 0) round 19px);
+  }
+
+  .mono .lit > * {
+    color: var(--fg);
+  }
+
+  .mono.switcher {
+    background: none;
+    border-radius: 0;
+  }
+
+  @media (max-width: 700px) {
+    .square.switcher,
+    .square .row {
+      width: 100%;
+    }
+
+    .square .set {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .square .set > * {
+      padding: 0 8px;
+      font-size: 15px;
+    }
+  }
+</style>

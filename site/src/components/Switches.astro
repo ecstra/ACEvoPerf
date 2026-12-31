@@ -1,4 +1,5 @@
 ---
+import Switcher from './Switcher.astro';
 import { page } from '../content';
 import { count, groups } from '../fixes';
 
@@ -10,14 +11,12 @@ const first = 'rendering';
 
 <section class="section" id="switches">
   <div class="words" data-reveal>
-    <h2>Every fix has its own switch</h2>
-    <p class="intro">There are {count} of them, in the file <code>acevoperf.toml</code> in the mod's folder. If one doesn't suit you, write <code>false</code> behind it and restart the game.</p>
-    <a class="button" href={page('fixes/')}>See what each one does</a>
+    <h2>Every fix can be turned off</h2>
+    <p class="intro">Open <code>acevoperf.toml</code> in the mod's folder, set the fix to <code>false</code> and restart the game.</p>
+    <a class="button" href={page('fixes/')}>All {count} fixes</a>
   </div>
   <div class="file" data-reveal style="--i: 1">
-    <div class="tabs" role="group" aria-label="Part of the file" data-groups hidden>
-      {groups.map(({ id }) => <button type="button" aria-pressed={id === first ? 'true' : 'false'}>{id}</button>)}
-    </div>
+    <div class="groups"><Switcher id="groups" label="Section of the file" items={groups.map(({ id }) => ({ name: id }))} first={groups.findIndex(({ id }) => id === first)} mono /></div>
     <div class="parts">
       {
         groups.map((group) => (
@@ -54,33 +53,8 @@ const first = 'rendering';
     font: 400 15.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
 
-  .tabs {
-    display: flex;
-    gap: 4px;
-    padding: 14px 14px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .tabs button {
-    height: 38px;
-    padding: 0 15px;
-    border: 0;
-    border-radius: 19px;
-    background: none;
-    color: var(--dim);
-    font: inherit;
-    cursor: pointer;
-    transition: background var(--effects), color var(--effects);
-  }
-
-  .tabs button:hover {
-    color: var(--fg);
-  }
-
-  .tabs button[aria-pressed='true'] {
-    background: var(--raised);
-    color: var(--fg);
+  .groups {
+    padding: 9px 9px 0;
   }
 
   .parts {
@@ -88,15 +62,16 @@ const first = 'rendering';
   }
 
   /* As tall as the longest part, so the page doesn't jump from one to the next */
-  .parts:global([data-tabbed]) {
+  :global(.js) .parts {
     display: grid;
   }
 
-  .parts:global([data-tabbed]) > * {
+  :global(.js) .parts > * {
     grid-area: 1 / 1;
+    min-width: 0;
   }
 
-  .parts:global([data-tabbed]) > :not(.on) {
+  :global(.js) .parts > :not(.on) {
     visibility: hidden;
   }
 

@@ -1,10 +1,10 @@
 ---
 import Bugs from '../components/Bugs.astro';
 import Drive from '../components/Drive.astro';
+import Fps from '../components/Fps.astro';
 import Hero from '../components/Hero.astro';
 import Install from '../components/Install.astro';
 import Questions from '../components/Questions.astro';
-import Second from '../components/Second.astro';
 import Switches from '../components/Switches.astro';
 import { lede, tagline } from '../content';
 import Page from '../layouts/Page.astro';
@@ -13,7 +13,7 @@ import Page from '../layouts/Page.astro';
 <Page title={`ACEvoPerf, ${tagline.join(' ').replace(/^A/, 'a')}`} description={lede}>
   <Hero />
   <Drive />
-  <Second />
+  <Fps />
   <Bugs />
   <Switches />
   <Install />
@@ -23,13 +23,13 @@ import Page from '../layouts/Page.astro';
 <script>
   import { setUpDrive } from '../scripts/drive';
   import { setUpField } from '../scripts/field';
-  import { setUpTabs } from '../scripts/tabs';
+  import { setUpTabs } from '../scripts/switcher';
 
   setUpField();
   setUpDrive();
-  setUpTabs('[data-drives]', '[data-drive]');
-  setUpTabs('[data-groups]', '[data-group]');
-  setUpTabs('[data-ways]', '[data-way]');
+  setUpTabs('drives', '[data-drive]');
+  setUpTabs('groups', '[data-group]');
+  setUpTabs('ways', '[data-way]');
 
   // The lines of the settings file can be tried out
   for (const line of document.querySelectorAll<HTMLElement>('[data-switch]')) {

@@ -2,17 +2,17 @@
 import Icon from './Icon.astro';
 
 const bugs = [
-  { icon: 'signpost', name: 'Blurry roads and signs', text: 'What you’re looking at now loads first, so most of them are sharp before you reach them.' },
-  { icon: 'directions_car', name: 'Shaky traffic', text: 'The cars around you no longer shake or lurch, and they don’t jump when you get close.' },
-  { icon: 'grass', name: 'Flying off the grass', text: 'Leaving the road could throw your car into the air. It now stays on the ground.' },
-  { icon: 'groups', name: 'Stutter on servers', text: 'When a player leaves, their car is now removed in the background and doesn’t hold up your game.' },
-  { icon: 'map', name: 'The slow map', text: 'On a full server the map went from 42 to 65 FPS. The HUD and the menus got faster too.' },
-  { icon: 'logout', name: 'The freeze after free roam', text: 'The game could freeze for good on the way back to the menu. The mod gets it going again.' },
+  { icon: 'signpost', name: 'Blurry signs and roads', text: 'Signs often turned sharp only as you drove past them.' },
+  { icon: 'directions_car', name: 'Shaking traffic', text: 'Traffic shook, jumped when you got close and jerked along on servers.' },
+  { icon: 'grass', name: 'Cars launched by grass', text: 'Driving onto grass could throw your car into the air.' },
+  { icon: 'groups', name: 'Stutter on servers', text: 'The game stuttered whenever a player left the server.' },
+  { icon: 'map', name: 'Slow map', text: 'The map runs at 65 FPS on a full server instead of 42.' },
+  { icon: 'logout', name: 'Freeze when leaving free roam', text: 'The game could hang on the way back to the main menu.' },
 ];
 ---
 
 <section class="section" id="bugs">
-  <h2 data-reveal>Bugs it takes care of</h2>
+  <h2 data-reveal>Also fixed</h2>
   <ul>
     {
       bugs.map(({ icon, name, text }, i) => (
@@ -38,6 +38,10 @@ const bugs = [
     margin: 64px 0 0;
     padding: 0;
     list-style: none;
+  }
+
+  li :global(svg) {
+    color: var(--red);
   }
 
   h3 {

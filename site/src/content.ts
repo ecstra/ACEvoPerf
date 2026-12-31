@@ -14,7 +14,7 @@ export const links = {
 
 export const version = '0.10.2';
 export const tagline = ['A performance mod', 'for Assetto Corsa EVO'] as const;
-export const lede = 'More FPS and less stutter, and the missing roads and buildings are back.';
+export const lede = 'Improves FPS, reduces stutter and fixes the missing roads and buildings in free roam.';
 
 /** An address on this site, wherever it is served from. */
 export const page = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/, '')}/${path}`;
@@ -24,17 +24,17 @@ export const page = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/,
  * around each picture, and `rest` is where the cut comes to stand, in percent from the left.
  */
 export const places = [
-  { id: 'houses', name: 'The first houses', what: 'You drive into Nürburg, and the houses on both sides of the road are missing.', normal: 42, mod: 58, rest: 50 },
-  { id: 'hotel', name: 'A whole street', what: 'A little further, the buildings are gone. A few stones of their walls hang in the air.', normal: 52, mod: 65, rest: 50 },
-  { id: 'bridge', name: 'The bridge', what: 'The walls under the bridge are missing, and you see water where they should be.', normal: 50, mod: 70, rest: 50 },
-  { id: 'pavement', name: 'The pavement', what: 'At the race track there is no pavement, no railing and no street lamp.', normal: 51, mod: 67, rest: 54 },
-  { id: 'lane', name: 'The road itself', what: 'And here the ground covers the road you are driving on.', normal: 41, mod: 58, rest: 50 },
+  { id: 'houses', name: 'Edge of town', what: 'The houses on both sides of the road are missing.', normal: 42, mod: 58, rest: 50 },
+  { id: 'hotel', name: 'Hotel', what: 'The hotel is gone, except for a few stones floating in the air.', normal: 52, mod: 65, rest: 50 },
+  { id: 'bridge', name: 'Bridge', what: 'The walls are missing, and there is water where they should be.', normal: 50, mod: 70, rest: 50 },
+  { id: 'pavement', name: 'Race track', what: 'The pavement, railings and street lights are missing.', normal: 51, mod: 67, rest: 54 },
+  { id: 'lane', name: 'Roundabout', what: 'The road is buried under the terrain.', normal: 41, mod: 58, rest: 50 },
 ] as const;
 
-/** Four drives, each number as [normal, with the mod]. */
+/** Four drives, each number as [normal, with the mod, gain in percent]. The gain is the measured one, so it can differ by one from what the rounded numbers give. */
 export const drives = [
-  { name: 'By day', where: 'Free roam, dry', fps: [60, 80], low: [37, 59] },
-  { name: 'Rain at night', where: 'Free roam, heavy rain', fps: [50, 61], low: [31, 47] },
-  { name: 'Highest settings', where: 'Free roam by day', fps: [38, 49], low: [17, 37] },
-  { name: 'In a race', where: '28 cars by day', fps: [75, 87], low: [57, 63] },
+  { name: 'Free roam', fps: [60, 80, 33], low: [37, 59, 59] },
+  { name: 'Night and rain', fps: [50, 61, 22], low: [31, 47, 52] },
+  { name: 'Highest settings', fps: [38, 49, 29], low: [17, 37, 117] },
+  { name: '28-car race', fps: [75, 87, 15], low: [57, 63, 10] },
 ] as const;

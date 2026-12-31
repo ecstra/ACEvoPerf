@@ -1,34 +1,30 @@
 ---
 import Icon from './Icon.astro';
-import { links, page, version } from '../content';
+import { links, version } from '../content';
 ---
 
 <section class="section" id="questions">
-  <h2 data-reveal>Questions</h2>
+  <h2 data-reveal>FAQ</h2>
   <div class="list" data-reveal>
     <details name="questions">
-      <summary>Which version of the game is it for? <Icon name="add" /></summary>
-      <p>Version {version}. After an update of the game the mod can be off, because the update puts the game's own <code>dstorage.dll</code> back. Copy that file from the zip again.</p>
+      <summary>Which game version does it support? <Icon name="add" /></summary>
+      <p>{version}. A game update can overwrite <code>dstorage.dll</code>, which turns the mod off. Copy the file from the zip again to turn it back on.</p>
     </details>
     <details name="questions">
-      <summary>Does it run on AMD, Intel or Linux? <Icon name="add" /></summary>
-      <p>So far it is only tested on Windows 11 with an NVIDIA card. If you try it on something else, <a href={links.issues}>open an issue</a> and say how it went.</p>
+      <summary>Does it work on AMD, Intel or Linux? <Icon name="add" /></summary>
+      <p>It has only been tested on Windows 11 with an NVIDIA card. If you try it on something else, please <a href={links.issues}>report how it went</a>.</p>
     </details>
     <details name="questions">
-      <summary>Does it work online? <Icon name="add" /></summary>
-      <p>Yes. The same fixes work on a server, and two of them are only for online play, the ones for traffic and for the cars of players who leave.</p>
+      <summary>Can I use it online? <Icon name="add" /></summary>
+      <p>Yes. It also fixes stutter and jerky traffic on servers.</p>
     </details>
     <details name="questions">
-      <summary>I have version 0.4. Can I just copy the new one over it? <Icon name="add" /></summary>
-      <p>Delete the old one first. In the game's folder, that is every file whose name starts with <code>acevo_</code>.</p>
+      <summary>How do I update from 0.4 or older? <Icon name="add" /></summary>
+      <p>Delete every file in the game's folder that starts with <code>acevo_</code>, then install the new version.</p>
     </details>
     <details name="questions">
-      <summary>Can I turn off a single fix? <Icon name="add" /></summary>
-      <p>Yes, each has its own line in <code>acevoperf/acevoperf.toml</code>. <a href={page('fixes/')}>See what each of them does.</a></p>
-    </details>
-    <details name="questions">
-      <summary>Where do I report a problem? <Icon name="add" /></summary>
-      <p><a href={links.issues}>Open an issue on GitHub</a> and attach the file <code>acevoperf/acevoperf.log</code>. It says which fixes were on and what they found.</p>
+      <summary>How do I report a bug? <Icon name="add" /></summary>
+      <p><a href={links.issues}>Open an issue on GitHub</a> and attach <code>acevoperf/acevoperf.log</code>.</p>
     </details>
   </div>
 </section>
@@ -81,12 +77,34 @@ import { links, page, version } from '../content';
     rotate: 45deg;
   }
 
+  /* The answer grows out of its question and goes back into it. A browser that can't do this opens it at once */
+  details::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 380ms cubic-bezier(0.3, 0.9, 0.3, 1), opacity 260ms linear, content-visibility 380ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
   p {
+    min-height: 0;
     max-width: 40em;
-    padding: 0 4px 28px;
+    overflow: hidden;
+    padding: 0 4px;
     color: var(--muted);
     font-size: 18px;
     text-wrap: pretty;
+  }
+
+  /* Space inside the part that grows, since a padding of its own would stay open */
+  p::after {
+    content: '';
+    display: block;
+    height: 28px;
   }
 
   a {
@@ -101,7 +119,7 @@ import { links, page, version } from '../content';
     }
 
     p {
-      padding: 0 0 22px;
+      padding: 0;
       font-size: 17.6px;
     }
   }

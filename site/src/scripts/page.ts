@@ -23,9 +23,9 @@ export function setUpReveal() {
   for (const element of document.querySelectorAll('[data-reveal]')) watcher.observe(element);
 }
 
-/** Puts the page's own scrollbar in place of the browser's, for a mouse alone. A finger keeps the system's. */
+/** Puts the page's own scrollbar in place of the browser's, for a mouse alone. A finger keeps the system's. The browser's is hidden in the page's head already. */
 export function setUpScrollbar() {
-  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (!document.documentElement.classList.contains('own-scrollbar')) return;
   const page = document.scrollingElement as HTMLElement;
   const bar = document.createElement('div');
   const thumb = document.createElement('div');
@@ -34,7 +34,6 @@ export function setUpScrollbar() {
   bar.setAttribute('aria-hidden', 'true');
   bar.append(thumb);
   document.body.append(bar);
-  document.documentElement.classList.add('own-scrollbar');
 
   const length = 44;
   let timer = 0;

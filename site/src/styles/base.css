@@ -2,7 +2,17 @@
   font-family: 'Google Sans Flex';
   src: url('../fonts/google-sans-flex.woff2') format('woff2');
   font-weight: 1 1000;
-  font-display: swap;
+  font-display: block;
+}
+
+/* Takes the same room as the font above until that one is there, so no line moves when it comes */
+@font-face {
+  font-family: 'Stand-in';
+  src: local('Segoe UI'), local('Roboto'), local('Arial');
+  size-adjust: 101%;
+  ascent-override: 95.6%;
+  descent-override: 28.3%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -49,7 +59,7 @@ body {
   overflow-x: clip;
   background: var(--window);
   color: var(--fg);
-  font: 400 17.6px/1.5 'Google Sans Flex', system-ui, sans-serif;
+  font: 400 17.6px/1.5 'Google Sans Flex', 'Stand-in', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
