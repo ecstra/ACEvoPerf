@@ -2,12 +2,12 @@
 import Icon from './Icon.astro';
 
 const bugs = [
-  { icon: 'signpost', name: 'Blurry signs and roads', text: 'Signs often stayed blurry until you drove past them.' },
-  { icon: 'directions_car', name: 'Shaking traffic', text: 'Traffic shook, jumped when you got close and was jerky on servers.' },
-  { icon: 'grass', name: 'Cars launched by grass', text: 'Driving onto grass could throw your car into the air.' },
-  { icon: 'groups', name: 'Stutter on servers', text: 'The game stuttered whenever a player left the server.' },
-  { icon: 'map', name: 'Slow map', text: 'The map runs at 65 FPS on a full server instead of 42.' },
-  { icon: 'logout', name: 'Freeze when leaving free roam', text: 'The game could hang on the way back to the main menu.' },
+  { icon: 'signpost', colour: '#ffc14d', name: 'Blurry signs and roads', text: 'Signs often stayed blurry until you drove past them.' },
+  { icon: 'directions_car', colour: '#ff5a5f', name: 'Shaking traffic', text: 'Traffic shook, jumped when you got close and was jerky on servers.' },
+  { icon: 'grass', colour: '#6fd98c', name: 'Cars launched by grass', text: 'Driving onto grass could throw your car into the air.' },
+  { icon: 'groups', colour: '#6aa8ff', name: 'Stutter on servers', text: 'The game stuttered whenever a player left the server.' },
+  { icon: 'map', colour: '#45d0c8', name: 'Slow map', text: 'The map runs at 65 FPS on a full server instead of 42.' },
+  { icon: 'logout', colour: '#b98bff', name: 'Freeze when leaving free roam', text: 'The game could hang on the way back to the main menu.' },
 ];
 ---
 
@@ -15,8 +15,8 @@ const bugs = [
   <h2 data-reveal>Also fixed</h2>
   <ul>
     {
-      bugs.map(({ icon, name, text }, i) => (
-        <li data-reveal style={`--i: ${i % 3}`}>
+      bugs.map(({ icon, colour, name, text }, i) => (
+        <li data-reveal style={`--i: ${i % 3}; --colour: ${colour}`}>
           <Icon name={icon} size={34} />
           <h3>{name}</h3>
           <p>{text}</p>
@@ -41,7 +41,7 @@ const bugs = [
   }
 
   li :global(svg) {
-    color: var(--red);
+    color: var(--colour);
   }
 
   h3 {
