@@ -17,11 +17,14 @@ import { links, page } from '../content';
 </header>
 
 <style>
+  /* Fixed and on a layer of its own. A sticky header is moved back on every step of a scroll, and Chrome may draw its text
+     with and without ClearType by turns meanwhile. On this layer it is drawn once and then only stands there */
   .header {
-    position: sticky;
+    position: fixed;
     z-index: 20;
-    top: 0;
+    inset: 0 0 auto;
     background: var(--window);
+    will-change: transform;
   }
 
   /* What scrolls away fades out below the header. Hidden by visibility too, since Chrome cuts off what moves under a layer that is only transparent */
@@ -90,7 +93,7 @@ import { links, page } from '../content';
 
   /* Nobody installs a PC mod on a phone */
   @media (max-width: 700px) {
-    .wide {
+    nav .wide {
       display: none;
     }
   }
