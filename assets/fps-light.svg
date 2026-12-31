@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 364" role="img" aria-labelledby="t d">
+  <title id="t">FPS and 1% low without and with ACEvoPerf</title>
+  <desc id="d">Free roam by day 60 to 80 FPS, 1% low 37 to 59. Free roam at night in heavy rain 50 to 61 FPS, 1% low 31 to 47. Free roam at the highest graphics settings 38 to 49 FPS, 1% low 17 to 37. Race with 28 cars by day 75 to 87 FPS, 1% low 57 to 63.</desc>
+  <style>
+    svg { font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .strong { fill: #191919; font-weight: 600; }
+    .soft { fill: #666666; font-size: 14px; }
+    .kind { fill: #666666; font-size: 14px; text-anchor: end; }
+    .inside { fill: #191919; font-size: 15px; text-anchor: end; }
+    .without { fill: #c6cad1; }
+    .with { fill: #257de0; }
+    .name { font-size: 17px; }
+    .number { font-size: 16px; }
+    .gain { fill: #191919; font-size: 19px; font-weight: 700; }
+  </style>
+
+  <rect class="without" x="245" y="5" width="14" height="14" rx="3"/>
+  <text class="soft" x="266" y="17">Without</text>
+  <rect class="with" x="334" y="5" width="14" height="14" rx="3"/>
+  <text class="soft" x="355" y="17">Gained with ACEvoPerf</text>
+
+  <text class="strong name" x="0" y="62">Free roam</text>
+  <text class="soft" x="0" y="84">Day</text>
+  <text class="kind" x="233" y="62">FPS</text>
+  <path class="without" d="M245 45h276v24H245z"/>
+  <path class="with" d="M523 45h86a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-86z"/>
+  <text class="inside" x="513" y="62">60</text>
+  <text class="strong number" x="623" y="63">80</text>
+  <text class="gain" x="651" y="64">+33%</text>
+  <text class="kind" x="233" y="91">1% low</text>
+  <path class="without" d="M245 74h170v24H245z"/>
+  <path class="with" d="M417 74h95a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-95z"/>
+  <text class="inside" x="407" y="91">37</text>
+  <text class="strong number" x="526" y="92">59</text>
+  <text class="gain" x="554" y="93">+59%</text>
+
+  <text class="strong name" x="0" y="148">Free roam</text>
+  <text class="soft" x="0" y="170">Night, heavy rain</text>
+  <text class="kind" x="233" y="148">FPS</text>
+  <path class="without" d="M245 131h230v24H245z"/>
+  <path class="with" d="M477 131h45a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-45z"/>
+  <text class="inside" x="467" y="148">50</text>
+  <text class="strong number" x="536" y="149">61</text>
+  <text class="gain" x="564" y="150">+22%</text>
+  <text class="kind" x="233" y="177">1% low</text>
+  <path class="without" d="M245 160h143v24H245z"/>
+  <path class="with" d="M390 160h67a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-67z"/>
+  <text class="inside" x="380" y="177">31</text>
+  <text class="strong number" x="471" y="178">47</text>
+  <text class="gain" x="499" y="179">+52%</text>
+
+  <text class="strong name" x="0" y="234">Free roam</text>
+  <text class="soft" x="0" y="256">Highest graphics settings</text>
+  <text class="kind" x="233" y="234">FPS</text>
+  <path class="without" d="M245 217h175v24H245z"/>
+  <path class="with" d="M422 217h44a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-44z"/>
+  <text class="inside" x="412" y="234">38</text>
+  <text class="strong number" x="480" y="235">49</text>
+  <text class="gain" x="508" y="236">+29%</text>
+  <text class="kind" x="233" y="263">1% low</text>
+  <path class="without" d="M245 246h78v24h-78z"/>
+  <path class="with" d="M325 246h86a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-86z"/>
+  <text class="inside" x="315" y="263">17</text>
+  <text class="strong number" x="425" y="264">37</text>
+  <text class="gain" x="453" y="265">+117%</text>
+
+  <text class="strong name" x="0" y="320">Race</text>
+  <text class="soft" x="0" y="342">28 cars, day</text>
+  <text class="kind" x="233" y="320">FPS</text>
+  <path class="without" d="M245 303h345v24H245z"/>
+  <path class="with" d="M592 303h49a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-49z"/>
+  <text class="inside" x="582" y="320">75</text>
+  <text class="strong number" x="655" y="321">87</text>
+  <text class="gain" x="683" y="322">+15%</text>
+  <text class="kind" x="233" y="349">1% low</text>
+  <path class="without" d="M245 332h262v24H245z"/>
+  <path class="with" d="M509 332h22a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-22z"/>
+  <text class="inside" x="499" y="349">57</text>
+  <text class="strong number" x="545" y="350">63</text>
+  <text class="gain" x="573" y="351">+10%</text>
+</svg>
