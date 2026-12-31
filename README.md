@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<h3 align="center">Higher FPS and less stutter in Assetto Corsa EVO</h3>
+<h3 align="center">A performance mod for Assetto Corsa EVO</h3>
 
 <p align="center">
   <br>
