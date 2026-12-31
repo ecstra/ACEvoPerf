@@ -51,7 +51,10 @@
 2. In Steam, right-click the game and choose **Manage**, then **Browse local files**.
 3. Drag both items from the zip into that folder and replace the old file.
 
-<img width="100%" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" src="assets/install.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/install-dark.svg">
+  <img width="100%" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" src="assets/install-light.svg">
+</picture>
 
 For version 0.10.2 of the game. Tested on Windows 11 with an NVIDIA card, not yet on AMD, Intel or Linux.
 
@@ -59,7 +62,10 @@ For version 0.10.2 of the game. Tested on Windows 11 with an NVIDIA card, not ye
 
 Delete the `acevoperf` folder.
 
-<img width="100%" alt="Dragging the acevoperf folder from the game's folder into the recycle bin" src="assets/uninstall.svg">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/uninstall-dark.svg">
+  <img width="100%" alt="Dragging the acevoperf folder from the game's folder into the recycle bin" src="assets/uninstall-light.svg">
+</picture>
 
 ## Help
 
