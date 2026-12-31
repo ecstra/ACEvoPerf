@@ -1,18 +1,18 @@
 # Building and testing
 
-## Building
+## Build the mod
 
-You need Windows, the [Rust toolchain](https://rustup.rs) and the Visual Studio build tools for C++. The right version of Rust installs itself on the first build.
+You need Windows, [Rust](https://rustup.rs) and the Visual Studio C++ build tools. `rust-toolchain.toml` selects the right compiler version, and rustup downloads it on the first build.
 
 ```bash
 cargo xtask zip
 ```
 
-That builds the mod, packs the zip a player gets and prints where it is. The same files lie in `target/xtask/player`, the way they go into the game's folder.
-
-To install it, close the game and copy those files into the game's folder, where `AssettoCorsaEVO.exe` is. To get rid of it, delete the folder `acevoperf` there.
+The unpacked files are in `target/xtask/player`. Close the game before you copy them into its folder.
 
 ## Checks
+
+Run these before you open a pull request.
 
 ```bash
 cargo fmt --all --check
@@ -21,61 +21,70 @@ cargo test --workspace --locked
 cargo deny --locked check
 ```
 
-The last one needs `cargo install --locked cargo-deny`. It looks at the licences and known problems of all crates the mod uses.
+Install the last one with `cargo install --locked cargo-deny`.
 
-Tests should notice when the code breaks. I check that with [cargo-gamma](https://crates.io/crates/cargo-gamma), which plants small bugs in a change and looks whether a test fails. To run it over yours, commit it first, and put the branch you started from in the place of `main`.
+I also run [cargo-gamma](https://crates.io/crates/cargo-gamma), a mutation testing tool, on every change. You don't have to, but it shows you what I'll see. Run `git add` on new files first, because `git diff` leaves out untracked ones.
 
 ```bash
-git diff main | cargo gamma run --workspace --in-diff -
+git diff --merge-base 0.5 | cargo gamma run --workspace --in-diff -
 ```
 
-Where no test can ever notice a bug, a line `// #[gamma::skip(reason = "...")]` above the code says why. Files that only talk to Windows or the game are listed in `gamma.toml`.
+If no test can catch a mutation, add `// #[gamma::skip(reason = "...")]` above the code. Files that only call Windows or the game are excluded in `gamma.toml`.
 
-## The test build
+Tests that need the game's files or a graphics card are marked `#[ignore]`, with a note on what they need.
+
+## Test builds
 
 ```bash
 cargo xtask test-build
 ```
 
-It has recorders and test keys in it that a player never gets. The files are in `target/xtask/test-build` and go into the game's folder the same way.
+A test build records performance data and adds the shortcuts below. The files are in `target/xtask/test-build`. Copy them into the game's folder like a normal build.
 
-Each launch leaves a folder in `%LOCALAPPDATA%\ACEvoPerf\sessions` with everything it recorded. They get big, so delete the old ones now and then. Never share one. It can hold the names of other players.
-
-Four keys test something, each together with Ctrl and Shift. A sound says that one has started or ended.
-
-| Key | What it does |
+| Shortcut | Action |
 |---|---|
-| F6 | Switches one fix on and off while you drive, by turns. In a replay it takes pictures of the same moments with and without it as well |
-| F7 | Plays a replay from its start, once for its speed and once for its pictures. Don't touch the game until the last sound |
-| F8 | Jumps about in a replay, to see that nothing breaks |
-| F9 | Saves the drive as a replay |
+| Ctrl+Shift+F6 | Turns the fix under test off and on every four seconds while you drive. In a replay, takes screenshots with and without it |
+| Ctrl+Shift+F7 | Plays the open replay twice, once to measure performance and once to take screenshots |
+| Ctrl+Shift+F8 | Jumps to 30 points in the open replay to test loading |
+| Ctrl+Shift+F9 | Saves the current drive as a replay, also in free roam |
 
-F6 tests the fix that `put_under_test` in `crates/lab/src/bench.rs` names. Put yours there while you work on it.
+A sound plays when a test starts and when it ends. Press the same keys again to stop a test early. While you drive, F6 only stops that way.
 
-## Measuring
+Don't upload replay files. They contain the names and Steam IDs of the drivers.
 
-One tool reads what a test build recorded. `SESSION` is the folder of that launch.
+To use F6 with your own fix, give its hook a `rest` function that disables it, like the one in `crates/features/rendering/src/async_submit/hook.rs`. Call it from `put_under_test` in `crates/lab/src/bench.rs`. If the fix is in `loading` or `textures`, add that group to the dependencies in `crates/lab/Cargo.toml` first.
+
+You can test VR and triple screens without the hardware. Create `%LOCALAPPDATA%\ACEvoPerf\acevo_test.txt` and write one word in it.
+
+| Word | Views |
+|---|---|
+| `stereo` | A headset with one view per eye |
+| `quad` | A headset with two views per eye |
+| `triple` | Triple screens |
+
+The game then draws the views side by side on your monitor. Delete the file to go back to normal.
+
+## Read a recording
+
+Every launch of a test build creates a folder in `%LOCALAPPDATA%\ACEvoPerf\sessions`. Pass its path to `cargo tools`.
 
 ```bash
 cargo tools drive SESSION
 ```
 
-| Command | What it tells you |
+| Command | Output |
 |---|---|
-| `drive` | One drive in short, with the frame rate, the slow frames, the memory and what the graphics card spends a frame on |
-| `compare` | Two drives at the places both went the same way, and which steps changed the most |
-| `turns` | What the fix under test does, from the turns with it and without it |
-| `hitches` | Each long frame and what took longer in it than usual |
-| `loads` | How long the start, each load and each way out of a pause took |
-| `cars` | Whether the physics keeps up and the player's car jumps |
-| `replay` | Two passes of the same replay, by speed and by picture |
+| `drive` | Frame rate, slow frames, memory use and GPU time per pass |
+| `compare` | Differences between two drives on the same route |
+| `turns` | Results of an F6 test |
+| `replay` | Differences between two F7 runs. Pass the `replay-1` folder of each |
+| `hitches` | Every long frame and which parts of it took longer than usual |
+| `loads` | Startup and loading times |
 
-`cargo tools help` lists the rest. The commands that read the game's files need `ACEVO_GAME_DIR` set to your game folder, or `--game` with it.
+Run `cargo tools help` for the other commands and their options.
 
-A few things make the numbers worth something.
+## Compare performance
 
-- **Compare the same thing.** Same car, same route, same camera, same settings. The replay of a race shows the same cars every time, while the traffic of free roam is new each time.
-- **Compare with the same build.** For the half without your fix, switch it off in `acevoperf.toml`. Then the recorder runs on both sides.
-- **Keep the machine the same.** A graphics card that got hot or runs at another clock changes more than most fixes do.
-- **Look at the middle frame and the slowest hundredth.** An average hides stutter.
-- **Do it more than once.** A single drive can be luck.
+Measure with the same car, route, camera and graphics settings, and use the same test build for both runs. Turn your fix off in `acevoperf.toml` for the baseline. Race replays give the most reliable numbers, because free roam generates new traffic on every run.
+
+Compare the median frame rate and the 1% low. Repeat the measurement at least once, and check that the GPU ran at the same clock speed each time.

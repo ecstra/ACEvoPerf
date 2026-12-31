@@ -1,41 +1,77 @@
 # Adding a fix
 
-This page takes a small fix from nothing to a line in the settings file. The fix is made up. It lets the game do some thing only every second time.
+As an example, this guide adds a fix called `cheaper-birds` to the `rendering` group. The fix hooks the function that updates the birds and skips every second call. The function and its address are made up. The guide assumes that you have already found the code you want to change in the game's exe.
 
-Please open an issue before you write a lot of code. [CONTRIBUTING.md](../CONTRIBUTING.md#suggesting-a-fix) says what makes a good fix, and [Architecture](architecture.md) has the bigger picture.
+If you plan to submit your fix, [open an issue](../CONTRIBUTING.md#suggest-a-fix) before you start.
 
-## The files
-
-A fix lives in the group it belongs to. It is one file, with a folder of the same name for the rest.
+## Create the files
 
 ```text
-crates/features/physics/src/
-├── lib.rs              the list of the group's fixes
-├── example_fix.rs      what it is for, its rule, how it starts
-└── example_fix/
-    ├── hook.rs         where it stands in the game, the only unsafe part
-    └── places.rs       its places in the game, one table for each version
+crates/features/rendering/src/
+├── cheaper_birds.rs
+└── cheaper_birds/
+    ├── hook.rs
+    ├── places.rs
+    └── rule.rs
 ```
 
-Keep what the fix decides out of `hook.rs`. A rule in plain code can be tested without the game, and a hook can't.
+Only `hook.rs` may contain `unsafe` code. Put the logic in `rule.rs` so that you can test it on its own.
 
-## The places
-
-`places.rs` says where in the exe the fix gets in, and which bytes stand there. If you have a call, the bytes around it are enough to know it is the right one.
+`cheaper_birds.rs` installs the hook and logs the result.
 
 ```rust
-//! Where the game does the thing.
+//! Updates the birds on every second call. The game updates them far more
+//! often than anyone can see.
 
+pub mod hook;
+pub mod places;
+mod rule;
+
+use base::log::Feature;
+
+const LOG: Feature = Feature::new("rendering/cheaper-birds");
+
+pub fn install() {
+    match hook::install() {
+        Ok(()) => LOG.info("birds are updated on every second call"),
+        Err(error) => LOG.warning(&format!("{error}, so birds are updated on every call")),
+    }
+}
+```
+
+`rule.rs` decides which calls to skip.
+
+```rust
+/// Whether the birds are updated on this call.
+pub(super) fn is_due(call: u32) -> bool {
+    call.is_multiple_of(2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_second_call_is_skipped() {
+        let due: Vec<_> = (0..4).map(is_due).collect();
+        assert_eq!(due, [true, false, true, false]);
+    }
+}
+```
+
+## Add the addresses
+
+`places.rs` has a table for each game version the fix supports and returns `None` for the others.
+
+```rust
 use base::game_build::Version;
 use engine::patch::CallSpot;
 
 pub struct Places {
-    /// The call that does it, `mov rcx,rsi` and `call`.
-    pub thing: CallSpot,
+    pub update_birds: CallSpot,
 }
 
 impl Places {
-    /// The places in this version, where the mod knows them.
     pub fn of(version: Version) -> Option<&'static Places> {
         match version {
             Version::V0_10_1 => None,
@@ -45,7 +81,7 @@ impl Places {
 }
 
 static V0_10_2: Places = Places {
-    thing: CallSpot {
+    update_birds: CallSpot {
         run: 0x12_3456,
         bytes: &[
             0x48, 0x8B, 0xCE, // mov rcx,rsi
@@ -57,29 +93,33 @@ static V0_10_2: Places = Places {
 };
 ```
 
-- `run` is where the bytes start, counted from the start of the exe in memory.
-- `call_at` is where the call starts in those bytes, and `thunk` is where it goes.
-- List every version in the `match` and never use `_`. A new version then fails the build here, and nobody forgets to look at it.
+`run` is the address of the first byte, relative to the image base. `call_at` is the offset of the call within `bytes`, and `thunk` is the address it calls. Include at least one instruction before the call, which makes it less likely that the check matches the wrong code.
 
-Give the table a test that holds its numbers against each other. A typo shows up there and not in someone's game.
+List every version in the `match` instead of using `_`. When a version is added, the compiler then shows you every table to update.
+
+Add a test that decodes the call and checks that it goes to `thunk`. It catches typos in the table.
 
 ```rust
-#[test]
-fn the_call_goes_where_the_table_says() {
-    for places in Version::ALL.into_iter().filter_map(Places::of) {
-        assert_eq!(places.thing.goes_to(), Some(places.thing.thunk));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_call_goes_to_the_thunk() {
+        for places in Version::ALL.into_iter().filter_map(Places::of) {
+            let call = places.update_birds;
+            assert_eq!(call.goes_to(), Some(call.thunk));
+        }
     }
 }
 ```
 
-## The hook
+## Write the hook
 
-`hook.rs` checks the bytes, puts the mod in front of the call, and hands the call on.
+This goes into `hook.rs`. The `gamma::skip` comment is explained under [Checks](building-and-testing.md#checks).
 
 ```rust
-//! Where the fix stands in the game.
-
-#![expect(unsafe_code, reason = "the hook this fix has in the game")]
+#![expect(unsafe_code, reason = "hooks a function of the game")]
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -88,127 +128,122 @@ use engine::guard::guard;
 use engine::patch::PatchError;
 use game::{Unknown, running};
 
-use super::is_needed;
 use super::places::Places;
+use super::rule::is_due;
 
-/// The game's own function behind the call.
-type Thing = unsafe extern "system" fn(world: usize);
+type UpdateBirds = unsafe extern "system" fn(world: usize);
 
-/// Set before any call reaches the mod.
-static THING: OnceLock<Thing> = OnceLock::new();
-static TIMES: AtomicU32 = AtomicU32::new(0);
+static ORIGINAL: OnceLock<UpdateBirds> = OnceLock::new();
+static CALLS: AtomicU32 = AtomicU32::new(0);
 
-/// Why the game does the thing as it always did.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
     #[error(transparent)]
     Game(#[from] Unknown),
-    #[error("the mod does not know where {0} does the thing")]
+    #[error("the address of the bird update is not known for {0}")]
     NotOnThisBuild(&'static str),
-    #[error("the thing is already looked after")]
+    #[error("the bird update is already hooked")]
     AlreadyInstalled,
     #[error(transparent)]
     Patch(#[from] PatchError),
 }
 
-/// Checks the build and the bytes, then stands in front of the call.
-// #[gamma::skip(reason = "only the game's own exe has the bytes this changes")]
+// #[gamma::skip(reason = "needs the game's exe")]
 pub fn install() -> Result<(), InstallError> {
     let (image, version) = running()?;
     let places = Places::of(version).ok_or(InstallError::NotOnThisBuild(version.name()))?;
-    image.check(&[places.thing.place()])?;
-    let own = image.at(places.thing.thunk)?;
-    // SAFETY: the game's function takes the world alone, as the checked bytes hand it over.
-    let own = unsafe { std::mem::transmute::<usize, Thing>(own) };
-    if THING.set(own).is_err() {
+    let call = places.update_birds;
+    image.check(&[call.place()])?;
+
+    let original = image.at(call.thunk)?;
+    // SAFETY: the checked call passes one pointer and ignores the result.
+    let original = unsafe { std::mem::transmute::<usize, UpdateBirds>(original) };
+    if ORIGINAL.set(original).is_err() {
         return Err(InstallError::AlreadyInstalled);
     }
-    let ours: Thing = on_thing;
-    places.thing.go_to_ours(image, ours as usize)?;
+
+    let hook: UpdateBirds = on_update_birds;
+    call.go_to_ours(image, hook as usize)?;
     Ok(())
 }
 
-/// The game is about to do the thing.
-unsafe extern "system" fn on_thing(world: usize) {
-    let is_needed = guard(true, || is_needed(TIMES.fetch_add(1, Ordering::Relaxed)));
-    if let Some(own) = THING.get().filter(|_| is_needed) {
-        // SAFETY: the game's own argument, handed on to its own function.
-        unsafe { own(world) };
+unsafe extern "system" fn on_update_birds(world: usize) {
+    let due = guard(true, || is_due(CALLS.fetch_add(1, Ordering::Relaxed)));
+    if let Some(original) = ORIGINAL.get().filter(|_| due) {
+        // SAFETY: the argument comes from the game and goes to its own function.
+        unsafe { original(world) };
     }
 }
 ```
 
-- **Everything the hook needs is set before the last line of `install`.** From then on the game can call it from any thread.
-- **The mod's own work is inside `guard`,** with the answer that leaves the game alone as the fallback. Here that is `true`, so the thing gets done.
-- **The game's own function is called outside of it,** so its errors go where they always went. If it may throw a C++ exception, both types need `extern "system-unwind"`.
-- **Do as little as you can.** Take what you need and go. Longer work belongs on a thread of the mod's own.
+Set up everything the hook needs before you patch the call. The game can call the hook as soon as the patch is written.
 
-## The fix itself
+Call the original function outside `guard`, which is only for the mod's own code. If the original can throw C++ exceptions, declare the hook and the `UpdateBirds` type as `extern "system-unwind"`.
 
-`example_fix.rs` starts it, has the rule and says in the log what happened.
+You can test the hook without the game by storing a function of your own in `ORIGINAL`.
 
 ```rust
-//! What was wrong in the game, and what the fix does about it, in a few plain
-//! sentences.
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-pub mod hook;
-pub mod places;
+    static UPDATES: AtomicU32 = AtomicU32::new(0);
 
-use base::log::Feature;
-
-const LOG: Feature = Feature::new("physics/example-fix");
-
-pub fn install() {
-    match hook::install() {
-        Ok(()) => LOG.info("the game does the thing half as often"),
-        Err(error) => LOG.warning(&format!("{error}, so the game does the thing as ever")),
+    unsafe extern "system" fn count(_world: usize) {
+        UPDATES.fetch_add(1, Ordering::Relaxed);
     }
-}
 
-/// Every second time is one too many.
-pub fn is_needed(time: u32) -> bool {
-    time.is_multiple_of(2)
+    #[test]
+    fn four_calls_make_two_updates() {
+        ORIGINAL.set(count).unwrap();
+        for _ in 0..4 {
+            // SAFETY: `count` ignores its argument.
+            unsafe { on_update_birds(0) };
+        }
+        assert_eq!(UPDATES.load(Ordering::Relaxed), 2);
+    }
 }
 ```
 
-If the fix counts something worth knowing, add a `write_summary` that writes one line with it when the game exits.
+## Register the fix
 
-## The list
-
-Add `pub mod example_fix;` to the `lib.rs` of the group, and the fix to its group in `crates/acevoperf/src/fixes.rs`.
+Add `pub mod cheaper_birds;` to `crates/features/rendering/src/lib.rs`, then add an entry to the `rendering` group in `crates/acevoperf/src/fixes.rs`.
 
 ```rust
 fix(
-    "example-fix",
-    "Does the thing half as often (more FPS)",
-    Start::Alone(physics::example_fix::install),
+    "cheaper-birds",
+    "Updates birds less often (more FPS)",
+    Start::Alone(rendering::cheaper_birds::install),
     None,
 ),
 ```
 
-The name is what games usually call such a thing. The text is what a player reads in `acevoperf.toml`. It says what the fix does and, in brackets, what the player gets, in less than 80 characters.
+Players see the description in `acevoperf.toml`. Keep it under 80 characters. The last argument is an optional function that logs statistics when the game exits.
 
-The settings file is made from this list. Run the tests, and the one that fails tells you what `crates/acevoperf/acevoperf.toml` has to say now.
+`Start::Alone` takes an install function without arguments. Use `Start::With` if yours needs the game's folder, and `Start::AtTheCore` if it configures DirectStorage.
 
-## Trying it
+Run the tests. One of them fails and prints what `crates/acevoperf/acevoperf.toml` has to contain.
 
-1. Run the [checks](building-and-testing.md#checks).
-2. Make a test build and start the game with it. The log has to say that the fix is in.
-3. Measure it. [Building and testing](building-and-testing.md#measuring) says how, and how to have F6 switch your fix on and off while you drive.
-4. Try what could break it. Leave to the menu and come back, change the graphics settings, load another track, play a replay.
+## Try it in the game
 
-The numbers in the code's comments come from one laptop with an RTX 3060 and 6 GB of VRAM at 1080p. Where a comment says the reference laptop, it means that one. A fix still has to work on every other machine.
+Install a [test build](building-and-testing.md#test-builds) and check `acevoperf.log` for the line your fix writes. Then drive for a while, change the graphics settings, go back to the menu, load another track and watch a replay.
 
 ## Shaders
 
-A player's machine has no shader compiler, so a fix brings its shaders compiled. The source and the compiled file lie side by side, and a `.digests` file ties them together. A test fails if you change the source and forget to compile it, and prints the new lines for that file.
+Shaders are in the fix's folder. Commit both the HLSL source and the compiled DXIL. The mod loads the DXIL because players don't have a shader compiler.
 
-Tests that run a shader use the software graphics card that comes with Windows, so they work on any machine. They are in the fix's `shader/tests`.
+`dxc` comes with the Windows SDK. For a shader with a single entry point, run
 
-## Taking a fix out
+```bash
+dxc -T cs_6_5 -E main -O3 -Qstrip_debug -Fo name.dxil name.hlsl
+```
 
-Delete its file and its folder, its line in the group's `lib.rs`, its entry in `fixes.rs` and its line in `acevoperf.toml`. Nothing else may need it, since no fix uses another. If the build or a test still complains, it names what is left, such as an entry in `gamma.toml`.
+Compile a shader with several entry points once for each of them. If a shader also needs a define, its comments say so.
 
-## A new version of the game
+A `.digests` file has a hash of each source file and each compiled shader. A test checks the files against it and prints the new hashes if they differ.
 
-Add it to `Version` in `crates/base/src/game_build.rs`, with its build stamp and its name. The build then stops at every table. Answer with the new places, or with `None` where you don't have them yet. A fix with `None` stays off on that version and says so in the log, and all others run.
+Shader tests run on WARP, the software renderer included in Windows. They need a `[[test]]` entry in the group's `Cargo.toml`, because Cargo doesn't look for tests in `src/<fix>/shader/tests`.
+
+## Remove a fix
+
+Delete the fix's file and folder, its line in the group's `lib.rs`, its entry in `fixes.rs` and its line in `acevoperf.toml`. Then remove any mention of it from `gamma.toml` and the group's `Cargo.toml`. If `lab` or a test still uses the fix, `cargo test --workspace` shows you where.

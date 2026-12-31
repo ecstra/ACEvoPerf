@@ -1,56 +1,54 @@
 # Contributing
 
-Thanks for wanting to help. ACEvoPerf runs inside the game's own process, so a small slip can crash someone's race. Most of what follows is there to stop that.
+## Report a bug
 
-## Reporting a problem
+First check whether it also happens without the mod. To do that, move the `acevoperf` folder out of the game's folder. If the problem is still there, it's a bug in the game, so please report it to Kunos.
 
-Open an [issue](https://github.com/ecstra/ACEvoPerf/issues) and tell me:
+Otherwise open an [issue](https://github.com/ecstra/ACEvoPerf/issues) with these details.
 
 - your graphics card, processor, RAM and resolution
-- your graphics settings, and whether you play in VR or on triple screens
-- the version of the mod and of the game
-- where it happened, and what you saw before and after
-- your fps with and without the mod, if it is about speed
+- your graphics settings, and whether you use VR or triple screens
+- the versions of the mod and the game
+- where it happened and what you saw
+- for a performance problem, your FPS with and without the mod
 
-You can attach `acevoperf.log` from the folder `acevoperf` in the game's. The mod keeps your user name and your folders out of it.
+Attach `acevoperf.log` from the `acevoperf` folder if you can. The mod removes your user name and the path of your user folder from it.
 
-If you know that the game does the same without the mod, say so. Then it is one for Kunos.
+## Suggest a fix
 
-## Suggesting a fix
+Please open an issue before you write a lot of code. I may already be working on the same thing, or have tried it.
 
-Talk to me in an issue before you write a lot of code. I may already be on it, or have tried it and thrown it out.
+A fix should
 
-A fix has a good chance if it
+- help on every graphics card, at every resolution and with any settings
+- look at least as good as the game does without it
+- do something that no setting in the game's menu does
 
-- helps on any card, at any resolution and any setting, and not on one machine alone
-- looks the same as the game does without it, since nobody should notice the mod but for the speed
-- is something a player cannot get by changing a setting in the menu
-- comes with numbers from before and after
+Measure the game with and without it, and include the numbers.
 
-## Working on the code
+## Work on the code
 
-| Page | What is in it |
-|---|---|
-| [Architecture](docs/architecture.md) | How the mod works and what the crates are for |
-| [Adding a fix](docs/adding-a-fix.md) | A small fix from its folder to its line in the settings file |
-| [Building and testing](docs/building-and-testing.md) | The build commands, the checks, the test build and how to measure |
+Start with the [developer documentation](docs/README.md). Development happens on the `0.5` branch, so branch from there.
 
-## Rules for code inside the game
+The mod runs inside the game's process, so a mistake can crash the game. Code that touches the game has to follow these rules.
 
-- Check the version of the game and the exact bytes before you change anything. If either is off, write one line to the log and leave the game alone.
-- Whatever the game calls answers at once. It never waits for a lock the game may hold, and a panic falls back to what the game does on its own.
-- Never find out whether memory is readable by reading it. Ask Windows.
-- `unsafe` stays in `loader`, `engine`, `game` and the hooks, one operation to a block, each with a `SAFETY` comment that says why it holds.
-- No `unwrap`, `expect` or indexing outside of tests.
+- Check the game version and the original bytes before you patch anything. If they don't match, log one line and leave the game alone.
+- Return from hooks quickly. Never block on a lock the game might hold.
+- Catch panics in hooks and fall back to the game's own behaviour.
+- Use the wrappers in `engine::process` to read memory that might be invalid. Even a handled access violation makes the game stutter.
+- Only use `unsafe` in the modules listed in `crates/acevoperf/tests/layout.rs`, with one operation per block and a `SAFETY` comment.
+- Don't use `unwrap`, `expect` or unchecked indexing outside tests.
 
-## Before you open a pull request
+## Open a pull request
 
-- Run the [checks](docs/building-and-testing.md#checks). New behaviour needs a test, and a bug fix needs one that fails without it.
-- Start the game with your build, and say in the pull request what you tried, on which hardware, and what the log said.
-- Keep it to one thing for each pull request.
-- Commit messages are one line that says what changed for the player or the code, and start with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
-- Never add files from the game, logs of a session, or anything with a user name in it.
+Keep each pull request to one change and open it against `0.5`. Run the [checks](docs/building-and-testing.md#checks) first. New behaviour needs a test, and a bug fix needs a test that fails without it.
+
+Try your build in the game. In the pull request, say what you tested and on which hardware, and paste the log lines your change writes.
+
+Write each commit message as a single line that starts with `added:`, `fixed:`, `improved:`, `updated:` or `removed:`.
+
+Don't commit game files, recordings or anything that contains a user name.
 
 ## Licence
 
-ACEvoPerf 0.5 and later is under the [GPL version 3](LICENSE), with the extra permission in the [readme](README.md#licence). By sending a change you agree that it goes out under the same terms.
+ACEvoPerf 0.5 and later is licensed under the [GPL version 3](LICENSE) with the additional permission in the [readme](README.md#licence). By opening a pull request you agree to license your work under the same terms.

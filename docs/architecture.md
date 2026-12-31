@@ -1,85 +1,62 @@
 # Architecture
 
-ACEvoPerf is a DLL that runs inside the game's process and changes the game's code in memory while it runs. On disk it replaces one file of the game, `dstorage.dll`, and adds one folder, `acevoperf`.
+ACEvoPerf runs inside the game's process and patches the game's code in memory. This page explains how the mod is loaded and how its code is organised.
 
-## How it starts
+## Startup
 
-1. The game loads `dstorage.dll`, which normally is Microsoft's and only hands calls on to the game's `dstoragecore.dll`. The mod has its own in that place, the crate `loader`. At the first call it looks for `acevoperf\acevoperf.dll` beside the game's exe. If the mod is there it gets the calls, and if not they go to `dstoragecore.dll` as they always did. That is why deleting the folder is a full uninstall.
-2. The first call that reaches `acevoperf.dll` starts the mod. Neither DLL does anything in `DllMain`, since Windows holds a lock there that a start like this must not wait on.
-3. The start opens the log, finds out which version of the game runs, reads the settings and starts every fix that is on. Then it loads the game's own DirectStorage and starts the few fixes that set that up. After that, every DirectStorage call goes on to the game's own.
-4. When the game exits, each fix writes a line on what it did this session.
+The game uses DirectStorage, which it loads through `dstorage.dll`. ACEvoPerf replaces that file with a small proxy, built from `crates/loader`. On the first DirectStorage call the proxy loads `acevoperf\acevoperf.dll` and forwards all calls to it. If the `acevoperf` folder is missing, the proxy forwards them straight to the game's `dstoragecore.dll`, as Microsoft's `dstorage.dll` does.
 
-All of this is in `crates/acevoperf/src/lib.rs`. If the start fails somewhere, the calls still reach the game's DirectStorage and the game runs without the mod.
+`acevoperf.dll` sets itself up during that first call, because installing hooks from `DllMain` could deadlock on the loader lock. It opens the log, identifies the game version, reads `acevoperf.toml` and installs every enabled fix. Then it passes the call on to `dstoragecore.dll`. The code is in `crates/acevoperf/src/lib.rs`.
 
-## The crates
+If the setup panics, DirectStorage calls are still forwarded and the game keeps running.
 
-| Crate | What it is |
+## Crates
+
+| Crate | Contents |
 |---|---|
-| `loader` | The small `dstorage.dll` the game loads |
-| `acevoperf` | The mod itself, with the one list of all fixes and the settings file |
-| `features/*` | The fixes, in six groups by what they are about: `loading`, `terrain`, `textures`, `vram`, `rendering` and `physics` |
-| `game` | What more than one fix knows of the game, such as which version runs and where a frame ends |
-| `engine` | What knows nothing of the game, for changing code while it runs, reading memory, and calling Windows and Direct3D |
-| `base` | The log, the known game versions and other plain parts everything shares |
-| `lab` | The recorders and test keys, only in test builds |
-| `tools` | The command line tool |
-| `version-info` | Gives both DLLs the version Windows shows in their properties |
-| `xtask` | The build command |
+| `loader` | The `dstorage.dll` proxy |
+| `acevoperf` | The mod's DLL, the list of fixes and the settings file |
+| `features/*` | The fixes, grouped into `loading`, `terrain`, `textures`, `vram`, `rendering` and `physics` |
+| `game` | Hooks and game structures used by more than one group of fixes |
+| `engine` | Patching, memory access, and wrappers for Windows and Direct3D 12 |
+| `base` | Logging, supported game versions and other code that doesn't call Windows |
+| `lab` | Recorders and keyboard shortcuts for test builds |
+| `tools` | `acevo-tools`, the command line tool that reads recordings |
+| `version-info` | Version resource for both DLLs |
+| `xtask` | Build and packaging commands |
 
-The mod uses the fixes, the fixes use `game`, `engine` and `base`, and never the other way round. A fix never uses another fix. What two fixes of one group share is in that group's `shared.rs`, and what two groups share is in `game`.
+Fixes can depend on `game`, `engine` and `base`. They can't depend on each other. Code shared within a group goes into the group's `shared` module. Code shared between groups goes into `game`, or into `engine` if it has nothing to do with the game.
 
-`crates/acevoperf/tests/layout.rs` holds the list of what each crate may use and where `unsafe` may stand. It fails the tests for anything that is not on it.
+`crates/acevoperf/tests/layout.rs` enforces these rules and lists the modules that may contain `unsafe` code.
 
-## Changing the game's code
+## Patching
 
-Everything goes through `engine::patch`. No fix writes to the game's memory in any other way.
+`engine::patch` has a type for each kind of code a fix can hook. `CallSpot` is a call instruction, `CodeSpot` is a run of instructions, and `Thunk` is a jump to a function. Each stores the address and the bytes the mod expects there. A fix has to compare those bytes with the running game before it writes anything.
 
-- **`Image`** is the exe as it is loaded. Its `check` compares the bytes at a list of places with the ones the fix expects.
-- **`CallSpot`, `CodeSpot` and `Thunk`** are the three kinds of places a fix can take over. The first is a call the game makes, the second a few instructions, the third a jump on the way to a function.
-- **`Cave`** is a small piece of memory near the exe with code of the mod in it. A normal call only reaches 2 GB far, and the mod's DLL can lie further away than that.
-- **The register** remembers every place the mod has written to and refuses a second write there, so two fixes can never undo each other without anyone noticing. `chain_call` is the one way to stand in front of a call another fix already has.
+The game reaches a hook through a `Cave`, a small block of executable memory close enough to the exe for a 32-bit relative call.
 
-A fix always goes through the same steps. It asks which version of the game runs, takes the table for that version, checks all bytes, and only then writes. If one byte is off, nothing is written.
+`engine::patch` remembers which addresses have been patched and returns an error when a second fix tries to patch the same one. To add a hook in front of an existing one, use `chain_call`. Functions the game imports from other DLLs are redirected with `engine::import_calls`.
 
-## When something does not fit
+## Game versions
 
-The mod gives way to the game wherever it is not sure.
+Addresses change with every build of the game. `Version` in `crates/base/src/game_build.rs` lists the supported builds and identifies them by the timestamp in the exe header. Fixes keep their addresses in `places.rs`, with one table for each version.
 
-| What happens | What the mod does |
-|---|---|
-| It does not know this version of the game | Every fix stays off and the game runs as if the mod was not there. A message tells the player once |
-| The bytes at one place are not the expected ones | That fix stays off and says so in the log. All others run |
-| Code of the mod panics inside a call from the game | `engine::guard` catches it and the game gets the answer it would have had on its own |
-| A line in the settings file has a mistake | That line is skipped, the rest counts, and a message names the line |
+On an unsupported version the mod installs no fixes and tells the player once. If a fix finds unexpected bytes on a supported version, it logs a warning and stays off, and so does every other fix that needs the same hook.
 
-The third one only works because panics unwind. So `panic = "abort"` must never be set.
+To support a new build, add it to `Version` and to `Version::ALL`. The build then fails at every `match` that doesn't list it. Return `None` for a fix you haven't updated yet. A few tables are needed by every version and don't accept `None`.
 
-## Threads
+## Hooks
 
-The game calls into the mod from many of its threads, often at the same time. So a function the game calls answers at once and does a small, fixed amount of work. It never waits on a lock that the game may hold. What several threads share is an atomic or something else that is safe to use from all of them.
+The game calls hooks from several threads, so any state they share has to be thread safe. Keep hooks short, and never block on a lock the game might hold. Move slow work to a separate thread.
 
-Longer work goes to a thread of the mod's own. Those are plain `std` threads, and there is no async runtime.
+In every hook, wrap the mod's own code in `engine::guard::guard`. It catches panics before they reach the game and returns the fallback value you pass in. This relies on unwinding, so the release profile can't use `panic = "abort"`.
 
-## The list of fixes, the settings and the log
+## Settings
 
-`GROUPS` in `crates/acevoperf/src/fixes.rs` is the only list of all fixes. The settings file, the start and the summary at the end all go by it. Each fix can be switched off by itself and has to work with or without any other, so there is no wrong combination of settings.
+`GROUPS` in `crates/acevoperf/src/fixes.rs` lists every fix with its name, description and install function. `acevoperf.toml` has one line for each entry, and a test keeps the two in sync.
 
-A line in the log has the time, how much it matters, which part wrote it and what it says.
+Players can turn off any fix, so each one has to work no matter which others are enabled. Lines in the settings file that the mod can't read are skipped and shown to the player in a message box at startup.
 
-```text
-[20:15:03.120] info [mod] ACEvoPerf 0.5.0, built from commit 1a2b3c4
-```
+## Log
 
-The user name, the computer name and the profile folder are taken out of every line before it is written, in `base::scrub`. The log of the last launch is kept as `acevoperf.previous.log`.
-
-## Versions
-
-**The game's.** `Version` in `crates/base/src/game_build.rs` has every version of the game the mod knows, told apart by the build stamp in the header of its exe. Every table of places answers for each of them. So once you add a version there, the build stops at every table that still needs an answer.
-
-**The mod's.** It is one line, `version` in the `Cargo.toml` at the root. The log, the name of the zip and the properties of both DLLs show it. It ends in `-dev` until the commit that makes the release, and that commit needs its entry on top of `CHANGELOG.md`.
-
-## Test builds
-
-A test build has the crate `lab` in it, behind the feature `diag`. It records what the game and the mod do, and has a few keys to test with. The fixes know nothing of it. Some of them count things in `base::events`, which `lab` reads. A player's build has none of this.
-
-[Building and testing](building-and-testing.md) says how to use it.
+The mod writes `acevoperf.log` to its folder and keeps the previous one as `acevoperf.previous.log`. User names, the computer name and the path of the user's profile folder are removed from every line, so players can attach the file to a public issue.
