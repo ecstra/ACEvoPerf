@@ -26,7 +26,7 @@ export const page = (path: string) => `${import.meta.env.BASE_URL.replace(/\/$/,
 export const places = [
   { id: 'houses', name: 'Edge of town', what: 'The houses on both sides of the road are missing.', normal: 42, mod: 58, rest: 50 },
   { id: 'hotel', name: 'Hotel', what: 'The hotel is gone, except for a few stones floating in the air.', normal: 52, mod: 65, rest: 50 },
-  { id: 'bridge', name: 'Bridge', what: 'The walls are missing, and there is water where they should be.', normal: 50, mod: 70, rest: 50 },
+  { id: 'bridge', name: 'Bridge', what: 'The walls are missing, with water in their place.', normal: 50, mod: 70, rest: 50 },
   { id: 'pavement', name: 'Race track', what: 'The pavement, railings and street lights are missing.', normal: 51, mod: 67, rest: 54 },
   { id: 'lane', name: 'Roundabout', what: 'The road is buried under the terrain.', normal: 41, mod: 58, rest: 50 },
 ] as const;
