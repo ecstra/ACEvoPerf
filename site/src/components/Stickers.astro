@@ -1,0 +1,86 @@
+---
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+
+// Where each sticker lies on the pile, its middle, its width and how far it is turned. The pile is 640 by 640, and what
+// comes later lies on top. Nothing lies on the banner, since it has the logo on it
+const pile = { width: 640, height: 640 };
+const places = [
+  { name: 'tape', x: 350, y: 580, width: 440, turn: -4 },
+  { name: 'free', x: 92, y: 556, width: 166, turn: -10 },
+  { name: 'plaque', x: 560, y: 566, width: 146, turn: 12 },
+  { name: 'circuit', x: 486, y: 90, width: 286, turn: 7 },
+  { name: 'town', x: 172, y: 124, width: 322, turn: -7 },
+  { name: 'number', x: 410, y: 268, width: 272, turn: 4 },
+  { name: 'lettering', x: 172, y: 326, width: 336, turn: -6 },
+  { name: 'grounded', x: 549, y: 338, width: 174, turn: 9 },
+  { name: 'banner', x: 330, y: 466, width: 520, turn: 3 },
+];
+
+const files = import.meta.glob<{ default: AstroComponentFactory }>('../stickers/*.svg', { eager: true });
+const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}%`;
+---
+
+<div class="pile" data-pile aria-hidden="true">
+  {
+    places.map(({ name, x, y, width, turn }, i) => {
+      const Drawing = files[`../stickers/${name}.svg`]!.default;
+      return (
+        <div class="sticker" data-sticker style={`left:${share(x, pile.width)};top:${share(y, pile.height)};width:${share(width, pile.width)};--turn:${turn}deg;--i:${i}`}>
+          <Drawing />
+        </div>
+      );
+    })
+  }
+</div>
+
+<style>
+  .pile {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  /* `--x` and `--y` are how far it was carried, `--tip` how much it leans while it is pulled */
+  .sticker {
+    position: absolute;
+    translate: calc(-50% + var(--x, 0px)) calc(-50% + var(--y, 0px));
+    rotate: calc(var(--turn) + var(--tip, 0deg));
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
+    pointer-events: none;
+    transition: rotate 260ms cubic-bezier(0.3, 0.9, 0.3, 1), scale 260ms cubic-bezier(0.38, 1.4, 0.4, 1), filter 200ms linear;
+  }
+
+  .sticker :global(svg) {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Only the drawing itself can be taken, not the empty corners around it */
+  .sticker :global(svg *) {
+    pointer-events: auto;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .sticker:global([data-held]) {
+    scale: 1.07;
+    filter: drop-shadow(0 18px 14px rgb(0 0 0 / 0.55));
+  }
+
+  .sticker:global([data-held]) :global(svg *) {
+    cursor: grabbing;
+  }
+
+  /* Put on one after the other as the page opens */
+  :global(.motion) .sticker {
+    animation: stick 300ms cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+    animation-delay: calc(120ms + var(--i) * 75ms);
+  }
+
+  @keyframes stick {
+    from {
+      opacity: 0;
+      scale: 1.4;
+    }
+  }
+</style>

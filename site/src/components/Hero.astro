@@ -1,4 +1,5 @@
 ---
+import Stickers from './Stickers.astro';
 import { lede, links, page, tagline } from '../content';
 ---
 
@@ -11,7 +12,7 @@ import { lede, links, page, tagline } from '../content';
       <a class="button" href={page('fixes/')}>All fixes</a>
     </div>
   </div>
-  <canvas data-mark aria-hidden="true"></canvas>
+  <div class="art"><Stickers /></div>
 </section>
 
 <style>
@@ -52,12 +53,10 @@ import { lede, links, page, tagline } from '../content';
     margin-top: 26px;
   }
 
-  /* As wide to high as the logo is, 591 to 360 */
-  canvas {
+  .art {
     align-self: center;
-    width: min(100%, 591px);
-    aspect-ratio: 591.1 / 360;
-    margin: 40px 0;
+    width: min(100%, 600px);
+    margin: 44px 0;
   }
 
   @media (max-width: 640px) {
@@ -70,7 +69,7 @@ import { lede, links, page, tagline } from '../content';
   @media (min-width: 1161px) {
     .hero {
       grid-template-rows: auto;
-      grid-template-columns: auto minmax(0, 591px);
+      grid-template-columns: auto minmax(0, 600px);
       align-items: center;
       justify-content: space-between;
       gap: 48px;
@@ -100,7 +99,7 @@ import { lede, links, page, tagline } from '../content';
       margin-top: 34px;
     }
 
-    canvas {
+    .art {
       margin: 0;
     }
   }
