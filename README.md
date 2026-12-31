@@ -91,3 +91,5 @@ See the [developer documentation](docs/README.md) and [CONTRIBUTING.md](CONTRIBU
 ## Licence
 
 [GPL version 3](LICENSE) with an [additional permission](docs/licence.md). Versions up to 0.4 are under the MIT licence.
+
+The mod includes [mimalloc](https://github.com/microsoft/mimalloc) by Microsoft. Its licence and those of the Rust libraries are in `acevoperf/licences.txt`.
