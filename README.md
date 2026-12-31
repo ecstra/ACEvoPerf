@@ -1,8 +1,9 @@
 <p align="center">
-  <img
-    width="760"
-    alt="ACEvoPerf"
-    src="assets/header.png" />
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img width="560" alt="ACEvoPerf" src="assets/logo-light.svg">
+  </picture>
 </p>
 
 <h3 align="center">Higher FPS and less stutter in Assetto Corsa EVO</h3>
