@@ -26,6 +26,8 @@ const about = {
 ---
 
 <Page title="ACEvoPerf, a performance mod for Assetto Corsa EVO" description={about.description}>
+  {/* Proves to Google Search Console whose site this is. It has to stay, since Google checks it again from time to time */}
+  <meta slot="head" name="google-site-verification" content="O7tr4jupidniPY9GXSPcbEHhwUCwYvQ1i6NUqmf27_s" />
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(about)} />
   <Hero />
   <Drive />
