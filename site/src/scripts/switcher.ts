@@ -2,7 +2,8 @@
 export function setUpSwitcher(id: string, chosen: (at: number, value: string) => void) {
   const switcher = document.querySelector<HTMLElement>(`[data-switcher="${id}"]`);
   if (!switcher) return;
-  const buttons = [...switcher.querySelectorAll<HTMLButtonElement>('button')];
+  const buttons = [...switcher.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
+  const scroller = switcher.querySelector<HTMLElement>('.scroller')!;
   const row = switcher.querySelector<HTMLElement>('.row')!;
   let at = buttons.findIndex((button) => button.getAttribute('aria-pressed') === 'true');
 
@@ -20,8 +21,17 @@ export function setUpSwitcher(id: string, chosen: (at: number, value: string) =>
   // Where the row is wider than the screen, the chosen one is brought to its middle
   const show = (behavior: ScrollBehavior) => {
     const button = buttons[at]!;
-    switcher.scrollTo({ left: button.offsetLeft - (switcher.clientWidth - button.offsetWidth) / 2, behavior });
+    scroller.scrollTo({ left: button.offsetLeft - (scroller.clientWidth - button.offsetWidth) / 2, behavior });
   };
+  // Marks the edges behind which there is more, for the fade and the arrows
+  const edges = () => {
+    switcher.toggleAttribute('data-before', scroller.scrollLeft > 2);
+    switcher.toggleAttribute('data-after', scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2);
+  };
+  scroller.addEventListener('scroll', edges, { passive: true });
+  for (const arrow of switcher.querySelectorAll<HTMLElement>('[data-more]')) {
+    arrow.addEventListener('click', () => scroller.scrollBy({ left: Number(arrow.dataset.more) * scroller.clientWidth * 0.6, behavior: 'smooth' }));
+  }
 
   buttons.forEach((button, i) => button.addEventListener('click', () => choose(i)));
   row.addEventListener('keydown', ({ key }) => {
@@ -36,7 +46,12 @@ export function setUpSwitcher(id: string, chosen: (at: number, value: string) =>
   place();
   show('instant');
   requestAnimationFrame(() => requestAnimationFrame(() => switcher.setAttribute('data-ready', '')));
-  new ResizeObserver(place).observe(row);
+  const measured = new ResizeObserver(() => {
+    place();
+    edges();
+  });
+  measured.observe(row);
+  measured.observe(scroller);
 }
 
 /** Joins a row of buttons with the parts below it, so that one part is shown at a time. Without a script all are there. */

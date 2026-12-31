@@ -16,25 +16,85 @@ const { id, label, items, first = 0, mono = false, square = false } = Astro.prop
 ---
 
 <div class:list={['switcher', { mono, square }]} role="group" aria-label={label} data-switcher={id}>
-  <div class="row">
-    <div class="set">
-      {items.map(({ name, count, value }, i) => <button type="button" aria-pressed={i === first ? 'true' : 'false'} data-value={value}>{name}{count !== undefined && <span>{count}</span>}</button>)}
-    </div>
-    <div class="set lit" aria-hidden="true">
-      {items.map(({ name, count }) => <div>{name}{count !== undefined && <span>{count}</span>}</div>)}
+  <div class="scroller">
+    <div class="row">
+      <div class="set">
+        {items.map(({ name, count, value }, i) => <button type="button" aria-pressed={i === first ? 'true' : 'false'} data-value={value}>{name}{count !== undefined && <span>{count}</span>}</button>)}
+      </div>
+      <div class="set lit" aria-hidden="true">
+        {items.map(({ name, count }) => <div>{name}{count !== undefined && <span>{count}</span>}</div>)}
+      </div>
     </div>
   </div>
+  {/* They show where there is more than fits. The keyboard gets there with its arrows, so they are for the mouse and a finger */}
+  {[-1, 1].map((way) => (
+    <button class:list={['more', way < 0 ? 'before' : 'after']} type="button" tabindex="-1" aria-hidden="true" data-more={way}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d={way < 0 ? 'M14.500 6 8.500 12l6 6' : 'M9.500 6l6 6-6 6'}></path></svg>
+    </button>
+  ))}
 </div>
 
 <style>
   .switcher {
+    position: relative;
     width: max-content;
     max-width: 100%;
     padding: 5px;
-    overflow-x: auto;
     border-radius: 28px;
     background: var(--card);
+  }
+
+  .scroller {
+    overflow-x: auto;
+    border-radius: 23px;
     scrollbar-width: none;
+  }
+
+  /* Where the row goes on, it fades out at that edge and an arrow stands in the faded part */
+  .switcher:global([data-before]) .scroller,
+  .switcher:global([data-after]) .scroller {
+    mask: linear-gradient(to right, transparent var(--from, 0px), #000 calc(var(--from, 0px) * 2.4), #000 calc(100% - var(--to, 0px) * 2.4), transparent calc(100% - var(--to, 0px)));
+  }
+
+  .switcher:global([data-before]) {
+    --from: 32px;
+  }
+
+  .switcher:global([data-after]) {
+    --to: 32px;
+  }
+
+  .more {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--raised);
+    color: var(--fg);
+    translate: 0 -50%;
+    opacity: 0;
+    visibility: hidden;
+    cursor: pointer;
+    transition: opacity 160ms linear, visibility 160ms linear;
+  }
+
+  .before {
+    left: 8px;
+  }
+
+  .after {
+    right: 8px;
+  }
+
+  .switcher:global([data-before]) .before,
+  .switcher:global([data-after]) .after {
+    opacity: 1;
+    visibility: visible;
   }
 
   /* The buttons need the script, and without it everything they switch is shown */
@@ -136,6 +196,10 @@ const { id, label, items, first = 0, mono = false, square = false } = Astro.prop
   .mono.switcher {
     background: none;
     border-radius: 0;
+  }
+
+  .mono .scroller {
+    border-radius: 19px;
   }
 
   @media (max-width: 700px) {
