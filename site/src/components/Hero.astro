@@ -1,0 +1,115 @@
+---
+import { lede, links, tagline } from '../content';
+---
+
+<section class="hero" id="top">
+  <div class="words">
+    <h1>{tagline[0]} <span>{tagline[1]}</span></h1>
+    <p>{lede}</p>
+    <div class="actions">
+      <a class="button filled" href={links.download}>Download</a>
+      <a class="button" href="#fixes">See what it fixes</a>
+    </div>
+  </div>
+  <canvas data-field aria-hidden="true"></canvas>
+</section>
+
+<style>
+  /* The phone first, the words together at the top and the field in what is left of the screen */
+  .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - var(--header));
+    scroll-margin-top: 200px;
+  }
+
+  .words {
+    width: var(--frame);
+    margin: 0 auto;
+    padding-top: 34px;
+  }
+
+  h1 {
+    font-size: clamp(27px, 9vw, 62px);
+    line-height: 1.08;
+  }
+
+  h1 span {
+    white-space: nowrap;
+  }
+
+  p {
+    max-width: 26em;
+    margin-top: 18px;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 26px;
+  }
+
+  canvas {
+    flex: 1 1 300px;
+    width: 100%;
+    min-height: 280px;
+    max-height: 560px;
+    margin-top: 34px;
+  }
+
+  @media (max-width: 640px) {
+    .actions a {
+      flex: 1 1 auto;
+    }
+  }
+
+  @media (min-width: 1161px) {
+    .hero {
+      display: grid;
+      align-items: center;
+      height: calc(100svh - var(--header));
+      min-height: 700px;
+      max-height: 940px;
+      padding-bottom: 36px;
+      overflow: hidden;
+    }
+
+    .words {
+      position: relative;
+      padding: 0;
+      pointer-events: none;
+    }
+
+    .words a {
+      pointer-events: auto;
+    }
+
+    h1 {
+      max-width: 10em;
+      font-size: 58px;
+    }
+
+    p {
+      max-width: 23em;
+      margin-top: 24px;
+      font-size: 20px;
+    }
+
+    .actions {
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      max-height: none;
+      margin: 0;
+    }
+  }
+</style>

@@ -1,0 +1,91 @@
+---
+import Logo from '../../../assets/logo-dark.svg';
+import { links } from '../content';
+---
+
+<header class="header">
+  <div class="inner">
+    <a class="brand" href="#top" aria-label="ACEvoPerf, to the top"><Logo width={161} height={26} aria-hidden="true" /></a>
+    <nav aria-label="Main">
+      <a class="wide" href="#install">Install</a>
+      <a class="wide" href="#fixes">What it fixes</a>
+      <a class="tonal" href={links.repo}>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .header {
+    position: sticky;
+    z-index: 20;
+    top: 0;
+    background: var(--window);
+  }
+
+  /* What scrolls away fades out below the header. Hidden by visibility too, since Chrome cuts off what moves under a layer that is only transparent */
+  .header::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 24px;
+    background: linear-gradient(var(--window), transparent);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--effects), visibility var(--effects);
+  }
+
+  .header[data-scrolled]::after {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .inner {
+    display: flex;
+    align-items: center;
+    width: var(--frame);
+    height: var(--header);
+    margin-inline: auto;
+  }
+
+  .brand {
+    margin-right: auto;
+    border-radius: 6px;
+  }
+
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+
+  nav a {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    font-weight: 500;
+    font-size: 15.4px;
+    text-decoration: none;
+    transition: background var(--effects);
+  }
+
+  nav a:hover {
+    background: var(--card);
+  }
+
+  .tonal {
+    margin-left: 8px;
+    background: var(--card);
+  }
+
+  nav .tonal:hover {
+    background: var(--raised);
+  }
+
+  @media (max-width: 700px) {
+    nav .wide {
+      display: none;
+    }
+  }
+</style>

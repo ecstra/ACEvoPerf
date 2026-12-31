@@ -1,0 +1,79 @@
+---
+import { fixes } from '../content';
+---
+
+<section class="section" id="fixes">
+  <h2 data-reveal>What else it fixes</h2>
+  <ul data-fixes>
+    {
+      fixes.map(({ name, how }) => (
+        <li>
+          <h3>{name}</h3>
+          <p>{how}</p>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="intro" data-reveal>Each fix can be turned off on its own in the settings file <code>acevoperf.toml</code>.</p>
+</section>
+
+<style>
+  ul {
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    align-items: baseline;
+    gap: 10px 56px;
+    padding: 30px 0;
+  }
+
+  h3 {
+    font-weight: 500;
+    font-size: clamp(27px, 3.7vw, 50px);
+    font-variation-settings: 'ROND' 100;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    color: var(--muted);
+    font-size: 18.5px;
+    text-wrap: pretty;
+  }
+
+  /* The one in the middle of the screen is lit, as one reads down the list */
+  :global([data-lit]) li {
+    opacity: 0.32;
+    transition: opacity var(--effects-slow);
+  }
+
+  :global([data-lit]) li:global(.on) {
+    opacity: 1;
+  }
+
+  .intro {
+    max-width: none;
+    margin-top: 40px;
+  }
+
+  @media (max-width: 800px) {
+    ul {
+      margin-top: 22px;
+    }
+
+    li {
+      grid-template-columns: 1fr;
+      padding: 20px 0;
+    }
+
+    p {
+      font-size: 17.6px;
+    }
+  }
+</style>

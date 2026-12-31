@@ -1,0 +1,149 @@
+---
+import install from '../../../assets/install-dark.svg';
+import uninstall from '../../../assets/uninstall-dark.svg';
+import { links } from '../content';
+---
+
+<section class="section" id="install">
+  <h2 data-reveal>Install</h2>
+  <ol>
+    <li data-reveal>
+      <h3>Get the zip</h3>
+      <p>Close the game and <a href={links.download}>download the zip</a>.</p>
+    </li>
+    <li data-reveal style="--i: 1">
+      <h3>Open the game's folder</h3>
+      <p>In Steam, right-click the game and choose <b>Manage</b>, then <b>Browse local files</b>.</p>
+    </li>
+    <li data-reveal style="--i: 2">
+      <h3>Drag both items in</h3>
+      <p>Drop them into that folder and replace the old file.</p>
+    </li>
+  </ol>
+  <div class="film in" data-reveal><img src={install.src} width="880" height="340" loading="lazy" alt="The folder acevoperf and the file dstorage.dll are dragged from the zip into the game's folder" /></div>
+
+  <div class="off">
+    <div data-reveal>
+      <h2>Uninstall</h2>
+      <p class="intro">Delete the <code>acevoperf</code> folder. That's all.</p>
+    </div>
+    <div class="film out" data-reveal style="--i: 1"><img src={uninstall.src} width="880" height="246" loading="lazy" alt="The folder acevoperf is dragged from the game's folder into the recycle bin" /></div>
+  </div>
+</section>
+
+<style>
+  ol {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px 48px;
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  li {
+    counter-increment: step;
+  }
+
+  li::before {
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    background: var(--fg);
+    color: #0b0b0c;
+    font-weight: 600;
+    font-size: 20px;
+  }
+
+  h3 {
+    font-weight: 500;
+    font-size: 23px;
+    line-height: 1.3;
+  }
+
+  li p {
+    margin-top: 6px;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  b {
+    color: var(--fg);
+    font-weight: 500;
+  }
+
+  a {
+    color: var(--fg);
+    text-underline-offset: 3px;
+  }
+
+  .film img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+
+  .in {
+    margin-top: 56px;
+  }
+
+  .off {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    align-items: center;
+    gap: 32px 56px;
+    margin-top: clamp(80px, 9vw, 130px);
+  }
+
+  @media (max-width: 800px) {
+    ol {
+      grid-template-columns: 1fr;
+      margin-top: 28px;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      column-gap: 16px;
+    }
+
+    li::before {
+      grid-row: 1 / 3;
+      margin: 0;
+    }
+
+    .in {
+      margin-top: 40px;
+    }
+
+    .off {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* On a phone the whole picture is too small to read, so it comes closer and shows where things land, --part of its width at the right */
+  @media (max-width: 640px) {
+    .film {
+      overflow: hidden;
+      margin-inline: calc(-1 * var(--gutter)) 0;
+    }
+
+    .film img {
+      width: calc(100% / var(--part));
+      margin-left: calc(100% - 100% / var(--part));
+    }
+
+    .in {
+      --part: 0.615;
+    }
+
+    .out {
+      --part: 0.8;
+    }
+  }
+</style>

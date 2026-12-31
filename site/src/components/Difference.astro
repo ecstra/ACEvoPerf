@@ -1,0 +1,270 @@
+---
+import { Image } from 'astro:assets';
+import bridgeMod from '../pictures/bridge-mod.jpg';
+import bridgeNormal from '../pictures/bridge-normal.jpg';
+import roadMod from '../pictures/road-mod.jpg';
+import roadNormal from '../pictures/road-normal.jpg';
+import { moments } from '../content';
+
+const pictures = { bridge: [bridgeNormal, bridgeMod], road: [roadNormal, roadMod] };
+const widths = [480, 860, 1240, 1920];
+const sizes = '(min-width: 1330px) 1240px, 94vw';
+---
+
+<section class="section" id="difference" data-pairs>
+  <div class="head" data-reveal>
+    <div>
+      <h2>Missing roads and buildings are back</h2>
+      <p class="intro">Drag across the picture to see what the normal game leaves out.</p>
+    </div>
+    <div class="tabs" role="group" aria-label="Picture" data-tabs hidden>
+      {moments.map(({ id, name }, i) => <button type="button" data-tab={id} aria-pressed={i === 0 ? 'true' : 'false'}>{name}</button>)}
+    </div>
+  </div>
+  <div class="stage" data-reveal style="--i: 1">
+    {
+      moments.map(({ id, name, normal, mod, alt }) => (
+        <figure data-pair={id}>
+          <div class="cut">
+            <Image src={pictures[id][0]!} alt={alt} widths={widths} sizes={sizes} quality={80} loading="lazy" />
+            {/* Each tag lies on its own side, so it goes when the cut takes that side away */}
+            <p class="tag left">Normal <b>{normal} FPS</b></p>
+            <div class="mod">
+              <Image src={pictures[id][1]!} alt="" widths={widths} sizes={sizes} quality={80} loading="lazy" />
+              <p class="tag right">With ACEvoPerf <b>{mod} FPS</b></p>
+            </div>
+            <span class="line" />
+            <span class="knob"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 3.500 12 9 18M15 6l5.500 6L15 18" /></svg></span>
+            <input type="range" min="0" max="100" step="0.1" value="50" aria-label={`${name}, how much of the normal game is shown`} />
+          </div>
+        </figure>
+      ))
+    }
+  </div>
+  <p class="fine" data-reveal>Measured at the highest settings on a laptop with an RTX 3060 and 6 GB of VRAM.</p>
+</section>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 24px 40px;
+  }
+
+  h2 {
+    max-width: 14em;
+  }
+
+  .tabs {
+    display: flex;
+    padding: 5px;
+    border-radius: 28px;
+    background: var(--card);
+  }
+
+  .tabs button {
+    height: 46px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 23px;
+    background: none;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 15.8px;
+    cursor: pointer;
+    transition: background var(--effects), color var(--effects);
+  }
+
+  .tabs button:hover {
+    color: var(--fg);
+  }
+
+  .tabs button[aria-pressed='true'] {
+    background: var(--fg);
+    color: #0b0b0c;
+  }
+
+  .stage {
+    display: grid;
+    gap: 28px;
+    margin-top: 44px;
+  }
+
+  .stage[data-tabbed] > * {
+    grid-area: 1 / 1;
+  }
+
+  .stage[data-tabbed] > :not([data-on]) {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .stage[data-tabbed] > figure {
+    transition: opacity var(--effects-slow), visibility var(--effects-slow);
+  }
+
+  /* The cut leans, and --k is how far its foot stands right of its head. --s is where it stands in the middle */
+  .cut {
+    --s: 50%;
+    --k: 56.25%;
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px;
+    aspect-ratio: 16 / 9;
+    background: var(--card);
+    isolation: isolate;
+  }
+
+  .cut img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+  }
+
+  .mod {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(calc(var(--s) - var(--k) / 2) 0, 100% 0, 100% 100%, calc(var(--s) + var(--k) / 2) 100%, calc(var(--s) - var(--k) / 2) 0);
+  }
+
+  .line {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    clip-path: polygon(calc(var(--s) - var(--k) / 2 - 2px) 0, calc(var(--s) - var(--k) / 2 + 2px) 0, calc(var(--s) + var(--k) / 2 + 2px) 100%, calc(var(--s) + var(--k) / 2 - 2px) 100%);
+  }
+
+  .knob {
+    position: absolute;
+    top: 50%;
+    left: clamp(34px, var(--s), 100% - 34px);
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #fff;
+    color: #0b0b0c;
+    translate: -50% -50%;
+    transition: scale var(--spatial-fast);
+  }
+
+  .cut:hover .knob {
+    scale: 1.08;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    appearance: none;
+  }
+
+  input::-webkit-slider-thumb {
+    width: 1px;
+    height: 100%;
+    appearance: none;
+  }
+
+  input::-moz-range-thumb {
+    width: 1px;
+    height: 100%;
+    border: 0;
+  }
+
+  .cut:has(input:focus-visible) {
+    outline: 2px solid var(--fg);
+    outline-offset: 4px;
+  }
+
+  .tag {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 50px;
+    padding: 0 22px;
+    border-radius: 25px;
+    background: #101216;
+    color: #c3c7d0;
+    font-weight: 500;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .tag b {
+    color: #fff;
+    font-weight: 650;
+    font-size: 25px;
+    letter-spacing: -0.01em;
+  }
+
+  .left {
+    bottom: 20px;
+    left: 20px;
+  }
+
+  .right {
+    top: 20px;
+    right: 20px;
+    background: var(--red);
+    color: #fff;
+  }
+
+  .fine {
+    margin-top: 18px;
+  }
+
+  @media (max-width: 700px) {
+    .tabs {
+      width: 100%;
+    }
+
+    .tabs button {
+      flex: 1;
+    }
+
+    .stage {
+      margin-top: 26px;
+    }
+
+    .cut {
+      --k: 75%;
+      border-radius: 20px;
+      aspect-ratio: 4 / 3;
+    }
+
+    .tag {
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+
+    .tag b {
+      font-size: 17px;
+    }
+
+    .left {
+      bottom: 12px;
+      left: 12px;
+    }
+
+    .right {
+      top: 12px;
+      right: 12px;
+    }
+
+    .knob {
+      width: 46px;
+      height: 46px;
+    }
+  }
+</style>

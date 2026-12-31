@@ -1,0 +1,239 @@
+---
+import { drives } from '../content';
+
+/** The FPS that would fill a whole bar. */
+const most = 92;
+const rows = (drive: (typeof drives)[number]) => [
+  { what: 'FPS', numbers: drive.fps },
+  { what: '1% low', numbers: drive.low },
+];
+---
+
+<section class="section" id="numbers">
+  <div data-reveal>
+    <h2>From 60 to 80&nbsp;FPS in free roam</h2>
+    <p class="intro">1% low is how many FPS are left in the slowest moments, the ones you feel as stutter.</p>
+  </div>
+  <p class="key" data-reveal aria-hidden="true"><span><i></i>Normal</span><span><i class="with"></i>With ACEvoPerf</span></p>
+  <div class="drives">
+    {
+      drives.map((drive) => (
+        <div class="drive" data-reveal>
+          <h3>{drive.name}<small>{drive.where}</small></h3>
+          <dl>
+            {rows(drive).map(({ what, numbers: [normal, mod, gain] }, i) => (
+              <div class="row" style={`--normal: ${(normal / most) * 100}%; --mod: ${((mod - normal) / most) * 100}%; --at: ${i}`}>
+                <dt>{what}</dt>
+                <dd class="bar" aria-label={`${normal} normal, ${mod} with ACEvoPerf`}>
+                  <span class="normal">{normal}</span>
+                  <span class="with"><b>{mod}</b></span>
+                </dd>
+                <dd class="gain">+{gain}%</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))
+    }
+  </div>
+  <p class="fine" data-reveal>Measured on a laptop with an RTX 3060 and 6 GB of VRAM, at 1080p with DLSS. Your numbers depend on your PC and settings.</p>
+</section>
+
+<style>
+  .key {
+    display: flex;
+    gap: 28px;
+    margin: 46px 0 0 262px;
+    font-weight: 500;
+    font-size: 16px;
+  }
+
+  .key span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .key i {
+    width: 24px;
+    height: 16px;
+    border-radius: 6px;
+    background: var(--graphite);
+  }
+
+  .key .with {
+    background: var(--red);
+  }
+
+  .drives {
+    display: grid;
+    gap: 40px;
+    margin-top: 30px;
+  }
+
+  .drive {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h3 {
+    padding-top: 5px;
+    font-weight: 500;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 16px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 56px 1fr 92px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .row + .row {
+    margin-top: 5px;
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: 15px;
+    text-align: right;
+  }
+
+  .bar {
+    display: flex;
+    gap: 3px;
+    height: 42px;
+  }
+
+  .bar span {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 12px;
+    overflow: hidden;
+    font-weight: 600;
+    font-size: 18px;
+  }
+
+  .normal {
+    width: var(--normal);
+    border-radius: 14px 4px 4px 14px;
+    background: var(--graphite);
+  }
+
+  .bar .with {
+    width: var(--mod);
+    border-radius: 4px 14px 14px 4px;
+    background: var(--red);
+    font-weight: 700;
+  }
+
+  .gain {
+    color: var(--gain);
+    font-weight: 550;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+    text-align: right;
+  }
+
+  /* First the bar of the normal game, then the mod goes on from its end */
+  :global(.motion) .drive .bar span {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  :global(.motion) .drive .gain {
+    opacity: 0;
+  }
+
+  :global(.motion) .drive:global(.seen) .bar span {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 750ms cubic-bezier(0.3, 0.7, 0.2, 1) calc(150ms + var(--at) * 90ms);
+  }
+
+  :global(.motion) .drive:global(.seen) .bar .with {
+    transition: clip-path 600ms cubic-bezier(0.3, 0.7, 0.2, 1) calc(760ms + var(--at) * 90ms);
+  }
+
+  :global(.motion) .drive:global(.seen) .gain {
+    opacity: 1;
+    transition: opacity var(--effects-slow) calc(1150ms + var(--at) * 90ms);
+  }
+
+  .fine {
+    margin-top: 40px;
+  }
+
+  @media (max-width: 800px) {
+    .key {
+      margin: 32px 0 0;
+    }
+
+    .drive {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    h3 {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 0;
+      font-size: 20px;
+    }
+
+    .row {
+      grid-template-columns: 50px 1fr 62px;
+      gap: 8px;
+    }
+
+    dt {
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .bar {
+      height: 36px;
+    }
+
+    .bar span {
+      padding-right: 8px;
+      font-size: 15.5px;
+    }
+
+    .gain {
+      font-size: 19px;
+    }
+  }
+
+  /* On a narrow screen the gain of the mod is too short to hold its number, so that stands behind it */
+  @media (max-width: 1060px) {
+    .bar {
+      padding-right: 34px;
+    }
+
+    .bar .with {
+      position: relative;
+      padding: 0;
+      overflow: visible;
+    }
+
+    .with b {
+      position: absolute;
+      left: calc(100% + 8px);
+    }
+
+    :global(.motion) .drive:global(.seen) .bar .with {
+      clip-path: inset(0 -44px 0 0);
+    }
+  }
+</style>

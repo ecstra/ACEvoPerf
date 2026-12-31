@@ -1,0 +1,87 @@
+---
+import Logo from '../../../assets/logo-dark.svg';
+import { links, version } from '../content';
+---
+
+<section class="section closing" data-reveal>
+  <h2>Download ACEvoPerf</h2>
+  <p class="intro">Free and open source, for version {version} of the game.</p>
+  <a class="button filled" href={links.download}>Download</a>
+</section>
+
+<footer>
+  <div class="inner">
+    <div>
+      <Logo width={149} height={24} role="img" aria-label="ACEvoPerf" />
+      <p>A performance mod for Assetto Corsa EVO.<br />Not made by Kunos Simulazioni, the makers of the game.</p>
+    </div>
+    <nav aria-label="More">
+      <a href={links.releases}>Releases</a>
+      <a href={links.issues}>Report a problem</a>
+      <a href={links.repo}>GitHub</a>
+      <a href={links.docs}>How it works</a>
+      <a href={links.overtake}>Overtake</a>
+      <a href={links.licence}>GPL version 3</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .closing {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .closing .button {
+    margin-top: 32px;
+  }
+
+  footer {
+    margin-top: clamp(112px, 12vw, 160px);
+  }
+
+  .inner {
+    display: flex;
+    justify-content: space-between;
+    gap: 40px;
+    width: var(--frame);
+    margin: auto;
+    padding: 44px 0 64px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 15.4px;
+  }
+
+  footer p {
+    margin-top: 16px;
+  }
+
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    align-content: start;
+    gap: 10px 48px;
+  }
+
+  nav a {
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 700px) {
+    .inner {
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    nav {
+      justify-content: start;
+    }
+  }
+</style>
