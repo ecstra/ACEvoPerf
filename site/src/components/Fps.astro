@@ -186,23 +186,20 @@ const rows = (drive: (typeof drives)[number]) => [
     width: 58%;
     height: 100%;
     border-radius: 99px;
-    background: #14171c;
+    background: #7b808d;
     transform: skewX(-13deg);
-    transition: background 180ms linear;
+    opacity: 0;
+    transition: opacity 180ms linear;
   }
 
   .strokes i.added::before {
-    background: #1d1014;
-  }
-
-  /* A light goes on at once and fades as it goes out */
-  .strokes i:global(.lit)::before {
-    background: #7b808d;
-    transition: none;
-  }
-
-  .strokes i.added:global(.lit)::before {
     background: var(--red);
+  }
+
+  /* A light goes on at once and fades as it goes out. One that is out isn't seen, or it would look like something is missing */
+  .strokes i:global(.lit)::before {
+    opacity: 1;
+    transition: none;
   }
 
   .fine {

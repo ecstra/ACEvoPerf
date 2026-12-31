@@ -67,8 +67,7 @@ export function setUpMeters() {
     // As on a change of gear, the revs drop and climb again
     rev(at, (normal, mod) => [
       { to: normal * 0.55, ms: 220, ease: glide },
-      { to: mod + 2, ms: 620, ease: arrive },
-      { to: mod, ms: 200, ease: glide },
+      { to: mod, ms: 760, ease: arrive },
     ]);
   });
 
@@ -82,13 +81,8 @@ export function setUpMeters() {
       if (!entry!.isIntersecting) return;
       watcher.disconnect();
       const at = drives.findIndex((drive) => drive.classList.contains('on'));
-      // Up to what the normal game does, a short dip as between two gears, and on into the red
-      rev(at, (normal, mod) => [
-        { to: normal, ms: 800, ease: arrive },
-        { to: normal * 0.84, ms: 170, ease: glide },
-        { to: mod + 2, ms: 560, ease: arrive },
-        { to: mod, ms: 220, ease: glide },
-      ]);
+      // One climb, through what the normal game does and on into the red
+      rev(at, (_, mod) => [{ to: mod, ms: 1300, ease: arrive }]);
     },
     { threshold: 0.5 },
   );
