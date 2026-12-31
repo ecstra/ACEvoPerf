@@ -53,6 +53,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--header) + 40px);
   -webkit-text-size-adjust: 100%;
+  /* Phones lay a blue box over whatever is tapped */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
