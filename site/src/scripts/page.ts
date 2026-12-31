@@ -1,4 +1,4 @@
-// What the whole page shares, the header, the sections that come in, the lit line and the scrollbar
+// What the whole page shares, the header, the sections that come in and the scrollbar
 
 export function setUpHeader() {
   const header = document.querySelector<HTMLElement>('.header')!;
@@ -21,22 +21,6 @@ export function setUpReveal() {
     { rootMargin: '0px 0px -12% 0px' },
   );
   for (const element of document.querySelectorAll('[data-reveal]')) watcher.observe(element);
-}
-
-/** Lights the fix that stands in the middle of the screen. */
-export function setUpFixes() {
-  const list = document.querySelector<HTMLElement>('[data-fixes]');
-  if (!list || !document.documentElement.classList.contains('motion')) return;
-  const items = [...list.children];
-  list.setAttribute('data-lit', '');
-  items[0]!.classList.add('on');
-  const watcher = new IntersectionObserver(
-    (entries) => {
-      for (const { isIntersecting, target } of entries) if (isIntersecting) for (const item of items) item.classList.toggle('on', item === target);
-    },
-    { rootMargin: '-50% 0px -50% 0px' },
-  );
-  for (const item of items) watcher.observe(item);
 }
 
 /** Puts the page's own scrollbar in place of the browser's, for a mouse alone. A finger keeps the system's. */

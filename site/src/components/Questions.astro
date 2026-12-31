@@ -1,0 +1,108 @@
+---
+import Icon from './Icon.astro';
+import { links, page, version } from '../content';
+---
+
+<section class="section" id="questions">
+  <h2 data-reveal>Questions</h2>
+  <div class="list" data-reveal>
+    <details name="questions">
+      <summary>Which version of the game is it for? <Icon name="add" /></summary>
+      <p>Version {version}. After an update of the game the mod can be off, because the update puts the game's own <code>dstorage.dll</code> back. Copy that file from the zip again.</p>
+    </details>
+    <details name="questions">
+      <summary>Does it run on AMD, Intel or Linux? <Icon name="add" /></summary>
+      <p>So far it is only tested on Windows 11 with an NVIDIA card. If you try it on something else, <a href={links.issues}>open an issue</a> and say how it went.</p>
+    </details>
+    <details name="questions">
+      <summary>Does it work online? <Icon name="add" /></summary>
+      <p>Yes. The same fixes work on a server, and two of them are only for online play, the ones for traffic and for the cars of players who leave.</p>
+    </details>
+    <details name="questions">
+      <summary>I have version 0.4. Can I just copy the new one over it? <Icon name="add" /></summary>
+      <p>Delete the old one first. In the game's folder, that is every file whose name starts with <code>acevo_</code>.</p>
+    </details>
+    <details name="questions">
+      <summary>Can I turn off a single fix? <Icon name="add" /></summary>
+      <p>Yes, each has its own line in <code>acevoperf/acevoperf.toml</code>. <a href={page('fixes/')}>See what each of them does.</a></p>
+    </details>
+    <details name="questions">
+      <summary>Where do I report a problem? <Icon name="add" /></summary>
+      <p><a href={links.issues}>Open an issue on GitHub</a> and attach the file <code>acevoperf/acevoperf.log</code>. It says which fixes were on and what they found.</p>
+    </details>
+  </div>
+</section>
+
+<style>
+  .section {
+    max-width: 860px;
+  }
+
+  h2 {
+    text-align: center;
+  }
+
+  .list {
+    margin-top: 40px;
+  }
+
+  details {
+    border-top: 1px solid var(--line);
+  }
+
+  details:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 24px 4px;
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 1.35;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary :global(svg) {
+    flex: none;
+    color: var(--muted);
+    transition: rotate var(--spatial);
+  }
+
+  details[open] summary :global(svg) {
+    rotate: 45deg;
+  }
+
+  p {
+    max-width: 40em;
+    padding: 0 4px 28px;
+    color: var(--muted);
+    font-size: 18px;
+    text-wrap: pretty;
+  }
+
+  a {
+    color: var(--fg);
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 700px) {
+    summary {
+      padding: 20px 0;
+      font-size: 18.5px;
+    }
+
+    p {
+      padding: 0 0 22px;
+      font-size: 17.6px;
+    }
+  }
+</style>

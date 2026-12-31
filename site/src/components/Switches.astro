@@ -1,0 +1,176 @@
+---
+import { page } from '../content';
+import { count, groups } from '../fixes';
+
+/** The file lines up its comments, one column for a group. */
+const pad = (group: (typeof groups)[number]) => Math.max(...group.fixes.map(({ key }) => key.length));
+/** The part that is open at first, the one with the most lines. */
+const first = 'rendering';
+---
+
+<section class="section" id="switches">
+  <div class="words" data-reveal>
+    <h2>Every fix has its own switch</h2>
+    <p class="intro">There are {count} of them, in the file <code>acevoperf.toml</code> in the mod's folder. If one doesn't suit you, write <code>false</code> behind it and restart the game.</p>
+    <a class="button" href={page('fixes/')}>See what each one does</a>
+  </div>
+  <div class="file" data-reveal style="--i: 1">
+    <div class="tabs" role="group" aria-label="Part of the file" data-groups hidden>
+      {groups.map(({ id }) => <button type="button" aria-pressed={id === first ? 'true' : 'false'}>{id}</button>)}
+    </div>
+    <div class="parts">
+      {
+        groups.map((group) => (
+          <div class:list={{ on: group.id === first }} data-group>
+            <p class="line head">[{group.id}]</p>
+            {group.fixes.map(({ key, line }) => (
+              <button class="line" type="button" data-switch aria-pressed="true" aria-label={`${key}, ${line}`}>
+                <span class="key">{key.padEnd(pad(group))}</span> = <span class="value">true</span><span class="comment"># {line}</span>
+              </button>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .section {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    align-items: center;
+    gap: clamp(32px, 5vw, 80px);
+  }
+
+  .words .button {
+    margin-top: 28px;
+  }
+
+  .file {
+    overflow: hidden;
+    border-radius: 28px;
+    background: #101318;
+    font: 400 15.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 14px 14px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs button {
+    height: 38px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 19px;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    cursor: pointer;
+    transition: background var(--effects), color var(--effects);
+  }
+
+  .tabs button:hover {
+    color: var(--fg);
+  }
+
+  .tabs button[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--fg);
+  }
+
+  .parts {
+    padding: 18px 12px 24px;
+  }
+
+  /* As tall as the longest part, so the page doesn't jump from one to the next */
+  .parts:global([data-tabbed]) {
+    display: grid;
+  }
+
+  .parts:global([data-tabbed]) > * {
+    grid-area: 1 / 1;
+  }
+
+  .parts:global([data-tabbed]) > :not(.on) {
+    visibility: hidden;
+  }
+
+  .line {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    padding: 5px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+
+  button.line {
+    cursor: pointer;
+  }
+
+  button.line:hover {
+    background: var(--card);
+  }
+
+  .head {
+    color: var(--fg);
+  }
+
+  .key {
+    color: #c9cdd6;
+  }
+
+  .value {
+    display: inline-block;
+    width: 7.2ch;
+    color: var(--gain);
+  }
+
+  .line[aria-pressed='false'] .key {
+    color: var(--dim);
+  }
+
+  .line[aria-pressed='false'] .value {
+    color: #ff7a80;
+  }
+
+  .comment {
+    color: #6d7380;
+  }
+
+  @media (max-width: 1000px) {
+    .section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .file {
+      font-size: 14.5px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .file {
+      margin-inline: calc(-1 * var(--gutter) + 8px);
+      border-radius: 24px;
+    }
+
+    .line {
+      padding: 7px 12px;
+    }
+
+    .comment {
+      display: none;
+    }
+  }
+</style>

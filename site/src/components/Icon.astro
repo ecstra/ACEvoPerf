@@ -1,0 +1,14 @@
+---
+interface Props {
+  name: string;
+  size?: number;
+}
+
+const { name, size = 24 } = Astro.props;
+const files = import.meta.glob<string>('/node_modules/@material-symbols/svg-500/rounded/{directions_car,grass,groups,logout,map,signpost,add,arrow_forward}.svg', { eager: true, query: '?raw', import: 'default' });
+const file = files[`/node_modules/@material-symbols/svg-500/rounded/${name}.svg`];
+if (!file) throw new Error(`There is no icon ${name}, add it to the list in Icon.astro`);
+const drawing = file.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+---
+
+<svg viewBox="0 -960 960 960" width={size} height={size} fill="currentColor" aria-hidden="true" set:html={drawing} />

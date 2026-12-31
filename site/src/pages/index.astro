@@ -1,63 +1,42 @@
 ---
-import '../styles/base.css';
-import Difference from '../components/Difference.astro';
-import Fixes from '../components/Fixes.astro';
-import Footer from '../components/Footer.astro';
-import Header from '../components/Header.astro';
-import Help from '../components/Help.astro';
+import Bugs from '../components/Bugs.astro';
+import Drive from '../components/Drive.astro';
 import Hero from '../components/Hero.astro';
 import Install from '../components/Install.astro';
-import Numbers from '../components/Numbers.astro';
+import Questions from '../components/Questions.astro';
+import Second from '../components/Second.astro';
+import Switches from '../components/Switches.astro';
 import { lede, tagline } from '../content';
-import font from '../fonts/google-sans-flex.woff2?url';
-
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const title = `ACEvoPerf, ${tagline.join(' ').replace(/^A/, 'a')}`;
-const address = new URL(`${base}/`, Astro.site);
+import Page from '../layouts/Page.astro';
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#06080b" />
-    <title>{title}</title>
-    <meta name="description" content={lede} />
-    <link rel="canonical" href={address} />
-    <link rel="icon" href={`${base}/icon.svg`} type="image/svg+xml" />
-    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={lede} />
-    <meta property="og:url" content={address} />
-    <script is:inline>
-      // Before anything is drawn, so nothing that comes in later is seen for a moment
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
-    </script>
-  </head>
-  <body>
-    <Header />
-    <main>
-      <Hero />
-      <Difference />
-      <Numbers />
-      <Fixes />
-      <Install />
-      <Help />
-    </main>
-    <Footer />
-    <script>
-      import { setUpDifference } from '../scripts/difference';
-      import { setUpField } from '../scripts/field';
-      import { setUpFixes, setUpHeader, setUpReveal, setUpScrollbar } from '../scripts/page';
+<Page title={`ACEvoPerf, ${tagline.join(' ').replace(/^A/, 'a')}`} description={lede}>
+  <Hero />
+  <Drive />
+  <Second />
+  <Bugs />
+  <Switches />
+  <Install />
+  <Questions />
+</Page>
 
-      setUpHeader();
-      setUpField();
-      setUpReveal();
-      setUpDifference();
-      setUpFixes();
-      setUpScrollbar();
-    </script>
-  </body>
-</html>
+<script>
+  import { setUpDrive } from '../scripts/drive';
+  import { setUpField } from '../scripts/field';
+  import { setUpTabs } from '../scripts/tabs';
+
+  setUpField();
+  setUpDrive();
+  setUpTabs('[data-drives]', '[data-drive]');
+  setUpTabs('[data-groups]', '[data-group]');
+  setUpTabs('[data-ways]', '[data-way]');
+
+  // The lines of the settings file can be tried out
+  for (const line of document.querySelectorAll<HTMLElement>('[data-switch]')) {
+    line.addEventListener('click', () => {
+      const on = line.getAttribute('aria-pressed') !== 'true';
+      line.setAttribute('aria-pressed', String(on));
+      line.querySelector('.value')!.textContent = String(on);
+    });
+  }
+</script>

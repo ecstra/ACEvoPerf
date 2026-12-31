@@ -1,0 +1,266 @@
+---
+import { count, effects, groups } from '../fixes';
+import type { Effect } from '../fixes';
+import Page from '../layouts/Page.astro';
+
+const kinds = Object.entries(effects) as [Effect, string][];
+const with_ = (effect: Effect) => groups.reduce((sum, { fixes }) => sum + fixes.filter((fix) => fix.effects.includes(effect)).length, 0);
+---
+
+<Page title={`All ${count} fixes of ACEvoPerf`} description={`What each of the ${count} fixes of ACEvoPerf does in Assetto Corsa EVO, and what it gave in a test.`}>
+  <div class="top">
+    <h1>All {count} fixes</h1>
+    <p class="intro">What was wrong in the game, what the mod does about it, and what it gave where it could be measured on its own.</p>
+    <div class="kinds" role="group" aria-label="Show" data-kinds hidden>
+      <button type="button" aria-pressed="true" data-kind="">All</button>
+      {kinds.map(([id, name]) => <button type="button" aria-pressed="false" data-kind={id}>{name} <span>{with_(id)}</span></button>)}
+    </div>
+  </div>
+
+  <div class="body">
+    <nav aria-label="Groups" data-toc>
+      {groups.map(({ id, name, fixes }) => <a href={`#${id}`}>{name} <span>{fixes.length}</span></a>)}
+    </nav>
+    <div>
+      {
+        groups.map((group) => (
+          <section id={group.id} data-group>
+            <h2>{group.name}</h2>
+            <p class="about">{group.about}</p>
+            <ul>
+              {group.fixes.map((fix) => (
+                <li id={`${group.id}-${fix.key}`} data-effects={fix.effects.join(' ')}>
+                  <h3>{fix.name}</h3>
+                  <p>{fix.text}</p>
+                  {fix.measured && <p class="measured">{fix.measured}</p>}
+                  {fix.note && <p class="note">{fix.note}</p>}
+                  <p class="key"><code>{fix.key}</code> {fix.effects.map((effect) => <span>{effects[effect]}</span>)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+      <p class="fine">The numbers come from single tests on a laptop with an RTX 3060 and 6 GB of VRAM, before and after each fix. They don't add up, since the fixes overlap. For all of them together, see <a href="../#second">one second of driving</a>.</p>
+    </div>
+  </div>
+</Page>
+
+<script>
+  import { setUpFixes } from '../scripts/fixes';
+
+  setUpFixes();
+</script>
+
+<style>
+  .top {
+    width: var(--frame);
+    margin: 0 auto;
+    padding-top: clamp(36px, 6vw, 84px);
+  }
+
+  h1 {
+    font-size: clamp(40px, 5.4vw, 70px);
+    line-height: 1.06;
+  }
+
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 34px;
+  }
+
+  .kinds button {
+    height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--card);
+    color: var(--fg);
+    font-weight: 500;
+    font-size: 15.4px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--effects), color var(--effects);
+  }
+
+  .kinds button:hover {
+    background: var(--raised);
+  }
+
+  .kinds span {
+    margin-left: 4px;
+    color: var(--dim);
+    font-weight: 400;
+  }
+
+  .kinds button[aria-pressed='true'] {
+    background: var(--fg);
+    color: #0b0b0c;
+  }
+
+  .kinds [aria-pressed='true'] span {
+    color: #565b67;
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 110px);
+    width: var(--frame);
+    margin: clamp(48px, 6vw, 84px) auto 0;
+  }
+
+  nav {
+    position: sticky;
+    top: calc(var(--header) + 32px);
+    display: grid;
+    align-self: start;
+    gap: 2px;
+    margin-left: -16px;
+  }
+
+  nav a {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 16px;
+    border-radius: 20px;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 15.8px;
+    text-decoration: none;
+    transition: background var(--effects), color var(--effects);
+  }
+
+  nav a:hover {
+    color: var(--fg);
+  }
+
+  nav a:global([data-current]) {
+    background: var(--card);
+    color: var(--fg);
+  }
+
+  nav span {
+    color: var(--dim);
+    font-weight: 400;
+  }
+
+  section + section {
+    margin-top: 88px;
+  }
+
+  section {
+    scroll-margin-top: calc(var(--header) + 32px);
+  }
+
+  h2 {
+    font-size: 38px;
+  }
+
+  .about {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  ul {
+    margin: 22px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding: 30px 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: calc(var(--header) + 24px);
+  }
+
+  h3 {
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+
+  li > p {
+    max-width: 39em;
+    margin-top: 8px;
+    color: #bdc1ca;
+    font-size: 18px;
+    text-wrap: pretty;
+  }
+
+  li > .measured {
+    color: var(--gain);
+  }
+
+  li > .note {
+    color: var(--dim);
+    font-size: 16.5px;
+  }
+
+  li > .key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-top: 14px;
+    color: var(--dim);
+    font-size: 15px;
+  }
+
+  .key code {
+    color: var(--muted);
+  }
+
+  .fine {
+    max-width: 46em;
+    margin-top: 48px;
+  }
+
+  .fine a {
+    color: var(--muted);
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 900px) {
+    .body {
+      display: block;
+    }
+
+    nav {
+      display: none;
+    }
+
+    h2 {
+      font-size: 31px;
+    }
+
+    section + section {
+      margin-top: 64px;
+    }
+
+    li {
+      padding: 24px 0;
+    }
+
+    h3 {
+      font-size: 21.5px;
+    }
+
+    li > p {
+      font-size: 17.6px;
+    }
+
+    .kinds {
+      flex-wrap: nowrap;
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+  }
+</style>

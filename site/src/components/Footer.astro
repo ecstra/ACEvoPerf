@@ -1,11 +1,11 @@
 ---
 import Logo from '../../../assets/logo-dark.svg';
-import { links, version } from '../content';
+import { links, page, version } from '../content';
 ---
 
 <section class="section closing" data-reveal>
   <h2>Download ACEvoPerf</h2>
-  <p class="intro">Free and open source, for version {version} of the game.</p>
+  <p class="intro">It's free and open source, for version {version} of the game.</p>
   <a class="button filled" href={links.download}>Download</a>
 </section>
 
@@ -16,10 +16,10 @@ import { links, version } from '../content';
       <p>A performance mod for Assetto Corsa EVO.<br />Not made by Kunos Simulazioni, the makers of the game.</p>
     </div>
     <nav aria-label="More">
-      <a href={links.releases}>Releases</a>
+      <a href={page('fixes/')}>All fixes</a>
       <a href={links.issues}>Report a problem</a>
-      <a href={links.repo}>GitHub</a>
-      <a href={links.docs}>How it works</a>
+      <a href={links.releases}>Releases</a>
+      <a href={links.docs}>For developers</a>
       <a href={links.overtake}>Overtake</a>
       <a href={links.licence}>GPL version 3</a>
     </nav>

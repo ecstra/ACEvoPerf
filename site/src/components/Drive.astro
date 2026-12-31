@@ -1,0 +1,174 @@
+---
+import Cut from './Cut.astro';
+import { places } from '../content';
+---
+
+<section class="section" id="drive">
+  <div class="head" data-reveal>
+    <h2>One drive through Nürburg</h2>
+    <p class="intro">At the highest settings the normal game leaves out parts of the world. These are five places from one drive, without and with ACEvoPerf.</p>
+  </div>
+  <div class="story" data-story>
+    <ol>
+      {
+        places.map((place, i) => (
+          <li class:list={{ on: i === 0 }}>
+            <div class="words">
+              <h3>{place.name}</h3>
+              <p>{place.what}</p>
+            </div>
+            <div class="own"><Cut place={place} sizes="94vw" /></div>
+          </li>
+        ))
+      }
+    </ol>
+    <div class="stage">
+      {places.map((place, i) => <div class:list={{ on: i === 0 }}><Cut place={place} sizes="(min-width: 1330px) 800px, 62vw" /></div>)}
+    </div>
+  </div>
+  <p class="fine" data-reveal>Measured on a laptop with an RTX 3060 and 6 GB of VRAM. Drag a picture to move the cut.</p>
+  {/* The picture beside the words changes by script, so without it each place has its own */}
+  <noscript>
+    <style is:inline>
+      #drive .story { display: block; }
+      #drive .stage { display: none; }
+      #drive .words { opacity: 1; }
+      #drive li { min-height: 0; margin-bottom: 56px; }
+      #drive .own { display: block; margin-top: 20px; border-radius: 28px; aspect-ratio: 16 / 9; }
+    </style>
+  </noscript>
+</section>
+
+<style>
+  .head {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .story {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
+    gap: clamp(32px, 4vw, 64px);
+    margin-top: 48px;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    align-content: center;
+    min-height: 560px;
+  }
+
+  h3 {
+    font-weight: 500;
+    font-size: clamp(28px, 3vw, 42px);
+    font-variation-settings: 'ROND' 100;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .words p {
+    max-width: 22em;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 19px;
+    text-wrap: pretty;
+  }
+
+  /* The words of the place in the middle of the screen are lit, the others wait */
+  .words {
+    opacity: 0.32;
+    transition: opacity var(--effects-slow);
+  }
+
+  .on > .words {
+    opacity: 1;
+  }
+
+  .own {
+    display: none;
+  }
+
+  .stage {
+    position: sticky;
+    top: calc(50vh - 260px + var(--header) / 2);
+    display: grid;
+    height: 520px;
+    border-radius: 32px;
+  }
+
+  .stage > div {
+    grid-area: 1 / 1;
+    min-width: 0;
+    border-radius: 32px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--effects-slow), visibility var(--effects-slow);
+  }
+
+  .stage > .on {
+    z-index: 1;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .fine {
+    margin-top: 12px;
+    text-align: center;
+  }
+
+  @media (max-width: 1000px) {
+    .story {
+      display: block;
+      margin-top: 48px;
+    }
+
+    .stage {
+      display: none;
+    }
+
+    ol {
+      display: grid;
+      gap: 56px;
+    }
+
+    li {
+      display: block;
+      min-height: 0;
+    }
+
+    .words {
+      opacity: 1;
+    }
+
+    .words p {
+      max-width: none;
+      margin-top: 8px;
+      font-size: 17.6px;
+    }
+
+    .own {
+      display: block;
+      margin-top: 20px;
+      border-radius: 22px;
+      aspect-ratio: 4 / 3;
+    }
+
+    .fine {
+      margin-top: 28px;
+    }
+  }
+
+  @media (min-width: 701px) and (max-width: 1000px) {
+    .own {
+      aspect-ratio: 16 / 9;
+    }
+  }
+</style>

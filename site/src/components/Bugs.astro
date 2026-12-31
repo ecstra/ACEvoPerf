@@ -1,0 +1,92 @@
+---
+import Icon from './Icon.astro';
+
+const bugs = [
+  { icon: 'signpost', name: 'Blurry roads and signs', text: 'What you’re looking at now loads first, so most of them are sharp before you reach them.' },
+  { icon: 'directions_car', name: 'Shaky traffic', text: 'The cars around you no longer shake or lurch, and they don’t jump when you get close.' },
+  { icon: 'grass', name: 'Flying off the grass', text: 'Leaving the road could throw your car into the air. It now stays on the ground.' },
+  { icon: 'groups', name: 'Stutter on servers', text: 'When a player leaves, their car is now removed in the background and doesn’t hold up your game.' },
+  { icon: 'map', name: 'The slow map', text: 'On a full server the map went from 42 to 65 FPS. The HUD and the menus got faster too.' },
+  { icon: 'logout', name: 'The freeze after free roam', text: 'The game could freeze for good on the way back to the menu. The mod gets it going again.' },
+];
+---
+
+<section class="section" id="bugs">
+  <h2 data-reveal>Bugs it takes care of</h2>
+  <ul>
+    {
+      bugs.map(({ icon, name, text }, i) => (
+        <li data-reveal style={`--i: ${i % 3}`}>
+          <Icon name={icon} size={34} />
+          <h3>{name}</h3>
+          <p>{text}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  h2 {
+    text-align: center;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 60px 56px;
+    margin: 64px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  h3 {
+    margin-top: 16px;
+    font-weight: 500;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+  }
+
+  p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 18px;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 1000px) {
+    ul {
+      grid-template-columns: 1fr 1fr;
+      gap: 48px 40px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    ul {
+      grid-template-columns: 1fr;
+      gap: 32px;
+      margin-top: 36px;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      column-gap: 18px;
+    }
+
+    li :global(svg) {
+      grid-row: 1 / 3;
+    }
+
+    h3 {
+      margin: 3px 0 0;
+      font-size: 21px;
+    }
+
+    p {
+      margin-top: 4px;
+      font-size: 17.6px;
+    }
+  }
+</style>

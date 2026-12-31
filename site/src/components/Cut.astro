@@ -1,0 +1,168 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import type { places } from '../content';
+
+interface Props {
+  place: (typeof places)[number];
+  sizes: string;
+}
+
+const { place, sizes } = Astro.props;
+const files = import.meta.glob<ImageMetadata>('../pictures/*.jpg', { eager: true, import: 'default' });
+const picture = (side: string) => files[`../pictures/${place.id}-${side}.jpg`]!;
+const widths = [480, 860, 1240, 1920];
+const shared = { widths, sizes, quality: 80, loading: 'lazy' as const, draggable: 'false' as const };
+---
+
+<div class="cut" data-cut data-rest={place.rest} style={`--s: ${place.rest}%`}>
+  <Image {...shared} src={picture('normal')} alt={`${place.name} in the normal game. ${place.what}`} />
+  <p class="tag">Normal <b>{place.normal} FPS</b></p>
+  {/* Each tag lies on its own side, so it goes when the cut takes that side away */}
+  <div class="mod">
+    <Image {...shared} src={picture('mod')} alt="The same place with ACEvoPerf, with nothing missing." />
+    <p class="tag with">ACEvoPerf <b>{place.mod} FPS</b></p>
+  </div>
+  <span class="line"></span>
+  <span class="knob"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 3.500 12 9 18M15 6l5.500 6L15 18"></path></svg></span>
+  <input type="range" min="0" max="100" step="0.1" value={place.rest} aria-label={`${place.name}, how much of the normal game is shown`} />
+</div>
+
+<style>
+  .cut {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--card);
+    isolation: isolate;
+  }
+
+  .cut :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+  }
+
+  .mod {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 0 0 var(--s));
+  }
+
+  .line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--s);
+    width: 3px;
+    background: #fff;
+    translate: -50%;
+  }
+
+  .knob {
+    position: absolute;
+    top: 50%;
+    left: clamp(32px, var(--s), 100% - 32px);
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #fff;
+    color: #0b0b0c;
+    translate: -50% -50%;
+    transition: scale var(--spatial-fast);
+  }
+
+  .cut:hover .knob {
+    scale: 1.08;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    appearance: none;
+  }
+
+  input::-webkit-slider-thumb {
+    width: 1px;
+    height: 100%;
+    appearance: none;
+  }
+
+  input::-moz-range-thumb {
+    width: 1px;
+    height: 100%;
+    border: 0;
+  }
+
+  .cut:has(input:focus-visible) {
+    outline: 2px solid var(--fg);
+    outline-offset: 4px;
+  }
+
+  .tag {
+    position: absolute;
+    bottom: 18px;
+    left: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 20px;
+    border-radius: 23px;
+    background: #101216;
+    color: #c3c7d0;
+    font-weight: 500;
+    font-size: 15.5px;
+    white-space: nowrap;
+  }
+
+  .tag b {
+    color: #fff;
+    font-weight: 650;
+    font-size: 23px;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .with {
+    right: 18px;
+    left: auto;
+    background: var(--red);
+    color: #fff;
+  }
+
+  @media (max-width: 700px) {
+    .tag {
+      bottom: 10px;
+      left: 10px;
+      gap: 7px;
+      height: 34px;
+      padding: 0 13px;
+      font-size: 13px;
+    }
+
+    .tag b {
+      font-size: 16.5px;
+    }
+
+    .with {
+      right: 10px;
+      left: auto;
+    }
+
+    .knob {
+      width: 44px;
+      height: 44px;
+    }
+  }
+</style>
