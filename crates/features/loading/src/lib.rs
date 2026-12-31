@@ -4,4 +4,3 @@
 pub mod async_car_unload;
 pub mod faster_allocator;
 pub mod multithreading;
-pub mod shader_cache;

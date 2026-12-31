@@ -1,8 +1,7 @@
 //! What one launch of a test build asks for on top. It stands in
 //! `acevo_test.txt` in `%LOCALAPPDATA%\ACEvoPerf`, one a line. The recorders
 //! that slow the game's threads rest unless they are named there. A line may
-//! also ask for the views of a headset or of three screens on a normal one,
-//! and for the start without the finished shaders the graphics driver keeps.
+//! also ask for the views of a headset or of three screens on a normal one.
 //! The fixes are switched in the mod's own settings file, as a player does.
 
 use std::fs;
@@ -27,17 +26,12 @@ const RECORDERS: [&str; 4] = [
 /// The ways to draw more views than one, by the names the game has for them.
 const VIEWS: [&str; 3] = ["stereo", "triple", "quad"];
 
-/// The start a player has whose graphics driver has lost its finished
-/// shaders.
-const SLOW_START: &str = "slow-start";
-
 /// What a launch records on top and how it draws.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Asked {
     recorders: Vec<&'static str>,
     /// The last one named.
     views: Option<&'static str>,
-    slow_start: bool,
     /// The lines that ask for nothing there is, as written.
     unknown: Vec<String>,
 }
@@ -55,8 +49,6 @@ impl Asked {
                 asked.recorders.push(own);
             } else if let Some(own) = VIEWS.into_iter().find(|&own| own == line) {
                 asked.views = Some(own);
-            } else if line == SLOW_START {
-                asked.slow_start = true;
             } else {
                 asked.unknown.push(line.to_owned());
             }
@@ -74,11 +66,6 @@ impl Asked {
         self.views
     }
 
-    /// Whether the launch asks for the slow start.
-    pub fn slow_start(&self) -> bool {
-        self.slow_start
-    }
-
     /// The log line for it, where the file says anything.
     pub fn describe(&self) -> Option<String> {
         let mut parts = Vec::new();
@@ -90,9 +77,6 @@ impl Asked {
         }
         if let Some(views) = self.views {
             parts.push(format!("this launch asks for the {views} views"));
-        }
-        if self.slow_start {
-            parts.push("this launch asks for the slow start".to_owned());
         }
         if !self.unknown.is_empty() {
             parts.push(format!(
@@ -170,17 +154,6 @@ mod tests {
         assert_eq!(
             own.describe().unwrap(),
             "this launch asks for the triple views"
-        );
-    }
-
-    #[test]
-    fn a_launch_may_ask_for_the_slow_start() {
-        assert!(!Asked::parse("stereo").slow_start());
-        let own = Asked::parse("stereo\nslow-start");
-        assert!(own.slow_start());
-        assert_eq!(
-            own.describe().unwrap(),
-            "this launch asks for the stereo views, this launch asks for the slow start"
         );
     }
 

@@ -11,9 +11,8 @@
 //! - F9 has the game save the drive as a replay. It records free roam as it
 //!   does the other modes, but has no button there.
 //!
-//! It can also have the game start as slowly as it does where the graphics
-//! driver has lost its finished shaders. Only the mod's own crate depends on
-//! this crate, behind its `diag` feature, so a player build never carries it.
+//! Only the mod's own crate depends on this crate, behind its `diag` feature,
+//! so a player build never carries it.
 
 pub mod jump_test;
 mod loads;
@@ -32,7 +31,6 @@ use base::log::Feature;
 use engine::clock;
 use engine::window::{self, Key, Sound};
 use game::pools;
-use loading::shader_cache::hook as pipelines;
 use rendering::async_submit::hook as frames;
 
 use crate::bench::jump_test::JumpTest;
@@ -124,22 +122,6 @@ fn renderer_made(made: &Made) {
         "a renderer was made for view mode {:?}, the window had {:?} before, and the app asks for one view, {:?}",
         made.mode, made.before, made.alone
     ));
-}
-
-/// Has the graphics driver go without its finished shaders for this launch,
-/// which is the slow start a player has whenever it has lost them. It happens
-/// at the first shader the mod sees, so not where its kept shaders are left
-/// out.
-pub fn start_slowly() {
-    pipelines::go_without_the_driver_s_store(|gone| {
-        if gone {
-            LOG.info("the graphics driver goes without its own finished shaders this time");
-        } else {
-            LOG.warning(
-                "the graphics driver kept its own finished shaders, which Windows lets go of only in its developer mode",
-            );
-        }
-    });
 }
 
 /// Once a frame, on the game's own thread.

@@ -10,8 +10,8 @@ use crate::sys::win32::{
     GetThreadDescription, GetThreadTimes, HMODULE, INVALID_HANDLE_VALUE, K32EnumProcessModules,
     K32GetProcessMemoryInfo, LocalFree, OpenThread, PROCESS_MEMORY_COUNTERS,
     PROCESS_MEMORY_COUNTERS_EX, PWSTR, ReadProcessMemory, SetThreadPriority, TH32CS_SNAPTHREAD,
-    THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_LOWEST, THREAD_QUERY_LIMITED_INFORMATION,
-    THREADENTRY32, Thread32First, Thread32Next, WriteProcessMemory,
+    THREAD_PRIORITY_HIGHEST, THREAD_QUERY_LIMITED_INFORMATION, THREADENTRY32, Thread32First,
+    Thread32Next, WriteProcessMemory,
 };
 
 /// The longest module path or thread name read, in UTF-16 units.
@@ -284,15 +284,6 @@ pub fn processors() -> Option<usize> {
     let answered = unsafe { GetProcessAffinityMask(this_process, &raw mut own, &raw mut all) };
     let count = usize::try_from(own.count_ones()).unwrap_or(0);
     (answered != 0 && count > 0).then_some(count)
-}
-
-/// Has the calling thread give way to the game's from now on. One that is not
-/// allowed to stays as it was.
-pub fn give_way() {
-    // SAFETY: the pseudo handle always means the calling thread.
-    let own = unsafe { GetCurrentThread() };
-    // SAFETY: the handle is the calling thread's own.
-    unsafe { SetThreadPriority(own, THREAD_PRIORITY_LOWEST) };
 }
 
 /// Has the calling thread come before most others from now on, for one that

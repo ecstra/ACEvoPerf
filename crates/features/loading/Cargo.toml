@@ -13,8 +13,5 @@ game.workspace = true
 libmimalloc-sys.workspace = true
 thiserror.workspace = true
 
-[dev-dependencies]
-engine = { workspace = true, features = ["software-gpu"] }
-
 [lints]
 workspace = true

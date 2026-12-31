@@ -21,7 +21,6 @@
 enabled = true
 faster-allocator = true     # Faster memory allocator (tracks load many seconds faster)
 multithreading = true       # Uses more CPU threads for loading (faster loading)
-shader-cache = true         # Keeps compiled shaders (no long wait at startup)
 async-car-unload = true     # Removes other players' cars in the background (fewer stutters online)
 
 [terrain]

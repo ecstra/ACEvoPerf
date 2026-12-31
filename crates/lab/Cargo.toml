@@ -10,7 +10,6 @@ publish.workspace = true
 base.workspace = true
 engine.workspace = true
 game.workspace = true
-loading.workspace = true
 physics.workspace = true
 rendering.workspace = true
 terrain.workspace = true

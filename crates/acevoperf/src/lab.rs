@@ -33,9 +33,6 @@ impl Lab {
         if let Some(views) = self.asked.views() {
             bench::draw_views(views);
         }
-        if self.asked.slow_start() {
-            bench::start_slowly();
-        }
         ground_watch::install();
         if self.asked.records("passes") {
             passes::install();

@@ -20,8 +20,8 @@ use crate::sys::d3d12::{
 
 /// The two programs, the corners of one triangle over the whole picture and
 /// the depth of each sample. The first one holds their root signature.
-pub const CORNERS: &[u8] = include_bytes!("samples_corners.dxil");
-pub const DEPTH: &[u8] = include_bytes!("samples_depth.dxil");
+const CORNERS: &[u8] = include_bytes!("samples_corners.dxil");
+const DEPTH: &[u8] = include_bytes!("samples_depth.dxil");
 
 /// What fills one depth, which has to live until its list has run.
 pub struct Filling {

@@ -13,7 +13,6 @@ use drawing::{D3d12DepthViewDesc, D3d12GraphicsPipelineStateDesc};
 
 pub mod drawing;
 pub mod memory;
-pub mod pipelines;
 
 pub const IID_ID3D12_DEVICE: GUID = GUID::from_u128(0x1898_19f1_1db6_4b57_be54_1821_339b_85f7);
 pub const IID_ID3D12_DEVICE10: GUID = GUID::from_u128(0x517f_8718_aa66_49f9_b02b_a7ab_89c0_6031);
