@@ -57,7 +57,7 @@ export const groups: Group[] = [
       { key: 'visible-first', name: 'Texture priority', text: "Textures on screen are loaded before textures you can't see.", effects: ['sharp'], line: 'Loads what you are looking at first' },
       { key: 'faster-streaming', name: 'Faster texture streaming', text: 'Checks for blurry textures four times a second instead of once, so signs and roads sharpen earlier.', effects: ['sharp'], line: 'Checks for blurry textures 4x as often' },
       { key: 'thumbnail-cleanup', name: 'Car thumbnails left in VRAM', text: 'Thumbnails from the car list and the map stayed loaded until you quit the game.', effects: ['sharp', 'memory'], line: 'Unloads car thumbnails after use', measured: 'VRAM freed: 283 MB' },
-      { key: 'smaller-logos', name: 'Brand logos slow to load', text: 'Brand logos in the free roam car list were loaded at a far higher resolution than needed.', effects: ['loading'], line: 'Loads car brand logos at the size you see', measured: 'Load time: 5 s → under 1 s' },
+      { key: 'smaller-logos', name: 'Brand logos slow to load', text: 'Brand logos in the free roam car list were loaded at a far higher resolution than needed.', effects: ['loading'], line: 'Loads car brand logos at the size you see' },
     ],
   },
   {
