@@ -22,12 +22,14 @@ import Page from '../layouts/Page.astro';
 
 <script>
   import { setUpDrive } from '../scripts/drive';
+  import { setUpMark } from '../scripts/mark';
+  import { setUpMeters } from '../scripts/meters';
   import { setUpStickers } from '../scripts/stickers';
   import { setUpTabs } from '../scripts/switcher';
 
-  setUpStickers();
+  setUpStickers(setUpMark());
   setUpDrive();
-  setUpTabs('drives', '[data-drive]');
+  setUpMeters();
   setUpTabs('groups', '[data-group]');
   setUpTabs('ways', '[data-way]');
 

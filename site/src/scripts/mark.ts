@@ -67,14 +67,19 @@ function draw(context: CanvasRenderingContext2D, x: number, y: number, wide: num
   context.fill();
 }
 
-export function setUpMark() {
+/** Gives back what lights the logo up and puts it out again. It is out at first, and nothing is drawn then. */
+export function setUpMark(): (on: boolean) => void {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-mark]');
   const context = canvas?.getContext('2d');
-  if (!canvas || !context) return;
+  if (!canvas || !context) return () => {};
 
   const moving = document.documentElement.classList.contains('motion');
   let seen = false;
   let request = 0;
+  let last = 0;
+  let on = false;
+  /** How far it is lit, from the left at 0 to the right at 1. */
+  let lit = 0;
 
   function measure() {
     canvas!.width = Math.round(canvas!.clientWidth * Math.min(2, devicePixelRatio || 1));
@@ -84,17 +89,23 @@ export function setUpMark() {
   function frame(now: number) {
     request = 0;
     const time = now / 1000;
+    const passed = moving ? Math.min(0.05, (now - last) / 1000) / 0.9 : 1;
+    last = now;
+    lit = on ? Math.min(1, lit + passed) : Math.max(0, lit - passed);
     const scale = canvas!.width / width;
     context!.setTransform(scale, 0, 0, scale, 0, 0);
     context!.clearRect(0, 0, width, height);
+    if (!lit) return;
     for (const { x, y, colour, rest, size } of strokes) {
+      const there = ease((lit * 1.35 - x / width) / 0.35);
+      if (!there) continue;
       const phase = x / 500 + 0.15 * Math.sin(y / 170 + time * 0.42) + 0.09 * Math.sin(x / 240 - time * 0.28 + y / 300) - time * 0.17;
       const place = phase - Math.floor(phase);
       // A wave rises slowly at its tail and falls off quickly at its front. Where nothing moves, the whole logo is lit
       const swell = !moving ? 1 : place < 0.86 ? ease(place / 0.86) : 1 - ease((place - 0.86) / 0.14);
       const light = rest + (1 - rest) * swell;
       context!.fillStyle = `rgb(${colour.map((value, i) => Math.round(ground[i]! + (value - ground[i]!) * light)).join(' ')})`;
-      draw(context!, x, y, 20 * (0.22 + 0.78 * swell) * size, 35 * size);
+      draw(context!, x, y, 20 * (0.22 + 0.78 * swell) * size * there, 35 * size * there);
     }
     if (moving && seen) request = requestAnimationFrame(frame);
   }
@@ -111,4 +122,10 @@ export function setUpMark() {
     seen = entry!.isIntersecting;
     if (seen) start();
   }).observe(canvas);
+
+  return (next) => {
+    on = next;
+    last = performance.now();
+    start();
+  };
 }

@@ -1,12 +1,17 @@
-/** The stickers can be taken with the mouse and put somewhere else. A finger is left out, since it scrolls the page. */
-export function setUpStickers() {
+/**
+ * The stickers can be taken with the mouse and put somewhere else. A finger is left out, since it scrolls the page. The
+ * one with the switch can be switched as well, which calls `switched`.
+ */
+export function setUpStickers(switched: (on: boolean) => void) {
   let top = 20;
   for (const sticker of document.querySelectorAll<HTMLElement>('[data-sticker]')) {
     let x = 0;
     let y = 0;
     let from: { x: number; y: number } | undefined;
+    let carried = false;
 
     sticker.addEventListener('pointerdown', (event) => {
+      carried = false;
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
       event.preventDefault();
       sticker.setPointerCapture(event.pointerId);
@@ -16,8 +21,11 @@ export function setUpStickers() {
     });
     sticker.addEventListener('pointermove', (event) => {
       if (!from) return;
-      x = event.clientX - from.x;
-      y = event.clientY - from.y;
+      // A hand that shakes a little while it clicks doesn't carry anything
+      const to = { x: event.clientX - from.x, y: event.clientY - from.y };
+      if (!carried && Math.hypot(to.x - x, to.y - y) < 5) return;
+      carried = true;
+      ({ x, y } = to);
       sticker.style.setProperty('--x', `${x}px`);
       sticker.style.setProperty('--y', `${y}px`);
       sticker.style.setProperty('--tip', `${Math.max(-9, Math.min(9, event.movementX * 0.7))}deg`);
@@ -26,6 +34,18 @@ export function setUpStickers() {
       from = undefined;
       sticker.style.setProperty('--tip', '0deg');
       sticker.toggleAttribute('data-held', false);
+    });
+
+    if (!sticker.hasAttribute('aria-pressed')) continue;
+    sticker.addEventListener('click', () => {
+      // Letting go after carrying it is a click too, and the switch stays as it is then
+      if (carried) {
+        carried = false;
+        return;
+      }
+      const on = sticker.getAttribute('aria-pressed') !== 'true';
+      sticker.setAttribute('aria-pressed', String(on));
+      switched(on);
     });
   }
 }

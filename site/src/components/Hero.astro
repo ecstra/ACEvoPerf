@@ -13,17 +13,26 @@ import { lede, links, page, tagline } from '../content';
     </div>
   </div>
   <div class="art"><Stickers /></div>
+  <canvas data-mark aria-hidden="true"></canvas>
 </section>
 
 <style>
-  /* The phone first, the words together at the top and the logo in the middle of what is left of the screen */
+  /* The phone first, the words together at the top and the stickers in the middle of what is left of the screen */
   .hero {
+    position: relative;
+    /* Above the rest of the page, since a sticker can be carried down to it */
+    z-index: 5;
     display: grid;
     grid-template-rows: auto 1fr;
     width: var(--frame);
     min-height: calc(100svh - var(--header));
     margin: 0 auto;
     scroll-margin-top: 200px;
+  }
+
+  /* And above the header too while one is in the hand */
+  .hero:has(:global([data-held])) {
+    z-index: 25;
   }
 
   .words {
@@ -59,13 +68,25 @@ import { lede, links, page, tagline } from '../content';
     margin: 44px 0;
   }
 
+  /* The logo that the switch among the stickers lights up, as large as the page's frame lets it and behind all else */
+  canvas {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0.32;
+    pointer-events: none;
+  }
+
   @media (max-width: 640px) {
     .actions a {
       flex: 1 1 auto;
     }
   }
 
-  /* Both within the page's frame, so the logo ends where the header ends */
+  /* Both within the page's frame, so the stickers end where the header ends */
   @media (min-width: 1161px) {
     .hero {
       grid-template-rows: auto;
