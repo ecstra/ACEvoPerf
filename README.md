@@ -17,11 +17,6 @@
   <br><br>
 </p>
 
-> [!NOTE]
-> Version 0.5 isn't out yet. The latest release, 0.4, is for version 0.9 of the game. Don't install it on 0.10.
-
-<br>
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/fps-dark.svg">
   <img width="100%" alt="FPS and 1% low, normal and with ACEvoPerf, in free roam and in a race" src="assets/fps-light.svg">
