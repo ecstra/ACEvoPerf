@@ -30,7 +30,7 @@
 
 <table>
   <tr>
-    <th width="50%">Without</th>
+    <th width="50%">Normal</th>
     <th width="50%">With ACEvoPerf</th>
   </tr>
   <tr>

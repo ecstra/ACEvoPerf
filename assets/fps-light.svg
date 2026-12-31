@@ -15,9 +15,9 @@
   </style>
 
   <rect class="without" x="245" y="5" width="14" height="14" rx="3"/>
-  <text class="soft" x="266" y="17">Without</text>
+  <text class="soft" x="266" y="17">Normal</text>
   <rect class="with" x="334" y="5" width="14" height="14" rx="3"/>
-  <text class="soft" x="355" y="17">Gained with ACEvoPerf</text>
+  <text class="soft" x="355" y="17">With ACEvoPerf</text>
 
   <text class="strong name" x="0" y="62">Free roam</text>
   <text class="soft" x="0" y="84">Day</text>
