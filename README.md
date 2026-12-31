@@ -25,6 +25,10 @@ ACEvoPerf 0.5, a performance mod for Assetto Corsa EVO 0.10, is a work in progre
 
 The current release, for the game's 0.9, is on [GitHub](https://github.com/ecstra/ACEvoPerf/releases/latest) and [Overtake](https://www.overtake.gg/downloads/acevoperf.86467/).
 
+## Development
+
+How the mod works, how to build it and how to add a fix is in [docs](docs/README.md). How to report a problem or send a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 Copyright (C) 2026 Gautam S (ecstra)
