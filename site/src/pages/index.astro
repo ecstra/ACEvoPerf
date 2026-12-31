@@ -27,7 +27,9 @@ import Page from '../layouts/Page.astro';
   import { setUpStickers } from '../scripts/stickers';
   import { setUpTabs } from '../scripts/switcher';
 
-  setUpStickers(setUpMark());
+  // Under the stickers is the logo, which lights up once they are off
+  const light = setUpMark();
+  setUpStickers((on) => light(!on));
   setUpDrive();
   setUpMeters();
   setUpTabs('groups', '[data-group]');

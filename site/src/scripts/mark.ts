@@ -89,13 +89,14 @@ export function setUpMark(): (on: boolean) => void {
   function frame(now: number) {
     request = 0;
     const time = now / 1000;
-    const passed = moving ? Math.min(0.05, (now - last) / 1000) / 0.9 : 1;
+    // The time of a frame can lie a little before the click that asked for it
+    const passed = moving ? Math.max(0, Math.min(0.05, (now - last) / 1000)) / 0.9 : 1;
     last = now;
     lit = on ? Math.min(1, lit + passed) : Math.max(0, lit - passed);
     const scale = canvas!.width / width;
     context!.setTransform(scale, 0, 0, scale, 0, 0);
     context!.clearRect(0, 0, width, height);
-    if (!lit) return;
+    if (!lit && !on) return;
     for (const { x, y, colour, rest, size } of strokes) {
       const there = ease((lit * 1.35 - x / width) / 0.35);
       if (!there) continue;

@@ -21,18 +21,18 @@ const files = import.meta.glob<{ default: AstroComponentFactory }>('../stickers/
 const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}%`;
 ---
 
-<div class="pile">
+<div class="pile" data-pile>
   {
     places.map(({ name, x, y, width, turn }, i) => {
       const Drawing = files[`../stickers/${name}.svg`]!.default;
       const style = `left:${share(x, pile.width)};top:${share(y, pile.height)};width:${share(width, pile.width)};--turn:${turn}deg;--i:${i}`;
       return name === 'switch' ? (
-        <button class="sticker switch" type="button" aria-pressed="false" aria-label="Logo in the background" data-sticker style={style}>
+        <button class="sticker switch" type="button" aria-pressed="true" aria-label="Stickers" data-sticker style={style}>
           <Drawing aria-hidden="true" />
         </button>
       ) : (
         <div class="sticker" aria-hidden="true" data-sticker style={style}>
-          <Drawing />
+          <div class="skin"><Drawing /></div>
         </div>
       );
     })
@@ -75,6 +75,21 @@ const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}
 
   .sticker:global([data-held]) :global(svg *) {
     cursor: grabbing;
+  }
+
+  /* The switch takes all the others off, one after the other, and puts them back on */
+  .skin {
+    transition: opacity 170ms linear, scale 280ms cubic-bezier(0.3, 0.9, 0.3, 1), visibility 280ms;
+  }
+
+  :global(.motion) .skin {
+    transition-delay: calc(var(--i) * 45ms);
+  }
+
+  .pile:global([data-off]) .skin {
+    opacity: 0;
+    visibility: hidden;
+    scale: 1.35;
   }
 
   .switch {
