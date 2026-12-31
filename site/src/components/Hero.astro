@@ -22,7 +22,7 @@ import { lede, links, page, tagline } from '../content';
   /* The phone first, the words together at the top and the stickers in the middle of what is left of the screen */
   .hero {
     position: relative;
-    /* Above the rest of the page, since a sticker can be carried down to it */
+    /* Above the rest of the page, since a sticker can be carried down to it, and below the header */
     z-index: 5;
     display: grid;
     grid-template-rows: auto 1fr;
@@ -30,11 +30,6 @@ import { lede, links, page, tagline } from '../content';
     min-height: calc(100svh - var(--header));
     margin: 0 auto;
     scroll-margin-top: 200px;
-  }
-
-  /* And above the header too while one is in the hand */
-  .hero:has(:global([data-held])) {
-    z-index: 25;
   }
 
   .words {

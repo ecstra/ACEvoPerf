@@ -11,6 +11,7 @@ export function setUpStickers(switched: (on: boolean) => void) {
     let y = 0;
     let from: { x: number; y: number } | undefined;
     let carried = false;
+    let still = 0;
 
     sticker.addEventListener('pointerdown', (event) => {
       carried = false;
@@ -31,6 +32,9 @@ export function setUpStickers(switched: (on: boolean) => void) {
       sticker.style.setProperty('--x', `${x}px`);
       sticker.style.setProperty('--y', `${y}px`);
       sticker.style.setProperty('--tip', `${Math.max(-9, Math.min(9, event.movementX * 0.7))}deg`);
+      // It hangs straight again once the hand stops
+      clearTimeout(still);
+      still = window.setTimeout(() => sticker.style.setProperty('--tip', '0deg'), 90);
     });
     sticker.addEventListener('lostpointercapture', () => {
       from = undefined;
