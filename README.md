@@ -34,8 +34,6 @@
 
 <img width="100%" alt="A bridge in Nürburg, without its walls in the normal game and complete with ACEvoPerf" src="assets/bridge.webp">
 
-<br><br>
-
 <img width="100%" alt="A street in Nürburg, buried under gravel with tyres in the air in the normal game, and with its road and houses with ACEvoPerf" src="assets/road.webp">
 
 ## Also fixed
@@ -76,15 +74,13 @@ Delete the `acevoperf` folder.
   </tr>
   <tr>
     <td><b>Turning off a single fix</b></td>
-    <td>Set it to <code>false</code> in <code>acevoperf.toml</code> and restart the game.</td>
+    <td>Set it to <code>false</code> in <code>acevoperf/acevoperf.toml</code> and restart the game.</td>
   </tr>
   <tr>
     <td><b>Something is wrong</b></td>
-    <td><a href="https://github.com/ecstra/ACEvoPerf/issues">Open an issue</a> and attach <code>acevoperf.log</code>.</td>
+    <td><a href="https://github.com/ecstra/ACEvoPerf/issues">Open an issue</a> and attach <code>acevoperf/acevoperf.log</code>.</td>
   </tr>
 </table>
-
-Both files are in the `acevoperf` folder.
 
 ## Development
 
