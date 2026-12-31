@@ -51,4 +51,4 @@ Don't commit game files, recordings or anything that contains a user name.
 
 ## Licence
 
-ACEvoPerf 0.5 and later is licensed under the [GPL version 3](LICENSE) with the additional permission in the [readme](README.md#licence). By opening a pull request you agree to license your work under the same terms.
+ACEvoPerf 0.5 and later is licensed under the [GPL version 3](LICENSE) with an [additional permission](docs/licence.md). By opening a pull request you agree to license your work under the same terms.
