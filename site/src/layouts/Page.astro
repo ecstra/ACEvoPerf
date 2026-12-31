@@ -6,11 +6,11 @@ import { page } from '../content';
 import font from '../fonts/google-sans-flex.woff2?url';
 
 interface Props {
+  title: string;
   description: string;
 }
 
-const { description } = Astro.props;
-const title = 'ACEvoPerf';
+const { title, description } = Astro.props;
 const address = new URL(Astro.url.pathname, Astro.site);
 // The card that shows where a link to the page is shared. It needs its whole address
 const card = new URL(page('share.png'), Astro.site);
@@ -37,6 +37,7 @@ const card = new URL(page('share.png'), Astro.site);
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="ACEvoPerf, a performance mod for Assetto Corsa EVO" />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
     <script is:inline>
       // Before anything is drawn, so nothing that comes in later is seen for a moment. `js` shows the rows of buttons in
       // their place from the start. The browser's scrollbar goes here too, since the page gets wider without it and

@@ -6,11 +6,27 @@ import Hero from '../components/Hero.astro';
 import Install from '../components/Install.astro';
 import Questions from '../components/Questions.astro';
 import Switches from '../components/Switches.astro';
-import { lede, tagline } from '../content';
+import { lede, links, page, tagline } from '../content';
 import Page from '../layouts/Page.astro';
+
+// What search engines read about the mod
+const about = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'ACEvoPerf',
+  description: `${tagline.join(' ')}. ${lede}`,
+  applicationCategory: 'GameApplication',
+  operatingSystem: 'Windows 11',
+  license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+  downloadUrl: links.download,
+  codeRepository: links.repo,
+  screenshot: new URL(page('share.png'), Astro.site),
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
 ---
 
-<Page description={`${tagline.join(' ')}. ${lede}`}>
+<Page title="ACEvoPerf, a performance mod for Assetto Corsa EVO" description={about.description}>
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(about)} />
   <Hero />
   <Drive />
   <Fps />
