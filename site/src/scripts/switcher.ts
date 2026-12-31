@@ -54,8 +54,18 @@ export function setUpSwitcher(id: string, chosen: (at: number, value: string) =>
   measured.observe(scroller);
 }
 
-/** Joins a row of buttons with the parts below it, so that one part is shown at a time. Without a script all are there. */
+/**
+ * Joins a row of buttons with the parts below it, so that one part is shown at a time. Without a script all are there.
+ * Where the new part is higher or lower than the last one, what comes below glides to its new place.
+ */
 export function setUpTabs(id: string, partsIn: string) {
   const parts = [...document.querySelectorAll<HTMLElement>(partsIn)];
-  setUpSwitcher(id, (at) => parts.forEach((part, i) => part.classList.toggle('on', i === at)));
+  const room = parts[0]!.parentElement!;
+  setUpSwitcher(id, (at) => {
+    const from = room.offsetHeight;
+    parts.forEach((part, i) => part.classList.toggle('on', i === at));
+    const to = room.offsetHeight;
+    if (from === to || !document.documentElement.classList.contains('motion')) return;
+    room.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 380, easing: 'cubic-bezier(0.3, 0.9, 0.3, 1)' });
+  });
 }

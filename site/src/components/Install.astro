@@ -1,8 +1,13 @@
 ---
 import install from '../../../assets/install-dark.svg';
 import uninstall from '../../../assets/uninstall-dark.svg';
+import installPhone from '../pictures/install-phone.svg';
+import uninstallPhone from '../pictures/uninstall-phone.svg';
 import Switcher from './Switcher.astro';
 import { links } from '../content';
+
+/** Up to here the pictures stand upright, with one window below the other. */
+const phone = '(max-width: 640px)';
 ---
 
 <section class="section" id="install">
@@ -12,7 +17,10 @@ import { links } from '../content';
   </div>
   <div class="ways" data-reveal>
     <div class="on" data-way>
-      <div class="film in"><img src={install.src} width="880" height="340" loading="lazy" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" /></div>
+      <picture>
+        <source media={phone} srcset={installPhone.src} width="400" height="580" />
+        <img src={install.src} width="880" height="340" loading="lazy" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" />
+      </picture>
       <ol>
         <li>Close the game and <a href={links.download}>download the zip</a>.</li>
         <li>In Steam, right-click the game and choose <b>Manage</b>, then <b>Browse local files</b>.</li>
@@ -20,8 +28,15 @@ import { links } from '../content';
       </ol>
     </div>
     <div data-way>
-      <div class="film out"><img src={uninstall.src} width="880" height="246" loading="lazy" alt="Dragging the acevoperf folder from the game's folder into the recycle bin" /></div>
-      <p class="one">Delete the <code>acevoperf</code> folder.</p>
+      <picture>
+        <source media={phone} srcset={uninstallPhone.src} width="400" height="432" />
+        <img src={uninstall.src} width="880" height="246" loading="lazy" alt="Dragging the acevoperf folder from the game's folder into the recycle bin" />
+      </picture>
+      <ol>
+        <li>Close the game.</li>
+        <li>In Steam, right-click the game and choose <b>Manage</b>, then <b>Browse local files</b>.</li>
+        <li>Delete the <code>acevoperf</code> folder.</li>
+      </ol>
     </div>
   </div>
 </section>
@@ -35,26 +50,27 @@ import { links } from '../content';
   }
 
   .ways {
+    position: relative;
     display: grid;
     gap: 64px;
     max-width: 980px;
     margin: 52px auto 0;
   }
 
-  /* Both lie in one place, so the page keeps its height when one changes over */
-  :global(.js) .ways > * {
-    grid-area: 1 / 1;
+  .ways > * {
     transition: opacity var(--effects-slow), visibility var(--effects-slow);
   }
 
+  /* The other one lies over it and takes no room, so what follows stands right below the one that is shown */
   :global(.js) .ways > :not(.on) {
+    position: absolute;
+    inset: 0 0 auto;
     opacity: 0;
     visibility: hidden;
   }
 
-  .film img {
+  img {
     width: 100%;
-    max-width: none;
     height: auto;
   }
 
@@ -68,13 +84,9 @@ import { links } from '../content';
     counter-reset: step;
   }
 
-  li,
-  .one {
+  li {
     color: var(--muted);
     text-wrap: pretty;
-  }
-
-  li {
     counter-increment: step;
   }
 
@@ -86,12 +98,6 @@ import { links } from '../content';
     font-weight: 550;
     font-size: 30px;
     line-height: 1.2;
-  }
-
-  .one {
-    max-width: 34em;
-    margin: 44px auto 0;
-    text-align: center;
   }
 
   b {
@@ -124,31 +130,12 @@ import { links } from '../content';
       top: -5px;
       left: 0;
     }
-
-    .one {
-      margin-top: 32px;
-      text-align: left;
-    }
   }
 
-  /* On a phone the whole picture is too small to read, so it comes closer and shows where things land, --part of its width at the right */
   @media (max-width: 640px) {
-    .film {
-      overflow: hidden;
-      margin-inline: calc(-1 * var(--gutter)) 0;
-    }
-
-    .film img {
-      width: calc(100% / var(--part));
-      margin-left: calc(100% - 100% / var(--part));
-    }
-
-    .in {
-      --part: 0.615;
-    }
-
-    .out {
-      --part: 0.8;
+    img {
+      max-width: 440px;
+      margin: 0 auto;
     }
   }
 </style>
