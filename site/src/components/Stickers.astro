@@ -14,23 +14,18 @@ const places = [
   { name: 'lettering', x: 172, y: 326, width: 336, turn: -6 },
   { name: 'grounded', x: 549, y: 338, width: 174, turn: 9 },
   { name: 'banner', x: 330, y: 466, width: 520, turn: 3 },
-  { name: 'switch', x: 338, y: 586, width: 146, turn: 0 },
 ];
 
 const files = import.meta.glob<{ default: AstroComponentFactory }>('../stickers/*.svg', { eager: true });
 const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}%`;
 ---
 
-<div class="pile" data-pile>
+<div class="pile" data-pile data-off>
   {
     places.map(({ name, x, y, width, turn }, i) => {
       const Drawing = files[`../stickers/${name}.svg`]!.default;
       const style = `left:${share(x, pile.width)};top:${share(y, pile.height)};width:${share(width, pile.width)};--turn:${turn}deg;--i:${i}`;
-      return name === 'switch' ? (
-        <button class="sticker switch" type="button" aria-pressed="true" aria-label="Stickers" data-sticker style={style}>
-          <Drawing aria-hidden="true" />
-        </button>
-      ) : (
+      return (
         <div class="sticker" aria-hidden="true" data-sticker style={style}>
           <div class="skin"><Drawing /></div>
         </div>
@@ -77,7 +72,7 @@ const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}
     cursor: grabbing;
   }
 
-  /* The switch takes all the others off, one after the other, and puts them back on */
+  /* The button in the header puts all of them on, one after the other, and takes them off again. Without the script they are there from the start, since nothing else would be */
   .skin {
     transition: opacity 170ms linear, scale 280ms cubic-bezier(0.3, 0.9, 0.3, 1), visibility 280ms;
   }
@@ -86,68 +81,9 @@ const share = (value: number, of: number) => `${((value / of) * 100).toFixed(2)}
     transition-delay: calc(var(--i) * 45ms);
   }
 
-  .pile:global([data-off]) .skin {
+  :global(.js) .pile[data-off] .skin {
     opacity: 0;
     visibility: hidden;
     scale: 1.35;
-  }
-
-  .switch {
-    padding: 0;
-    border: 0;
-    border-radius: 99px;
-    background: none;
-  }
-
-  .switch :global(svg *) {
-    cursor: pointer;
-  }
-
-  .switch :global(.track) {
-    transition: fill 200ms linear;
-  }
-
-  .switch :global(.knob) {
-    transition: translate 340ms cubic-bezier(0.38, 1.35, 0.35, 1);
-  }
-
-  .switch :global(.on),
-  .switch :global(.off) {
-    transition: opacity 160ms linear;
-  }
-
-  .switch :global(.on),
-  .switch[aria-pressed='true'] :global(.off) {
-    opacity: 0;
-  }
-
-  .switch[aria-pressed='true'] :global(.on) {
-    opacity: 1;
-  }
-
-  .switch[aria-pressed='true'] :global(.track) {
-    fill: #1fae58;
-  }
-
-  .switch[aria-pressed='true'] :global(.knob) {
-    translate: 94px;
-  }
-
-  /* Put on one after the other as the page opens */
-  :global(.motion) .sticker {
-    animation: stick 300ms cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
-    animation-delay: calc(120ms + var(--i) * 75ms);
-  }
-
-  /* It needs the script */
-  :global(html:not(.js)) .switch {
-    display: none;
-  }
-
-  @keyframes stick {
-    from {
-      opacity: 0;
-      scale: 1.4;
-    }
   }
 </style>

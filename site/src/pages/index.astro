@@ -45,8 +45,9 @@ const about = {
   import { setUpStickers } from '../scripts/stickers';
   import { setUpTabs } from '../scripts/switcher';
 
-  // Under the stickers is the logo, which lights up once they are off
+  // The hero is the logo, which goes out while the stickers are on
   const light = setUpMark();
+  light(true);
   setUpStickers((on) => light(!on));
   setUpDrive();
   setUpMeters();
