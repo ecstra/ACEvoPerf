@@ -1,0 +1,9 @@
+# Suggestions have no form of their own, so an empty issue stays possible
+blank_issues_enabled: true
+contact_links:
+  - name: Question
+    url: https://www.overtake.gg/threads/acevoperf.298565/
+    about: Ask in the discussion on Overtake
+  - name: All fixes
+    url: https://ecstra.github.io/ACEvoPerf/fixes/
+    about: What each fix does and how to turn it off

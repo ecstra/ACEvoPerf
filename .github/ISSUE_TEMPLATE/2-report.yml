@@ -1,0 +1,66 @@
+name: How it runs
+description: Tell how the mod runs on your PC, good or bad
+title: "[Report] "
+labels: [report]
+body:
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card and VRAM
+      placeholder: RX 580, 8 GB
+    validations:
+      required: true
+  - type: input
+    id: processor
+    attributes:
+      label: Processor and RAM
+      placeholder: Ryzen 5 3600, 16 GB
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, or Linux with the Proton version
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Resolution
+      description: Say if you use triple screens or a VR headset.
+      placeholder: 1080p
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Graphics settings
+      placeholder: Low, FSR with frame generation
+    validations:
+      required: true
+  - type: input
+    id: before
+    attributes:
+      label: FPS without the mod
+      placeholder: 35, 1% low 20
+  - type: input
+    id: after
+    attributes:
+      label: FPS with the mod
+      placeholder: 45, 1% low 33
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where did you measure?
+      placeholder: Free roam near Nürburg, by day
+  - type: input
+    id: off
+    attributes:
+      label: Fixes you turned off, and why
+      description: Only if you changed acevoperf.toml.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: What got better and what didn't. If something looks wrong, drag in acevoperf.log from the acevoperf folder.

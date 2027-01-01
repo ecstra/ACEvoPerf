@@ -4,15 +4,11 @@
 
 First check whether it also happens without the mod. To do that, move the `acevoperf` folder out of the game's folder. If the problem is still there, it's a bug in the game, so please report it to Kunos.
 
-Otherwise open an [issue](https://github.com/ecstra/ACEvoPerf/issues) with these details.
+Otherwise [open an issue](https://github.com/ecstra/ACEvoPerf/issues/new/choose) and pick **Bug**. Attach `acevoperf.log` and `acevoperf.previous.log` from the `acevoperf` folder. The mod removes your user name and the path of your user folder from them.
 
-- your graphics card, processor, RAM and resolution
-- your graphics settings, and whether you use VR or triple screens
-- the versions of the mod and the game
-- where it happened and what you saw
-- for a performance problem, your FPS with and without the mod
+## Report how it runs
 
-Attach `acevoperf.log` from the `acevoperf` folder if you can. The mod removes your user name and the path of your user folder from it.
+Pick **How it runs** [there](https://github.com/ecstra/ACEvoPerf/issues/new/choose) to tell how the mod does on your PC, also when everything works. AMD and Intel graphics cards, Linux and VR headsets are the least tested.
 
 ## Suggest a fix
 

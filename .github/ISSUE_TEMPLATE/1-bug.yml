@@ -1,0 +1,70 @@
+name: Bug
+description: Something is broken or looks wrong with the mod
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What goes wrong?
+      description: Screenshots or a short video help a lot. You can drag them in here.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where does it happen?
+      placeholder: Free roam near Nürburg, at night, on a server
+    validations:
+      required: true
+  - type: dropdown
+    id: without
+    attributes:
+      label: Does it happen without the mod too?
+      description: To check, close the game and move the acevoperf folder out of the game's folder.
+      options:
+        - I haven't checked
+        - "No, only with the mod"
+        - "Yes, without it too"
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card and VRAM
+      placeholder: RX 580, 8 GB
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Resolution and graphics settings
+      placeholder: 1080p, Low, FSR with frame generation
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version of the mod and of the game
+      placeholder: 0.5.0, game 0.10.2
+    validations:
+      required: true
+  - type: input
+    id: off
+    attributes:
+      label: Fixes you turned off
+      description: Only if you changed acevoperf.toml.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Drag acevoperf.log and acevoperf.previous.log from the acevoperf folder in here. Your user name isn't in them.
+    validations:
+      required: true
