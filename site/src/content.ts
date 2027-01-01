@@ -7,6 +7,7 @@ export const links = {
   download: `${repo}/releases/latest`,
   releases: `${repo}/releases`,
   issues: `${repo}/issues`,
+  discussions: `${repo}/discussions`,
   docs: `${repo}/blob/main/docs/README.md`,
   licence: `${repo}/blob/main/LICENSE`,
   overtake: 'https://www.overtake.gg/downloads/acevoperf.86467/',

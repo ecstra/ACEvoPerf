@@ -1,9 +1,11 @@
-# Suggestions have no form of their own, so an empty issue stays possible
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Question
-    url: https://www.overtake.gg/threads/acevoperf.298565/
-    about: Ask in the discussion on Overtake
+  - name: How it runs
+    url: https://github.com/ecstra/ACEvoPerf/discussions/new?category=how-it-runs
+    about: Tell how the mod runs on your PC, good or bad
+  - name: Question or idea
+    url: https://github.com/ecstra/ACEvoPerf/discussions
+    about: Ask or suggest something in Discussions
   - name: All fixes
     url: https://ecstra.github.io/ACEvoPerf/fixes/
     about: What each fix does and how to turn it off

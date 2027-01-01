@@ -8,11 +8,11 @@ Otherwise [open an issue](https://github.com/ecstra/ACEvoPerf/issues/new/choose)
 
 ## Report how it runs
 
-Pick **How it runs** [there](https://github.com/ecstra/ACEvoPerf/issues/new/choose) to tell how the mod does on your PC, also when everything works. AMD and Intel graphics cards, Linux and VR headsets are the least tested.
+[Start a discussion](https://github.com/ecstra/ACEvoPerf/discussions/new?category=how-it-runs) under **How it runs** and tell how the mod does on your PC, also when everything works. AMD and Intel graphics cards, Linux and VR headsets are the least tested.
 
 ## Suggest a fix
 
-Please open an issue before you write a lot of code. I may already be working on the same thing, or have tried it.
+Please [tell me your idea](https://github.com/ecstra/ACEvoPerf/discussions/new?category=ideas) before you write a lot of code. I may already be working on the same thing, or have tried it.
 
 A fix should
 
