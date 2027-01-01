@@ -55,7 +55,7 @@ body:
       label: Where did you measure?
       placeholder: Free roam near Nürburg, by day
   - type: input
-    id: off
+    id: changed-fixes
     attributes:
       label: Fixes you turned off, and why
       description: Only if you changed acevoperf.toml.
