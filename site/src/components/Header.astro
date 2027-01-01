@@ -4,7 +4,7 @@ import Logo from '../../../assets/logo-dark.svg';
 import { links, page } from '../content';
 
 // The stickers are on the home page, so from any other one the button leads there and has them put on
-const isHome = Astro.url.pathname === page('');
+const isHome = !Astro.url.pathname.includes('/fixes');
 const Sticker = (isHome ? 'button' : 'a') as 'a';
 const stickers: HTMLAttributes<'a'> = isHome ? { type: 'button', 'aria-pressed': 'false', 'data-stickers': true } : { href: page('#stickers') };
 ---
@@ -14,7 +14,7 @@ const stickers: HTMLAttributes<'a'> = isHome ? { type: 'button', 'aria-pressed':
     <a class="brand" href={page('')} aria-label="ACEvoPerf, home"><Logo width={161} height={26} aria-hidden="true" /></a>
     <nav aria-label="Main">
       <a class="text wide" href={page('#install')}>Install</a>
-      <a class="text" href={page('fixes/')} aria-current={Astro.url.pathname.includes('/fixes') ? 'page' : undefined}>All fixes</a>
+      <a class="text" href={page('fixes/')} aria-current={isHome ? undefined : 'page'}>All fixes</a>
       <Sticker class="icon stickers" aria-label="Stickers" title="Stickers" {...stickers}>
         <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path class="sheet" d="M8 3h8a5 5 0 0 1 5 5v5.6L13.6 21H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z"></path><path class="corner" d="M21 13.6h-3.4a4 4 0 0 0-4 4V21Z"></path></svg>
       </Sticker>
