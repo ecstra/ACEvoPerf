@@ -4,8 +4,10 @@ import { count, effects, groups } from '../fixes';
 import { page } from '../content';
 import type { Effect } from '../fixes';
 import Page from '../layouts/Page.astro';
+import { reports } from '../reports';
 
 const all = groups.flatMap(({ fixes }) => fixes);
+const reportOn = (key: string) => reports.find(({ fixes }) => fixes.includes(key));
 const kinds = [
   { name: 'All', count, value: '' },
   ...(Object.entries(effects) as [Effect, string][]).map(([value, name]) => ({ name, value, count: all.filter((fix) => fix.effects.includes(value)).length })),
@@ -34,7 +36,7 @@ const kinds = [
                   <h3>{fix.name}</h3>
                   <p>{fix.text}</p>
                   {fix.measured && <p class="measured">{fix.measured}</p>}
-                  <p class="key"><code>{fix.key}</code> {fix.effects.map((effect) => <span>{effects[effect]}</span>)}</p>
+                  <p class="key"><code>{fix.key}</code> {fix.effects.map((effect) => <span>{effects[effect]}</span>)}{reportOn(fix.key) && <a href={page(reportOn(fix.key)!.path)}>Technical report</a>}</p>
                 </li>
               ))}
             </ul>
@@ -166,6 +168,11 @@ const kinds = [
 
   .key code {
     color: var(--muted);
+  }
+
+  .key a {
+    color: var(--muted);
+    text-underline-offset: 3px;
   }
 
   .fine {

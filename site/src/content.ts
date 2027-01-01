@@ -9,6 +9,7 @@ export const links = {
   issues: `${repo}/issues`,
   discussions: `${repo}/discussions`,
   docs: `${repo}/blob/main/docs/README.md`,
+  reports: `${repo}/blob/main/docs/technical-reports-0.10.2.pdf`,
   licence: `${repo}/blob/main/LICENSE`,
   overtake: 'https://www.overtake.gg/downloads/acevoperf.86467/',
 };
