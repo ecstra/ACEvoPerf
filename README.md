@@ -52,7 +52,7 @@
   <img width="100%" alt="Dragging the acevoperf folder and dstorage.dll from the zip into the game's folder" src="assets/install-light.svg">
 </picture>
 
-For version 0.10.2 of the game. Tested on Windows 11 with an NVIDIA card, not yet on AMD, Intel or Linux.
+For version 0.10.2 of the game. Tested on Windows 11 with an NVIDIA card. If you play on AMD, Intel or Linux, please [tell me how it runs](https://github.com/ecstra/ACEvoPerf/discussions/new?category=how-it-runs).
 
 ## Uninstall
 
@@ -81,6 +81,10 @@ Delete the `acevoperf` folder.
   <tr>
     <td><b>Something is wrong</b></td>
     <td><a href="https://github.com/ecstra/ACEvoPerf/issues">Open an issue</a> and attach <code>acevoperf/acevoperf.log</code>.</td>
+  </tr>
+  <tr>
+    <td><b>Question or idea</b></td>
+    <td>Post it in <a href="https://github.com/ecstra/ACEvoPerf/discussions">Discussions</a>.</td>
   </tr>
 </table>
 
