@@ -19,7 +19,7 @@ default-members = ["crates/acevoperf", "crates/loader"]
 # The version of the mod, which its log, the zip and both DLLs show. It ends in
 # -dev until the commit that makes the release, and the next commit names the
 # version after it.
-version = "0.5.0"
+version = "0.5.1-dev"
 edition = "2024"
 rust-version = "1.100"
 publish = false
