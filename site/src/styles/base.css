@@ -66,6 +66,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The body hands its own on to the window. Without it here, a phone makes the page as wide as what sticks out */
+main {
+  overflow-x: clip;
+}
+
 img,
 svg,
 canvas {

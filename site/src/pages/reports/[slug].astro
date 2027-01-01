@@ -1,5 +1,6 @@
 ---
 import { dateOf, reports } from '../../reports';
+import KunosNote from '../../components/KunosNote.astro';
 import { links, page } from '../../content';
 import { groups } from '../../fixes';
 import Page from '../../layouts/Page.astro';
@@ -54,6 +55,7 @@ const places = fixes.map((fix) => {
         }
       </ol>
     </div>
+    <KunosNote />
   </article>
 </Page>
 
@@ -163,5 +165,20 @@ const places = fixes.map((fix) => {
     color: var(--dim);
     font-weight: 500;
     font-size: 15.8px;
+  }
+
+  @media (max-width: 480px) {
+    .body :global(table) {
+      font-size: 15.5px;
+    }
+
+    .body :global(th),
+    .body :global(td) {
+      padding-right: 14px;
+    }
+
+    .body :global(th) {
+      font-size: 14px;
+    }
   }
 </style>
